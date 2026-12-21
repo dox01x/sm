@@ -245,6 +245,8 @@ function ActionSearchBar({
           </div>
           <div className="relative flex-1 flex items-center">
             <Input
+              id={`${listboxId}-input`}
+              name="command-palette-search"
               autoFocus={autoFocus}
               type="text"
               role="combobox"

@@ -124,7 +124,7 @@ export function InstitutionalPulseRow({
 
           {totalResultsPublished === 0 ? (
             <div className="h-48 flex items-center justify-center text-center text-[14px] text-text-muted">
-              No published examination results yet.
+              No results published yet.
             </div>
           ) : !mounted ? (
             <Skeleton className="h-48 w-full rounded-lg" />
@@ -184,7 +184,7 @@ export function InstitutionalPulseRow({
 
         <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
           <span className="text-text-muted tabular-nums">
-            {totalExams} exams · {configuredSubjectsCount} subject configs
+            {totalExams} exams · {configuredSubjectsCount} subjects
           </span>
           {canViewResults && (
             <Link href="/results" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
@@ -211,7 +211,7 @@ export function InstitutionalPulseRow({
 
           {upcomingExams.length === 0 ? (
             <div className="py-12 text-center text-[14px] text-text-muted">
-              No upcoming examination papers scheduled.
+              No upcoming exams.
             </div>
           ) : (
             <div className="divide-y divide-border">
@@ -241,7 +241,7 @@ export function InstitutionalPulseRow({
 
         <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
           <span className="text-text-muted tabular-nums">
-            {upcomingExams.length} scheduled ahead
+            {upcomingExams.length} upcoming
           </span>
           {canViewMarks && (
             <Link href="/marks" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
@@ -348,7 +348,7 @@ export function InstitutionalPulseRow({
             )
           ) : activity.length === 0 ? (
             <div className="py-12 text-center text-[14px] text-text-muted">
-              No recent campus activity recorded.
+              No recent activity.
             </div>
           ) : (
             <div className="divide-y divide-border">
@@ -384,8 +384,8 @@ export function InstitutionalPulseRow({
         <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
           <span className="text-text-muted tabular-nums">
             {feedTab === "notices"
-              ? `${publishedNotices.length} published notice${publishedNotices.length === 1 ? "" : "s"}`
-              : `${activity.length} recent event${activity.length === 1 ? "" : "s"}`}
+              ? `${publishedNotices.length} notice${publishedNotices.length === 1 ? "" : "s"}`
+              : `${activity.length} update${activity.length === 1 ? "" : "s"}`}
           </span>
           <Link href="/administration" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
             Administration

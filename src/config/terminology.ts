@@ -16,7 +16,7 @@ export const NAV_GROUP_LABELS = {
   academic: "Academic",
   examination: "Examination",
   finance: "Finance",
-  reports: "Reports & Analytics",
+  reports: "Reports",
   administration: "Administration",
   settings: "Settings",
 } as const;
@@ -33,11 +33,11 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
   "/classes": { title: "Classes & Sections", category: NAV_GROUP_LABELS.academic },
   "/subjects": { title: "Subjects", category: NAV_GROUP_LABELS.academic },
   "/teachers": {
-    title: "Faculty & Teachers",
+    title: "Teachers",
     category: NAV_GROUP_LABELS.academic,
   },
   "/administration/teachers-rooms": {
-    title: "Faculty & Teachers",
+    title: "Teachers",
     category: NAV_GROUP_LABELS.academic,
   },
   "/administration/routine": {
@@ -49,7 +49,7 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
     category: NAV_GROUP_LABELS.academic,
   },
   "/exams": { title: "Examinations", category: NAV_GROUP_LABELS.examination },
-  "/marks": { title: "Marks Tabulation", category: NAV_GROUP_LABELS.examination },
+  "/marks": { title: "Marks Entry", category: NAV_GROUP_LABELS.examination },
   "/results": {
     title: "Results & Marksheets",
     category: NAV_GROUP_LABELS.examination,
@@ -97,11 +97,11 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
     category: NAV_GROUP_LABELS.finance,
   },
   "/reports": {
-    title: "Reports & Analytics",
+    title: "Reports",
     category: NAV_GROUP_LABELS.reports,
   },
   "/reports/results": {
-    title: "Result Analytics",
+    title: "Result Reports",
     category: NAV_GROUP_LABELS.reports,
   },
   "/reports/students": {
@@ -109,11 +109,11 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
     category: NAV_GROUP_LABELS.reports,
   },
   "/administration": {
-    title: "Administration Hub",
+    title: "Administration",
     category: NAV_GROUP_LABELS.administration,
   },
   "/administration/staff": {
-    title: "Administrative Staff",
+    title: "Office Staff",
     category: NAV_GROUP_LABELS.administration,
   },
   "/administration/notice": {
@@ -128,13 +128,13 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
     title: "Student Promotion",
     category: NAV_GROUP_LABELS.administration,
   },
-  "/settings": { title: "System Settings", category: NAV_GROUP_LABELS.settings },
+  "/settings": { title: "Settings", category: NAV_GROUP_LABELS.settings },
   "/settings/users": {
     title: "User Management",
     category: NAV_GROUP_LABELS.settings,
   },
   "/settings/permissions": {
-    title: "Permissions Matrix",
+    title: "Role Access",
     category: NAV_GROUP_LABELS.settings,
   },
   "/reset-password": { title: "Reset Password", category: "Account" },

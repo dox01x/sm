@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowRight, Bell, CheckCircle2, UserCheck } from "lucide-react";
+import { AlertCircle, Bell, CheckCircle2, UserCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SURFACE_CARD } from "@/components/ui/surface";
@@ -41,9 +41,12 @@ export function PortalSummaryStrip({
     latestNotice !== null &&
     (latestNotice.priority === "urgent" || latestNotice.priority === "high");
 
-  const gpaDisplay = performance.overallGpa
-    ? `${performance.overallGpa.toFixed(2)} GPA`
-    : results.length > 0 && results[0].gpa
+  const hasOverallGpa = performance.overallGpa !== null && performance.overallGpa !== undefined;
+  const hasLatestGpa =
+    results.length > 0 && results[0].gpa !== null && results[0].gpa !== undefined;
+  const gpaDisplay = hasOverallGpa
+    ? `${Number(performance.overallGpa).toFixed(2)} GPA`
+    : hasLatestGpa
       ? `${Number(results[0].gpa).toFixed(2)} GPA`
       : "Pending";
 
@@ -58,30 +61,30 @@ export function PortalSummaryStrip({
   }[] = [
     {
       id: "dues",
-      label: "Outstanding dues",
+      label: "Fees due",
       value: formatTaka(dues.totalOutstanding),
       valueClass:
         dues.totalOutstanding > 0
           ? "text-[var(--danger-text)]"
           : "text-[var(--success-text)]",
-      hint: dues.totalOutstanding > 0 ? "Payment due" : "Account cleared",
+      hint: dues.totalOutstanding > 0 ? "Due now" : "All paid",
       statusType: dues.totalOutstanding > 0 ? "danger" : "success",
       cellBorderClass: "border-r border-b lg:border-b-0 border-border",
     },
     {
       id: "results",
-      label: "Academic GPA",
+      label: "GPA",
       value: gpaDisplay,
       valueClass: "text-primary",
-      hint: "On 5.00 scale",
+      hint: "Out of 5.00",
       cellBorderClass: "border-b lg:border-b-0 lg:border-r border-border",
     },
     {
       id: "attendance",
-      label: "Attendance rate",
+      label: "Attendance",
       value: `${attendance.summary.attendanceRate}%`,
       valueClass: "text-foreground",
-      hint: `${attendance.summary.presentDays} present days`,
+      hint: `${attendance.summary.presentDays} present`,
       cellBorderClass: "border-r border-border",
     },
     {
@@ -89,20 +92,20 @@ export function PortalSummaryStrip({
       label: "Today's classes",
       value: `${todayPeriodsCount} Periods`,
       valueClass: "text-foreground",
-      hint: "View daily schedule",
+      hint: "See routine",
       cellBorderClass: "",
     },
   ];
 
   return (
     <div className="space-y-4">
-      {/* Priority-First Action & Recent Notice Band for Guardians */}
-      {(dues.totalOutstanding > 0 || latestNotice) && (
+      {/* Priority-First Action & Recent Notice Band for Guardians (hide duplicate dues alert on dues tab) */}
+      {((dues.totalOutstanding > 0 && activeTab !== "dues") || latestNotice) && (
         <section
-          aria-label="Today's Priority Actions and Recent Notice"
+          aria-label="Today's priority actions and recent notice"
           className={cn(SURFACE_CARD, "divide-y divide-border overflow-hidden")}
         >
-          {dues.totalOutstanding > 0 && (
+          {dues.totalOutstanding > 0 && activeTab !== "dues" && (
             <div className="p-4 sm:px-6 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
                 <div className="size-10 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] flex items-center justify-center shrink-0 mt-0.5">
@@ -118,21 +121,18 @@ export function PortalSummaryStrip({
                     </Badge>
                   </div>
                   <p className="text-[15px] text-text-secondary leading-relaxed">
-                    Review your fee breakdown and download receipts from the Dues &amp; Fees tab.
+                    Check dues and receipts in the Fees tab.
                   </p>
                 </div>
               </div>
-              {activeTab !== "dues" && (
-                <Button
-                  type="button"
-                  size="lg"
-                  onClick={() => onSelectTab("dues")}
-                  className="w-full sm:w-auto shrink-0"
-                >
-                  <span>Review Dues</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
-                </Button>
-              )}
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => onSelectTab("dues")}
+                className="w-full sm:w-auto shrink-0"
+              >
+                <span>Review dues</span>
+              </Button>
             </div>
           )}
 
@@ -197,7 +197,6 @@ export function PortalSummaryStrip({
                       ? `All notices (${notices.length})`
                       : "Read notice"}
                   </span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
                 </Button>
               )}
             </div>

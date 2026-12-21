@@ -157,7 +157,7 @@ export function ExamRemunerationTab({
               Invigilation duty and guest roster
             </h2>
             <p className="text-[13.5px] text-text-secondary mt-1">
-              Standard per-duty allowance and external teachers listed on duty rosters and remuneration slips.
+              Pay per duty and outside teachers shown on duty lists and pay slips.
             </p>
           </div>
           <Badge variant="neutral" className="tabular-nums">
@@ -446,7 +446,7 @@ export function ExamRemunerationTab({
                   aria-hidden="true"
                 />
                 <span className="text-text-secondary">
-                  Duty remuneration settings saved
+                  Duty pay settings saved
                 </span>
               </>
             )}
@@ -478,14 +478,14 @@ export function ExamRemunerationTab({
         </div>
       </section>
 
-      {/* Section 2: Class script evaluation rates */}
+      {/* Section 2: Paper checking rates by class */}
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border">
           <h2 className={SURFACE_SECTION_TITLE}>
-            Class script evaluation rates
+            Paper checking rates by class
           </h2>
           <p className="text-[13.5px] text-text-secondary mt-1">
-            Per-script remuneration paid to examiners and recheckers by class.
+            Pay per paper for examiners and recheckers.
           </p>
         </div>
 
@@ -717,7 +717,7 @@ export function ExamRemunerationTab({
               <>
                 <span className="size-2 rounded-full bg-primary shrink-0" />
                 <span className="font-medium text-foreground">
-                  Unsaved changes in class evaluation rates
+                  Unsaved changes in checking rates
                 </span>
               </>
             ) : (
@@ -727,7 +727,7 @@ export function ExamRemunerationTab({
                   aria-hidden="true"
                 />
                 <span className="text-text-secondary">
-                  All class evaluation rates saved
+                  Checking rates saved
                 </span>
               </>
             )}
@@ -785,7 +785,7 @@ export function ExamRemunerationTab({
               Include oral subjects in checking and recheck bills
             </Label>
             <p className="text-[13.5px] text-text-secondary leading-relaxed">
-              When enabled, designated oral subjects are counted in script remuneration vouchers. When disabled, they are excluded from payable totals.
+              When on, oral subjects are included in paper checking pay. When off, they are left out.
             </p>
           </div>
           <Switch
@@ -801,7 +801,7 @@ export function ExamRemunerationTab({
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-[14px] font-semibold text-foreground">
-                Designated oral subjects
+                Oral subjects
               </h3>
               <Badge variant="neutral" className="tabular-nums">
                 {oralSubjectNames.length} selected
@@ -815,7 +815,7 @@ export function ExamRemunerationTab({
                   value={oralSearchQuery}
                   onChange={(e) => setOralSearchQuery(e.target.value)}
                   placeholder="Filter subjects..."
-                  aria-label="Filter designated oral subjects"
+                  aria-label="Filter oral subjects"
                   inputSize="sm"
                   className="pl-9"
                 />

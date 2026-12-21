@@ -24,13 +24,13 @@ export function AttentionStrip({ alerts }: AttentionStripProps) {
 
   return (
     <section
-      aria-label="Items requiring attention"
+      aria-label="Needs attention"
       className={`${DASH_CARD} overflow-hidden`}
     >
       <div className="px-4 sm:px-5 py-3 border-b border-border flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <h2 className={DASH_SECTION_TITLE}>
-            Requires attention
+            Needs attention
           </h2>
           <span className="rounded-md bg-[var(--accent)] text-[var(--accent-foreground)] px-2 py-0.5 text-[13px] font-semibold tabular-nums">
             {visibleAlerts.length}

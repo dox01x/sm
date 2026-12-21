@@ -4,9 +4,12 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { getPortalClasses } from "@/lib/portal/classes";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   PORTAL_SESSION_COOKIE,
-  verifyPortalSessionToken,
+  isPortalSessionVersionValid,
+  verifyPortalSessionPayload,
 } from "@/lib/portal-session";
 import {
   AuthPageFallback,
@@ -22,16 +25,25 @@ export const dynamic = "force-dynamic";
 export default async function PortalLoginPage() {
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(PORTAL_SESSION_COOKIE)?.value;
-  let verifiedStudentId: string | null = null;
+  let hasActiveSession = false;
   if (rawToken) {
     try {
-      verifiedStudentId = verifyPortalSessionToken(rawToken);
+      const payload = verifyPortalSessionPayload(rawToken);
+      if (payload) {
+        let db;
+        try {
+          db = createAdminClient();
+        } catch {
+          db = await createServerSupabaseClient();
+        }
+        hasActiveSession = await isPortalSessionVersionValid(db, payload);
+      }
     } catch {
-      verifiedStudentId = null;
+      hasActiveSession = false;
     }
   }
 
-  if (verifiedStudentId) {
+  if (hasActiveSession) {
     redirect("/portal");
   }
 

@@ -55,11 +55,16 @@ export function calculateAttendanceRate(
   return Math.round(rawRate * factor) / factor;
 }
 
+import { getDhakaDateString } from '@/lib/date-utils';
+
 /**
  * Computes attendance summary for a student given their list of attendance rows.
+ * Deduplicates by att_date (latest record wins), excludes holidays/excused/future dates,
+ * and computes attendance rate as present / (present + absent + late) while tracking late separately.
  */
 export function computeStudentAttendanceSummary(
-  records: RawAttendanceItem[] | null | undefined
+  records: RawAttendanceItem[] | null | undefined,
+  todayStr: string = getDhakaDateString()
 ): StudentAttendanceTally {
   const daysMap = new Map<string, string>();
   let present = 0;
@@ -70,10 +75,14 @@ export function computeStudentAttendanceSummary(
     return { present: 0, absent: 0, late: 0, total: 0, rate: 0, daysMap };
   }
 
+  // Deduplicate by date (latest record wins) and exclude future dates
   for (const r of records) {
+    if (!r.att_date || (todayStr && r.att_date > todayStr)) continue;
     const rawStatus = (r.status || '').toUpperCase().trim();
     daysMap.set(r.att_date, rawStatus);
+  }
 
+  for (const rawStatus of daysMap.values()) {
     if (rawStatus === 'P' || rawStatus === 'PRESENT') {
       present++;
     } else if (rawStatus === 'A' || rawStatus === 'ABSENT') {
@@ -81,6 +90,7 @@ export function computeStudentAttendanceSummary(
     } else if (rawStatus === 'L' || rawStatus === 'LATE') {
       late++;
     }
+    // Holidays (H/HOLIDAY) and Excused/Leave (E/LEAVE) are intentionally excluded from total
   }
 
   const total = present + absent + late;
@@ -98,10 +108,12 @@ export function computeStudentAttendanceSummary(
 
 /**
  * Computes class-wise attendance rates from raw attendance rows.
+ * Excludes holidays, excused/leave, unknown statuses, and future dates.
  */
 export function computeClassAttendanceBreakdown(
   records: RawAttendanceItem[] | null | undefined,
-  lowAttendanceThreshold: number = 75
+  lowAttendanceThreshold: number = 75,
+  todayStr: string = getDhakaDateString()
 ): {
   classStats: ClassAttendanceStat[];
   lowAttendanceClasses: ClassAttendanceStat[];
@@ -114,12 +126,17 @@ export function computeClassAttendanceBreakdown(
   let totalRecords = 0;
 
   for (const r of list) {
+    if (!r.att_date || (todayStr && r.att_date > todayStr)) continue;
+    const status = (r.status || '').toUpperCase().trim();
+    const isPresentOrLate = status === 'P' || status === 'PRESENT' || status === 'L' || status === 'LATE';
+    const isAbsent = status === 'A' || status === 'ABSENT';
+    if (!isPresentOrLate && !isAbsent) continue;
+
     const className = r.classes?.name || 'Class';
     const existing = map.get(className) || { present: 0, total: 0 };
     existing.total++;
     totalRecords++;
 
-    const status = (r.status || '').toUpperCase().trim();
     if (status === 'P' || status === 'PRESENT') {
       existing.present++;
       totalPresent++;

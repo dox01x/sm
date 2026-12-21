@@ -43,6 +43,19 @@ function createMockSupabase(dataMap: Record<string, any[]>) {
           data = data.filter((item) => vals.includes(item[col]));
           return builder;
         },
+        or: (expr: string) => {
+          const clauses = expr.split(",").map((c) => c.trim()).filter(Boolean);
+          data = data.filter((item) =>
+            clauses.some((clause) => {
+              const eqMatch = clause.match(/^([^.]+)\.eq\.(.+)$/);
+              if (eqMatch) return String(item[eqMatch[1]]) === eqMatch[2];
+              const gteMatch = clause.match(/^([^.]+)\.gte\.(.+)$/);
+              if (gteMatch) return String(item[gteMatch[1]] ?? "") >= gteMatch[2];
+              return true;
+            })
+          );
+          return builder;
+        },
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         gte: (col: string, val: any) => {
           data = data.filter((item) => item[col] >= val);

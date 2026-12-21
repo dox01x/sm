@@ -186,12 +186,12 @@ export function PayrollConfigWorkspace({ employeeType }: PayrollConfigWorkspaceP
         });
         if (error) throw error;
       }
-      toast.success(`${entityLabel} Salary Configuration Saved!`);
+      toast.success(`${entityLabel} salary saved`);
     } catch (err: unknown) {
       if (getErrorCode(err) === '23503') {
-        toast.error("Database foreign key constraint prevented saving this salary configuration.");
+        toast.error("Could not save salary due to a linked record error.");
       } else {
-        toast.error(err instanceof Error ? err.message : "Failed to save configuration");
+        toast.error(err instanceof Error ? err.message : "Could not save salary");
       }
     } finally {
       setSubmitting(false);

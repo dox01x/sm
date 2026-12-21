@@ -46,7 +46,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               <span className="text-xs text-muted-foreground">Students</span>
             </div>
             <p className="text-[13px] text-muted-foreground mt-1">
-              Top 25% cohort (GPA &ge; {merit.quartiles.q4MinGpa.toFixed(2)})
+              Top 25% (GPA &ge; {merit.quartiles.q4MinGpa.toFixed(2)})
             </p>
           </CardContent>
         </Card>
@@ -68,7 +68,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               <span className="text-xs text-muted-foreground">Students</span>
             </div>
             <p className="text-[13px] text-muted-foreground mt-1">
-              50th to 75th percentile band
+              Middle-high 25%
             </p>
           </CardContent>
         </Card>
@@ -90,7 +90,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               <span className="text-xs text-muted-foreground">Students</span>
             </div>
             <p className="text-[13px] text-muted-foreground mt-1">
-              25th to 50th percentile band
+              Middle-low 25%
             </p>
           </CardContent>
         </Card>
@@ -112,7 +112,7 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
               <span className="text-xs text-muted-foreground">Students</span>
             </div>
             <p className="text-[13px] text-muted-foreground mt-1">
-              Lowest 25% (Requires targeted remediation)
+              Lowest 25% (needs extra help)
             </p>
           </CardContent>
         </Card>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useReducedMotion } from "framer-motion";
@@ -139,6 +139,7 @@ export function FinanceDashboardView({ data }: Props) {
     year,
     todayDateStr,
     todayFormatted,
+    isRegisterClosed,
     summary,
     todayStats,
     trendData,
@@ -149,24 +150,24 @@ export function FinanceDashboardView({ data }: Props) {
   } = data;
 
   const [activeTab, setActiveTab] = useState<"collections" | "expenses">("collections");
-  const [isRegisterClosed, setIsRegisterClosed] = useState(false);
-
-  useEffect(() => {
-    try {
-      const signoff = window.localStorage.getItem(`daily-closing-signoff:${todayDateStr}`);
-      setIsRegisterClosed(Boolean(signoff));
-    } catch {
-      setIsRegisterClosed(false);
-    }
-  }, [todayDateStr]);
 
   const cashPct = todayStats.total > 0
     ? Math.round((todayStats.cash / todayStats.total) * 100)
     : 0;
   const onlinePct = todayStats.total > 0 ? 100 - cashPct : 0;
 
+  const monthTotalMethodAmount = methodDistribution.reduce((sum, item) => sum + item.value, 0);
+  const monthCashTotal = methodDistribution
+    .filter((item) => item.name === "Cash Desk")
+    .reduce((sum, item) => sum + item.value, 0);
+  const monthDigitalTotal = Math.max(0, monthTotalMethodAmount - monthCashTotal);
+  const monthCashPct =
+    monthTotalMethodAmount > 0 ? Math.round((monthCashTotal / monthTotalMethodAmount) * 100) : 0;
+  const monthDigitalPct = monthTotalMethodAmount > 0 ? 100 - monthCashPct : 0;
+
   const totalMonthIncome = summary?.total_income || 0;
   const totalMonthExpense = summary?.total_expense || 0;
+  const nonSalaryMonthExpense = Math.max(0, totalMonthExpense - (summary?.salary_paid || 0));
   const netBalance = summary?.net_balance || 0;
   const totalDue = summary?.tuition_due || 0;
   const collectionRate = summary?.collection_rate || 0;
@@ -262,7 +263,7 @@ export function FinanceDashboardView({ data }: Props) {
             >
               <Link href="/finance/daily-closing">
                 <Printer className="mr-1.5 h-3.5 w-3.5 text-text-muted" />
-                Reconcile Cash Box
+                Daily Closing
                 <ArrowRight className="ml-1 h-3 w-3" />
               </Link>
             </Button>
@@ -300,7 +301,7 @@ export function FinanceDashboardView({ data }: Props) {
               <span>{formatCurrency(todayStats.cash, false)}</span>
             </div>
             <p className="text-[13px] text-text-muted">
-              Physical cash received ({cashPct}%)
+              Cash received ({cashPct}%)
             </p>
           </div>
 
@@ -347,7 +348,7 @@ export function FinanceDashboardView({ data }: Props) {
               <span>{formatCurrency(todayStats.netCash, false)}</span>
             </div>
             <p className="text-[13px] text-text-muted font-medium">
-              Physical drawer verification
+              Count against cash box
             </p>
           </div>
         </div>
@@ -357,7 +358,7 @@ export function FinanceDashboardView({ data }: Props) {
       <div className="rounded-xl border border-border bg-card overflow-hidden shadow-[var(--shadow-card)]">
         <div className="p-4 border-b border-border bg-surface-sunken/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-            {monthName} {year} Financial Ledger
+            {monthName} {year} Summary
           </h2>
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="font-mono flex items-center gap-1 tabular-nums">
@@ -392,7 +393,7 @@ export function FinanceDashboardView({ data }: Props) {
               <span>{formatCurrency(totalMonthExpense, false)}</span>
             </div>
             <p className="text-xs text-text-muted">
-              Bills ({formatCurrency(totalMonthExpense - (summary?.salary_paid || 0))}) + Payroll
+              Bills ({formatCurrency(nonSalaryMonthExpense)}) + Payroll
             </p>
           </div>
 
@@ -412,10 +413,10 @@ export function FinanceDashboardView({ data }: Props) {
             </div>
             <p className="text-xs text-text-muted">
               {netBalance > 0
-                ? "Surplus operational cash"
+                ? "Positive balance"
                 : netBalance === 0
-                  ? "Balanced operational cash"
-                  : "Cash flow deficit"}
+                  ? "Balanced"
+                  : "More spent than received"}
             </p>
           </div>
 
@@ -430,7 +431,7 @@ export function FinanceDashboardView({ data }: Props) {
                   href="/finance/tuition/overdue"
                   className="text-[13px] font-semibold text-[var(--warning-text)] hover:underline shrink-0"
                 >
-                  Defaulters
+                  Unpaid list
                 </Link>
               )}
             </div>
@@ -495,17 +496,17 @@ export function FinanceDashboardView({ data }: Props) {
             <div className="h-64 sm:h-72 w-full mt-2">
               {trendData.length === 0 ? (
                 <div className="h-full flex items-center justify-center">
-                  <EmptyState
-                    compact
-                    icons={[TrendingUp, Receipt]}
-                    title="No collection activity"
-                    description="No fee collection activity recorded in the last 14 days."
-                  />
+                <EmptyState
+                  compact
+                  icons={[TrendingUp, Receipt]}
+                  title="No payments"
+                  description="No payments in the last 14 days."
+                />
                 </div>
               ) : (
                 <WidgetErrorBoundary
-                  title="Unable to render collection chart"
-                  description="An error occurred while displaying the 14-day collection timeline."
+                  title="Could not load chart"
+                  description="Try reloading the page."
                   compact
                 >
                   <FinanceTrendAreaChart
@@ -518,19 +519,19 @@ export function FinanceDashboardView({ data }: Props) {
           </div>
 
           <div className="pt-3 mt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
-            <span>Aggregated from verified tuition payments</span>
+            <span>From paid receipts</span>
             <div className="flex items-center gap-4">
               <Link
                 href={`/finance/daily-closing?date=${todayDateStr}`}
                 className="text-primary hover:text-primary-hover font-medium inline-flex items-center gap-1"
               >
-                Today&apos;s Daily Closing <ArrowRight size={12} />
+                Daily Closing <ArrowRight size={12} />
               </Link>
               <Link
                 href="/finance/report/monthly"
                 className="text-primary hover:text-primary-hover font-medium inline-flex items-center gap-1"
               >
-                Full Monthly Audit Report <ArrowRight size={12} />
+                Monthly Report <ArrowRight size={12} />
               </Link>
             </div>
           </div>
@@ -544,7 +545,7 @@ export function FinanceDashboardView({ data }: Props) {
                 Payment Channels
               </h2>
               <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
-                {formatTaka(summary?.tuition_collected || 0)}
+                {formatTaka(monthTotalMethodAmount)}
               </span>
             </div>
 
@@ -553,7 +554,7 @@ export function FinanceDashboardView({ data }: Props) {
               <div className="flex justify-between items-baseline mb-2 text-xs">
                 <span className="text-text-muted font-medium">Channel Ratio</span>
                 <span className="font-mono text-foreground font-semibold tabular-nums">
-                  {cashPct}% Cash · {onlinePct}% Digital
+                  {monthCashPct}% Cash · {monthDigitalPct}% Digital
                 </span>
               </div>
               <PartitionBar
@@ -562,13 +563,13 @@ export function FinanceDashboardView({ data }: Props) {
                   {
                     id: "cash",
                     label: "Cash Desk",
-                    value: todayStats.cash,
+                    value: monthCashTotal,
                     colorVar: "var(--chart-1)",
                   },
                   {
                     id: "online",
                     label: "Digital",
-                    value: todayStats.online,
+                    value: monthDigitalTotal,
                     colorVar: "var(--chart-2)",
                   },
                 ]}
@@ -626,7 +627,7 @@ export function FinanceDashboardView({ data }: Props) {
               <Layers size={16} />
             </div>
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-              Class-wise Fee Collection &amp; Outstanding Dues
+              Fees by Class
             </h2>
           </div>
 
@@ -638,7 +639,7 @@ export function FinanceDashboardView({ data }: Props) {
           >
             <Link href="/finance/tuition/overdue">
               <AlertTriangle className="mr-1.5 h-3.5 w-3.5 text-[var(--warning)]" />
-              Overdue Defaulters List
+              Unpaid Fees
             </Link>
           </Button>
         </div>
@@ -647,9 +648,9 @@ export function FinanceDashboardView({ data }: Props) {
           <EmptyState
             compact
             icons={[Layers, Receipt]}
-            title={`No class fee structures for ${year}`}
-            description="Configure class-wise fee structures to track expected revenue and collection progress."
-            action={{ label: "Configure Fee Structure", href: "/finance/fee-structure" }}
+            title={`No fee rates for ${year}`}
+            description="Set monthly fees for each class to track dues."
+            action={{ label: "Set Fee Rates", href: "/finance/fee-structure" }}
           />
         ) : (
           <Table containerClassName="shadow-none">
@@ -716,7 +717,7 @@ export function FinanceDashboardView({ data }: Props) {
                       )}`}
                       className="text-xs text-primary hover:text-primary-hover font-medium inline-flex items-center gap-0.5"
                     >
-                      Defaulters
+                      Unpaid
                       <ArrowUpRight size={12} />
                     </Link>
                   </TableCell>
@@ -736,7 +737,7 @@ export function FinanceDashboardView({ data }: Props) {
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-1 border-b border-border">
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-              Live Transaction Register
+              Recent Entries
             </h2>
 
             <TabsList className="w-auto border-b-0">
@@ -763,8 +764,8 @@ export function FinanceDashboardView({ data }: Props) {
               <EmptyState
                 compact
                 icons={[Receipt, Banknote]}
-                title="No tuition payments recorded yet"
-                description="Collect student tuition fees to see live receipts appear here."
+                title="No payments yet"
+                description="Fee receipts will show up here."
                 action={{ label: "Collect Fees", href: "/finance/tuition/collect" }}
               />
             ) : (
@@ -854,7 +855,7 @@ export function FinanceDashboardView({ data }: Props) {
                 compact
                 icons={[TrendingDown, Receipt]}
                 title="No expense records yet"
-                description="Add institutional expense vouchers to track outflows."
+                description="Add expenses to track spending."
                 action={{ label: "Open Expense Tracker", href: "/finance/ledger?type=expense" }}
               />
             ) : (

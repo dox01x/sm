@@ -22,6 +22,7 @@ export async function POST(request: NextRequest) {
     key: `verify_doc:ip:${ip}`,
     maxAttempts: 10,
     windowSeconds: 60,
+    failClosed: true,
   });
 
   if (!limitStatus.allowed) {

@@ -697,7 +697,7 @@ export function ExamDashboardTab({
       },
       {
         id: "exam-kpi-subjects",
-        label: "Subjects configured",
+        label: "Subjects set",
         value: computed.configuredSubjectsCount.toLocaleString(),
         badge:
           computed.configuredSubjectsCount > 0
@@ -739,7 +739,7 @@ export function ExamDashboardTab({
         primaryFact: computed.hasResults
           ? `${computed.resultsCount.toLocaleString()} students graded`
           : "Process results after marks entry",
-        secondaryFact: "Tabulation & marksheets",
+        secondaryFact: "Results & marksheets",
         href: `/results?examId=${encodeURIComponent(activeExamId)}`,
       },
     ];
@@ -763,7 +763,7 @@ export function ExamDashboardTab({
       <EmptyState
         icon={ClipboardCheck}
         title="No examinations created yet"
-        description="Create your first examination term to configure subject marks, build seating plans, assign invigilators, and track marks entry."
+        description="Create an exam to set subject marks, seats, room duties, and enter marks."
         action={{
           label: "Create first exam",
           icon: Plus,
@@ -867,7 +867,7 @@ export function ExamDashboardTab({
                 className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
                 strokeWidth={1.75}
               />
-              <span className="whitespace-nowrap">Tabulation sheet</span>
+              <span className="whitespace-nowrap">Result sheet</span>
             </Link>
 
             <Link
@@ -902,7 +902,7 @@ export function ExamDashboardTab({
                 className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
                 strokeWidth={1.75}
               />
-              <span className="whitespace-nowrap">Invigilation</span>
+              <span className="whitespace-nowrap">Exam duty</span>
             </button>
 
             <button
@@ -979,7 +979,7 @@ export function ExamDashboardTab({
               {computed.classGroups.length === 0 ? (
                 <div className="py-12 px-5 text-center space-y-3">
                   <p className="text-[14px] text-text-muted">
-                    No classes or subjects configured for this examination.
+                    No classes or subjects added for this exam yet.
                   </p>
                   <Button
                     type="button"

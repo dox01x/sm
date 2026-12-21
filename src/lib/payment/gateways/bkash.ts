@@ -217,17 +217,55 @@ export class BkashGateway {
         signal: AbortSignal.timeout(BKASH_TIMEOUT_MS),
       });
 
+      if (!res.ok) {
+        return {
+          success: false,
+          order_id: "",
+          status: res.status >= 500 ? "VERIFICATION_REQUIRED" : "FAILED",
+          amount_paid: 0,
+          currency: "",
+          message: `bKash execute HTTP ${res.status}`,
+        };
+      }
+
       const data = (await res.json()) as BkashExecuteResponse;
 
       if (data && data.statusCode === "0000" && data.trxID) {
+        const parsedAmount = Number(data.amount);
+        const orderId = (data.merchantInvoiceNumber || "").trim();
+        const currency = (data.currency || "").trim().toUpperCase();
+        if (!orderId || !Number.isFinite(parsedAmount) || parsedAmount <= 0 || !currency) {
+          return {
+            success: false,
+            order_id: orderId,
+            gateway_transaction_id: data.trxID,
+            status: "VERIFICATION_REQUIRED",
+            amount_paid: 0,
+            currency,
+            message: "bKash execute response missing valid amount, currency, or invoice number",
+            raw_response: data,
+          };
+        }
         return {
           success: true,
-          order_id: data.merchantInvoiceNumber || "",
+          order_id: orderId,
           gateway_transaction_id: data.trxID,
           status: "SUCCESS",
-          amount_paid: parseFloat(data.amount || "0"),
-          currency: data.currency || "BDT",
+          amount_paid: parsedAmount,
+          currency,
           paid_at: data.paymentExecuteTime || new Date().toISOString(),
+          raw_response: data,
+        };
+      }
+
+      if (data?.statusCode === "2062") {
+        return {
+          success: false,
+          order_id: data?.merchantInvoiceNumber || "",
+          status: "VERIFICATION_REQUIRED",
+          amount_paid: 0,
+          currency: "",
+          message: data?.statusMessage || "bKash payment may already be completed; verify status",
           raw_response: data,
         };
       }
@@ -237,7 +275,7 @@ export class BkashGateway {
         order_id: data?.merchantInvoiceNumber || "",
         status: "FAILED",
         amount_paid: 0,
-        currency: "BDT",
+        currency: "",
         message: data?.statusMessage || "bKash payment execution failed",
         raw_response: data,
       };
@@ -270,6 +308,19 @@ export class BkashGateway {
         body: JSON.stringify({ paymentID: paymentId }),
         signal: AbortSignal.timeout(BKASH_TIMEOUT_MS),
       });
+
+      if (res.status === 401) {
+        this.tokenCache = null;
+      }
+      if (!res.ok) {
+        return {
+          success: false,
+          verified: false,
+          order_id: "",
+          status: "VERIFICATION_REQUIRED",
+          message: `bKash status query returned HTTP ${res.status}`,
+        };
+      }
 
       const data = (await res.json()) as BkashQueryResponse;
 
@@ -385,6 +436,9 @@ export class BkashGateway {
     signatureHeader?: string | null
   ): Promise<WebhookValidationResult> {
     const webhookSecret = (process.env.BKASH_WEBHOOK_SECRET || "").trim();
+    if (!webhookSecret && process.env.NODE_ENV === "production") {
+      return { is_valid: false, error: "bKash webhook secret is not configured" };
+    }
     if (webhookSecret) {
       const provided = (signatureHeader || "").trim();
       if (!provided) {
@@ -436,9 +490,10 @@ export class BkashGateway {
       };
     }
 
+    const baseEventId = paymentId || queryResult.gateway_transaction_id || authoritativeOrderId;
     return {
       is_valid: true,
-      event_id: paymentId || queryResult.gateway_transaction_id,
+      event_id: `${baseEventId}_${queryResult.status}`,
       event_type: status || "PAYMENT_STATUS",
       order_id: authoritativeOrderId,
       gateway_transaction_id: queryResult.gateway_transaction_id,

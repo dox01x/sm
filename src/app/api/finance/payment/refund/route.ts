@@ -1,6 +1,9 @@
 import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { requireRole, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
 import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
 import { SSLCommerzGateway } from "@/lib/payment/gateways/sslcommerz";
 import { assertValidTransition } from "@/lib/payment/state-machine";
@@ -36,15 +39,21 @@ interface PreviousRefundRow {
 
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
+  let idempLockToken: string | undefined;
+  let idempLockAcquired = false;
+  let gatewayRefundSucceeded = false;
   let authContext: (AuthContext & { role: string }) | null = null;
+  let serviceDb: SupabaseClient<Database> | null = null;
 
   try {
     const auth = await requireRole(["super_admin", "admin", "accountant"]);
     if (auth instanceof NextResponse) return auth;
     authContext = auth;
     const { user, supabase } = auth;
+    const adminDb = tryCreateAdminClient(supabase);
+    serviceDb = adminDb;
 
-    idempotencyKey = request.headers.get("Idempotency-Key") || null;
+    idempotencyKey = request.headers.get("Idempotency-Key")?.trim() || null;
 
     let rawBody: unknown;
     try {
@@ -83,15 +92,16 @@ export async function POST(request: Request) {
     const lockKey = `payment_refund:${canonicalLockTarget}`;
 
     return await withFinanceLock(lockKey, async () => {
-      // 1. Idempotency Check & Lock
+      // 1. Idempotency Check & Lock (service_role client required under RLS lockdown)
       if (idempotencyKey) {
         const lock = await acquireIdempotencyLock(
-          supabase,
+          adminDb,
           idempotencyKey,
           "payment_refund",
           parsed.data,
           user.id
         );
+        idempLockToken = lock.lockToken;
         if (lock.isDuplicate) {
           if (lock.inProgress) {
             return NextResponse.json(
@@ -109,6 +119,7 @@ export async function POST(request: Request) {
             { status: lock.error?.toLowerCase().includes("unable to verify") ? 503 : 409 }
           );
         }
+        idempLockAcquired = true;
       }
 
       // 2. Fetch Payment Record
@@ -153,7 +164,7 @@ export async function POST(request: Request) {
       }
 
       if (!tuitionPayment && !paymentOrder) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           { success: false, error: "Target payment record not found" },
           { status: 404 }
@@ -161,7 +172,7 @@ export async function POST(request: Request) {
       }
 
       if (tuitionPayment && isPaymentVoid(tuitionPayment)) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           { success: false, error: "This payment has already been refunded or voided" },
           { status: 409 }
@@ -200,7 +211,7 @@ export async function POST(request: Request) {
         : currentPaidField;
 
       if (originalPaidAmount <= 0) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           { success: false, error: "Target payment record not found or has 0 paid amount" },
           { status: 404 }
@@ -210,7 +221,7 @@ export async function POST(request: Request) {
       const remainingRefundable = roundCurrency(originalPaidAmount - totalPreviouslyRefunded);
 
       if (parsedAmount > remainingRefundable) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           {
             success: false,
@@ -226,7 +237,21 @@ export async function POST(request: Request) {
       const targetStatus: PaymentStatus = isFullRefund ? "REFUNDED" : "PARTIALLY_REFUNDED";
 
       if (paymentOrder?.id) {
-        assertValidTransition(paymentOrder.status as PaymentStatus, targetStatus);
+        try {
+          assertValidTransition(paymentOrder.status as PaymentStatus, targetStatus);
+        } catch (transitionErr) {
+          if (idempotencyKey) await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
+          return NextResponse.json(
+            {
+              success: false,
+              error:
+                transitionErr instanceof Error
+                  ? transitionErr.message
+                  : "Invalid payment state transition for refund",
+            },
+            { status: 409 }
+          );
+        }
       }
 
       // 5. Cross-isolate DB Pre-Claim before any external money-moving gateway call
@@ -235,9 +260,10 @@ export async function POST(request: Request) {
       let preClaimedPendingId: string | null = null;
 
       if (gateway !== "counter" && paymentOrder?.gateway_payment_id) {
-        // Atomically claim the order into REFUND_PROCESSING or insert a PENDING refund lock
-        // so concurrent requests across separate Cloudflare Workers isolates cannot double-refund.
-        const { data: pendingRow, error: pendingErr } = await supabase
+        // Atomically insert a PENDING refund lock via service_role client (authenticated
+        // clients have SELECT-only RLS on payment_refunds) so concurrent requests across
+        // separate Cloudflare Workers isolates cannot double-refund.
+        const { data: pendingRow, error: pendingErr } = await adminDb
           .from("payment_refunds")
           .insert({
             refund_id: refundId,
@@ -254,7 +280,7 @@ export async function POST(request: Request) {
           .single();
 
         if (pendingErr || !pendingRow) {
-          if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+          if (idempotencyKey) await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
           return NextResponse.json(
             { success: false, error: "Could not acquire distributed refund lock" },
             { status: 409 }
@@ -291,18 +317,21 @@ export async function POST(request: Request) {
 
           if (!gatewayRefundResult.success) {
             if (preClaimedPendingId) {
-              await supabase.from("payment_refunds").delete().eq("id", preClaimedPendingId);
+              await adminDb.from("payment_refunds").delete().eq("id", preClaimedPendingId);
             }
-            if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+            if (idempotencyKey && !gatewayRefundResult?.success) {
+              await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
+            }
             console.error("[PaymentRefund] Gateway rejected refund:", gatewayRefundResult.message);
             return NextResponse.json(
               { success: false, error: "Gateway refund rejected" },
               { status: 502 }
             );
           }
+          gatewayRefundSucceeded = true;
         } catch (gwErr) {
-          if (preClaimedPendingId) {
-            await supabase.from("payment_refunds").delete().eq("id", preClaimedPendingId);
+          if (preClaimedPendingId && !gatewayRefundSucceeded) {
+            await adminDb.from("payment_refunds").delete().eq("id", preClaimedPendingId);
           }
           throw gwErr;
         }
@@ -334,7 +363,7 @@ export async function POST(request: Request) {
         insertedRefund = rpcData as Record<string, unknown>;
       } else if (rpcError && !isMissingRpcError(rpcError)) {
         if (preClaimedPendingId && gatewayRefundResult?.success) {
-          await supabase
+          await adminDb
             .from("payment_refunds")
             .update({
               gateway_refund_id: gatewayRefundResult.gateway_refund_id || null,
@@ -342,7 +371,11 @@ export async function POST(request: Request) {
             })
             .eq("id", preClaimedPendingId);
         }
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        // Never release the idempotency lock after a live gateway refund already succeeded,
+        // otherwise a retry could trigger a second external refund.
+        if (idempotencyKey && !gatewayRefundSucceeded) {
+          await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
+        }
         const status =
           rpcError.code === "23505"
             ? 409
@@ -360,7 +393,7 @@ export async function POST(request: Request) {
         let refundErr: unknown = null;
 
         if (preClaimedPendingId) {
-          const updateRes = await supabase
+          const updateRes = await adminDb
             .from("payment_refunds")
             .update({
               gateway_refund_id: gatewayRefundResult?.gateway_refund_id || null,
@@ -373,7 +406,7 @@ export async function POST(request: Request) {
           refundRow = (updateRes.data as unknown as Record<string, unknown>) ?? null;
           refundErr = updateRes.error;
         } else {
-          const insertRes = await supabase
+          const insertRes = await adminDb
             .from("payment_refunds")
             .insert({
               refund_id: refundId,
@@ -395,7 +428,9 @@ export async function POST(request: Request) {
         }
 
         if (refundErr || !refundRow) {
-          if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+          if (idempotencyKey && !gatewayRefundSucceeded) {
+            await releaseIdempotencyLock(adminDb, idempotencyKey, idempLockToken);
+          }
           return NextResponse.json(
             {
               success: false,
@@ -409,7 +444,7 @@ export async function POST(request: Request) {
 
         // 7. Update Statuses in Database
         if (paymentOrder?.id) {
-          await supabase
+          await adminDb
             .from("payment_orders")
             .update({
               status: targetStatus,
@@ -443,7 +478,7 @@ export async function POST(request: Request) {
             );
           }
 
-          await supabase
+          await adminDb
             .from("tuition_payments")
             .update(tuitionUpdate)
             .eq("id", tuitionPayment.id);
@@ -451,7 +486,7 @@ export async function POST(request: Request) {
           // Record refund expense reversal using Bangladesh local date
           const [bdYearStr, bdMonthStr] = bdDate.split("-");
 
-          await supabase.from("expense_entries").insert({
+          await adminDb.from("expense_entries").insert({
             category: "other",
             amount: parsedAmount,
             description: `Fee Refund (${reason}) - Receipt: ${tuitionPayment.receipt_number} [${refundId}]`,
@@ -467,7 +502,7 @@ export async function POST(request: Request) {
 
         // 8. Audit Log
         await writeFinanceAuditLog(
-          supabase,
+          adminDb,
           {
             actor_id: user.id,
             actor_name: user.email || "Staff",
@@ -493,14 +528,15 @@ export async function POST(request: Request) {
       };
 
       if (idempotencyKey) {
-        await completeIdempotencyLock(supabase, idempotencyKey, 200, responsePayload);
+        await completeIdempotencyLock(adminDb, idempotencyKey, 200, responsePayload, idempLockToken);
       }
 
       return NextResponse.json(responsePayload);
     });
   } catch (error: unknown) {
-    if (idempotencyKey && authContext?.supabase) {
-      await releaseIdempotencyLock(authContext.supabase, idempotencyKey);
+    const releaseDb = serviceDb ?? authContext?.supabase ?? null;
+    if (idempLockAcquired && idempotencyKey && releaseDb && !gatewayRefundSucceeded) {
+      await releaseIdempotencyLock(releaseDb, idempotencyKey, idempLockToken);
     }
     return NextResponse.json(
       { success: false, error: sanitizeApiError(error, "Internal server error") },

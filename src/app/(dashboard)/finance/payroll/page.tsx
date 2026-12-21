@@ -71,14 +71,14 @@ export default function UnifiedPayrollPage() {
             },
             {
               value: "staff",
-              label: "Administrative Staff",
+              label: "Office Staff",
               icon: <Briefcase className="size-3.5" />,
             },
           ]}
         />
 
         <SegmentedControl<PayrollView>
-          ariaLabel="Payroll workspace view"
+          ariaLabel="Payroll view"
           value={view}
           onValueChange={handleViewChange}
           options={[

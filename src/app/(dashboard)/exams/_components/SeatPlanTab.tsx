@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { cn, escapeHtml } from "@/lib/utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
@@ -763,7 +764,7 @@ export function SeatPlanTab({
     }
     const activeRooms = rooms.filter((r) => r.capacity > 0);
     if (activeRooms.length === 0) {
-      toast.error("No rooms with positive seating capacity are configured.");
+      toast.error("No rooms have seats set yet.");
       return;
     }
     const demands = classDemands
@@ -935,7 +936,7 @@ export function SeatPlanTab({
       },
       {
         id: "seat-unallocated",
-        label: "Unallocated",
+        label: "No seat yet",
         value: totalUnallocated.toLocaleString(),
         badge:
           totalUnallocated === 0 && totalDemand > 0
@@ -1542,7 +1543,7 @@ export function SeatPlanTab({
       { title: "Principal" },
     ]);
     const footerHtml = renderDocFooter({
-      docNo: `SEATPLAN-${selectedExam.substring(0, 8).toUpperCase()}`,
+      docNo: generateDocumentCode("SPL"),
       timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
@@ -2263,14 +2264,14 @@ export function SeatPlanTab({
             <div className="lg:col-span-8 min-w-0 space-y-5">
               {unallocatedDemands.length > 0 && (
                 <section
-                  aria-label="Unallocated students"
+                  aria-label="No seat yet"
                   className="rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] p-5 space-y-3"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 text-[var(--warning-text)]">
                       <AlertTriangle className="size-4 shrink-0" />
                       <h2 className="text-[17px] font-semibold tracking-[-0.015em]">
-                        Unallocated students
+                        No seat yet
                       </h2>
                     </div>
                     <Badge variant="warning" className="tabular-nums">
@@ -2329,7 +2330,7 @@ export function SeatPlanTab({
                               </h3>
                               <p className="text-[12.5px] text-text-muted tabular-nums">
                                 {isUnconfigured
-                                  ? "Benches not configured"
+                                  ? "No benches set"
                                   : room.tables_count > 0
                                     ? `${room.tables_count} benches × ${room.seats_per_table} seats`
                                     : `Manual capacity (${room.capacity} seats)`}
@@ -2480,6 +2481,9 @@ export function SeatPlanTab({
             <DialogTitle className="text-[17px] font-semibold">
               Add seat allocation
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Manually assign students from a class to an exam room seat allocation.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2 text-foreground">
             <div className="grid gap-1.5">
@@ -2620,6 +2624,9 @@ export function SeatPlanTab({
               <Tag className="size-4 text-primary" strokeWidth={1.75} />
               <span>Print desk slips</span>
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Select a class to generate printable exam desk slips.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2 text-foreground">
             <div className="grid gap-1.5">

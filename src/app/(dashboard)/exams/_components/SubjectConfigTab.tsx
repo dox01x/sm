@@ -334,7 +334,7 @@ export function SubjectConfigTab({
         open: true,
         title: "Unsaved subject changes",
         description:
-          "You have unsaved changes in the current examination configuration. Switching examinations without saving will discard your edits.",
+          "You have unsaved changes. Switching exams will lose them.",
         pendingAction: apply,
       });
     } else {
@@ -478,7 +478,7 @@ export function SubjectConfigTab({
       },
       {
         id: "cfg-status",
-        label: "Configuration status",
+        label: "Status",
         value: metrics.hasInvalidValues ? "Check marks" : "Valid",
         badge: metrics.hasInvalidValues
           ? { text: "Invalid entry", tone: "danger" }
@@ -487,10 +487,10 @@ export function SubjectConfigTab({
             : !hasSavedConfigForExam
               ? { text: "Unsaved defaults", tone: "warning" }
               : !hasSavedConfigForClass
-                ? { text: "Not configured", tone: "neutral" }
+                ? { text: "Not set", tone: "neutral" }
                 : { text: "Synced", tone: "success" },
         primaryFact: isDirty
-          ? "Click Save configuration to store"
+          ? "Click Save to apply"
           : !hasSavedConfigForExam
             ? "Previewing defaults — save to persist"
             : !hasSavedConfigForClass
@@ -519,7 +519,7 @@ export function SubjectConfigTab({
         weight_percent: "100",
       },
     }));
-    toast.success(`${subject.name} included in exam configuration`);
+    toast.success(`${subject.name} added to exam`);
   };
 
   const handleIncludeAllSubjects = () => {
@@ -538,7 +538,7 @@ export function SubjectConfigTab({
 
   const handleClearAllSubjects = () => {
     setConfigEdits({});
-    toast.info("All subjects excluded from this configuration");
+    toast.info("All subjects removed from this exam");
   };
 
   const handleResetToClassDefaults = () => {
@@ -601,7 +601,7 @@ export function SubjectConfigTab({
       );
       if (sourceConfigs.length === 0) {
         toast.error(
-          "The selected source exam has no saved subject configuration"
+          "This exam has no saved subject marks"
         );
         setCopyingConfig(false);
         return;
@@ -630,13 +630,13 @@ export function SubjectConfigTab({
         const sourceExamName =
           exams.find((e) => e.id === sourceExamId)?.name || "Exam";
         toast.success(
-          `Loaded configuration for ${matchedCount} subjects from "${sourceExamName}"`
+          `Loaded ${matchedCount} subjects from "${sourceExamName}"`
         );
         setCopyDialogOpen(false);
       }
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error ? err.message : "Failed to copy configuration"
+        err instanceof Error ? err.message : "Could not copy settings"
       );
     } finally {
       setCopyingConfig(false);
@@ -709,12 +709,12 @@ export function SubjectConfigTab({
 
       setOriginalEdits(JSON.parse(JSON.stringify(configEdits)));
       toast.success(
-        isSilent ? "Configuration saved" : "Subject configuration saved."
+        isSilent ? "Saved" : "Subject marks saved."
       );
       onRefresh();
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error ? err.message : "Failed to save configuration"
+        err instanceof Error ? err.message : "Could not save"
       );
     } finally {
       setSaving(false);
@@ -883,7 +883,7 @@ export function SubjectConfigTab({
               className="flex-auto sm:flex-none min-w-fit h-11 sm:h-10 px-3.5 sm:px-4 text-[13px] sm:text-[13.5px] rounded-lg gap-1.5 font-semibold"
             >
               <Save className="size-4" strokeWidth={1.75} />
-              <span>{saving ? "Saving..." : "Save configuration"}</span>
+              <span>{saving ? "Saving..." : "Save"}</span>
             </Button>
           </div>
         </div>
@@ -1411,7 +1411,7 @@ export function SubjectConfigTab({
           <DialogHeader>
             <DialogTitle className="text-[17px] font-semibold flex items-center gap-2">
               <Copy className="size-4 text-primary" strokeWidth={1.75} />
-              <span>Copy configuration from another exam</span>
+              <span>Copy from another exam</span>
             </DialogTitle>
             <DialogDescription className="text-[13.5px]">
               Copy subject full marks and weights into{" "}
@@ -1498,7 +1498,7 @@ export function SubjectConfigTab({
         label="Unsaved subject rules"
         onSave={() => void handleSave(false)}
         onReset={handleDiscardChanges}
-        saveLabel="Save configuration"
+        saveLabel="Save"
         resetLabel="Discard"
       />
     </div>

@@ -33,7 +33,7 @@ const PRIMARY_TABS: Array<{
 }> = [
   { id: "dues", label: "Fees", icon: CreditCard },
   { id: "results", label: "Results", icon: Award },
-  { id: "attendance", label: "Attend", icon: Calendar },
+  { id: "attendance", label: "Attendance", icon: Calendar },
   { id: "class_routine", label: "Routine", icon: Clock },
 ];
 
@@ -45,20 +45,20 @@ const MORE_TABS: Array<{
 }> = [
   {
     id: "notices",
-    label: "Notices & Circulars",
-    description: "School announcements and updates",
+    label: "Notices",
+    description: "School updates",
     icon: Bell,
   },
   {
     id: "performance",
-    label: "Academic Performance",
-    description: "GPA progression and subject trends",
+    label: "Performance",
+    description: "GPA and subject marks",
     icon: TrendingUp,
   },
   {
     id: "exam_routine",
-    label: "Exam Schedule & Admit",
-    description: "Upcoming exam dates and admit cards",
+    label: "Exams & admit",
+    description: "Exam dates and admit card",
     icon: BookOpen,
   },
 ];
@@ -140,7 +140,13 @@ export function PortalBottomNav({
             <span className="relative z-10 mb-1">
               <MoreHorizontal className="size-5" strokeWidth={1.75} />
               {noticeCount > 0 && (
-                <span className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary ring-2 ring-card" />
+                <>
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-1 size-2 rounded-full bg-primary ring-2 ring-card"
+                  />
+                  <span className="sr-only">{noticeCount} unread notices</span>
+                </>
               )}
             </span>
             <span className="relative z-10 leading-none">More</span>

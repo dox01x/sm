@@ -5,8 +5,8 @@
  */
 
 const WORD_TO_NUM: Record<string, string> = {
-  play: "-1",
-  nursery: "0",
+  play: "-2",
+  nursery: "-1",
   kg: "0",
   one: "1",
   two: "2",
@@ -144,7 +144,7 @@ export function filterDisplayClasses<
  * Deduplicates grading rules by (marks_category, grade), keeping the highest min_marks / first row.
  */
 export function deduplicateGradingRules<
-  T extends { marks_category: string; grade: string; min_marks?: number },
+  T extends { marks_category: string | number; grade: string; min_marks?: number },
 >(rules: T[]): T[] {
   const seen = new Map<string, T>();
   for (const rule of rules) {

@@ -213,8 +213,12 @@ export async function POST(request: NextRequest) {
 
         if (!error && data) {
             savedData = data;
-        } else if (payload.temp_teachers) {
-            // Fallback: if temp_teachers column doesn't exist yet, save without it
+        } else if (
+            payload.temp_teachers &&
+            error &&
+            (error.code === "42703" || error.code === "PGRST204" || /temp_teachers/i.test(error.message || ""))
+        ) {
+            // Fallback ONLY when temp_teachers column does not exist yet
             const fallbackPayload: ExamRoutineConfigInsert = {
                 exam_id: payload.exam_id,
                 shifts: payload.shifts,
@@ -234,7 +238,20 @@ export async function POST(request: NextRequest) {
                     { status: 500 }
                 );
             }
-            savedData = { ...fbData, temp_teachers: payload.temp_teachers };
+            return NextResponse.json({
+                success: true,
+                warning: "Temporary teachers could not be persisted until the latest database migration is applied.",
+                temp_teachers_persisted: false,
+                data: {
+                    id: fbData.id,
+                    exam_id: fbData.exam_id,
+                    shifts: fbData.shifts,
+                    dates: fbData.dates,
+                    instructions: fbData.instructions,
+                    temp_teachers: [],
+                    selectedShiftId: fbData.selected_shift_id,
+                },
+            });
         } else {
             return NextResponse.json(
                 { success: false, error: sanitizeApiError(error, "Failed to save config") },

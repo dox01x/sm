@@ -3,6 +3,8 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
+import { toast } from "sonner";
+import { generateDocumentCode } from "@/lib/document-codes";
 import {
   ArrowLeft,
   GraduationCap,
@@ -126,6 +128,13 @@ export default function StudentDemographicsReportPage() {
             }>
           ),
         ]);
+
+        const firstError = classRes.error || sectionRes.error || studentRes.error;
+        if (firstError) {
+          console.error("[StudentDemographicsReport] Failed to load data:", firstError.message);
+          toast.error("Failed to load student demographics data. Please refresh and try again.");
+          return;
+        }
 
         const rawStudents = studentRes.data || [];
         const countByClass = new Map<string, number>();
@@ -385,7 +394,7 @@ export default function StudentDemographicsReportPage() {
           ])}
 
           ${renderDocFooter({
-            docNo: `EnrollmentReport-${yearStr}`,
+            docNo: generateDocumentCode("ENR", { year: yearStr }),
             website: printSchool?.website || undefined,
           })}
         </div>
@@ -446,72 +455,78 @@ export default function StudentDemographicsReportPage() {
       />
 
       {/* Demographic KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-border">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+        <Card className="border-border flex flex-col">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
-              <Users className="w-4 h-4 text-primary" /> Total Enrolled
+            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2 min-h-5">
+              <Users className="w-4 h-4 text-primary shrink-0" /> Total Enrolled
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums">
+          <CardContent className="flex-1 flex flex-col justify-between">
+            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums min-h-9">
               {loading ? "…" : analytics.total}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {analytics.male} Male ({malePct}%) · {analytics.female} Female ({femalePct}%)
-            </p>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5 tabular-nums">
+              <span className="whitespace-nowrap">{analytics.male} Male ({malePct}%)</span>
+              <span aria-hidden="true" className="text-text-muted/55 select-none">·</span>
+              <span className="whitespace-nowrap">{analytics.female} Female ({femalePct}%)</span>
+            </div>
           </CardContent>
         </Card>
 
-        <Card className="border-border">
+        <Card className="border-border flex flex-col">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-primary" /> Active Classes &amp; Sections
+            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2 min-h-5">
+              <Building2 className="w-4 h-4 text-primary shrink-0" /> Active Classes &amp; Sections
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums">
+          <CardContent className="flex-1 flex flex-col justify-between">
+            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums min-h-9">
               {loading ? "…" : analytics.activeClassesCount}{" "}
               <span className="text-sm font-normal text-muted-foreground ml-1">
                 / {classes.length} grades
               </span>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {sections.length} configured sections · Avg {analytics.avgClassSize}/class
-            </p>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5 tabular-nums">
+              <span className="whitespace-nowrap">{sections.length} configured sections</span>
+              <span aria-hidden="true" className="text-text-muted/55 select-none">·</span>
+              <span className="whitespace-nowrap">Avg {analytics.avgClassSize}/class</span>
+            </div>
           </CardContent>
         </Card>
 
-        <Card className="border-border">
+        <Card className="border-border flex flex-col">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
-              <Home className="w-4 h-4 text-primary" /> Residence Profile
+            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2 min-h-5">
+              <Home className="w-4 h-4 text-primary shrink-0" /> Residence Profile
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums">
+          <CardContent className="flex-1 flex flex-col justify-between">
+            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums min-h-9">
               {loading ? "…" : analytics.residential}{" "}
               <span className="text-sm font-normal text-muted-foreground ml-1">
                 residential
               </span>
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {analytics.nonResidential} Non-Residential · {analytics.dayCare} Day Care
-            </p>
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5 tabular-nums">
+              <span className="whitespace-nowrap">{analytics.nonResidential} Non-Residential</span>
+              <span aria-hidden="true" className="text-text-muted/55 select-none">·</span>
+              <span className="whitespace-nowrap">{analytics.dayCare} Day Care</span>
+            </div>
           </CardContent>
         </Card>
 
-        <Card className="border-border">
+        <Card className="border-border flex flex-col">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2">
-              <Bus className="w-4 h-4 text-primary" /> School Transport
+            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2 min-h-5">
+              <Bus className="w-4 h-4 text-primary shrink-0" /> School Transport
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums">
+          <CardContent className="flex-1 flex flex-col justify-between">
+            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums min-h-9">
               {loading ? "…" : analytics.transportUsers}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">
+            <p className="text-xs text-muted-foreground mt-1.5 tabular-nums">
               Students enrolled in school transport
             </p>
           </CardContent>

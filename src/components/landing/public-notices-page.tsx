@@ -15,6 +15,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -76,10 +77,10 @@ export function PublicNoticesPageClient({
       >
         <header className="pb-6 border-b border-border space-y-2">
           <h1 className="gw-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal text-foreground leading-[1.12]">
-            Official notice board
+            Notice board
           </h1>
           <p className="text-[16px] text-text-secondary leading-[1.6] max-w-[60ch]">
-            Public announcements, exam circulars, and updates published by {schoolName}.
+            Announcements and exam updates from {schoolName}.
           </p>
         </header>
 
@@ -92,7 +93,7 @@ export function PublicNoticesPageClient({
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search notices by title or keyword"
+              placeholder="Search notices..."
               aria-label="Search notices"
               className={cn("pl-10 h-12 text-[16px] sm:text-[15px]", hasBengaliScript(search) && "font-bengali")}
             />
@@ -174,8 +175,8 @@ export function PublicNoticesPageClient({
               </p>
               <p className="text-[16px] text-text-secondary max-w-[56ch]">
                 {notices.length === 0
-                  ? `Official announcements and circulars published by ${schoolName} will appear here.`
-                  : "Try a different keyword or reset the priority filter."}
+                  ? `New notices from ${schoolName} will show here.`
+                  : "Try another word or clear filters."}
               </p>
               {hasFilters && (
                 <div className="pt-3">
@@ -226,6 +227,9 @@ export function PublicNoticesPageClient({
                   >
                     {activeNotice.title}
                   </DialogTitle>
+                  <DialogDescription className="sr-only">
+                    Full text of the selected public notice.
+                  </DialogDescription>
                 </DialogHeader>
                 <div
                   lang={hasBengaliScript(activeNotice.content) ? "bn" : undefined}

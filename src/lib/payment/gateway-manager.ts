@@ -40,7 +40,8 @@ export class PaymentGatewayManager {
    */
   public static isMockAllowed(): boolean {
     return (
-      process.env.NODE_ENV !== "production" ||
+      process.env.NODE_ENV === "development" ||
+      process.env.NODE_ENV === "test" ||
       process.env.PAYMENT_MOCK_ENABLED === "true"
     );
   }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Teacher, Exam, Database } from "@/lib/database.types";
 import {
@@ -184,9 +185,9 @@ export async function prefetchTeacherProfile(teacherId: string) {
                     .order("start_time")
                     .order("id")
                     .range(from, to) as unknown as PromiseLike<{
-                    data: TeacherRoutineRow[] | null;
-                    error: PostgrestError | null;
-                }>
+                        data: TeacherRoutineRow[] | null;
+                        error: PostgrestError | null;
+                    }>
             ),
             fetchAllPages<TeacherLeaveRow>((from, to) =>
                 supabase
@@ -196,9 +197,9 @@ export async function prefetchTeacherProfile(teacherId: string) {
                     .order("created_at", { ascending: false })
                     .order("id")
                     .range(from, to) as unknown as PromiseLike<{
-                    data: TeacherLeaveRow[] | null;
-                    error: PostgrestError | null;
-                }>
+                        data: TeacherLeaveRow[] | null;
+                        error: PostgrestError | null;
+                    }>
             ),
             fetchAllPages<TeacherProxyRow>((from, to) =>
                 supabase
@@ -208,9 +209,9 @@ export async function prefetchTeacherProfile(teacherId: string) {
                     .order("assignment_date", { ascending: false })
                     .order("id")
                     .range(from, to) as unknown as PromiseLike<{
-                    data: TeacherProxyRow[] | null;
-                    error: PostgrestError | null;
-                }>
+                        data: TeacherProxyRow[] | null;
+                        error: PostgrestError | null;
+                    }>
             ),
             supabase
                 .from("staff_salary_config")
@@ -322,9 +323,9 @@ export function TeacherProfileSheet({
                         .order("start_time")
                         .order("id")
                         .range(from, to) as unknown as PromiseLike<{
-                        data: TeacherRoutineRow[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: TeacherRoutineRow[] | null;
+                            error: PostgrestError | null;
+                        }>
                 ),
                 fetchAllPages<TeacherLeaveRow>((from, to) =>
                     supabase
@@ -334,9 +335,9 @@ export function TeacherProfileSheet({
                         .order("created_at", { ascending: false })
                         .order("id")
                         .range(from, to) as unknown as PromiseLike<{
-                        data: TeacherLeaveRow[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: TeacherLeaveRow[] | null;
+                            error: PostgrestError | null;
+                        }>
                 ),
                 fetchAllPages<TeacherProxyRow>((from, to) =>
                     supabase
@@ -346,9 +347,9 @@ export function TeacherProfileSheet({
                         .order("assignment_date", { ascending: false })
                         .order("id")
                         .range(from, to) as unknown as PromiseLike<{
-                        data: TeacherProxyRow[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: TeacherProxyRow[] | null;
+                            error: PostgrestError | null;
+                        }>
                 ),
                 supabase
                     .from("staff_salary_config")
@@ -440,9 +441,9 @@ export function TeacherProfileSheet({
             const validExams = (master.exams || []).filter((e) => e.exam_type !== "mct");
             setAvailableExams(validExams);
 
-            // Default to first semester exam or first available exam
-            const activeExamId = selectedExamId && selectedExamId !== "all" ? selectedExamId : (validExams[0]?.id || "all");
-            if (selectedExamId !== activeExamId && (!selectedExamId || selectedExamId === "all")) {
+            // Default to first available exam only when no selection has been made yet (preserve explicit "all")
+            const activeExamId = selectedExamId || (validExams[0]?.id || "all");
+            if (!selectedExamId && activeExamId) {
                 setSelectedExamId(activeExamId);
             }
 
@@ -456,9 +457,9 @@ export function TeacherProfileSheet({
                         .eq("teacher_id", teacherId)
                         .order("id")
                         .range(from, to) as unknown as PromiseLike<{
-                        data: TeacherRoutineRow[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: TeacherRoutineRow[] | null;
+                            error: PostgrestError | null;
+                        }>
                 );
                 if (cancelled) return;
                 if (rErr) {
@@ -510,9 +511,9 @@ export function TeacherProfileSheet({
                     .in("section_id", sectionIds)
                     .order("id")
                     .range(from, to) as unknown as PromiseLike<{
-                    data: { id: string; class_id: string; section_id: string }[] | null;
-                    error: PostgrestError | null;
-                }>
+                        data: { id: string; class_id: string; section_id: string }[] | null;
+                        error: PostgrestError | null;
+                    }>
             );
 
             if (cancelled) return;
@@ -595,17 +596,17 @@ export function TeacherProfileSheet({
                 fetchMarksChunked(),
                 configExamIds.length > 0
                     ? fetchAllPages<PerfConfigRow>((from, to) =>
-                          supabase
-                              .from("exam_subject_config")
-                              .select("id, exam_id, subject_id, full_marks, weight_percent")
-                              .in("subject_id", subjectIds)
-                              .in("exam_id", configExamIds)
-                              .order("id")
-                              .range(from, to) as unknown as PromiseLike<{
-                              data: PerfConfigRow[] | null;
-                              error: PostgrestError | null;
-                          }>
-                      )
+                        supabase
+                            .from("exam_subject_config")
+                            .select("id, exam_id, subject_id, full_marks, weight_percent")
+                            .in("subject_id", subjectIds)
+                            .in("exam_id", configExamIds)
+                            .order("id")
+                            .range(from, to) as unknown as PromiseLike<{
+                                data: PerfConfigRow[] | null;
+                                error: PostgrestError | null;
+                            }>
+                    )
                     : Promise.resolve({ data: [] as PerfConfigRow[], error: null }),
             ]);
 
@@ -627,7 +628,10 @@ export function TeacherProfileSheet({
                 );
 
                 const studentCalculations: { total: number; passed: boolean }[] = [];
-                const passMark = r.subjects?.pass_marks || 33;
+                const subjectMeta = {
+                    full_marks: Number(r.subjects?.full_marks ?? 0),
+                    pass_marks: Number(r.subjects?.pass_marks ?? 0),
+                };
 
                 for (const st of classSectionStudents) {
                     if (selectedExam && pairedMct) {
@@ -647,18 +651,29 @@ export function TeacherProfileSheet({
                         const sC = configs.find(
                             (c) => c.exam_id === currentExamId && c.subject_id === r.subject_id
                         );
+                        const hasMct = Boolean(mC || mM);
+                        const resolved = resolveEffectiveExamSubjectMarks({
+                            subject: subjectMeta,
+                            exam: selectedExam,
+                            examConfig: sC ?? null,
+                            pairedMctConfig: hasMct ? (mC ?? null) : null,
+                            isCombinedWithMct: hasMct,
+                            applyWeight: hasMct,
+                        });
                         const mctW = mC?.weight_percent ?? 100;
                         const semW = sC?.weight_percent ?? 100;
                         const mctO = Number(mM?.total || 0);
                         const semO = Number(sM?.total || 0);
-                        const combined = Math.round(((mctO * (mctW / 100)) + (semO * (semW / 100))) * 100) / 100;
+                        const combined = hasMct
+                            ? Math.round(((mctO * (mctW / 100)) + (semO * (semW / 100))) * 100) / 100
+                            : semO;
 
                         studentCalculations.push({
                             total: combined,
-                            passed: combined >= passMark,
+                            passed: combined >= resolved.passMarks,
                         });
                     } else if (currentExamId !== "all") {
-                        // Standalone Exam (e.g. Pre-Test, Test, Model Test) or Non-paired Exam
+                        // Standalone Exam (e.g. Pre-Test, Test, Model Test, MCT) or Non-paired Exam
                         const sM = marks.find(
                             (m) => m.student_id === st.id && m.subject_id === r.subject_id && m.exam_id === currentExamId
                         );
@@ -667,17 +682,23 @@ export function TeacherProfileSheet({
                         const sC = configs.find(
                             (c) => c.exam_id === currentExamId && c.subject_id === r.subject_id
                         );
-                        const semW = sC?.weight_percent ?? 100;
+                        const resolved = resolveEffectiveExamSubjectMarks({
+                            subject: subjectMeta,
+                            exam: selectedExam ?? null,
+                            examConfig: sC ?? null,
+                            isCombinedWithMct: false,
+                            applyWeight: false,
+                        });
                         const semO = Number(sM.total || 0);
-                        const weighted = Math.round((semO * (semW / 100)) * 100) / 100;
 
                         studentCalculations.push({
-                            total: weighted,
-                            passed: weighted >= passMark,
+                            total: semO,
+                            passed: semO >= resolved.passMarks,
                         });
                     } else {
                         // "All Exams" - Evaluates all semester terms and standalone exams
                         const termScores: number[] = [];
+                        const termPassed: boolean[] = [];
                         for (const examItem of validExams) {
                             const pMct = examItem.exam_type === "semester" && examItem.term
                                 ? (master.exams || []).find((e) => e.exam_type === "mct" && e.term === examItem.term)
@@ -697,19 +718,31 @@ export function TeacherProfileSheet({
                             const sC = configs.find(
                                 (c) => c.exam_id === examItem.id && c.subject_id === r.subject_id
                             );
+                            const hasMct = Boolean(pMct && (mC || mM));
+                            const resolved = resolveEffectiveExamSubjectMarks({
+                                subject: subjectMeta,
+                                exam: examItem,
+                                examConfig: sC ?? null,
+                                pairedMctConfig: hasMct ? (mC ?? null) : null,
+                                isCombinedWithMct: hasMct,
+                                applyWeight: hasMct,
+                            });
                             const mctW = mC?.weight_percent ?? 100;
                             const semW = sC?.weight_percent ?? 100;
                             const mctO = Number(mM?.total || 0);
                             const semO = Number(sM?.total || 0);
-                            const combined = Math.round(((mctO * (mctW / 100)) + (semO * (semW / 100))) * 100) / 100;
+                            const combined = hasMct
+                                ? Math.round(((mctO * (mctW / 100)) + (semO * (semW / 100))) * 100) / 100
+                                : semO;
                             termScores.push(combined);
+                            termPassed.push(combined >= resolved.passMarks);
                         }
 
                         if (termScores.length === 0) continue;
                         const avgTermScore = termScores.reduce((a, b) => a + b, 0) / termScores.length;
                         studentCalculations.push({
                             total: Math.round(avgTermScore * 100) / 100,
-                            passed: avgTermScore >= passMark,
+                            passed: termPassed.every(Boolean),
                         });
                     }
                 }

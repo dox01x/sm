@@ -257,7 +257,7 @@ export async function POST(req: NextRequest) {
                     const { data: sentToday } = await (supabase as unknown as {
                         from: (t: string) => {
                             select: (c: string) => {
-                                eq: (c: string, v: string) => {
+                                in: (c: string, v: string[]) => {
                                     eq: (c: string, v: string) => {
                                         in: (c: string, v: string[]) => Promise<{ data: Array<{ student_id: string }> | null }>;
                                     };
@@ -267,7 +267,7 @@ export async function POST(req: NextRequest) {
                     })
                         .from("sms_logs")
                         .select("student_id")
-                        .eq("sms_type", "absence")
+                        .in("sms_type", ["absence_alert", "absence"])
                         .eq("sent_date", todayBD)
                         .in("student_id", absentStudentIds);
                     for (const row of sentToday || []) {
@@ -292,7 +292,7 @@ export async function POST(req: NextRequest) {
                         smsLogRows.push({
                             student_id: r.student_id,
                             phone: s.phone,
-                            sms_type: "absence",
+                            sms_type: "absence_alert",
                             message: `Absence alert for ${s.name} on ${r.att_date}`,
                             status: smsRes.success ? "sent" : "failed",
                             gateway: smsRes.gateway || null,

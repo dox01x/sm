@@ -24,6 +24,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -69,35 +70,35 @@ const NAV_LINKS = [
 
 const PRINCIPLES = [
   {
-    title: "Moral conduct",
-    text: "Students are taught honesty, respect for parents and teachers, and steady daily habits alongside their lessons.",
+    title: "Good manners",
+    text: "Honesty, respect, and daily habits alongside lessons.",
   },
   {
     title: "Quran and general subjects",
-    text: "Classes follow the national madrasah curriculum together with Arabic, English, mathematics, science, and computer literacy.",
+    text: "Madrasah syllabus with Arabic, English, maths, science, and ICT.",
   },
   {
-    title: "Regular assessment",
-    text: "Class teachers keep daily attendance, conduct regular term examinations, and share progress directly with guardians.",
+    title: "Regular exams",
+    text: "Daily attendance, term exams, and updates shared with parents.",
   },
 ] as const;
 
 const PROGRAMMES = [
   {
     name: "Noorani",
-    text: "Early reading, writing, numeracy, and foundational Quranic pronunciation taught with patience and daily practice for young learners.",
+    text: "Early reading, writing, maths, and Quran reading for young children.",
   },
   {
     name: "Ebtedayee",
-    text: "Primary education combining Quran recitation and daily Islamic conduct with Bangla, English, mathematics, and general studies.",
+    text: "Primary classes in Quran, Bangla, English, maths, and daily Islam.",
   },
   {
     name: "Dakhil",
-    text: "Secondary education preparing students for the Bangladesh Madrasah Education Board Dakhil examination alongside Arabic, Islamic sciences, science, and ICT.",
+    text: "High school classes for the Board Dakhil exam, Arabic, science, and ICT.",
   },
   {
     name: "Hifz ul-Quran",
-    text: "Complete memorisation of the Holy Quran under experienced Huffaz, supported by structured daily Sabaq, Sabqi, Manzil revision, and Tajweed supervision.",
+    text: "Full Quran memorisation with daily Sabaq, Sabqi, Manzil, and Tajweed.",
   },
 ] as const;
 
@@ -109,35 +110,35 @@ const BRANCHES = [
 
 const CAMPUS_SERVICES = [
   {
-    title: "Residential hostel and supervision",
-    text: "Structured boarding care for Hifz and residential students with supervised study hours, regular meals, and daily prayer guidance.",
+    title: "Hostel",
+    text: "Supervised study, meals, and prayer for hostel and Hifz students.",
   },
   {
-    title: "Official certificates and registry",
-    text: "Transfer certificates, testimonials, marksheets, and fee receipts issued from the campus office with unique serial numbers for public verification.",
+    title: "Certificates",
+    text: "Transfer certificates, testimonials, marksheets, and receipts with a checkable serial.",
   },
   {
-    title: "Guardian meetings and co-curriculars",
-    text: "Scheduled parent-teacher conferences alongside Qirat, Hamd-Naat, debate, handwriting, and annual sports programmes.",
+    title: "Parent meetings and activities",
+    text: "Parent-teacher meetings, Qirat, Hamd-Naat, debate, and sports.",
   },
 ] as const;
 
 const ADMISSION_STEPS = [
   {
     title: "Visit or call the office",
-    text: "Ask about open seats for the target class, required documents, and monthly tuition fees.",
+    text: "Ask about open seats, needed papers, and fees.",
   },
   {
     title: "Submit an application",
-    text: "Apply online through the admission page or collect a printed form from the campus office.",
+    text: "Apply online or pick up a paper form at the office.",
   },
   {
-    title: "Assessment and guardian meeting",
-    text: "The office confirms a short placement check and meets with the guardian before final selection.",
+    title: "Short test and meeting",
+    text: "The office sets a short test and meets parents before selection.",
   },
   {
-    title: "Complete enrolment",
-    text: "Pay the admission fee, collect the official office receipt, and receive the student’s class and roll number.",
+    title: "Finish admission",
+    text: "Pay the fee, take the receipt, and get a roll number.",
   },
 ] as const;
 
@@ -156,8 +157,8 @@ const WEEK_DAYS = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"] as const;
 const RECEIPT_FIELDS = [
   "Student and class",
   "Month and fee head",
-  "Amount in figures and words",
-  "Office serial number",
+  "Amount (numbers and words)",
+  "Serial number",
 ] as const;
 
 function deriveShortLocation(address: string): string {
@@ -459,9 +460,7 @@ export function InstitutionalGateway({
               </h1>
               <p className="taste-hero-rise-delay-1 mt-6 max-w-[50ch] text-pretty text-[17px] leading-[1.6] text-text-secondary sm:text-[18.5px]">
                 {branding.government_text ? `${branding.government_text}. ` : ""}
-                Quranic and general school education in {shortLocation}. Parents check
-                attendance, exam results, and tuition fees online, and anyone can verify
-                an official office document.
+                Quran and general classes in {shortLocation}.
               </p>
               <div className="taste-hero-rise-delay-2 mt-8 flex flex-col gap-3 sm:flex-row">
                 <Link href="/admission" className={GW_BTN_PRIMARY}>
@@ -659,12 +658,10 @@ export function InstitutionalGateway({
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div>
                 <h2 id="services-heading" className={cn(GW_H2, "max-w-[24ch]")}>
-                  Madrasah services and online records
+                  Services and records
                 </h2>
                 <p className="mt-4 max-w-[60ch] text-[16px] leading-[1.6] text-text-secondary">
-                  Campus care and daily academic records, including attendance, exam
-                  results, tuition accounts, and verifiable certificates, are kept up to
-                  date by the madrasah office.
+                  Attendance, results, fees, and certificates kept by the office.
                 </p>
               </div>
               <Link
@@ -678,12 +675,11 @@ export function InstitutionalGateway({
             <div className="mt-10 grid items-start gap-5 lg:grid-cols-12">
               <article className={cn(GW_CARD, "p-6 sm:p-8 lg:col-span-7")}>
                 <h3 className="text-[19px] font-semibold leading-snug">
-                  Examinations and published marksheets
+                  Exams and marksheets
                 </h3>
                 <p className="mt-2.5 max-w-[56ch] text-[15.5px] leading-[1.65] text-text-secondary">
-                  Marks are entered per subject against each exam’s own full and pass
-                  marks, then converted on the GPA 5.00 scale. Admit cards and published
-                  marksheets carry a serial number you can verify online.
+                  Grades follow the GPA 5.00 scale. Admit cards and marksheets carry a
+                  checkable serial.
                 </p>
                 <table className="mt-6 w-full max-w-[520px] border-collapse text-left text-[15.5px] tabular-nums">
                   <caption className="sr-only">GPA 5.00 grading scale</caption>
@@ -713,8 +709,8 @@ export function InstitutionalGateway({
                   </tbody>
                 </table>
                 <p className="mt-6 border-t border-border pt-4 text-[14.5px] text-text-secondary">
-                  <span className="font-semibold text-foreground">Published records: </span>
-                  Admit cards, term tabulation sheets, and serial-verified marksheets.
+                  <span className="font-semibold text-foreground">Includes: </span>
+                  Admit cards, result sheets, and marksheets.
                 </p>
               </article>
 
@@ -724,8 +720,7 @@ export function InstitutionalGateway({
                     Daily attendance and routine
                   </h3>
                   <p className="mt-2.5 text-[15.5px] leading-[1.65] text-text-secondary">
-                    Class teachers take roll call every morning. Guardians read the
-                    monthly attendance summary and the weekly class routine.
+                    Daily morning roll call. View monthly totals and class routine.
                   </p>
                   <ul
                     className="mt-5 grid grid-cols-6 gap-2"
@@ -749,11 +744,10 @@ export function InstitutionalGateway({
 
                 <article className={cn(GW_CARD, "p-6 sm:p-8")}>
                   <h3 className="text-[19px] font-semibold leading-snug">
-                    Tuition accounts and official receipts
+                    Tuition and receipts
                   </h3>
                   <p className="mt-2.5 text-[15.5px] leading-[1.65] text-text-secondary">
-                    Dues, fee structures, and payments sit in one office ledger. Each
-                    printable receipt lists:
+                    Each receipt shows:
                   </p>
                   <ul className="mt-4 divide-y divide-border border-y border-border text-[15.5px]">
                     {RECEIPT_FIELDS.map((field) => (
@@ -794,15 +788,12 @@ export function InstitutionalGateway({
               </div>
               <div className="space-y-4 text-[16px] leading-[1.7] text-text-secondary sm:text-[17px] lg:col-span-7">
                 <p>
-                  {schoolName} has served families in {shortLocation} since{" "}
-                  {establishedYear}. From Noorani classes through Ebtedayee, Dakhil, and
-                  Hifz ul-Quran, students learn the Quran and Sunnah alongside Bangla,
-                  English, mathematics, science, and ICT.
+                  {schoolName} has served {shortLocation} since {establishedYear},
+                  teaching Quran and Sunnah alongside Bangla, English, maths, science,
+                  and ICT.
                 </p>
                 <p>
-                  Our teachers focus on steady daily study, honest conduct, and personal
-                  care in orderly classrooms, preparing students with clear records from
-                  admission through board examinations.
+                  Daily study and personal care from admission to board exams.
                 </p>
               </div>
             </div>
@@ -902,8 +893,7 @@ export function InstitutionalGateway({
                   How admission works
                 </h2>
                 <p className="mt-4 max-w-[54ch] text-[16px] leading-[1.6] text-text-secondary">
-                  Four steps from the first office enquiry to your child’s first day in
-                  class for the {academicYear} session.
+                  Four steps to join the {academicYear} session.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-4 self-start lg:self-auto">
@@ -937,9 +927,9 @@ export function InstitutionalGateway({
             </ol>
 
             <p className="mt-8 border-t border-border pt-5 text-[15.5px] leading-[1.6] text-text-secondary">
-              <span className="font-semibold text-foreground">Documents to keep ready: </span>
-              digital photograph of the student, birth registration or parent NID copy,
-              and the previous institution’s transfer certificate where applicable.
+              <span className="font-semibold text-foreground">Keep ready: </span>
+              student photo, birth certificate or parent NID, and transfer certificate
+              (if transferring).
             </p>
           </div>
         </section>
@@ -956,9 +946,7 @@ export function InstitutionalGateway({
                 Check a document
               </h2>
               <p className="mt-4 max-w-[48ch] text-[16px] leading-[1.6] text-text-secondary">
-                Transfer certificates, marksheets, fee receipts, and payslips each carry
-                a serial number. Enter it to see what the office issued. No account is
-                needed.
+                Enter a serial number from a certificate, marksheet, receipt, or payslip.
               </p>
             </div>
             <form
@@ -1139,6 +1127,9 @@ export function InstitutionalGateway({
                 >
                   {activeNotice.title}
                 </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Full text of the selected institutional notice.
+                </DialogDescription>
               </DialogHeader>
               <div
                 lang={hasBengaliScript(activeNotice.content) ? "bn" : undefined}

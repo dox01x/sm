@@ -692,9 +692,9 @@ export default function SettingsPage() {
       setBoardExamScope(parsed.scope);
       setBoardExamIds(parsed.examIds);
       setBoardSubjectPairs(parsed.pairs);
-      toast.info("Reverted unsaved evaluation policy changes");
+      toast.info("Unsaved marking rule changes undone");
     } catch {
-      toast.error("Unable to restore saved evaluation policy");
+      toast.error("Could not reload saved marking rules");
     }
   };
 
@@ -716,7 +716,7 @@ export default function SettingsPage() {
       const parsed = JSON.parse(savedClassRatesSnapshot) as ClassRatesSnapshot;
       setClassRates(parsed.main);
       setClassRecheckRates(parsed.recheck);
-      toast.info("Reverted unsaved class evaluation rate changes");
+      toast.info("Unsaved paper checking rate changes undone");
     } catch {
       toast.error("Unable to restore saved class rates");
     }
@@ -793,6 +793,8 @@ export default function SettingsPage() {
         government_text: schoolInfo.government_text.trim(),
       };
 
+      let usedBaseFallback = false;
+
       if (schoolInfo.id) {
         const updatePayload: Record<string, string> = { ...extendedPayload };
         const { data: current } = await supabase
@@ -816,6 +818,7 @@ export default function SettingsPage() {
             .update(basePayload)
             .eq("id", schoolInfo.id);
           if (fbErr) throw fbErr;
+          usedBaseFallback = true;
         }
       } else {
         resolvedLastPromotionYear = currentYearStr;
@@ -837,6 +840,7 @@ export default function SettingsPage() {
             .select("id")
             .single();
           if (fbErr) throw fbErr;
+          usedBaseFallback = true;
           if (fbData) resolvedId = fbData.id;
         } else if (data) {
           resolvedId = data.id;
@@ -850,11 +854,11 @@ export default function SettingsPage() {
         phone: extendedPayload.phone,
         email: extendedPayload.email,
         logo_url: extendedPayload.logo_url,
-        eiin: extendedPayload.eiin,
-        school_code: extendedPayload.school_code,
-        website: extendedPayload.website,
-        admission_url: extendedPayload.admission_url,
-        government_text: extendedPayload.government_text,
+        eiin: usedBaseFallback ? schoolInfo.eiin : extendedPayload.eiin,
+        school_code: usedBaseFallback ? schoolInfo.school_code : extendedPayload.school_code,
+        website: usedBaseFallback ? schoolInfo.website : extendedPayload.website,
+        admission_url: usedBaseFallback ? schoolInfo.admission_url : extendedPayload.admission_url,
+        government_text: usedBaseFallback ? schoolInfo.government_text : extendedPayload.government_text,
         principal_name: extendedPayload.principal_name,
         established_year: extendedPayload.established_year,
         current_academic_year: resolvedAcademicYear,
@@ -863,7 +867,13 @@ export default function SettingsPage() {
       invalidateMasterCache("schoolInfo");
       setSchoolInfo(nextSchoolState);
       setSavedSchoolSnapshot(JSON.stringify(nextSchoolState));
-      toast.success("Institution profile updated");
+      if (usedBaseFallback) {
+        toast.warning(
+          "Core profile saved, but extended fields (EIIN, school code, website, admission URL, government header) could not be saved."
+        );
+      } else {
+        toast.success("Institution profile updated");
+      }
     } catch (err: unknown) {
       toast.error(
         err instanceof Error
@@ -886,7 +896,7 @@ export default function SettingsPage() {
     if (nextMode === "board_standard") {
       if (nextClasses.length === 0) {
         toast.error(
-          "Select at least one applicable class for Board Standard evaluation"
+          "Pick at least one class for Board Standard marking"
         );
         return;
       }
@@ -932,13 +942,13 @@ export default function SettingsPage() {
           pairs: nextPairs,
         })
       );
-      toast.success("Result evaluation policy updated");
+      toast.success("Marking rules saved");
     } catch (err: unknown) {
       console.error("Failed to save board evaluation settings:", err);
       toast.error(
         err instanceof Error
           ? err.message
-          : "Failed to update evaluation policy"
+          : "Could not save marking rules"
       );
     } finally {
       setSavingBoardSettings(false);
@@ -1272,7 +1282,7 @@ export default function SettingsPage() {
       setSavedClassRatesSnapshot(
         JSON.stringify({ main: normalizedMain, recheck: normalizedRecheck })
       );
-      toast.success("Class evaluation and rechecking rates saved");
+      toast.success("Paper checking and rechecking rates saved");
     } catch (err) {
       console.error("Failed to save class rates:", err);
       toast.error("Failed to save class rates");
@@ -1304,7 +1314,7 @@ export default function SettingsPage() {
     },
     {
       id: "academic",
-      label: "Evaluation policy",
+      label: "Marking rules",
       value: boardEvalMode === "board_standard" ? "Dakhil board" : "Normal",
       badge:
         boardEvalMode === "board_standard"
@@ -1538,7 +1548,7 @@ export default function SettingsPage() {
           {/* Live Configuration Summary Strip */}
           <KpiStrip
             columns={4}
-            ariaLabel="Settings configuration summary"
+            ariaLabel="Settings summary"
             items={kpiItems}
           />
 
@@ -1704,7 +1714,7 @@ export default function SettingsPage() {
                           </Badge>
                         </div>
                         <p className="text-[13.5px] text-text-secondary leading-relaxed">
-                          When enabled, marks tabulation supports separate fields for MCQ, CQ, Practical, and Viva. When disabled, only the total aggregate mark is entered.
+                          Turn on to enter MCQ, Written, Practical, and Viva separately. Turn off to enter one total mark.
                         </p>
                       </div>
                       <Switch
@@ -1761,7 +1771,7 @@ export default function SettingsPage() {
                             htmlFor="promotion-check-switch"
                             className="text-[14px] font-semibold text-foreground cursor-pointer"
                           >
-                            Promotion eligibility validation
+                            Check before promotion
                           </Label>
                           <Badge
                             variant={
@@ -1778,7 +1788,7 @@ export default function SettingsPage() {
                       <Switch
                         id="promotion-check-switch"
                         className="shrink-0"
-                        aria-label="Promotion eligibility validation"
+                        aria-label="Check before promotion"
                         checked={promotionCheckEnabled}
                         onCheckedChange={(checked) => {
                           setPromotionCheckEnabled(checked);
@@ -1788,7 +1798,7 @@ export default function SettingsPage() {
                           );
                           toast.success(
                             checked
-                              ? "Promotion eligibility pre-check enabled"
+                              ? "Promotion check turned on"
                               : "Pre-check validation disabled"
                           );
                         }}
@@ -1928,15 +1938,15 @@ export default function SettingsPage() {
                   </div>
                 </section>
 
-                {/* Card 2: Examination result evaluation policy */}
+                {/* Card 2: Exam marking rules */}
                 <section className={SURFACE_CARD}>
                   <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <h2 className={SURFACE_SECTION_TITLE}>
-                        Examination result evaluation policy
+                        Exam marking rules
                       </h2>
                       <p className="text-[13.5px] text-text-secondary mt-1">
-                        Choose between independent paper grading and official Dakhil board paired-subject evaluation.
+                        Choose separate paper grading or Dakhil board paired-paper grading.
                       </p>
                     </div>
                     <Badge
@@ -1957,7 +1967,7 @@ export default function SettingsPage() {
                     <div
                       className="grid grid-cols-1 md:grid-cols-2 gap-4"
                       role="radiogroup"
-                      aria-label="Evaluation system mode"
+                      aria-label="Marking mode"
                     >
                       <button
                         ref={(el) => {
@@ -2083,7 +2093,7 @@ export default function SettingsPage() {
                           </span>
                         </div>
                         <p className="text-[13.5px] text-text-secondary leading-relaxed">
-                          Paired 1st and 2nd papers combine out of 200 with a 66-mark aggregate pass threshold, combined grade point, and 1 credit unit in GPA divisor.
+                          1st and 2nd papers combine out of 200 (pass mark 66) and count as 1 subject in GPA.
                         </p>
                       </button>
                     </div>
@@ -2230,7 +2240,7 @@ export default function SettingsPage() {
                                   Specific examinations only
                                 </h3>
                                 <p className="text-[13px] text-text-secondary">
-                                  Select designated exams such as Pre-Test, Test, or Annual.
+                                  Pick exams like Pre-Test, Test, or Annual.
                                 </p>
                               </div>
                               <span
@@ -2372,7 +2382,7 @@ export default function SettingsPage() {
                         <>
                           <span className="size-2 rounded-full bg-primary shrink-0" />
                           <span className="font-medium text-foreground">
-                            Unsaved changes in evaluation policy
+                            Unsaved changes in marking rules
                           </span>
                         </>
                       ) : (
@@ -2382,7 +2392,7 @@ export default function SettingsPage() {
                             aria-hidden="true"
                           />
                           <span className="text-text-secondary">
-                            Evaluation policy saved
+                            Marking rules saved
                           </span>
                         </>
                       )}
@@ -2410,7 +2420,7 @@ export default function SettingsPage() {
                         <Save className="size-4" />
                         {savingBoardSettings
                           ? "Saving..."
-                          : "Save evaluation policy"}
+                          : "Save marking rules"}
                       </Button>
                     </div>
                   </div>

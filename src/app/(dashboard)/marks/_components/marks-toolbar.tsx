@@ -46,7 +46,7 @@ const MarksToolbar = React.memo(function MarksToolbar({
     onNextSubject,
 }: MarksToolbarProps) {
     return (
-        <div className="flex items-center justify-between flex-wrap gap-2.5 px-4 sm:px-5 py-2.5 border-b border-border bg-surface-sunken">
+        <div className="flex items-center justify-between flex-wrap gap-2.5 px-3.5 sm:px-5 py-2.5 border-b border-border bg-surface-sunken">
             <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
                 {subjectName && (
                     <span className="font-semibold text-foreground">{subjectName}</span>

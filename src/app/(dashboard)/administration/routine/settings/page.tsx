@@ -266,12 +266,12 @@ export default function RoutineSettingsPage() {
                     </CardContent>
                 </Card>
 
-                {/* Period Configuration */}
+                {/* Period Settings */}
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-sm flex items-center gap-2">
                             <Clock size={16} strokeWidth={1.5} className="text-muted-foreground" />
-                            Period Configuration
+                            Period Settings
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">

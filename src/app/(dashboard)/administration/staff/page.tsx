@@ -22,6 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   Briefcase,
@@ -141,7 +142,7 @@ export default function StaffPage() {
     const trimmedPhone = staffForm.phone.trim();
     if (trimmedPhone) {
       const normalized = trimmedPhone.replace(/[\s\-().]/g, "");
-      if (!/^(\+?880|0)1[3-9]\d{8}$/.test(normalized) && !/^0\d{10}$/.test(normalized)) {
+      if (!sanitizeInstitutionalPhone(trimmedPhone) || !/^(\+?880|0)1[3-9]\d{8}$/.test(normalized)) {
         nextErrors.phone = "Enter a valid Bangladeshi phone number.";
       }
     }
@@ -224,7 +225,7 @@ export default function StaffPage() {
     <div className="space-y-6 min-w-0">
       <PageHeader
         icon={Briefcase}
-        title="Administrative Staff"
+        title="Office Staff"
         actions={
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             <Button
@@ -241,7 +242,7 @@ export default function StaffPage() {
                       id: s.id,
                       name: s.name,
                       roleType: "staff",
-                      designation: s.designation || "Administrative Staff",
+                      designation: s.designation || "Office Staff",
                       phone: s.phone || undefined,
                       email: s.email || undefined,
                       address: s.address || undefined,
@@ -296,7 +297,7 @@ export default function StaffPage() {
         >
           <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
-            <span>Failed to load administrative staff: {loadError}</span>
+            <span>Could not load staff: {loadError}</span>
           </div>
           <Button
             type="button"
@@ -318,7 +319,7 @@ export default function StaffPage() {
           description={
             searchQuery
               ? "Try adjusting your search query."
-              : "Register an administrative staff member to manage school operations."
+              : "Add an office staff member."
           }
           actionLabel={searchQuery ? undefined : "Add Staff"}
           onAction={

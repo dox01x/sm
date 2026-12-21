@@ -63,8 +63,16 @@ export async function reconcileSinglePayment(
     order = data as unknown as PaymentOrder;
   }
 
-  if (order.status === "SUCCESS" || order.status === "REFUNDED") {
-    return { success: true, status: order.status, message: "Order is already in final settled state" };
+  if (
+    order.status === "SUCCESS" ||
+    order.status === "REFUNDED" ||
+    order.status === "PARTIALLY_REFUNDED" ||
+    order.status === "REFUND_PENDING" ||
+    order.status === "FAILED" ||
+    order.status === "CANCELLED" ||
+    order.status === "EXPIRED"
+  ) {
+    return { success: order.status === "SUCCESS" || order.status === "REFUNDED", status: order.status, message: "Order is already in a terminal or refunded state" };
   }
 
   const normalizedGateway = (order.gateway || "").toLowerCase().trim();
@@ -191,12 +199,21 @@ export async function reconcileSinglePayment(
 
     if (!tuitionId) {
       const receiptNo = await generateReceiptNumber(supabase, order.year);
+      const studentMeta = order.student_id
+        ? await supabase
+            .from("students")
+            .select("name, roll")
+            .eq("id", order.student_id)
+            .maybeSingle()
+        : { data: null };
 
       const { data: tuitionPayment, error: tpErr } = await supabase
         .from("tuition_payments")
         .insert({
           receipt_number: receiptNo,
           student_id: order.student_id,
+          student_name: studentMeta.data?.name ?? null,
+          roll: studentMeta.data?.roll ?? null,
           class_name: order.class_name,
           section: order.section,
           fee_type: order.fee_type,
@@ -221,7 +238,8 @@ export async function reconcileSinglePayment(
         await supabase
           .from("payment_orders")
           .update({ status: order.status, completed_at: null, updated_at: new Date().toISOString() })
-          .eq("id", typedClaimed[0].id);
+          .eq("id", typedClaimed[0].id)
+          .eq("status", "SUCCESS");
         throw new Error(tpErr?.message || "Failed to create tuition payment");
       }
 
@@ -254,7 +272,7 @@ export async function reconcileSinglePayment(
       }
 
       // Link receipt back to the order so retries stay idempotent.
-      await supabase
+      const { error: linkErr } = await supabase
         .from("payment_orders")
         .update({
           gateway_transaction_id: queryRes.gateway_transaction_id || order.gateway_transaction_id,
@@ -262,6 +280,9 @@ export async function reconcileSinglePayment(
           updated_at: new Date().toISOString(),
         })
         .eq("id", typedClaimed[0].id);
+      if (linkErr) {
+        console.error("[Reconciliation] Failed to link payment_order to receipt:", order.order_id, linkErr.message);
+      }
     }
 
     // Audit log (written via admin client so staff-initiated reconciliation never drops logs)
@@ -342,6 +363,7 @@ export async function runUnsettledPaymentsScan(
     .in("status", ["PENDING", "PROCESSING", "VERIFICATION_REQUIRED", "INITIATED"])
     .lte("created_at", threshold)
     .neq("gateway", "counter")
+    .order("created_at", { ascending: true })
     .limit(50);
 
   const unsettledOrders = (rawOrders || []) as unknown as PaymentOrder[];

@@ -119,7 +119,7 @@ export function DatePicker({
           aria-describedby={ariaDescribedBy}
           className={cn(
             "group flex w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 text-left text-base md:text-sm font-normal text-foreground transition-[border-color,box-shadow,background-color] duration-150 outline-none shadow-none hover:border-border-strong hover:bg-surface-hover focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 data-[state=open]:border-primary data-[state=open]:ring-2 data-[state=open]:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50 data-[invalid=true]:border-destructive data-[invalid=true]:focus-visible:ring-destructive/20 cursor-pointer",
-            inputSize === "sm" ? "h-8.5" : "h-9.5",
+            inputSize === "sm" ? "h-10 sm:h-8.5" : "h-11 sm:h-9.5",
             className
           )}
         >

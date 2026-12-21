@@ -18,13 +18,12 @@ export async function GET(request: Request) {
     const { supabase } = auth;
 
     const { searchParams } = new URL(request.url);
-    const yearStr = searchParams.get('year');
+    const yearStr = searchParams.get('year')?.trim() ?? '';
+    const year = Number(yearStr);
 
-    if (!yearStr || isNaN(parseInt(yearStr, 10))) {
-      return NextResponse.json({ success: false, error: 'Valid year is required' }, { status: 400 });
+    if (!yearStr || !Number.isInteger(year) || year < 2000 || year > 2100) {
+      return NextResponse.json({ success: false, error: 'Valid year (2000-2100) is required' }, { status: 400 });
     }
-
-    const year = parseInt(yearStr, 10);
 
     // 1. Fetch ALL Income and Expense entries for the year via pagination (no 1,000-row truncation)
     const [incomeRes, expenseRes] = await Promise.all([
@@ -33,6 +32,7 @@ export async function GET(request: Request) {
           .from('income_entries')
           .select('month, category, amount')
           .eq('year', year)
+          .order('id', { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
             data: EntryRow[] | null;
             error: PostgrestError | null;
@@ -43,6 +43,7 @@ export async function GET(request: Request) {
           .from('expense_entries')
           .select('month, category, amount')
           .eq('year', year)
+          .order('id', { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
             data: EntryRow[] | null;
             error: PostgrestError | null;

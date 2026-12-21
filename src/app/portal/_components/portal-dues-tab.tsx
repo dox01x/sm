@@ -128,17 +128,16 @@ export function PortalDuesTab({
       {dues.totalOutstanding > 0 ? (
         <div
           role="status"
-          className="bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[var(--danger-text)]"
+          className="bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[var(--danger-text)]"
         >
           <div className="flex items-start gap-3">
             <AlertCircle className="size-5 shrink-0 mt-0.5" strokeWidth={1.75} />
             <div>
               <h2 className="text-[17px] font-semibold tracking-[-0.015em]">
-                Outstanding Tuition Dues: {formatTaka(dues.totalOutstanding)}
+                Due: {formatTaka(dues.totalOutstanding)}
               </h2>
               <p className="text-xs sm:text-sm opacity-90 mt-0.5">
-                Please settle tuition dues for Academic Year {dues.academicYear} at
-                the school accounts desk or via official payment channels.
+                Pay at the office or online below.
               </p>
             </div>
           </div>
@@ -150,12 +149,12 @@ export function PortalDuesTab({
             >
               <SelectTrigger
                 aria-label="Select payment gateway"
-                className="w-[116px] border-[var(--danger-border)]"
+                className="w-[176px] min-h-11 sm:min-h-0 border-[var(--danger-border)] bg-card text-foreground"
               >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="sslcommerz">Card</SelectItem>
+                <SelectItem value="sslcommerz">Card / Mobile banking</SelectItem>
                 <SelectItem value="bkash">bKash</SelectItem>
               </SelectContent>
             </Select>
@@ -163,55 +162,54 @@ export function PortalDuesTab({
               type="button"
               onClick={() => void handlePayOnline()}
               disabled={paying}
-              className="gap-1.5"
+              className="gap-1.5 min-h-11 sm:min-h-0"
             >
               {paying ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
-              {paying ? "Redirecting..." : "Pay Online"}
+              {paying ? "Redirecting..." : "Pay online"}
             </Button>
           </div>
         </div>
       ) : (
         <div
           role="status"
-          className="bg-[var(--success-bg)] border border-[var(--success-border)] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[var(--success-text)]"
+          className="bg-[var(--success-bg)] border border-[var(--success-border)] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[var(--success-text)]"
         >
           <div className="flex items-center gap-3">
             <CheckCircle2 className="size-5 shrink-0" strokeWidth={1.75} />
             <div>
               <h2 className="text-[17px] font-semibold tracking-[-0.015em]">
-                Tuition Account Cleared
+                No dues
               </h2>
               <p className="text-xs sm:text-sm opacity-90">
-                All scheduled tuition fees up to the current month have been settled.
+                All fees up to this month are paid.
               </p>
             </div>
           </div>
-          <Badge variant="success" dot className="self-start sm:self-auto font-mono">
-            Cleared
+          <Badge variant="success" dot className="self-start sm:self-auto">
+            Paid
           </Badge>
         </div>
       )}
 
       {/* Tuition Progress Partition Bar + Monthly Breakdown */}
-      <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+      <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-              Academic Year {dues.academicYear} Tuition Schedule
+              {dues.academicYear} tuition
             </h2>
             <p className="text-xs text-text-secondary mt-0.5">
-              Monthly rate:{" "}
-              <strong className="text-foreground font-mono">
+              Monthly fee:{" "}
+              <strong className="text-foreground tabular-nums">
                 {formatTaka(dues.monthlyTuitionRate)}
-              </strong>{" "}
-              / month
+              </strong>
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="neutral" className="font-mono h-7 px-2.5">
-              Scheduled: {formatTaka(dues.totalScheduled)}
+            <Badge variant="neutral" className="tabular-nums h-7 px-2.5">
+              Total: {formatTaka(dues.totalScheduled)}
             </Badge>
-            <Badge variant="success" className="font-mono h-7 px-2.5">
+            <Badge variant="success" className="tabular-nums h-7 px-2.5">
               Paid: {formatTaka(dues.totalPaid)}
             </Badge>
           </div>
@@ -223,14 +221,14 @@ export function PortalDuesTab({
               segments={[
                 {
                   id: "paid",
-                  label: "Paid Tuition",
+                  label: "Paid",
                   value: paidAmount,
                   displayValue: formatTaka(paidAmount),
                   colorVar: "var(--success)",
                 },
                 {
                   id: "outstanding",
-                  label: "Outstanding Balance",
+                  label: "Due",
                   value: outstandingAmount,
                   displayValue: formatTaka(outstandingAmount),
                   colorVar: "var(--danger)",
@@ -303,13 +301,13 @@ export function PortalDuesTab({
 
       {/* Annual & Institutional Fees */}
       {dues.nonMonthlyFees.length > 0 && (
-        <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35">
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-              Annual &amp; Institutional Fees
+              Other fees
             </h2>
             <p className="text-xs text-text-secondary mt-0.5">
-              Session admission, term exam fees, and facility charges.
+              Admission, exam, and other fees.
             </p>
           </div>
           <div className="divide-y divide-border">
@@ -351,15 +349,12 @@ export function PortalDuesTab({
         </section>
       )}
 
-      {/* Verified Payment Receipts */}
-      <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+      {/* Payment receipts */}
+      <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35">
           <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-            Verified Payment Receipts
+            Payment receipts
           </h2>
-          <p className="text-xs text-text-secondary mt-0.5">
-            Official payment transactions recorded on student account.
-          </p>
         </div>
 
         {payments.length === 0 ? (
@@ -367,8 +362,8 @@ export function PortalDuesTab({
             <EmptyState
               compact
               icons={[Receipt, CreditCard]}
-              title="No payment receipts yet"
-              description="Official tuition and fee receipts will appear here once transactions are processed."
+              title="No receipts yet"
+              description="Receipts will show here after you pay."
             />
           </div>
         ) : (

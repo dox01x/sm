@@ -90,49 +90,49 @@ const QUICK_ACTION_DEFS: QuickActionDef[] = [
     id: "quick-enroll",
     label: "Add Student",
     icon: <GraduationCap className="h-4 w-4" />,
-    description: "Admit a new student to the academic roster",
+    description: "Admit a new student",
     href: "/students?action=new",
   },
   {
     id: "quick-attendance",
     label: ROUTE_TERMINOLOGY["/attendance"].title,
     icon: <BookOpen className="h-4 w-4" />,
-    description: "Mark student class attendance register",
+    description: "Mark daily attendance",
     href: "/attendance",
   },
   {
     id: "quick-fee",
     label: ROUTE_TERMINOLOGY["/finance/tuition/collect"].title,
     icon: <ClipboardList className="h-4 w-4" />,
-    description: "Receive tuition and fee payment",
+    description: "Record a fee payment",
     href: "/finance/tuition/collect",
   },
   {
     id: "quick-marks",
     label: ROUTE_TERMINOLOGY["/marks"].title,
     icon: <School className="h-4 w-4" />,
-    description: "Enter subject marks and evaluate grades",
+    description: "Enter exam marks",
     href: "/marks",
   },
   {
     id: "quick-closing",
     label: ROUTE_TERMINOLOGY["/finance/daily-closing"].title,
     icon: <Calculator className="h-4 w-4" />,
-    description: "Reconcile daily cash drawer and net collections",
+    description: "Close today's cash box",
     href: "/finance/daily-closing",
   },
   {
     id: "quick-overdue",
     label: ROUTE_TERMINOLOGY["/finance/tuition/overdue"].title,
     icon: <AlertTriangle className="h-4 w-4" />,
-    description: "Inspect unpaid students and send SMS reminders",
+    description: "Check unpaid fees and send SMS",
     href: "/finance/tuition/overdue",
   },
   {
     id: "quick-seat-plan",
     label: "Exam Seat Plan",
     icon: <Grid2x2 className="h-4 w-4" />,
-    description: "Open interactive seat allocator and print sheet",
+    description: "Assign seats and print sheets",
     href: "/exams?tab=seatPlan",
   },
 ];
@@ -374,9 +374,9 @@ export function CommandPalette() {
           aria-describedby={undefined}
         >
           <DialogHeader className="sr-only">
-            <DialogTitle>Command Palette</DialogTitle>
+            <DialogTitle>Quick Search</DialogTitle>
             <DialogDescription>
-              Search modules, students, teachers, staff, and records.
+              Search pages, students, teachers, and staff.
             </DialogDescription>
           </DialogHeader>
 
@@ -389,7 +389,7 @@ export function CommandPalette() {
             loading={loading}
             onClose={() => handleOpenChange(false)}
             actions={combinedActions}
-            placeholder="Search students, roll, ID, or modules"
+            placeholder="Search name, roll, ID, or page"
             emptyMessage={searchError || `No records found for "${query}"`}
           />
         </DialogContent>
@@ -446,7 +446,7 @@ export function SearchTrigger({ className }: { className?: string }) {
     <button
       type="button"
       onClick={openCommandPalette}
-      aria-label="Search commands and records"
+      aria-label="Search"
       className={cn(
         "flex h-10 w-56 xl:w-72 items-center gap-2 rounded-lg border border-border-strong bg-card px-3 text-[13.5px] text-text-muted",
         "transition-colors hover:border-[var(--link)] hover:text-foreground hover:bg-surface-hover",
@@ -455,7 +455,7 @@ export function SearchTrigger({ className }: { className?: string }) {
       )}
     >
       <Search className="size-3.5 shrink-0 text-text-muted" aria-hidden="true" />
-      <span className="truncate">Search records &amp; commands...</span>
+      <span className="truncate">Search...</span>
       <kbd className="ml-auto hidden xl:inline-flex items-center gap-0.5 select-none rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[12.5px] text-text-muted">
         ⌘K
       </kbd>
@@ -468,7 +468,7 @@ export function MobileSearchTrigger() {
     <button
       type="button"
       onClick={openCommandPalette}
-      aria-label="Search commands and records"
+      aria-label="Search"
       className="flex size-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[var(--accent)] hover:text-[var(--link)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer shrink-0"
     >
       <Search size={17} strokeWidth={1.8} aria-hidden="true" />

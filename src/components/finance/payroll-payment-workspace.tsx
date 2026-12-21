@@ -199,7 +199,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
 
       if (cancelled) return;
       if (error) {
-        toast.error(error.message || 'Failed to load salary configuration');
+        toast.error(error.message || 'Could not load salary details');
         setSalaryConfig(null);
       } else if (data) {
         const raw = data as {
@@ -284,7 +284,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
         .eq('is_active', true);
 
       if (configsError) {
-        toast.error(configsError.message || 'Failed to load salary configurations');
+        toast.error(configsError.message || 'Could not load salaries');
         return;
       }
 
@@ -296,13 +296,13 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
       setConfiguredCount(activeTabConfiguredCount);
 
       if (configuredIds.size === 0 || activeTabConfiguredCount === 0) {
-        toast.info("No salary structures configured yet. Configure salaries in Salary Structure first.");
+        toast.info("No salaries set yet. Add them in Salary Structure first.");
         return;
       }
 
       const targets = staffList.filter(s => !currentPaid[s.id] && configuredIds.has(s.id));
       if (targets.length === 0) {
-        toast.info(`All configured ${entityLabel.toLowerCase()}s are already paid for ${getMonthName(m)} ${y}`);
+        toast.info(`All ${entityLabel.toLowerCase()}s with a set salary are already paid for ${getMonthName(m)} ${y}`);
         return;
       }
 
@@ -398,7 +398,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
           getMonthName(m),
           String(y),
           String(netAmount),
-          paidInfo ? 'Paid' : netByStaff.has(s.id) ? 'Unpaid' : 'Not Configured',
+          paidInfo ? 'Paid' : netByStaff.has(s.id) ? 'Unpaid' : 'Not set',
           paidInfo?.method || form.payment_method,
         ])
       );
@@ -422,7 +422,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
       return;
     }
     if (!salaryConfig) {
-      toast.error("No salary configuration found");
+      toast.error("No salary set for this person");
       return;
     }
 
@@ -431,7 +431,10 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
       const { data: userData } = await supabase.auth.getUser();
       const res = await fetch(apiEndpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': generateIdempotencyKey('salary_single'),
+        },
         body: JSON.stringify({
           staff_id: form.staff_id,
           month: parseInt(form.month, 10),
@@ -565,7 +568,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
               type="button"
               onClick={() => void handleBatchPayUnpaid()}
               disabled={batchPaying || staffList.length === 0 || configuredCount === 0}
-              title={configuredCount === 0 ? "Configure at least one salary structure first" : undefined}
+              title={configuredCount === 0 ? "Set at least one salary first" : undefined}
               className="w-full sm:w-auto min-h-[44px] sm:min-h-0 shadow-none px-3 gap-1.5"
             >
               {batchPaying ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={14} strokeWidth={1.75} />}
@@ -740,7 +743,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
               {loadingConfig ? (
                 <div className="py-12 flex flex-col items-center justify-center gap-2 text-muted-foreground">
                   <Loader2 size={24} className="animate-spin text-primary" />
-                  <span className="text-xs font-medium">Fetching salary configuration...</span>
+                  <span className="text-xs font-medium">Loading salary...</span>
                 </div>
               ) : salaryConfig ? (
                 <div className="space-y-4">
@@ -812,7 +815,7 @@ export function PayrollPaymentWorkspace({ employeeType }: PayrollPaymentWorkspac
                     !
                   </div>
                   <div>
-                    <p className="text-xs font-semibold text-foreground">No Salary Configured</p>
+                    <p className="text-xs font-semibold text-foreground">No Salary Set</p>
                     <p className="text-[13px] text-muted-foreground mt-0.5 max-w-xs mx-auto">
                       {selectedStaff?.name} does not have an active salary structure.
                     </p>

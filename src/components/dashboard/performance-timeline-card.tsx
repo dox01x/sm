@@ -98,7 +98,7 @@ export function PerformanceTimelineCard({
 
   return (
     <section
-      aria-label="Institutional performance timeline"
+      aria-label="Fees and attendance chart"
       className={cn(
         DASH_CARD,
         "p-4 sm:p-6 flex flex-col justify-between",
@@ -150,7 +150,7 @@ export function PerformanceTimelineCard({
               </button>
             </div>
           ) : (
-            <h2 className={DASH_SECTION_TITLE}>Attendance rate timeline</h2>
+            <h2 className={DASH_SECTION_TITLE}>Attendance trend</h2>
           )}
 
           <div
@@ -246,7 +246,7 @@ export function PerformanceTimelineCard({
           effectiveMode === "finance" ? (
             collectionTrend.length === 0 ? (
               <div className="h-[268px] flex items-center justify-center text-[14px] text-text-muted">
-                No fee collections recorded in this period.
+                No fees collected in this period.
               </div>
             ) : (
               <div className="h-[268px] w-full min-w-0">
@@ -347,7 +347,7 @@ export function PerformanceTimelineCard({
             )
           ) : attendanceTrend.length === 0 ? (
             <div className="h-[268px] flex items-center justify-center text-[14px] text-text-muted">
-              No attendance records recorded in this period.
+              No attendance marked in this period.
             </div>
           ) : (
             <div className="h-[268px] w-full min-w-0">
@@ -555,7 +555,7 @@ export function PerformanceTimelineCard({
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
               <span className="font-medium text-text-secondary">
-                Payment channel split
+                Cash vs digital
               </span>
               <span className="font-medium text-foreground tabular-nums">
                 {cashPct}% cash · {onlinePct}% digital
@@ -584,9 +584,9 @@ export function PerformanceTimelineCard({
         <div className="flex flex-wrap items-center justify-between gap-3 text-[13.5px]">
           <span className="text-text-muted tabular-nums">
             {effectiveMode === "finance"
-              ? `${activeCollectionDays.length} active collection day${activeCollectionDays.length === 1 ? "" : "s"}`
-              : `${attendanceTrend.length} recorded day${attendanceTrend.length === 1 ? "" : "s"}${
-                  periodAverageRate > 0 ? ` · ${periodAverageRate}% period average` : ""
+              ? `${activeCollectionDays.length} collection day${activeCollectionDays.length === 1 ? "" : "s"}`
+              : `${attendanceTrend.length} day${attendanceTrend.length === 1 ? "" : "s"}${
+                  periodAverageRate > 0 ? ` · ${periodAverageRate}% avg` : ""
                 }`}
           </span>
           <Link
@@ -597,7 +597,7 @@ export function PerformanceTimelineCard({
             }
             className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
           >
-            {effectiveMode === "finance" ? "Open payment ledger" : "Open attendance report"}
+            {effectiveMode === "finance" ? "All payments" : "Attendance report"}
           </Link>
         </div>
       </div>

@@ -38,26 +38,26 @@ interface PublicAdmissionPageProps {
 const ADMISSION_STEPS = [
   {
     title: "Submit this form",
-    text: "Complete the student and guardian details for the current academic session.",
+    text: "Fill in student and parent details.",
   },
   {
     title: "Office confirmation call",
-    text: "Our office contacts the guardian to confirm open seats and the assessment date.",
+    text: "We call to confirm seats and test date.",
   },
   {
-    title: "Short placement check",
-    text: "The student attends a brief oral or written placement check at the campus office.",
+    title: "Short test",
+    text: "A short oral or written check at the office.",
   },
   {
-    title: "Enrolment and receipt",
-    text: "Pay the admission fee, collect the official office receipt, and receive a roll number.",
+    title: "Admission and receipt",
+    text: "Pay the fee, get the receipt, and receive a roll number.",
   },
 ] as const;
 
 const REQUIRED_DOCUMENTS = [
-  "A clear digital photograph of the student (required to upload)",
-  "Birth registration or parent NID copy (can be attached now or brought to the office)",
-  "Previous school or madrasah transfer certificate, if transferring",
+  "Student photo (required)",
+  "Birth certificate or parent NID (upload or bring later)",
+  "Transfer certificate (if transferring)",
 ] as const;
 
 export function PublicAdmissionPage({
@@ -94,9 +94,7 @@ export function PublicAdmissionPage({
               Online admission
             </h1>
             <p className="mt-5 text-pretty text-[18px] leading-[1.6] text-text-secondary sm:text-[19px]">
-              Apply for the {academicYear} academic session at {schoolName}. A guardian
-              should fill in the form below; our office will call to confirm the
-              placement check and fee details.
+              Apply for {academicYear} at {schoolName}. Our office will call after you submit.
             </p>
           </div>
 
@@ -122,7 +120,7 @@ export function PublicAdmissionPage({
               </div>
 
               <div className="border-t border-border pt-8">
-                <h2 className="text-[19px] font-semibold">Documents to keep ready</h2>
+                <h2 className="text-[19px] font-semibold">Keep ready</h2>
                 <ul className="mt-4 space-y-2.5 text-[15px] leading-[1.55] text-text-secondary">
                   {REQUIRED_DOCUMENTS.map((doc) => (
                     <li key={doc} className="flex items-start gap-2.5">

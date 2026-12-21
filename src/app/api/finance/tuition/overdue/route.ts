@@ -40,6 +40,7 @@ export async function GET(request: Request) {
     const today = new Date();
     const bdTodayStr = getBangladeshLocalDateString(today);
     const [bdYearStr, bdMonthStr] = bdTodayStr.split('-');
+    const currentYearNum = parseInt(bdYearStr, 10);
     const currentMonthNum = parseInt(bdMonthStr, 10);
 
     const { searchParams } = new URL(request.url);
@@ -48,18 +49,24 @@ export async function GET(request: Request) {
     const className = searchParams.get('class_name');
 
     const isAllMonths = !month || month === 'all';
-    const m = isAllMonths ? currentMonthNum : parseInt(month, 10);
-    const y = parseInt(year, 10);
+    const m = isAllMonths ? currentMonthNum : Number(month);
+    const y = Number(year);
 
-    if (!isAllMonths && (isNaN(m) || m < 1 || m > 12)) {
+    if (!isAllMonths && (!Number.isInteger(m) || m < 1 || m > 12)) {
       return NextResponse.json(
         { success: false, error: "Valid month (1-12) or 'all' is required" },
         { status: 400 }
       );
     }
-    if (isNaN(y)) {
-      return NextResponse.json({ success: false, error: 'Valid year is required' }, { status: 400 });
+    if (!Number.isInteger(y) || y < 2000 || y > 2100) {
+      return NextResponse.json({ success: false, error: 'Valid year (2000-2100) is required' }, { status: 400 });
     }
+
+    // Future academic years cannot have cumulative overdue months yet
+    if (isAllMonths && y > currentYearNum) {
+      return NextResponse.json({ success: true, data: [] } as ApiResponse<OverdueItem[]>);
+    }
+    const cumulativeMaxMonth = y < currentYearNum ? 12 : currentMonthNum;
 
     // 1. Get Fee Structure for Tuition
     const { data: rawFees, error: feeErr } = await supabase
@@ -171,7 +178,7 @@ export async function GET(request: Request) {
         ? calculateStudentCumulativeOverdue({
             student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
             className: std.class_name,
-            maxMonth: currentMonthNum,
+            maxMonth: cumulativeMaxMonth,
             year: y,
             scheduledFee,
             payments: stdPayments,

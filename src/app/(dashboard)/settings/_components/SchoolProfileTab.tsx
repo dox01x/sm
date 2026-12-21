@@ -314,7 +314,7 @@ export function SchoolProfileTab({
                 name="email"
                 type="email"
                 autoComplete="email"
-                placeholder="Enter institutional email address"
+                placeholder="Enter school email"
                 value={schoolInfo.email}
                 onChange={(e) => {
                   const value = e.target.value;
@@ -323,7 +323,7 @@ export function SchoolProfileTab({
               />
               {showPersonalEmailTip && (
                 <p className="text-[13px] text-[var(--warning-text)] leading-snug">
-                  Tip: Use an official institutional domain email for public pages and keep personal admin login emails separate.
+                  Tip: Use a school email for public pages and keep personal admin logins separate.
                 </p>
               )}
             </div>

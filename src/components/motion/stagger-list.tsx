@@ -21,27 +21,34 @@ export function StaggerContainer({
   delayChildren = 0,
 }: StaggerContainerProps) {
   const prefersReducedMotion = useReducedMotion();
+  const [hasMounted, setHasMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  const shouldAnimate = hasMounted && !prefersReducedMotion;
 
   const variants = React.useMemo<Variants>(
     () => ({
-      hidden: { opacity: prefersReducedMotion ? 1 : 0 },
+      hidden: { opacity: shouldAnimate ? 0 : 1 },
       visible: {
         opacity: 1,
-        transition: prefersReducedMotion
-          ? { duration: 0 }
-          : {
+        transition: shouldAnimate
+          ? {
               staggerChildren: staggerDelay,
               delayChildren,
-            },
+            }
+          : { duration: 0 },
       },
     }),
-    [prefersReducedMotion, staggerDelay, delayChildren]
+    [shouldAnimate, staggerDelay, delayChildren]
   );
 
   return (
     <m.div
       variants={variants}
-      initial={prefersReducedMotion ? false : "hidden"}
+      initial={shouldAnimate ? "hidden" : false}
       animate="visible"
       className={className}
     >

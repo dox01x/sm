@@ -41,6 +41,7 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   MERIT: "Merit Certificate",
   CHARACTER: "Character Certificate",
   ADMIT: "Examination Admit Card",
+  MARKSHEET: "Academic Marksheet",
   tuition_receipt: "Tuition Fee Payment Receipt",
   salary_slip: "Teacher Salary Payslip",
   staff_salary_slip: "Staff Salary Payslip",

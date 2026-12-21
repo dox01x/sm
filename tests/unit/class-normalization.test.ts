@@ -34,6 +34,7 @@ console.log("▶ 1. normalizeClassKey & matchesClassName");
   assert(matchesClassName("Nine", "class 9"), 'Matches "Nine" with "class 9"');
   assert(matchesClassName("Ten", "10"), 'Matches "Ten" with "10"');
   assert(!matchesClassName("Six", "Seven"), 'Does not match "Six" with "Seven"');
+  assert(!matchesClassName("Nursery", "KG"), 'Does not collide "Nursery" with "KG"');
   assert(!matchesClassName("", "Six"), "Does not match empty string");
 }
 

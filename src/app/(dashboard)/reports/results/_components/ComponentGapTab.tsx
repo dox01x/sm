@@ -29,10 +29,10 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
           <Layers className="w-6 h-6" />
         </div>
         <h2 className="font-semibold text-[17px] tracking-[-0.015em] text-foreground mb-1">
-          No Separate Evaluation Components Configured
+          No Separate Mark Parts Set
         </h2>
         <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-          Component gap diagnostics require subjects with distinct Theory (CQ), MCQ (Objective), or Practical configurations. To enable this view, ensure subjects have their evaluation components defined in master settings.
+          This view needs subjects with separate Written, MCQ, or Practical marks set in Subject setup.
         </p>
       </div>
     );
@@ -47,11 +47,11 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
         </div>
         <div className="space-y-1 text-xs">
           <h2 className="font-semibold text-foreground text-[15px]">
-            Component-Wise Academic Gap Diagnostics
+            Compare Written, MCQ, and Practical scores
           </h2>
           <p className="text-muted-foreground leading-relaxed">
-            This module compares student performance across distinct question formats: <strong className="text-foreground">Theory (CQ)</strong>, <strong className="text-foreground">Objective (MCQ)</strong>, and <strong className="text-foreground">Practical</strong>.
-            Disparities greater than 20% pinpoint specific pedagogical gaps (e.g. students who memorize multiple-choice facts but lack descriptive writing mastery).
+            Checks how students do in <strong className="text-foreground">Written (CQ)</strong>, <strong className="text-foreground">MCQ</strong>, and <strong className="text-foreground">Practical</strong>.
+            A gap over 20% shows where students need more practice.
           </p>
         </div>
       </div>
@@ -61,7 +61,7 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-surface-sunken">
           <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />
-            Subject Component Score & Percentage Breakdown
+            Scores by Mark Part
           </CardTitle>
         </CardHeader>
 
@@ -71,11 +71,11 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
               <TableHeader className="bg-surface-sunken">
                 <TableRow>
                   <TableHead>Subject</TableHead>
-                  <TableHead className="w-24 text-center">Candidates</TableHead>
-                  <TableHead className="w-40 text-center">Theory</TableHead>
+                  <TableHead className="w-24 text-center">Students</TableHead>
+                  <TableHead className="w-40 text-center">Written</TableHead>
                   <TableHead className="w-40 text-center">MCQ</TableHead>
                   <TableHead className="w-40 text-center">Practical</TableHead>
-                  <TableHead>Diagnostic Assessment</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

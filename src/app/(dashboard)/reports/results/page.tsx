@@ -11,7 +11,9 @@ import {
   filterDisplayClasses,
   deduplicateGradingRules,
   isBoardEvaluationClass,
+  compareStudentRoll,
 } from "@/lib/class-normalization";
+import { EXAM_SUBJECT_CONFIG_COLUMNS } from "@/lib/supabase/select-columns";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -506,12 +508,15 @@ export default function ResultsReportsPage() {
     [supabase]
   );
 
+  const analyzeSeqRef = useRef(0);
+
   // Run analytical calculation for selected class & exam
   const handleAnalyze = useCallback(async (silent = false) => {
     if (!selectedClass || !selectedExam) {
       if (!silent) toast.error("Please select both a class and an examination.");
       return;
     }
+    const reqSeq = ++analyzeSeqRef.current;
     lastAutoAnalyzeKeyRef.current = `${selectedClass}|${selectedSection}|${selectedExam}|${selectedAcademicYear}`;
 
     try {
@@ -537,18 +542,13 @@ export default function ResultsReportsPage() {
         }>;
       });
       if (stErr) throw stErr;
+      if (analyzeSeqRef.current !== reqSeq) return;
 
       const students = studentsData || [];
-      // Sort cohort students numerically by Roll ascending
-      students.sort((a, b) => {
-        const na = parseInt(a.roll, 10);
-        const nb = parseInt(b.roll, 10);
-        if (!isNaN(na) && !isNaN(nb)) return na - nb;
-        return a.roll.localeCompare(b.roll, undefined, { numeric: true });
-      });
+      students.sort((a, b) => compareStudentRoll(a.roll, b.roll));
 
       if (students.length === 0) {
-        toast.info("No students found in the selected cohort.");
+        toast.info("No students found.");
         setSubjectStats([]);
         setStudentFailureList([]);
         setClassOverview(null);
@@ -570,11 +570,12 @@ export default function ResultsReportsPage() {
           .order("name"),
         supabase
           .from("exam_subject_config")
-          .select("*")
+          .select(EXAM_SUBJECT_CONFIG_COLUMNS)
           .in("exam_id", targetExamIds),
       ]);
       if (subErr) throw subErr;
       if (cfgErr) throw cfgErr;
+      if (analyzeSeqRef.current !== reqSeq) return;
 
       const freshExamConfigs =
         freshConfigsData && freshConfigsData.length > 0
@@ -587,7 +588,7 @@ export default function ResultsReportsPage() {
       setActiveSubjects(subjects);
 
       if (subjects.length === 0) {
-        toast.info("No subjects configured for the selected class.");
+        toast.info("No subjects set for this class.");
         setSubjectStats([]);
         setStudentFailureList([]);
         setClassOverview(null);
@@ -631,6 +632,7 @@ export default function ResultsReportsPage() {
         resolvedYear = years.length === 1 ? years[0] : years[0] || "All Sessions";
       }
 
+      if (analyzeSeqRef.current !== reqSeq) return;
       setAnalyzedAcademicYear(resolvedYear);
 
       if (allMarks.length === 0) {
@@ -1048,10 +1050,7 @@ export default function ResultsReportsPage() {
         if (b.failedCount !== a.failedCount) {
           return b.failedCount - a.failedCount;
         }
-        const na = parseInt(a.roll, 10);
-        const nb = parseInt(b.roll, 10);
-        if (!isNaN(na) && !isNaN(nb)) return na - nb;
-        return a.roll.localeCompare(b.roll);
+        return compareStudentRoll(a.roll, b.roll);
       });
 
       // Calculate class-level KPIs
@@ -1099,6 +1098,8 @@ export default function ResultsReportsPage() {
         termNumber: selectedExamObj?.term,
       });
 
+      if (analyzeSeqRef.current !== reqSeq) return;
+
       setSubjectStats(activeStats);
       setStudentFailureList(studentSummaries);
 
@@ -1108,11 +1109,14 @@ export default function ResultsReportsPage() {
       setLongitudinalGrowth(null);
       setAnalyzed(true);
     } catch (err: unknown) {
+      if (analyzeSeqRef.current !== reqSeq) return;
       const msg = err instanceof Error ? err.message : "Failed to analyze results";
       toast.error(msg);
       console.error(err);
     } finally {
-      setAnalyzing(false);
+      if (analyzeSeqRef.current === reqSeq) {
+        setAnalyzing(false);
+      }
     }
   }, [
     selectedClass,
@@ -1343,7 +1347,7 @@ export default function ResultsReportsPage() {
     if (!classOverview) return;
     const failedList = studentFailureList.filter((s) => s.failedCount > 0);
     if (failedList.length === 0) {
-      toast.info("No failed students found for this cohort.");
+      toast.info("No failed students found.");
       return;
     }
     const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
@@ -1370,7 +1374,7 @@ export default function ResultsReportsPage() {
   // 5. Print Comprehensive Full Analytical Report (Multi-page)
   const handlePrintComprehensiveReport = async (orientation: "landscape" | "portrait" = "portrait") => {
     if (!classOverview || studentFailureList.length === 0) {
-      toast.error("Cohort data is not ready to print.");
+      toast.error("Data is not ready to print.");
       return;
     }
     const { generateComprehensiveAnalyticsReportHtml } = await import("@/lib/results-report-template");
@@ -1435,7 +1439,7 @@ export default function ResultsReportsPage() {
     printHtml(html);
   };
 
-  // 9. Print Section Benchmark
+  // 9. Print Compare Sections
   const handlePrintSectionBenchmark = async () => {
     if (!classOverview || !comprehensiveAnalytics) return;
     const { generateSectionBenchmarkReportHtml } = await import("@/lib/results-report-template");
@@ -1459,7 +1463,7 @@ export default function ResultsReportsPage() {
     orientation: "landscape" | "portrait" = "portrait"
   ) => {
     if (!classOverview || !longitudinalGrowth) {
-      toast.error("Longitudinal comparison is not computed yet.");
+      toast.error("Comparison is not ready yet.");
       return;
     }
     const tpl = await import("@/lib/results-report-template");
@@ -1475,14 +1479,14 @@ export default function ResultsReportsPage() {
       const count = longitudinalGrowth.marginalPassAnalytics?.totalMarginalCases || 0;
       const meta = getPrintMeta(
         orientation,
-        `Marginal-Pass Subject Trajectory Report (${count} Cases)`
+        `Low-Pass Subject Progress (${count})`
       );
       const html = tpl.generateMarginalPassReportHtml(longitudinalGrowth, classOverview, meta);
       printHtml(html);
     } else {
       const meta = getPrintMeta(
         orientation,
-        `Cohort Longitudinal Progress Roster (${longitudinalGrowth.allStudents.length} Students)`
+        `Student Progress List (${longitudinalGrowth.allStudents.length})`
       );
       const html = tpl.generateLongitudinalGrowthReportHtml(longitudinalGrowth, classOverview, meta);
       printHtml(html);
@@ -1516,16 +1520,20 @@ export default function ResultsReportsPage() {
             ? null
             : selectedAcademicYear;
 
-      const [{ data: freshCompCfgs }, fetchedCompMarks] = await Promise.all([
+      const [{ data: freshCompCfgs, error: compCfgErr }, fetchedCompMarks] = await Promise.all([
         supabase
           .from("exam_subject_config")
-          .select("*")
+          .select("id, exam_id, subject_id, full_marks, weight_percent, created_at")
           .in("exam_id", targetCompExamIds),
         fetchMarksForCohort(targetCompExamIds, studentIds, yearFilterToUse),
       ]);
 
+      if (compCfgErr) {
+        toast.warning("Could not refresh exam mark settings; using loaded values.");
+      }
+
       const compConfigs =
-        freshCompCfgs && freshCompCfgs.length > 0
+        !compCfgErr && freshCompCfgs && freshCompCfgs.length > 0
           ? (freshCompCfgs as ExamSubjectConfig[])
           : examSubjectConfigs;
 
@@ -1845,7 +1853,7 @@ export default function ResultsReportsPage() {
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel className="text-[13px] font-semibold text-muted-foreground">
-                      Cohort Analytics (A4)
+                      Class Summary (A4)
                     </DropdownMenuLabel>
                     <DropdownMenuItem
                       onClick={() => handlePrintSubjectRankings("portrait")}
@@ -1859,7 +1867,7 @@ export default function ResultsReportsPage() {
                       className="cursor-pointer font-semibold text-foreground"
                     >
                       <FileText className="w-3.5 h-3.5 mr-2 text-primary" />
-                      Print Comprehensive Report (Full Sheets)
+                      Print Full Report
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -2188,7 +2196,7 @@ export default function ResultsReportsPage() {
                 </TabsTrigger>
                 <TabsTrigger value="benchmark" className="gap-2">
                   <Split className="h-4 w-4" strokeWidth={1.5} />
-                  Section Benchmark
+                  Compare Sections
                 </TabsTrigger>
                 <TabsTrigger value="component" className="gap-2">
                   <Layers className="h-4 w-4" strokeWidth={1.5} />

@@ -5,6 +5,7 @@
  */
 
 import { escapeHtml } from "@/lib/utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import {
   renderCompactHeader,
   renderDocTitle,
@@ -513,7 +514,7 @@ export function generateVisualSeatAuditHtml(
   schoolInfo: SchoolInfo | null,
   options: VisualSeatAuditOptions
 ): string {
-  const { examName, examId, shiftLabel, academicYear, viewMode, includeSignatureRoster } = options;
+  const { examName, shiftLabel, academicYear, viewMode, includeSignatureRoster } = options;
   const yearStr = String(
     academicYear || schoolInfo?.current_academic_year || new Date().getFullYear()
   ).trim();
@@ -589,7 +590,7 @@ export function generateVisualSeatAuditHtml(
         { title: "Hall Controller" },
       ]);
       const footerHtml = renderDocFooter({
-        docNo: `AUDIT-${room.roomName.toUpperCase().replace(/\s+/g, "-")}-${examId.substring(0, 6).toUpperCase()}`,
+        docNo: generateDocumentCode("AUD"),
         timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
         website: schoolInfo?.website || undefined,
       });

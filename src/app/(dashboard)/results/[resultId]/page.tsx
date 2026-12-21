@@ -13,9 +13,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
-import type { ExamSubjectConfig, GradingRule, Mark, SchoolInfo, Student, Subject } from "@/lib/database.types";
-import { getCachedGradingRules, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { getDhakaDateString } from "@/lib/date-utils";
+import { generateDocumentCode } from "@/lib/document-codes";
+import {
+  resolveSemesterAttendanceWindow,
+  summarizeSingleStudentAttendance,
+  type AttendanceRecordLike,
+  type ExamRoutineConfigLike,
+  type ExamScheduleDateLike,
+} from "@/lib/attendance/semester-attendance";
+import type { Exam, ExamSubjectConfig, GradingRule, Mark, SchoolInfo, Student, Subject } from "@/lib/database.types";
+import { getCachedExams, getCachedGradingRules, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { isBoardEvaluationClass } from "@/lib/class-normalization";
 import {
   calculateBoardStandardSemesterSummary,
@@ -35,6 +46,7 @@ interface StudentWithClassSection {
   id: string;
   student_id: string | null;
   class_id: string | null;
+  section_id: string | null;
   name: string;
   roll: string;
   father_name: string | null;
@@ -92,6 +104,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
   const [examConfigs, setExamConfigs] = useState<ExamSubjectConfig[]>([]);
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
+  const [allExams, setAllExams] = useState<Exam[]>([]);
   const [selectedCohortKey, setSelectedCohortKey] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -104,14 +117,15 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         setLoading(true);
         setLoadError(null);
         const supabase = createClient();
-        const [{ data: st, error: stErr }, sData, gData] = await Promise.all([
+        const [{ data: st, error: stErr }, sData, gData, eData] = await Promise.all([
           supabase
             .from("students")
-            .select("id, student_id, class_id, name, roll, father_name, mother_name, date_of_birth, group_name, photo_url, classes(name, numeric_value), sections(name)")
+            .select("id, student_id, class_id, section_id, name, roll, father_name, mother_name, date_of_birth, group_name, photo_url, classes(name, numeric_value), sections(name)")
             .eq("id", resultId)
             .maybeSingle(),
           getCachedSchoolInfo(),
           getCachedGradingRules(),
+          getCachedExams(),
         ]);
 
         if (cancelled) return;
@@ -121,6 +135,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         }
         if (sData) setSchoolInfo(sData);
         if (gData) setGradingRules(gData);
+        if (eData) setAllExams(eData);
 
         if (st) {
           setStudent(st as unknown as StudentWithClassSection);
@@ -295,7 +310,8 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       });
       const fullMarks = hasConfiguredFullMarks ? effective.fullMarks : 0;
       const passMarks = hasConfiguredFullMarks ? effective.passMarks : 0;
-      let obtainedMarks = Number(m.total) || 0;
+      const rawSemesterTotal = Number(m.total) || 0;
+      let obtainedMarks = rawSemesterTotal;
       if (isCombinedWithMct) {
         const mctW = mctCfg?.weight_percent ?? 100;
         const semW = cfg?.weight_percent ?? 100;
@@ -317,6 +333,8 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         fullMarks,
         passMarks,
         obtainedMarks,
+        mctObtained: isCombinedWithMct ? Number(mctMark?.total ?? 0) : null,
+        semesterObtained: isCombinedWithMct ? rawSemesterTotal : null,
         theory: m.theory,
         mcq: m.mcq,
         practical: m.practical,
@@ -489,6 +507,9 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       String(new Date().getFullYear());
 
     const subjectRows: MarksheetSubjectRow[] = [];
+    const hasPairedMct =
+      activeCohort?.examType === "semester" &&
+      (pairedMctMarksBySubject.size > 0 || computedSubjects.some((s) => s.mctObtained !== null));
     const usePairs = Boolean(boardSummary && pairedSubjects.length > 0);
     const handledIds = new Set<string>();
 
@@ -511,6 +532,8 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
             fullMarks: paper.fullMarks,
             passMarks: paper.passMarks,
             obtainedMarks: paper.obtainedMarks,
+            mctObtained: hasPairedMct ? paper.mctObtained : null,
+            semesterObtained: hasPairedMct ? paper.semesterObtained : null,
             grade: paper.grade,
             gradePoint: paper.gradePoint,
             isPassed: paper.isPassed,
@@ -532,6 +555,8 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
           fullMarks: s.fullMarks,
           passMarks: s.passMarks,
           obtainedMarks: s.obtainedMarks,
+          mctObtained: hasPairedMct ? s.mctObtained : null,
+          semesterObtained: hasPairedMct ? s.semesterObtained : null,
           grade: s.grade,
           gradePoint: s.gradePoint,
           isPassed: s.isPassed,
@@ -541,7 +566,68 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       }
     });
 
+    let totalWorkingDays: number | null = null;
+    let daysPresent: number | null = null;
+    let daysAbsent: number | null = null;
+    if (student.class_id && activeCohort) {
+      try {
+        const supabase = createClient();
+        const [schedRes, cfgRes] = await Promise.all([
+          supabase
+            .from("exam_schedules")
+            .select("exam_id, class_id, exam_date")
+            .eq("class_id", student.class_id),
+          supabase.from("exam_routine_configs").select("exam_id, dates"),
+        ]);
+        const targetExamMeta = allExams.find((e) => e.id === activeCohort.examId) || {
+          id: activeCohort.examId,
+          exam_type: activeCohort.examType,
+          term: activeCohort.term,
+        };
+        const attWindow = resolveSemesterAttendanceWindow({
+          targetExam: targetExamMeta,
+          isFinal: false,
+          exams: allExams,
+          schedules: (schedRes.error ? [] : schedRes.data || []) as ExamScheduleDateLike[],
+          routineConfigs: (cfgRes.error ? [] : cfgRes.data || []) as ExamRoutineConfigLike[],
+          classId: student.class_id,
+          academicYear: sessionYear,
+          todayDhaka: getDhakaDateString(),
+        });
+        if (!attWindow.startDate || !attWindow.endDate || attWindow.startDate <= attWindow.endDate) {
+          const { data: cohortAtt } = await fetchAllPages<AttendanceRecordLike>((from, to) => {
+            let q = supabase
+              .from("attendance_records")
+              .select("id, student_id, section_id, att_date, status")
+              .eq("class_id", student.class_id!)
+              .order("id", { ascending: true })
+              .range(from, to);
+            if (student.section_id) {
+              q = q.eq("section_id", student.section_id);
+            }
+            if (attWindow.startDate) q = q.gte("att_date", attWindow.startDate);
+            if (attWindow.endDate) q = q.lte("att_date", attWindow.endDate);
+            return q as unknown as PromiseLike<{
+              data: AttendanceRecordLike[] | null;
+              error: PostgrestError | null;
+            }>;
+          });
+          const rows = cohortAtt || [];
+          const studentRows = rows.filter((r) => r.student_id === student.id);
+          const summary = summarizeSingleStudentAttendance(studentRows, rows, attWindow);
+          if (summary.workingDays > 0) {
+            totalWorkingDays = summary.workingDays;
+            daysPresent = summary.present;
+            daysAbsent = summary.absent;
+          }
+        }
+      } catch {
+        // Leave attendance cells as em-dash if lookup fails
+      }
+    }
+
     const { generateMarksheetHtml } = await import("@/lib/print-document-builder");
+    const verificationCode = generateDocumentCode("MR", { year: sessionYear });
     const html = generateMarksheetHtml(
       schoolInfo as unknown as PrintSchoolInfo,
       {
@@ -557,15 +643,22 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         photoUrl: student.photo_url || null,
         sessionYear,
         examName,
+        hasMct: hasPairedMct,
+        mctLabel: "MCT",
+        semesterLabel: "Semester",
         totalObtained: totalMarks,
         totalFullMarks: totalMax,
         percentage,
         gpa,
         overallGrade,
         isPassed,
+        totalWorkingDays,
+        daysPresent,
+        daysAbsent,
         subjects: subjectRows,
         gradingScale,
-        verificationCode: `MR-${sessionYear}-${student.roll || student.id.slice(0, 6).toUpperCase()}`,
+        serialNo: verificationCode,
+        verificationCode,
       }
     );
 

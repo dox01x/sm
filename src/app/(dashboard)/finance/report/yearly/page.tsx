@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { Loader2, Search, Printer, BarChart2, AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
+import { getDhakaYearMonth } from '@/lib/date-utils';
 import { INSTITUTION_DEFAULTS } from '@/config/terminology';
 import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import { generateYearlyReportHtml } from '@/lib/finance-receipt-template';
@@ -34,18 +35,27 @@ export default function YearlyReportPage() {
     principal_name?: string | null;
   } | null>(null);
 
-  const currentYear = new Date().getFullYear();
+  const currentYear = getDhakaYearMonth().year;
 
   const [form, setForm] = useState({
     year: currentYear.toString(),
   });
+  const reqSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const loadReport = async () => {
     if (!form.year) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const reqSeq = ++reqSeqRef.current;
+
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch(`/api/finance/report/yearly?year=${encodeURIComponent(form.year)}`);
+      const res = await fetch(`/api/finance/report/yearly?year=${encodeURIComponent(form.year)}`, {
+        signal: controller.signal,
+      });
       let data: { success?: boolean; data?: YearlyReport; error?: string } = {};
       try {
         data = (await res.json()) as { success?: boolean; data?: YearlyReport; error?: string };
@@ -53,6 +63,7 @@ export default function YearlyReportPage() {
         data = { success: false, error: `Server returned status ${res.status}` };
       }
 
+      if (reqSeq !== reqSeqRef.current) return;
       if (res.ok && data.success && data.data) {
         setReport(data.data);
       } else {
@@ -61,13 +72,17 @@ export default function YearlyReportPage() {
         setReport(null);
         toast.error(msg);
       }
-    } catch {
+    } catch (err: unknown) {
+      if (reqSeq !== reqSeqRef.current) return;
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       const msg = "Unable to load yearly report. Please check your connection and try again.";
       setLoadError(msg);
       setReport(null);
       toast.error(msg);
     } finally {
-      setLoading(false);
+      if (reqSeq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -175,14 +190,14 @@ export default function YearlyReportPage() {
           </CardContent>
         </Card>
       ) : report ? (
-        <div className="print:block bg-card text-foreground space-y-6 pt-4 rounded-lg print:rounded-none">
+        <div className="print:block bg-card text-foreground border border-border rounded-2xl p-4 sm:p-6 space-y-6 shadow-[var(--shadow-card)] print:border-0 print:shadow-none print:p-0 print:rounded-none">
           <div className="text-center border-b border-border pb-4 mb-6">
             <h2 className="text-xl font-medium text-foreground tracking-tight">Yearly Financial Report</h2>
             <p className="text-muted-foreground font-semibold mt-1 text-sm">Year: {report.year}</p>
           </div>
 
           {/* Top KPI Strip */}
-          <div className="bg-card border border-border rounded-xl grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border mb-8 shadow-none">
+          <div className="bg-card border border-border rounded-2xl grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-border mb-8 shadow-none">
             <div className="p-5 text-center flex flex-col justify-center items-center">
               <p className="text-[13px] text-muted-foreground font-semibold mb-1">Starting Bal.</p>
               <p className="kpi-value text-xl font-sans font-semibold text-foreground tabular-nums">{formatTaka(report.start_balance)}</p>

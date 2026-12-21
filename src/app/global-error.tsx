@@ -35,64 +35,64 @@ export default function GlobalError({
         <style>{`
           :root {
             color-scheme: light;
-            --ge-bg: #F9F9F8;
-            --ge-fg: #141416;
-            --ge-card: #FFFFFF;
-            --ge-border: #E2E2DE;
-            --ge-muted: #5C5E66;
-            --ge-text-muted: #686B74;
-            --ge-primary: #1255B0;
-            --ge-primary-hover: #0E4491;
-            --ge-primary-fg: #FFFFFF;
-            --ge-sec-bg: #FFFFFF;
-            --ge-sec-hover: #F2F2F0;
-            --ge-sec-border: #8A8984;
-            --ge-error: #C83232;
-            --ge-error-bg: #FEF2F2;
-            --ge-error-border: #F8C9C9;
-            --ge-shadow: 0 1px 2px rgba(20, 20, 22, 0.03), 0 4px 12px -6px rgba(20, 20, 22, 0.04);
+            --ge-bg: #f8fafc;
+            --ge-fg: #1e293b;
+            --ge-card: #ffffff;
+            --ge-border: #d1d5db;
+            --ge-muted: #475569;
+            --ge-text-muted: #475569;
+            --ge-primary: #3B49DF;
+            --ge-primary-hover: #2F3CC4;
+            --ge-primary-fg: #ffffff;
+            --ge-sec-bg: #ffffff;
+            --ge-sec-hover: #f1f5f9;
+            --ge-sec-border: #8592a6;
+            --ge-error: #dc2626;
+            --ge-error-bg: #fef2f2;
+            --ge-error-border: #fecaca;
+            --ge-shadow: 0 6px 24px -12px rgba(15, 23, 42, 0.10);
           }
 
           @media (prefers-color-scheme: dark) {
             :root:not(.light) {
               color-scheme: dark;
-              --ge-bg: #111214;
-              --ge-fg: #EDEDEF;
-              --ge-card: #18191D;
-              --ge-border: #2F323B;
-              --ge-muted: #9A9CA6;
-              --ge-text-muted: #8E919C;
-              --ge-primary: #62A4FF;
-              --ge-primary-hover: #7DB6FF;
-              --ge-primary-fg: #0F1014;
-              --ge-sec-bg: #202227;
-              --ge-sec-hover: #2A2D34;
-              --ge-sec-border: #67696E;
-              --ge-error: #F87171;
+              --ge-bg: #0f172a;
+              --ge-fg: #f1f5f9;
+              --ge-card: #1e293b;
+              --ge-border: #334155;
+              --ge-muted: #cbd5e1;
+              --ge-text-muted: #94a3b8;
+              --ge-primary: #818cf8;
+              --ge-primary-hover: #a5b4fc;
+              --ge-primary-fg: #0f172a;
+              --ge-sec-bg: #1e293b;
+              --ge-sec-hover: #334155;
+              --ge-sec-border: #7c8ba1;
+              --ge-error: #f87171;
               --ge-error-bg: rgba(248, 113, 113, 0.13);
               --ge-error-border: rgba(248, 113, 113, 0.30);
-              --ge-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 1px 2px rgba(0, 0, 0, 0.25);
+              --ge-shadow: 0 10px 28px -14px rgba(2, 6, 23, 0.45);
             }
           }
 
           html.dark {
             color-scheme: dark;
-            --ge-bg: #111214;
-            --ge-fg: #EDEDEF;
-            --ge-card: #18191D;
-            --ge-border: #2F323B;
-            --ge-muted: #9A9CA6;
-            --ge-text-muted: #8E919C;
-            --ge-primary: #62A4FF;
-            --ge-primary-hover: #7DB6FF;
-            --ge-primary-fg: #0F1014;
-            --ge-sec-bg: #202227;
-            --ge-sec-hover: #2A2D34;
-            --ge-sec-border: #67696E;
-            --ge-error: #F87171;
+            --ge-bg: #0f172a;
+            --ge-fg: #f1f5f9;
+            --ge-card: #1e293b;
+            --ge-border: #334155;
+            --ge-muted: #cbd5e1;
+            --ge-text-muted: #94a3b8;
+            --ge-primary: #818cf8;
+            --ge-primary-hover: #a5b4fc;
+            --ge-primary-fg: #0f172a;
+            --ge-sec-bg: #1e293b;
+            --ge-sec-hover: #334155;
+            --ge-sec-border: #7c8ba1;
+            --ge-error: #f87171;
             --ge-error-bg: rgba(248, 113, 113, 0.13);
             --ge-error-border: rgba(248, 113, 113, 0.30);
-            --ge-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 1px 2px rgba(0, 0, 0, 0.25);
+            --ge-shadow: 0 10px 28px -14px rgba(2, 6, 23, 0.45);
           }
 
           .ge-btn-primary {
@@ -142,7 +142,7 @@ export default function GlobalError({
             width: "100%",
             backgroundColor: "var(--ge-card)",
             border: "1px solid var(--ge-border)",
-            borderRadius: "0.75rem",
+            borderRadius: "1rem",
             padding: "2rem",
             textAlign: "center",
             boxShadow: "var(--ge-shadow)",
@@ -230,7 +230,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              Try Again
+              Try again
             </button>
 
             <button
@@ -249,7 +249,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              Go Home
+              Go home
             </button>
           </div>
         </div>

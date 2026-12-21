@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { fetchAllPages } from '@/lib/supabase/fetch-all';
+import { isUuid } from '@/lib/validation';
 import { ApiResponse, SalaryPayment } from '@/types/finance';
 
 export async function GET(request: Request) {
@@ -14,6 +15,10 @@ export async function GET(request: Request) {
     const staffId = searchParams.get('staff_id');
     const month = searchParams.get('month');
     const year = searchParams.get('year');
+
+    if (staffId && !isUuid(staffId)) {
+      return NextResponse.json({ success: false, error: 'Invalid staff_id filter' }, { status: 400 });
+    }
 
     let parsedMonth: number | null = null;
     if (month !== null && month.trim() !== '') {

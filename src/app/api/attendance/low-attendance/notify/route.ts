@@ -63,7 +63,6 @@ export async function POST(req: NextRequest) {
 
     const { className, monthLabel, students } = parsed.data;
     const studentIds = Array.from(new Set(students.map((s) => s.studentId)));
-    const rateById = new Map(students.map((s) => [s.studentId, Math.round(s.rate)]));
 
     const [{ data: stuRowsRaw, error: sErr }, { data: schoolInfo }] = await Promise.all([
       supabase.from("students").select("id, name, phone, class_id, section_id, classes(name)").in("id", studentIds),
@@ -134,12 +133,12 @@ export async function POST(req: NextRequest) {
 
     const cooldownSet = new Set<string>();
     try {
-      const { data: sentLogs } = await (supabase as unknown as {
+      const { data: sentLogs, error: sentLogsError } = await (supabase as unknown as {
         from: (t: string) => {
           select: (c: string) => {
             eq: (c: string, v: string) => {
               eq: (c: string, v: string) => {
-                in: (c: string, v: string[]) => Promise<{ data: Array<{ student_id: string }> | null }>;
+                in: (c: string, v: string[]) => Promise<{ data: Array<{ student_id: string }> | null; error?: unknown }>;
               };
             };
           };
@@ -150,6 +149,13 @@ export async function POST(req: NextRequest) {
         .eq("sms_type", smsTag)
         .eq("sent_date", todayBD)
         .in("student_id", studentIds);
+      if (sentLogsError && process.env.NODE_ENV === "production") {
+        console.error("[LowAttendanceNotify] sms_logs cooldown check failed:", sentLogsError);
+        return NextResponse.json(
+          { success: false, error: "Unable to verify SMS cooldown state. Please try again later." },
+          { status: 503 }
+        );
+      }
       for (const row of sentLogs || []) {
         if (row.student_id) cooldownSet.add(row.student_id);
       }
@@ -170,10 +176,16 @@ export async function POST(req: NextRequest) {
       const clsRel = Array.isArray(s.classes) ? s.classes[0] : s.classes;
       const verifiedClassName = clsRel?.name?.trim() || className;
       const serverStats = serverAttMap.get(s.id);
-      const rate =
-        serverStats && serverStats.total > 0
-          ? Math.round((serverStats.attended / serverStats.total) * 100)
-          : (rateById.get(s.id) ?? 0);
+      // Fail safe: only send below-75% attendance alerts using authoritative server records
+      if (!serverStats || serverStats.total === 0) {
+        skippedCount++;
+        continue;
+      }
+      const rate = Math.round((serverStats.attended / serverStats.total) * 100);
+      if (rate >= 75) {
+        skippedCount++;
+        continue;
+      }
       const msg = `${schoolName}: Attendance Alert for ${s.name} (${verifiedClassName}). Attendance in ${safeMonthLabel} is ${rate}% (below 75%). Please ensure regular class attendance.`;
       const res = await sendSms(phone, msg);
       if (res.success) {

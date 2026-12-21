@@ -156,7 +156,7 @@ export function RoomsTab() {
     () => [
       {
         id: "rooms-count",
-        label: "Configured rooms",
+        label: "Rooms",
         value: metrics.totalRooms.toLocaleString(),
         primaryFact: "Classrooms & examination halls",
       },
@@ -174,7 +174,7 @@ export function RoomsTab() {
         id: "rooms-benches",
         label: "Total benches",
         value: metrics.totalTables.toLocaleString(),
-        primaryFact: "Benches & desks configured",
+        primaryFact: "Benches & desks set",
       },
     ],
     [metrics]
@@ -363,7 +363,7 @@ export function RoomsTab() {
       {rooms.length === 0 ? (
         <EmptyState
           icon={Building2}
-          title="No rooms configured"
+          title="No rooms yet"
           description="Add classrooms and examination halls with bench counts and floor layout to build seat plans."
           action={{
             label: "Add first room",
@@ -954,7 +954,7 @@ export function RoomsTab() {
             ? `Delete room "${confirmDeleteState.room.name}"?`
             : "Delete this room?"
         }
-        description="This room will be removed. Existing seat plans or invigilation duties scheduled for this room may be affected."
+        description="This room will be deleted. Seat plans or room duties using it may be affected."
         confirmLabel="Delete room"
         variant="destructive"
         loading={deleting}

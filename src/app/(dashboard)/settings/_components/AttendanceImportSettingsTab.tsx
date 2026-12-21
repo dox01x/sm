@@ -359,7 +359,7 @@ export function AttendanceImportSettingsTab() {
                 if (upsertErr) {
                     if (!silent) {
                         toast.warning(
-                            `Attendance imported, but saving sheet configuration failed: ${upsertErr.message}`
+                            `Attendance imported, but could not save sheet link: ${upsertErr.message}`
                         );
                     }
                 } else {

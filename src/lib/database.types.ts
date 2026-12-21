@@ -1603,6 +1603,7 @@ export type Database = {
                     request_hash: string;
                     user_id: string | null;
                     status: string;
+                    lock_token?: string | null;
                     response_status: number | null;
                     response_body: unknown | null;
                     locked_at: string;
@@ -1616,6 +1617,7 @@ export type Database = {
                     request_hash: string;
                     user_id?: string | null;
                     status?: string;
+                    lock_token?: string | null;
                     response_status?: number | null;
                     response_body?: unknown | null;
                     locked_at?: string;
@@ -1629,11 +1631,60 @@ export type Database = {
                     request_hash?: string;
                     user_id?: string | null;
                     status?: string;
+                    lock_token?: string | null;
                     response_status?: number | null;
                     response_body?: unknown | null;
                     locked_at?: string;
                     expires_at?: string;
                     created_at?: string;
+                    updated_at?: string;
+                };
+                Relationships: [];
+            };
+            daily_cash_closings: {
+                Row: {
+                    closing_date: string;
+                    system_net_cash: number;
+                    physical_cash: number;
+                    variance: number;
+                    denominations: Record<string, number>;
+                    status: "locked" | "unlocked";
+                    signed_by: string | null;
+                    signed_by_name: string | null;
+                    signed_at: string;
+                    unlocked_by: string | null;
+                    unlocked_reason: string | null;
+                    unlocked_at: string | null;
+                    updated_at: string;
+                };
+                Insert: {
+                    closing_date: string;
+                    system_net_cash?: number;
+                    physical_cash?: number;
+                    variance?: number;
+                    denominations?: Record<string, number>;
+                    status?: "locked" | "unlocked";
+                    signed_by?: string | null;
+                    signed_by_name?: string | null;
+                    signed_at?: string;
+                    unlocked_by?: string | null;
+                    unlocked_reason?: string | null;
+                    unlocked_at?: string | null;
+                    updated_at?: string;
+                };
+                Update: {
+                    closing_date?: string;
+                    system_net_cash?: number;
+                    physical_cash?: number;
+                    variance?: number;
+                    denominations?: Record<string, number>;
+                    status?: "locked" | "unlocked";
+                    signed_by?: string | null;
+                    signed_by_name?: string | null;
+                    signed_at?: string;
+                    unlocked_by?: string | null;
+                    unlocked_reason?: string | null;
+                    unlocked_at?: string | null;
                     updated_at?: string;
                 };
                 Relationships: [];

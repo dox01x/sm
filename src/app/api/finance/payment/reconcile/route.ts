@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { tryCreateAdminClient } from "@/lib/supabase/admin";
 import { runUnsettledPaymentsScan, reconcileSinglePayment } from "@/lib/payment/reconciliation";
 import { formatZodError, paymentReconcileSchema } from "@/lib/schemas/api";
 
@@ -19,13 +20,14 @@ export async function POST(request: Request) {
     }
 
     const { order_id, older_than_minutes } = parsed.data;
+    const settlementDb = tryCreateAdminClient(supabase);
 
     if (order_id) {
-      const singleRes = await reconcileSinglePayment(supabase, order_id);
+      const singleRes = await reconcileSinglePayment(settlementDb, order_id);
       return NextResponse.json(singleRes);
     }
 
-    const report = await runUnsettledPaymentsScan(supabase, older_than_minutes);
+    const report = await runUnsettledPaymentsScan(settlementDb, older_than_minutes);
 
     return NextResponse.json({
       success: true,

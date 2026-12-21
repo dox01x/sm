@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { ApiResponse, MonthlyReport } from '@/types/finance';
 import { roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
+import { getReceiptAmountForMonth } from '@/lib/finance/due-calculator';
+import { matchesClassName } from '@/lib/class-normalization';
 import { fetchAllPages } from '@/lib/supabase/fetch-all';
 
 interface CategoryAmountRow {
@@ -22,6 +24,7 @@ interface StudentClassRow {
 interface TuitionPaymentRow {
   amount_due: number;
   amount_paid: number;
+  month: number | null;
   fee_type: string;
   fee_details?: unknown;
   status?: string | null;
@@ -77,7 +80,7 @@ export async function GET(request: Request) {
         }
       })(),
       fetchAllPages<TuitionPaymentRow>((from, to) =>
-        supabase.from('tuition_payments').select('amount_due, amount_paid, fee_type, fee_details, status, note, void_reason').match({ month, year }).order('id').range(from, to)
+        supabase.from('tuition_payments').select('amount_due, amount_paid, month, fee_type, fee_details, status, note, void_reason').eq('year', year).order('id').range(from, to)
       ),
       fetchAllPages<FeeStructureRow>((from, to) =>
         supabase.from('fee_structure').select('class_name, amount').match({ fee_type: 'tuition', academic_year: year.toString(), is_active: true }).order('id').range(from, to)
@@ -124,29 +127,23 @@ export async function GET(request: Request) {
     const stds = (stdsRes.data || []) as unknown as StudentClassRow[];
 
     if (fees.length > 0 && stds.length > 0) {
-      const feeMap = new Map(fees.map((f) => [f.class_name, Number(f.amount)]));
       stds.forEach((s) => {
           const className = s.classes?.name;
           if (className) {
-            expectedTotalTuition = roundCurrency(expectedTotalTuition + (feeMap.get(className) || 0));
+            const matched = fees.find((f) => matchesClassName(f.class_name, className));
+            if (matched) {
+              expectedTotalTuition = roundCurrency(expectedTotalTuition + Number(matched.amount));
+            }
           }
       });
     }
 
-    // Calculate tuition collected from completed payments
+    // Calculate tuition collected for target month from completed payments (tuition items only, prorated for discounts/partials)
     let total_collected = 0;
     tuitionPayments.forEach((p) => {
-      if (p.fee_type === 'tuition') {
-        total_collected = roundCurrency(total_collected + Number(p.amount_paid));
-      } else if (p.fee_type === 'multiple' && Array.isArray(p.fee_details)) {
-        for (const fd of p.fee_details) {
-          if (fd.type === 'tuition') {
-            total_collected = roundCurrency(total_collected + Number(fd.amount || 0));
-          }
-        }
-      } else {
-        total_collected = roundCurrency(total_collected + Number(p.amount_paid));
-      }
+      total_collected = roundCurrency(
+        total_collected + getReceiptAmountForMonth(p, month, { tuitionOnly: true })
+      );
     });
 
     const total_due = expectedTotalTuition;

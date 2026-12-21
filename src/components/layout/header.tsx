@@ -443,7 +443,7 @@ function NotificationPopover({
             <div className="border-b border-border bg-card">
               <div className="px-4 pt-3 pb-1 flex items-center justify-between">
                 <span className="text-[13px] font-semibold text-text-muted">
-                  Action alerts ({actionAlerts.length})
+                  Needs attention ({actionAlerts.length})
                 </span>
               </div>
               <div className="divide-y divide-border/70">
@@ -646,7 +646,7 @@ function KeyboardShortcutsDialog({
             Keyboard Shortcuts &amp; Guide
           </DialogTitle>
           <DialogDescription>
-            Quick keys for navigation, attendance entry, and marks tabulation.
+            Keyboard keys for search, attendance, and marks.
           </DialogDescription>
         </DialogHeader>
 

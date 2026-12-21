@@ -459,7 +459,7 @@ export default function PrintReceipt({ data, format = 'standard', copyLabel, cla
                         <div
                             dangerouslySetInnerHTML={{
                                 __html: renderDocFooter({
-                                    docNo: 'Official Fee Receipt',
+                                    docNo: data.receipt_number,
                                     website: school.website || undefined,
                                 }),
                             }}

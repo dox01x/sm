@@ -124,8 +124,12 @@ export default function MarksPage() {
     const [selectedExam, setSelectedExam] = useState("");
     const [academicYear, setAcademicYear] = useState(fallbackYear);
 
-    // Refs to keep latest exam/configs/counts accessible inside class-change loader
+    // Refs to keep latest exam/configs/counts/selection accessible across async callbacks
     const selectedExamRef = useRef(selectedExam);
+    const selectionKeyRef = useRef(
+        `${selectedClass}|${selectedSection}|${selectedSubject}|${selectedExam}|${academicYear}`
+    );
+    selectionKeyRef.current = `${selectedClass}|${selectedSection}|${selectedSubject}|${selectedExam}|${academicYear}`;
     const examConfigsRef = useRef(examSubjectConfigs);
     const sectionCountsRef = useRef(sectionCounts);
     const deepLinkInitRef = useRef(false);
@@ -202,6 +206,7 @@ export default function MarksPage() {
         exam: currentExam ?? null,
         examConfig: currentConfig ?? null,
         isCombinedWithMct: false,
+        applyWeight: false,
     });
     const effectiveFullMarks = hasConfiguredFullMarks
         ? (currentSubject ? resolvedMarksConfig.fullMarks : rawConfigFullMarks)
@@ -471,6 +476,14 @@ export default function MarksPage() {
 
     // ── Load students + existing marks using fetchAllPages ──
     const loadMarks = useCallback(async () => {
+        // Cancel any pending debounced auto-save from the previous subject/exam/section
+        // so it cannot fire after selection changes and overwrite the newly selected subject.
+        if (autoSaveTimerRef.current) {
+            clearTimeout(autoSaveTimerRef.current);
+            autoSaveTimerRef.current = null;
+        }
+        pendingSaveRef.current = false;
+
         if (!selectedClass || !selectedSection || !selectedSubject || !selectedExam) {
             setStudents([]);
             setMarkEntries({});
@@ -773,6 +786,8 @@ export default function MarksPage() {
                         ? academicYear
                         : resolvedSessionYear || schoolCurrentYear || fallbackYear;
 
+                const capturedSelectionKey = selectionKeyRef.current;
+
                 const res = await fetch("/api/marks/batch", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -786,6 +801,7 @@ export default function MarksPage() {
 
                 const json = (await res.json().catch(() => ({}))) as {
                     count?: number;
+                    savedStudentIds?: string[];
                     error?: string;
                 };
 
@@ -793,10 +809,28 @@ export default function MarksPage() {
                     throw new Error(json.error || "Failed to save marks");
                 }
 
+                // Only mutate local grid state if the user has not switched selection while this save was in flight.
+                if (selectionKeyRef.current === capturedSelectionKey) {
+                    const savedIds = new Set(json.savedStudentIds ?? entries.map((e) => e.student_id));
+                    let mutatedEntries = false;
+                    const nextRefEntries: Record<string, MarkEntryData> = { ...markEntriesRef.current };
+                    for (const sid of savedIds) {
+                        const row = nextRefEntries[sid];
+                        if (row && !row.existing_id) {
+                            nextRefEntries[sid] = { ...row, existing_id: `persisted:${sid}` };
+                            mutatedEntries = true;
+                        }
+                    }
+                    if (mutatedEntries) {
+                        markEntriesRef.current = nextRefEntries;
+                        setMarkEntries(nextRefEntries);
+                    }
+                    setHasUnsaved(false);
+                    setHasSavedOnce(true);
+                    setLoadedMarksCount(entries.length);
+                }
+
                 if (!silent) toast.success(`${json.count ?? entries.length} marks saved`);
-                setHasUnsaved(false);
-                setHasSavedOnce(true);
-                setLoadedMarksCount(entries.length);
 
                 await Promise.all([
                     queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] }),
@@ -853,6 +887,7 @@ export default function MarksPage() {
             if (prev[field] === value) return;
             const nextEntry = { ...prev, [field]: value };
             markEntriesRef.current[studentId] = nextEntry;
+            setMarkEntries((curr) => ({ ...curr, [studentId]: nextEntry }));
             setHasUnsaved(true);
 
             const hasTheoryFlag = currentSubject?.has_theory ?? false;
@@ -1365,11 +1400,11 @@ export default function MarksPage() {
 
     // ── Render ──
     return (
-        <div className="space-y-6">
+        <div className="space-y-5 sm:space-y-6 min-w-0 max-w-full">
             {/* ── Page Header (no subtitle per institutional spec) ── */}
             <PageHeader
                 icon={PenLine}
-                title="Marks Tabulation"
+                title="Marks Entry"
                 actions={
                     <div className="flex items-center gap-2 flex-wrap">
                         {lastSyncTime && (
@@ -1441,7 +1476,7 @@ export default function MarksPage() {
             />
 
             {/* ── Selectors ── */}
-            <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] p-4 sm:p-5">
+            <div className="bg-card rounded-2xl border border-border shadow-[var(--shadow-card)] p-3.5 sm:p-5">
                 <MarksSelectors
                     classes={classes}
                     sections={sections}
@@ -1508,7 +1543,7 @@ export default function MarksPage() {
                 <EmptyState
                     icon={PenLine}
                     title="Select filters above"
-                    description="Choose an examination, class, section, and subject to load the marks tabulation sheet."
+                    description="Pick an exam, class, section, and subject to enter marks."
                 />
             ) : loaded && students.length === 0 ? (
                 <EmptyState
@@ -1518,7 +1553,7 @@ export default function MarksPage() {
                 />
             ) : (
                 loaded && students.length > 0 && currentSubject && (
-                    <Card className="bg-card border border-border overflow-hidden">
+                    <Card className="bg-card border border-border overflow-hidden min-w-0 max-w-full">
                         <MarksToolbar
                             subjectName={currentSubject.name}
                             examName={currentExam?.name || ""}
@@ -1545,7 +1580,7 @@ export default function MarksPage() {
                             >
                                 <AlertCircle className="h-4 w-4 shrink-0" />
                                 <span>
-                                    Full marks is not configured (0) for {currentSubject.name}. Configure full marks in Subjects or Exam Config before entering marks.
+                                    Full marks is 0 for {currentSubject.name}. Set full marks in Subjects or Exam Settings first.
                                 </span>
                             </div>
                         )}

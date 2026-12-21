@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { AttendanceRecord, Class, Exam, Result, Section, Student } from "@/lib/database.types";
 import { escapeHtml } from "@/lib/utils";
 import { issueCertificateSerial } from "@/lib/certificates";
+import { generateDocumentCode } from "@/lib/document-codes";
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
@@ -76,6 +77,7 @@ const getExamCategory = (exam?: Exam | null): ExamCategory => {
 };
 
 
+import { matchesClassName } from "@/lib/class-normalization";
 import {
     type StudentFeeRow,
     type SubjectMark,
@@ -149,7 +151,9 @@ export function StudentProfileSheet({
                     if (masterSnapshot.schoolInfo) setSchoolInfo(masterSnapshot.schoolInfo);
                     const sClass = masterSnapshot.classes.find((c) => c.id === cached.student.class_id);
                     if (sClass) {
-                        const matchedFeeStructs = masterSnapshot.feeStructures.filter((f) => f.class_name === sClass.name);
+                        const matchedFeeStructs = masterSnapshot.feeStructures.filter(
+                            (f) => f.class_name === sClass.name || matchesClassName(f.class_name, sClass.name)
+                        );
                         setFeeStructures(matchedFeeStructs);
                     }
                 }
@@ -174,7 +178,7 @@ export function StudentProfileSheet({
             }
 
             const fetchedStudent = studentRes.data;
-            const processedMarks = mapSubjectMarks(marksRes.data);
+            const processedMarks = mapSubjectMarks(marksRes.data, masterData.examConfigs, masterData.exams);
 
             // Save to profile cache
             studentProfileCache.set(studentId, {
@@ -194,7 +198,9 @@ export function StudentProfileSheet({
 
             const studentClass = masterData.classes.find((c) => c.id === fetchedStudent.class_id);
             if (studentClass) {
-                const matchedFeeStructs = masterData.feeStructures.filter((f) => f.class_name === studentClass.name);
+                const matchedFeeStructs = masterData.feeStructures.filter(
+                    (f) => f.class_name === studentClass.name || matchesClassName(f.class_name, studentClass.name)
+                );
                 setFeeStructures(matchedFeeStructs);
             }
 
@@ -555,9 +561,18 @@ export function StudentProfileSheet({
         const totalDiscount = activePayments.reduce((sum, f) => sum + Number(f.discount || 0), 0);
         const totalFine = activePayments.reduce((sum, f) => sum + Number(f.fine || 0), 0);
 
+        const residenceNorm = (student?.residence_type || "").toLowerCase().trim();
+        const isResidential =
+            residenceNorm === "residential" ||
+            residenceNorm === "hostel" ||
+            residenceNorm === "boarding";
+        const usesTransport = Boolean(student?.uses_transport);
+
         let annualAssigned = 0;
         feeStructures.forEach(fs => {
             const fType = (fs.fee_type || '').toLowerCase().trim();
+            if ((fType === 'hostel' || fType === 'boarding') && !isResidential) return;
+            if (fType === 'transport' && !usesTransport) return;
             const isMonthly = ['tuition', 'tuition fee', 'hostel', 'transport', 'boarding'].includes(fType);
             annualAssigned += Number(fs.amount) * (isMonthly ? 12 : 1);
         });
@@ -572,9 +587,8 @@ export function StudentProfileSheet({
             totalFine,
             pendingDue
         };
-    }, [fees, feeStructures]);
+    }, [fees, feeStructures, student?.residence_type, student?.uses_transport]);
 
-    // Elevated Print Academic Performance Report Generator (Dynamic based on selected mode)
     // Elevated Print Academic Performance Report Generator (Dynamic based on selected mode)
     const handlePrintReport = async (mode?: ExamCategory | "all") => {
         if (!student) return;
@@ -863,7 +877,9 @@ export function StudentProfileSheet({
         if (!student) return;
         const { generateAdmissionFormHtml } = await import("@/lib/print-document-builder");
         const html = generateAdmissionFormHtml({
-            formNo: student.student_id ? `ADM-${student.student_id}` : undefined,
+            formNo: generateDocumentCode("AFM", {
+                year: schoolInfo?.current_academic_year || String(new Date().getFullYear()),
+            }),
             seekingClass: currentClass?.name || undefined,
             studentName: student.name,
             gender: student.gender || undefined,
@@ -950,12 +966,24 @@ export function StudentProfileSheet({
             });
         }
 
-        const { generateAdmitCardHtml } = await import("@/lib/print-document-builder");
+        const academicYear =
+            schoolInfo?.current_academic_year || String(new Date().getFullYear());
+        const [serialNumber, { generateAdmitCardHtml }] = await Promise.all([
+            issueCertificateSerial({
+                certificateType: "ADMIT",
+                studentId: student.id,
+                studentName: student.name,
+                studentRoll: student.roll,
+                className: currentClass?.name ?? null,
+                academicYear,
+            }),
+            import("@/lib/print-document-builder"),
+        ]);
         const html = generateAdmitCardHtml(
             {
+                serialNo: serialNumber || generateDocumentCode("ADM", { year: academicYear }),
                 examName: latestExam?.name || "Upcoming Examination",
-                academicYear:
-                    schoolInfo?.current_academic_year || String(new Date().getFullYear()),
+                academicYear,
                 studentName: student.name,
                 fatherName: student.father_name || undefined,
                 className: currentClass?.name || "—",
@@ -1000,7 +1028,7 @@ export function StudentProfileSheet({
             <DrawerContent side="right" size="xl" className="bg-background">
                 <DrawerHeader className="bg-card">
                     <DrawerTitle>Student Profile</DrawerTitle>
-                    <DrawerDescription>Academic progress, examination records, attendance, and administrative records.</DrawerDescription>
+                    <DrawerDescription>Results, attendance, fees, and details.</DrawerDescription>
                 </DrawerHeader>
                 {loading ? (
                     <DrawerBody className="flex items-center justify-center p-8 text-sm text-text-muted">

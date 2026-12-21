@@ -205,25 +205,25 @@ export function StaffLoginForm({
     if (resetStatus === "success") {
       return {
         tone: "success" as const,
-        message: "Password updated. Sign in with your new credentials.",
+        message: "Password changed. Sign in now.",
       };
     }
     if (reason === "session_expired") {
       return {
         tone: "warning" as const,
-        message: "Your session has expired. Please sign in again.",
+        message: "Your session expired. Sign in again.",
       };
     }
     if (reason === "no_role" || reason === "access_denied") {
       return {
         tone: "warning" as const,
-        message: "Access requires an assigned faculty or administrative role.",
+        message: "No staff role is set for your account.",
       };
     }
     if (authError === "auth") {
       return {
         tone: "warning" as const,
-        message: "The sign-in or recovery link has expired or is invalid.",
+        message: "This link has expired. Try again.",
       };
     }
     return null;
@@ -234,7 +234,7 @@ export function StaffLoginForm({
       audience="staff"
       eyebrow="Faculty and administration"
       heading="Staff Sign In"
-      description="Sign in with your faculty or office account to manage daily attendance, examination marks, tuition records, and school administration."
+      description="Manage attendance, marks, fees, and office records."
       branding={branding}
       institutionName={institutionName}
       institutionLogoUrl={institutionLogoUrl}
@@ -242,11 +242,8 @@ export function StaffLoginForm({
     >
       <div className="mb-6">
         <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
-          Sign in to your account
+          Sign in
         </h2>
-        <p className="mt-1 text-[14.5px] leading-[1.55] text-text-secondary">
-          Enter your institutional email address and password.
-        </p>
       </div>
 
       {statusBanner && (

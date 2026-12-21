@@ -59,6 +59,7 @@ import type { AttendanceRecord, Exam, Result, SchoolInfo } from "@/lib/database.
 import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
 import { formatDhakaDate, getDhakaDateString } from "@/lib/date-utils";
 import { issueCertificateSerial } from "@/lib/certificates";
+import { generateDocumentCode } from "@/lib/document-codes";
 import { matchesClassName } from "@/lib/class-normalization";
 import {
   computeStudentPaymentSummary,
@@ -509,9 +510,20 @@ export default function StudentDetailPage({
         });
       }
 
-      const { generateAdmitCardHtml } = await import("@/lib/print-document-builder");
+      const [serialNumber, { generateAdmitCardHtml }] = await Promise.all([
+        issueCertificateSerial({
+          certificateType: "ADMIT",
+          studentId: student.id,
+          studentName: student.name,
+          studentRoll: student.roll,
+          className: student.classes?.name || null,
+          academicYear: currentYear,
+        }),
+        import("@/lib/print-document-builder"),
+      ]);
       const html = generateAdmitCardHtml(
         {
+          serialNo: serialNumber || generateDocumentCode("ADM", { year: currentYear }),
           examName: chosenExam?.name || "Upcoming Examination",
           academicYear: currentYear,
           studentName: student.name,
@@ -663,7 +675,7 @@ export default function StudentDetailPage({
     const { generateAdmissionFormHtml } = await import("@/lib/print-document-builder");
     const html = generateAdmissionFormHtml(
       {
-        formNo: student.student_id ? `ADM-${student.student_id}` : undefined,
+        formNo: generateDocumentCode("AFM", { year: currentYear }),
         seekingClass: student.classes?.name || undefined,
         studentName: student.name,
         gender: student.gender || undefined,
@@ -773,7 +785,7 @@ export default function StudentDetailPage({
           ])}
 
           ${renderDocFooter({
-            docNo: `Progress-${currentYear}-${student.roll || student.id.slice(0, 6).toUpperCase()}`,
+            docNo: generateDocumentCode("PRG", { year: currentYear }),
             website: printSchool?.website || undefined,
           })}
         </div>
@@ -1271,7 +1283,7 @@ export default function StudentDetailPage({
                 </Badge>
               ) : !feeStatus.hasConfiguredFees && feeStatus.activePaymentsCount === 0 ? (
                 <Badge variant="neutral">
-                  No fee configured
+                  No fee set
                 </Badge>
               ) : feeStatus.totalExpected <= 0 && feeStatus.activePaymentsCount === 0 ? (
                 <Badge variant="neutral">

@@ -16,6 +16,7 @@ import {
 import { formatZodError, salaryPaySchema } from '@/lib/schemas/api';
 import { writeFinanceAuditLog } from '@/lib/finance-audit';
 import { sendSalaryConfirmationSms } from '@/lib/sms-gateway';
+import { runInBackground } from '@/lib/cloudflare-runtime';
 import { ApiResponse, SalaryPayment } from '@/types/finance';
 
 export async function POST(request: Request) {
@@ -90,9 +91,9 @@ export async function POST(request: Request) {
       const gross_salary = roundCurrency(Number(config.basic_salary) + totalAllowances);
       const net_salary = roundCurrency(gross_salary - totalDeductions);
 
-      if (net_salary < 0) {
+      if (net_salary <= 0) {
         return NextResponse.json(
-          { success: false, error: 'Net salary cannot be negative' },
+          { success: false, error: 'Net salary must be greater than zero' },
           { status: 400 }
         );
       }
@@ -145,7 +146,14 @@ export async function POST(request: Request) {
       if (!rpcErr && rpcPayment) {
         salaryResult = rpcPayment as Record<string, unknown>;
       } else if (rpcErr && !isMissingRpcError(rpcErr)) {
-        const status = rpcErr.code === '23505' ? 409 : rpcErr.code === 'P0002' ? 404 : 500;
+        const status =
+          rpcErr.code === '23505'
+            ? 409
+            : rpcErr.code === 'P0002'
+              ? 404
+              : rpcErr.code === '22003' || rpcErr.code === '22023'
+                ? 400
+                : 500;
         return NextResponse.json(
           { success: false, error: sanitizeApiError(rpcErr, 'Failed to disburse teacher salary') },
           { status }
@@ -233,17 +241,19 @@ export async function POST(request: Request) {
       // 9. SMS Confirmation (Fire-and-forget)
       try {
         if (staff.phone) {
-          sendSalaryConfirmationSms({
-            phone: staff.phone,
-            staffName: staff.name,
-            netSalary: net_salary,
-            month: getMonthName(parsedMonth),
-            year: parsedYear,
-            slipNumber: slip_number,
-            schoolName: school?.name,
-          }).catch((err: unknown) => {
-            console.warn('[salary/pay] SMS notification warning:', err);
-          });
+          runInBackground(
+            sendSalaryConfirmationSms({
+              phone: staff.phone,
+              staffName: staff.name,
+              netSalary: net_salary,
+              month: getMonthName(parsedMonth),
+              year: parsedYear,
+              slipNumber: slip_number,
+              schoolName: school?.name,
+            }).catch((err: unknown) => {
+              console.warn('[salary/pay] SMS notification warning:', err);
+            })
+          );
         }
       } catch (err: unknown) {
         console.warn('[salary/pay] SMS warning:', err);

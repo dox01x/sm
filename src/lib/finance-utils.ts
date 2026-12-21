@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { generateDocumentCode, isNonSequentialRandomCode } from './document-codes';
 
 type RpcCapableClient = {
   rpc: (
@@ -12,18 +13,19 @@ type RpcCapableClient = {
  */
 export function roundCurrency(amount: number | string | null | undefined): number {
   const num = typeof amount === 'number' ? amount : parseFloat(String(amount || '0')) || 0;
-  if (isNaN(num)) return 0;
-  return Math.round((num + Number.EPSILON) * 100) / 100;
+  if (!Number.isFinite(num)) return 0;
+  return Math.sign(num) * (Math.round((Math.abs(num) + Number.EPSILON) * 100) / 100);
 }
 
 /**
- * Generates an atomic document number via Postgres `next_document_number` RPC when available.
+ * Generates a unique non-sequential mixed-alphanumeric document code via Postgres
+ * `next_document_number` RPC when available and already migrated off sequential counters.
  */
 async function tryNextDocumentNumberRpc(
   supabase: SupabaseClient,
   prefix: string,
   year: number,
-  pad: number = 6
+  pad: number = 8
 ): Promise<string | null> {
   try {
     const { data, error } = await (supabase as unknown as RpcCapableClient).rpc(
@@ -34,88 +36,57 @@ async function tryNextDocumentNumberRpc(
         p_pad: pad,
       }
     );
-    if (!error && typeof data === 'string' && data.trim().length > 0) {
-      return data.trim();
+    if (!error && typeof data === 'string') {
+      const trimmed = data.trim();
+      if (trimmed.length > 0 && isNonSequentialRandomCode(trimmed)) {
+        return trimmed;
+      }
     }
-  } catch {
-    // RPC may not be deployed yet — fall back safely below.
+    if (error) {
+      console.warn(`[Finance] next_document_number(${prefix}, ${year}) RPC unavailable:`, error.message || error);
+    }
+  } catch (err) {
+    console.warn(`[Finance] next_document_number(${prefix}, ${year}) RPC exception:`, err);
   }
   return null;
 }
 
-function generateRandomSerialToken(): string {
-  const raw =
-    typeof globalThis !== 'undefined' &&
-    globalThis.crypto &&
-    typeof globalThis.crypto.randomUUID === 'function'
-      ? globalThis.crypto.randomUUID().replace(/-/g, '')
-      : `${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 10)}`;
-  return raw.slice(0, 8).toUpperCase();
-}
-
 /**
- * Generates an alphanumeric non-colliding fallback suffix that will never be
- * parsed as a sequential integer watermark.
- */
-function buildNonWatermarkFallback(prefixWithYear: string): string {
-  return `${prefixWithYear}R${generateRandomSerialToken()}`;
-}
-
-/**
- * Generates the next receipt number for tuition payments.
- * Format: RCP-YYYY-000001
- * Uses the atomic `next_document_number` RPC first, with a safe retry fallback.
+ * Generates a unique random mixed-alphanumeric receipt number for tuition payments.
+ * Format: RCP-YYYY-XXXXXXXX (uppercase English letters & digits, non-sequential).
  */
 export async function generateReceiptNumber(supabase: SupabaseClient, year: number): Promise<string> {
-  const rpcResult = await tryNextDocumentNumberRpc(supabase, 'RCP', year, 6);
+  const rpcResult = await tryNextDocumentNumberRpc(supabase, 'RCP', year, 8);
   if (rpcResult) return rpcResult;
 
-  const prefix = `RCP-${year}-`;
-
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate = generateDocumentCode('RCP', { year, length: 8 });
     try {
       const { data, error } = await supabase
         .from('tuition_payments')
         .select('receipt_number')
-        .like('receipt_number', `${prefix}%`)
-        .order('receipt_number', { ascending: false })
-        .limit(20);
+        .eq('receipt_number', candidate)
+        .maybeSingle();
 
       if (error) {
-        console.error('Error querying max receipt number:', error.message);
+        console.error('Error checking receipt number uniqueness:', error.message);
+        if (attempt >= 1) return candidate;
+        continue;
       }
-
-      let maxNum = 0;
-      const rows = (data || []) as Array<{ receipt_number?: string | null }>;
-      for (const row of rows) {
-        if (row.receipt_number && row.receipt_number.startsWith(prefix)) {
-          const suffix = row.receipt_number.slice(prefix.length);
-          if (/^\d+$/.test(suffix)) {
-            const numPart = parseInt(suffix, 10);
-            if (!isNaN(numPart) && numPart > maxNum) {
-              maxNum = numPart;
-            }
-          }
-        }
+      if (!data) {
+        return candidate;
       }
-
-      const nextNum = maxNum + 1;
-      return `${prefix}${nextNum.toString().padStart(6, '0')}-${generateRandomSerialToken()}`;
     } catch {
-      if (attempt === 2) {
-        return buildNonWatermarkFallback(prefix);
-      }
-      await new Promise((r) => setTimeout(r, 50 + Math.random() * 100));
+      return candidate;
     }
   }
 
-  return buildNonWatermarkFallback(prefix);
+  return generateDocumentCode('RCP', { year, length: 10 });
 }
 
 /**
- * Generates the next slip number for salary payments.
- * Format: SAL-YYYY-000001 (Teachers) or STF-YYYY-000001 (Staff)
- * Uses the atomic `next_document_number` RPC first, with a safe retry fallback.
+ * Generates a unique random mixed-alphanumeric slip number for salary payments.
+ * Format: SAL-YYYY-XXXXXXXX (Teachers) or STF-YYYY-XXXXXXXX (Staff).
  */
 export async function generateSlipNumber(
   supabase: SupabaseClient,
@@ -123,50 +94,34 @@ export async function generateSlipNumber(
   isStaff: boolean = false
 ): Promise<string> {
   const docPrefix = isStaff ? 'STF' : 'SAL';
-  const rpcResult = await tryNextDocumentNumberRpc(supabase, docPrefix, year, 6);
+  const rpcResult = await tryNextDocumentNumberRpc(supabase, docPrefix, year, 8);
   if (rpcResult) return rpcResult;
 
-  const prefix = `${docPrefix}-${year}-`;
   const table = isStaff ? 'staff_salary_payments' : 'salary_payments';
 
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate = generateDocumentCode(docPrefix, { year, length: 8 });
     try {
       const { data, error } = await supabase
         .from(table)
         .select('slip_number')
-        .like('slip_number', `${prefix}%`)
-        .order('slip_number', { ascending: false })
-        .limit(20);
+        .eq('slip_number', candidate)
+        .maybeSingle();
 
       if (error) {
-        console.error('Error querying max slip number:', error.message);
+        console.error('Error checking slip number uniqueness:', error.message);
+        if (attempt >= 1) return candidate;
+        continue;
       }
-
-      let maxNum = 0;
-      const rows = (data || []) as Array<{ slip_number?: string | null }>;
-      for (const row of rows) {
-        if (row.slip_number && row.slip_number.startsWith(prefix)) {
-          const suffix = row.slip_number.slice(prefix.length);
-          if (/^\d+$/.test(suffix)) {
-            const numPart = parseInt(suffix, 10);
-            if (!isNaN(numPart) && numPart > maxNum) {
-              maxNum = numPart;
-            }
-          }
-        }
+      if (!data) {
+        return candidate;
       }
-
-      const nextNum = maxNum + 1;
-      return `${prefix}${nextNum.toString().padStart(6, '0')}-${generateRandomSerialToken()}`;
     } catch {
-      if (attempt === 2) {
-        return buildNonWatermarkFallback(prefix);
-      }
-      await new Promise((r) => setTimeout(r, 50 + Math.random() * 100));
+      return candidate;
     }
   }
 
-  return buildNonWatermarkFallback(prefix);
+  return generateDocumentCode(docPrefix, { year, length: 10 });
 }
 
 /**

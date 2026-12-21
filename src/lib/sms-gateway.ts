@@ -34,11 +34,11 @@ export async function sendSms(phone: string, text: string): Promise<SmsResult> {
   const env = getValidatedEnv();
   const gateway = (process.env.SMS_GATEWAY || env.SMS_GATEWAY || 'none').toLowerCase().trim();
   const apiKey = env.SMS_API_KEY || '';
-  const senderId = env.SMS_SENDER_ID || 'SchoolERP';
+  const senderId = env.SMS_SENDER_ID || 'BMM';
 
   if (gateway === 'none' || !apiKey) {
-    // Fallback to console mock in development mode to allow testing without live credentials
-    if (env.NODE_ENV === 'development' || !process.env.NODE_ENV) {
+    // Only allow console mock in explicit development/test mode — never when NODE_ENV is unset
+    if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
       const masked = maskPhoneForLog(phone);
       console.info(`[SMS MOCK GATEWAY] Simulated dispatch to ${masked} (${text.length} chars)`);
       return { success: true, message: `Simulated SMS to ${masked} (Mock Mode)`, gateway: 'mock' };
@@ -174,23 +174,18 @@ export async function sendAbsenceAlertSms(params: {
 function normalizeBDPhone(phone: string): string | null {
   // Remove all non-digit characters
   let digits = phone.replace(/\D/g, '');
-  
+
   // Handle various BD number formats
   if (digits.startsWith('880')) {
-    digits = digits; // Already has full country code 880
-  } else if (digits.startsWith('88') && !digits.startsWith('880')) {
-    // Has '88' but missing the '0' — unlikely but handle gracefully
-    digits = digits;
+    // Already has full country code 880
   } else if (digits.startsWith('0')) {
-    digits = '88' + digits; // 01711... → 8801711... (13 digits)
+    digits = '88' + digits; // 01711... -> 8801711... (13 digits)
   } else if (digits.length === 10) {
     digits = '880' + digits;
-  } else if (digits.length === 11 && digits.startsWith('01')) {
-    digits = '88' + digits; // 01711234567 → 8801711234567
   }
 
-  // BD numbers should be 13 digits: 880XXXXXXXXXX
-  if (digits.length !== 13 || !digits.startsWith('880')) {
+  // BD mobile numbers should be 13 digits: 8801[3-9]XXXXXXXX
+  if (digits.length !== 13 || !/^8801[3-9]\d{8}$/.test(digits)) {
     return null;
   }
 
@@ -213,16 +208,29 @@ async function sendViaBulkSmsBD(apiKey: string, senderId: string, phone: string,
     }),
     signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
   });
-  const data = await res.json();
+  if (!res.ok) {
+    return {
+      success: false,
+      message: `BulkSMSBD HTTP ${res.status}`,
+      gateway: 'bulksmsbd',
+    };
+  }
+  const data = (await res.json()) as {
+    response_code?: number;
+    success?: boolean;
+    success_message?: string;
+    error_message?: string;
+  };
   return {
     success: data.response_code === 202 || data.success === true,
-    message: data.success_message || data.error_message || JSON.stringify(data),
+    message: data.success_message || data.error_message || (data.success ? 'SMS sent' : 'BulkSMSBD dispatch failed'),
     gateway: 'bulksmsbd'
   };
 }
 
 async function sendViaSslWireless(apiKey: string, senderId: string, phone: string, text: string): Promise<SmsResult> {
   const url = `https://smsplus.sslwireless.com/api/v3/send-sms`;
+  const csmsId = `SMS_${globalThis.crypto.randomUUID().replace(/-/g, '').slice(0, 16)}`;
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -231,28 +239,50 @@ async function sendViaSslWireless(apiKey: string, senderId: string, phone: strin
       sid: senderId,
       msisdn: phone,
       sms: text,
-      csms_id: `SMS_${Date.now()}`
+      csms_id: csmsId
     }),
     signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
   });
-  const data = await res.json();
+  if (!res.ok) {
+    return {
+      success: false,
+      message: `SSLWireless HTTP ${res.status}`,
+      gateway: 'sslwireless',
+    };
+  }
+  const data = (await res.json()) as { status?: string; status_message?: string };
   return {
     success: data.status === 'SUCCESS',
-    message: data.status_message || JSON.stringify(data),
+    message: data.status_message || (data.status === 'SUCCESS' ? 'SMS sent' : 'SSLWireless dispatch failed'),
     gateway: 'sslwireless'
   };
 }
 
 async function sendViaGreenWeb(apiKey: string, phone: string, text: string): Promise<SmsResult> {
-  const url = `https://api.greenweb.com.bd/api.php?token=${encodeURIComponent(apiKey)}&to=${phone}&message=${encodeURIComponent(text)}`;
+  const url = `https://api.greenweb.com.bd/api.php`;
+  const body = new URLSearchParams({
+    token: apiKey,
+    to: phone,
+    message: text,
+  });
   const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
     signal: AbortSignal.timeout(SMS_TIMEOUT_MS),
   });
-  const responseText = await res.text();
-  const success = responseText.includes('Ok') || responseText.includes('ok');
+  if (!res.ok) {
+    return {
+      success: false,
+      message: `GreenWeb HTTP ${res.status}`,
+      gateway: 'greenweb',
+    };
+  }
+  const responseText = (await res.text()).trim();
+  const success = /^ok\b/i.test(responseText);
   return {
     success,
-    message: responseText,
+    message: responseText.slice(0, 200),
     gateway: 'greenweb'
   };
 }

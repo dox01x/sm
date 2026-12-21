@@ -544,12 +544,12 @@ function readSrc(relPath: string): string {
   assert.ok(!/<td[^>]*font-weight:\s*(?:500|600|700|bold|normal)/.test(seatPlan), "SeatPlanTab.tsx must not have dead inline font-weight on <td>");
   assert.ok(!seatPlan.includes(".pd-door-card-page .pd-sig-title {\n                    font-size: 11pt;\n                    font-weight: 700;"), "SeatPlanTab.tsx must not keep dead .pd-sig-title font-weight");
 
-  // 4.9 global-error.tsx brand palette & dark mode
+  // 4.9 global-error.tsx brand palette (Editorial Slate & Indigo) & dark mode
   const globalError = readSrc("src/app/global-error.tsx");
-  for (const token of ["#F9F9F8", "#141416", "#1255B0", "#C83232", "#111214", "#EDEDEF", "#62A4FF", "prefers-color-scheme: dark", "html.dark"]) {
+  for (const token of ["#f8fafc", "#1e293b", "#3B49DF", "#dc2626", "#0f172a", "#f1f5f9", "#818cf8", "prefers-color-scheme: dark", "html.dark"]) {
     assert.ok(globalError.includes(token), `global-error.tsx must include brand/dark-mode token: ${token}`);
   }
-  assert.ok(!globalError.includes("#f8fafc") && !globalError.includes("#0f172a") && !globalError.includes("#dc2626"), "global-error.tsx must not keep off-palette slate/red hexes");
+  assert.ok(!globalError.includes("#F9F9F8") && !globalError.includes("#111214") && !globalError.includes("#1255B0"), "global-error.tsx must not keep retired off-palette hexes");
 
   console.log("  ✔ [PASS] All M4 print token, dark mode contrast, watermark security & global-error assertions passed");
 }

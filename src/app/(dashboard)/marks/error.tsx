@@ -14,7 +14,7 @@ export default function MarksError({
       error={error}
       reset={reset}
       logContext="Marks module error"
-      title="Marks tabulation couldn't load"
+      title="Could not load marks"
       description="An unexpected error occurred while loading marks data. Please try again or return to the dashboard."
     />
   );

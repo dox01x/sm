@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
     DialogFooter,
@@ -249,6 +250,9 @@ export default function ClassesPage() {
                 <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle>{editingClass ? "Edit Class" : "Add Class"}</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Create or update a class name and numeric grade level.
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); if (editingClass) { handleUpdateClass(); } else { handleCreateClass(); } }}>
                         <div className="space-y-4 py-2">
@@ -260,7 +264,7 @@ export default function ClassesPage() {
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="numericValue">Grade Level</Label>
-                                <Input id="numericValue" type="number" placeholder="e.g., 10" value={classNumericValue} onChange={(e) => setClassNumericValue(parseInt(e.target.value) || 0)}
+                                <Input id="numericValue" type="number" min={-5} max={999} placeholder="e.g., 10" value={classNumericValue} onChange={(e) => setClassNumericValue(parseInt(e.target.value, 10) || 0)}
                                 />
                             </div>
                         </div>
@@ -285,6 +289,9 @@ export default function ClassesPage() {
                 <DialogContent className="max-w-md">
                     <DialogHeader>
                         <DialogTitle>Add Section</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Add a new section to the selected class.
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); handleAddSection(); }}>
                         <div className="space-y-4 py-2">
@@ -415,8 +422,8 @@ export default function ClassesPage() {
                             <TableRow className="h-[44px] bg-[var(--surface-sunken)] border-b border-border">
                                 <TableHead className="w-44">Class Name</TableHead>
                                 <TableHead className="w-44">Grade Level</TableHead>
-                                <TableHead>Configured Sections</TableHead>
-                                <TableHead className="w-24 text-center">Sections</TableHead>
+                                <TableHead>Sections</TableHead>
+                                <TableHead className="w-24 text-center">Section Count</TableHead>
                                 <TableHead className="w-24 text-center">Students</TableHead>
                                 <TableHead className="w-36 text-right">Actions</TableHead>
                             </TableRow>

@@ -203,7 +203,7 @@ export default function ExamsPage() {
       setExamConfigs(configData);
       setSchoolInfo(school);
     } catch {
-      toast.error("Failed to load exam configuration");
+      toast.error("Could not load exam settings");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -474,7 +474,7 @@ export default function ExamsPage() {
       },
       {
         id: "examDuties",
-        label: "Invigilation",
+        label: "Exam duty",
         icon: <Briefcase className="size-4" strokeWidth={1.75} />,
       },
       {
@@ -697,6 +697,7 @@ export default function ExamsPage() {
             exams={exams}
             selectedExamId={activeExamId}
             onSelectExam={handleSelectExam}
+            onDirtyChange={setTabHasDirtyEdits}
           />
         )}
       </div>

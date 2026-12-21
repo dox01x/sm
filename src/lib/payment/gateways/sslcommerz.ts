@@ -275,7 +275,7 @@ export class SSLCommerzGateway {
     const verifySign = typeof payload.verify_sign === "string" ? payload.verify_sign.trim() : "";
     const verifyKey = typeof payload.verify_key === "string" ? payload.verify_key.trim() : "";
     if (!verifySign && !verifyKey) {
-      return true;
+      return process.env.NODE_ENV !== "production";
     }
     if (!verifySign || !verifyKey || !this.storePass) {
       return false;

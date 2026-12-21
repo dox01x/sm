@@ -56,8 +56,8 @@ export async function POST(req: NextRequest) {
         const entriesMap = new Map(entries.map((entry) => [entry.student_id, { ...entry }]));
         const uniqueEntries = Array.from(entriesMap.values());
 
-        // ── 2 & 3. Fetch subject, exam type, and exam-specific overrides in parallel ──
-        const [subjectRes, examConfigRes, examRes] = await Promise.all([
+        // ── 2 & 3. Fetch subject, exam type, exam-specific overrides, and school simple/detailed mode ──
+        const [subjectRes, examConfigRes, examRes, schoolInfoRes] = await Promise.all([
             supabase
                 .from("subjects")
                 .select("class_id,full_marks,theory_marks,mcq_marks,practical_marks,has_theory,has_mcq,has_practical")
@@ -74,12 +74,20 @@ export async function POST(req: NextRequest) {
                 .select("exam_type")
                 .eq("id", exam_id)
                 .maybeSingle(),
+            supabase
+                .from("school_info")
+                .select("detailed_marks")
+                .limit(1)
+                .maybeSingle(),
         ]);
 
         const rawSubject = subjectRes.data;
         const subjectErr = subjectRes.error;
         const examConfig = examConfigRes.data;
         const isMctExam = (examRes.data as { exam_type?: string } | null)?.exam_type === "mct";
+        const detailedMarksEnabled = Boolean(
+            (schoolInfoRes.data as { detailed_marks?: boolean } | null)?.detailed_marks
+        );
 
         if (subjectErr) {
             return NextResponse.json(
@@ -209,19 +217,32 @@ export async function POST(req: NextRequest) {
 
         for (let i = 0; i < uniqueEntries.length; i++) {
             const e = uniqueEntries[i];
+            const isSimpleModeAllowed = isMctExam || !detailedMarksEnabled;
+
+            if (e.theory === null && e.mcq === null && e.practical === null && e.total == null) {
+                validationErrors.push(
+                    `Entry ${i} (${e.student_id}): at least one mark value is required`
+                );
+                continue;
+            }
 
             // If simple-mode submission passed total as theory for a subject without theory
-            if (!subject.has_theory && e.theory !== null) {
-                if (e.mcq === null && e.practical === null) {
-                    e.total = e.total ?? e.theory;
+            if (isSimpleModeAllowed && !subject.has_theory && e.theory !== null) {
+                if (e.mcq === null && e.practical === null && e.total == null) {
+                    e.total = e.theory;
                     e.theory = null;
                 }
             }
 
-            // In MCT single-score mode (no MCQ/practical entered), theory accepts up to effectiveFullMarks.
-            // If MCQ or practical components are supplied, enforce the scaled per-component cap.
-            const isMctSimpleEntry = isMctExam && e.mcq === null && e.practical === null;
-            const entryMaxTheory = isMctSimpleEntry ? effectiveFullMarks : scaledMaxTheory;
+            // In simple mode (MCT exams or school_info.detailed_marks === false),
+            // a single entered score is accepted up to effectiveFullMarks even when the
+            // subject defines multiple component caps (theory/MCQ/practical).
+            const isSingleTheoryEntry = isSimpleModeAllowed && e.mcq === null && e.practical === null;
+            const isSingleMcqEntry = isSimpleModeAllowed && !subject.has_theory && e.theory === null && e.practical === null;
+            const isSinglePracticalEntry = isSimpleModeAllowed && !subject.has_theory && !subject.has_mcq && e.theory === null && e.mcq === null;
+            const entryMaxTheory = isSingleTheoryEntry ? effectiveFullMarks : scaledMaxTheory;
+            const entryMaxMcq = isSingleMcqEntry ? effectiveFullMarks : maxMcq;
+            const entryMaxPractical = isSinglePracticalEntry ? effectiveFullMarks : maxPractical;
 
             // Validate theory component flags and boundaries
             if (!subject.has_theory && e.theory !== null) {
@@ -239,9 +260,9 @@ export async function POST(req: NextRequest) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): MCQ marks provided for a subject that has no MCQ component`
                 );
-            } else if (e.mcq !== null && (e.mcq < 0 || e.mcq > maxMcq)) {
+            } else if (e.mcq !== null && (e.mcq < 0 || e.mcq > entryMaxMcq)) {
                 validationErrors.push(
-                    `Entry ${i} (${e.student_id}): mcq ${e.mcq} out of range [0, ${maxMcq}]`
+                    `Entry ${i} (${e.student_id}): mcq ${e.mcq} out of range [0, ${entryMaxMcq}]`
                 );
             }
 
@@ -250,9 +271,9 @@ export async function POST(req: NextRequest) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): practical marks provided for a subject that has no practical component`
                 );
-            } else if (e.practical !== null && (e.practical < 0 || e.practical > maxPractical)) {
+            } else if (e.practical !== null && (e.practical < 0 || e.practical > entryMaxPractical)) {
                 validationErrors.push(
-                    `Entry ${i} (${e.student_id}): practical ${e.practical} out of range [0, ${maxPractical}]`
+                    `Entry ${i} (${e.student_id}): practical ${e.practical} out of range [0, ${entryMaxPractical}]`
                 );
             }
 
@@ -302,7 +323,11 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        return NextResponse.json({ success: true, count: validatedUpsertRows.length });
+        return NextResponse.json({
+            success: true,
+            count: validatedUpsertRows.length,
+            savedStudentIds: validatedUpsertRows.map((r) => r.student_id),
+        });
     } catch (err: unknown) {
         return NextResponse.json(
             { error: sanitizeApiError(err, "Internal server error") },

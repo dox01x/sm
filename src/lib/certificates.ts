@@ -1,4 +1,10 @@
-export type CertificateIssueType = "TC" | "TESTIMONIAL" | "MERIT" | "CHARACTER" | "ADMIT";
+export type CertificateIssueType =
+  | "TC"
+  | "TESTIMONIAL"
+  | "MERIT"
+  | "CHARACTER"
+  | "ADMIT"
+  | "MARKSHEET";
 
 export interface IssueCertificateParams {
   certificateType: CertificateIssueType;
@@ -11,8 +17,9 @@ export interface IssueCertificateParams {
 }
 
 /**
- * Requests a persistent, sequential document serial number from /api/certificates/issue.
- * Falls back cleanly to undefined if the network or API fails so printouts never crash.
+ * Requests a persistent, non-sequential random alphanumeric document serial number
+ * from /api/certificates/issue. Falls back cleanly to undefined if the network or
+ * API fails so printouts never crash.
  */
 export async function issueCertificateSerial(
   params: IssueCertificateParams

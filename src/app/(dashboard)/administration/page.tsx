@@ -50,7 +50,7 @@ export default async function AdministrationPage() {
         </div>
       </section>
 
-      <section aria-label="Institutional Registry Directory" className="space-y-3">
+      <section aria-label="Office Tools" className="space-y-3">
         <h2 className="text-[13px] font-medium text-text-muted">
           Directory &amp; Governance
         </h2>

@@ -81,36 +81,36 @@ export function PortalAttendanceTab({
   return (
     <div className="space-y-5">
       {/* 4-cell Summary Grid with crisp mobile 2x2 / desktop 4-column hairline borders */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+      <div className="grid grid-cols-2 sm:grid-cols-4 bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="p-4 border-r border-b sm:border-b-0 border-border">
-          <span className="text-[13px] font-mono font-medium text-text-muted">
-            Working Days
+          <span className="text-[13px] font-medium text-text-muted">
+            School days
           </span>
-          <p className="kpi-value text-xl font-mono text-foreground mt-1">
+          <p className="kpi-value text-xl tabular-nums text-foreground mt-1">
             {summary.totalDays}
           </p>
         </div>
         <div className="p-4 border-b sm:border-b-0 sm:border-r border-border">
-          <span className="text-[13px] font-mono font-medium text-text-muted">
-            Present Days
+          <span className="text-[13px] font-medium text-text-muted">
+            Present
           </span>
-          <p className="kpi-value text-xl font-mono text-[var(--success-text)] mt-1">
+          <p className="kpi-value text-xl tabular-nums text-[var(--success-text)] mt-1">
             {summary.presentDays}
           </p>
         </div>
         <div className="p-4 border-r border-border">
-          <span className="text-[13px] font-mono font-medium text-text-muted">
-            Late Arrivals
+          <span className="text-[13px] font-medium text-text-muted">
+            Late
           </span>
-          <p className="kpi-value text-xl font-mono text-[var(--warning-text)] mt-1">
+          <p className="kpi-value text-xl tabular-nums text-[var(--warning-text)] mt-1">
             {summary.lateDays}
           </p>
         </div>
         <div className="p-4">
-          <span className="text-[13px] font-mono font-medium text-text-muted">
-            Absent Days
+          <span className="text-[13px] font-medium text-text-muted">
+            Absent
           </span>
-          <p className="kpi-value text-xl font-mono text-[var(--danger-text)] mt-1">
+          <p className="kpi-value text-xl tabular-nums text-[var(--danger-text)] mt-1">
             {summary.absentDays}
           </p>
         </div>
@@ -121,24 +121,21 @@ export function PortalAttendanceTab({
         data={heatmapData}
         weeks={16}
         mode="status"
-        title="Attendance Activity (Last 16 Weeks)"
+        title="Last 16 weeks"
         subtitle={
           monthly.length > 0
-            ? `${monthly[0].monthName} ${monthly[0].year}: ${monthly[0].rate}% presence`
-            : "Hover over any school day tile to inspect recorded attendance status."
+            ? `${monthly[0].monthName} ${monthly[0].year}: ${monthly[0].rate}% present`
+            : "Tap a day to see status."
         }
       />
 
-      {/* Filterable Daily Verification Log */}
-      <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+      {/* Filterable Daily Log */}
+      <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-              Daily Attendance Verification Log
+              Daily attendance
             </h2>
-            <p className="text-xs text-text-secondary mt-0.5">
-              Official presence records submitted by the class teacher.
-            </p>
           </div>
 
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
@@ -164,8 +161,8 @@ export function PortalAttendanceTab({
             <EmptyState
               compact
               icons={[Calendar]}
-              title="No attendance entries found"
-              description="No recorded entries match the selected attendance status filter."
+              title="No records"
+              description="Nothing matches this filter."
             />
           </div>
         ) : (

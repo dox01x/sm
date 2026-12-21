@@ -8,6 +8,8 @@ import {
   getBangladeshDayBoundsUtc,
   getMonthName,
 } from "@/lib/finance-utils";
+import { matchesClassName } from "@/lib/class-normalization";
+import { getReceiptAmountForMonth } from "@/lib/finance/due-calculator";
 import type { Database } from "@/lib/database.types";
 import type { FinanceSummary } from "@/types/finance";
 
@@ -27,6 +29,7 @@ interface TuitionMonthRow {
   note: string | null;
   void_reason: string | null;
   month: number | null;
+  fee_type?: string | null;
   fee_details: unknown;
 }
 
@@ -49,6 +52,7 @@ interface YearTuitionRow {
   void_reason: string | null;
   month: number | null;
   year: number;
+  fee_type?: string | null;
   fee_details: unknown;
 }
 
@@ -65,6 +69,7 @@ interface StudentClassRow {
 
 interface AmountRow {
   amount: number | null;
+  payment_method?: string | null;
 }
 
 interface SalaryRow {
@@ -103,7 +108,7 @@ export async function getFinanceSummary(
       : fetchAllPages<TuitionMonthRow>((from, to) =>
           supabase
             .from("tuition_payments")
-            .select("amount_paid, status, note, void_reason, month, fee_details")
+            .select("amount_paid, status, note, void_reason, month, fee_type, fee_details")
             .eq("year", year)
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{ data: TuitionMonthRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
@@ -167,32 +172,22 @@ export async function getFinanceSummary(
       const stds = rawStds ?? [];
       if (fees.length === 0 || stds.length === 0) return 0;
 
-      const feeMap = new Map(fees.map((f) => [f.class_name, Number(f.amount)]));
       let expected = 0;
       for (const s of stds) {
         const className = s.classes?.name;
-        if (className) expected += feeMap.get(className) ?? 0;
+        if (className) {
+          const matchedFee = fees.find((f) => matchesClassName(f.class_name, className));
+          if (matchedFee) expected += Number(matchedFee.amount);
+        }
       }
       return roundCurrency(expected);
     })(),
   ]);
 
-  const activeTuitions = (tuitionResult.data ?? []).filter((p) => {
-    if (isPaymentVoid(p)) return false;
-    if (Number(p.month) === month) return true;
-    if (Array.isArray(p.fee_details)) {
-      return p.fee_details.some(
-        (fd) =>
-          typeof fd === "object" &&
-          fd !== null &&
-          "month" in fd &&
-          Number((fd as { month?: unknown }).month) === month,
-      );
-    }
-    return false;
-  });
   const tuition_collected = roundCurrency(
-    activeTuitions.reduce((sum, p) => sum + Number(p.amount_paid ?? 0), 0),
+    (tuitionResult.data ?? [])
+      .filter((p) => !isPaymentVoid(p))
+      .reduce((sum, p) => sum + getReceiptAmountForMonth(p, month, { tuitionOnly: true }), 0),
   );
 
   const total_income = sumBy(incomeResult.data, (r) => Number(r.amount ?? 0));
@@ -281,6 +276,7 @@ export interface FinanceDashboardData {
   monthName: string;
   todayDateStr: string;
   todayFormatted: string;
+  isRegisterClosed: boolean;
   summary: (FinanceSummary & { expected_tuition?: number; collection_rate?: number }) | null;
   todayStats: TodayStats;
   todayCollection: number; // for backward compatibility
@@ -315,6 +311,8 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
   const [
     trendTuitionRes,
     todayExpensesRes,
+    todayOtherIncomeRes,
+    todayClosingLocked,
     yearTuitionRes,
     feeStructureRes,
     studentsRes,
@@ -334,15 +332,35 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
     fetchAllPages<AmountRow>((from, to) =>
       supabase
         .from("expense_entries")
-        .select("amount")
+        .select("amount, payment_method")
         .eq("expense_date", todayDateStr)
         .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
+    fetchAllPages<AmountRow & { reference_type?: string | null }>((from, to) =>
+      supabase
+        .from("income_entries")
+        .select("amount, payment_method, reference_type")
+        .eq("income_date", todayDateStr)
+        .order("id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: Array<AmountRow & { reference_type?: string | null }> | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+    ),
+    (async () => {
+      try {
+        const res = await supabase
+          .from("daily_cash_closings")
+          .select("status")
+          .eq("closing_date", todayDateStr)
+          .maybeSingle();
+        return res.data?.status === "locked";
+      } catch {
+        return false;
+      }
+    })(),
     fetchAllPages<YearTuitionRow>((from, to) =>
       supabase
         .from("tuition_payments")
-        .select("class_name, amount_paid, payment_method, status, note, void_reason, month, year, fee_details")
+        .select("class_name, amount_paid, payment_method, status, note, void_reason, month, year, fee_type, fee_details")
         .eq("year", year)
         .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: YearTuitionRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
@@ -365,8 +383,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
     supabase
       .from("tuition_payments")
       .select("id, receipt_number, amount_paid, payment_date, class_name, section, roll, fee_type, payment_method, student_id, student_name, status, note, void_reason, students(name)")
-      .neq("status", "void")
-      .neq("status", "refunded")
+      .or("status.is.null,status.not.in.(void,voided,refunded)")
       .order("payment_date", { ascending: false })
       .limit(8),
     supabase
@@ -433,7 +450,16 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
 
   const trendData = Array.from(trendMap.values());
   const todayExpense = sumBy(todayExpensesRes.data, (r) => Number(r.amount ?? 0));
-  const todayNetCash = roundCurrency(todayCash - todayExpense);
+  const todayCashExpense = sumBy(todayExpensesRes.data, (r) => {
+    const m = (r.payment_method || "cash").toLowerCase();
+    return m === "cash" || m === "counter" || m === "cash_counter" ? Number(r.amount ?? 0) : 0;
+  });
+  const todayOtherCashIncome = sumBy(todayOtherIncomeRes.data, (r) => {
+    if (r.reference_type === "tuition_payment") return 0;
+    const m = (r.payment_method || "cash").toLowerCase();
+    return m === "cash" || m === "counter" || m === "cash_counter" ? Number(r.amount ?? 0) : 0;
+  });
+  const todayNetCash = roundCurrency(todayCash + todayOtherCashIncome - todayCashExpense);
 
   const todayStats: TodayStats = {
     total: roundCurrency(todayTotal),
@@ -444,43 +470,37 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
     netCash: todayNetCash,
   };
 
-  // 2. Process Month's Payment Methods
-  const activeMonthTuitions = (yearTuitionRes.data || []).filter((p) => {
-    if (isPaymentVoid(p)) return false;
-    if (Number(p.month) === month) return true;
-    if (Array.isArray(p.fee_details)) {
-      return p.fee_details.some(
-        (fd) =>
-          typeof fd === "object" &&
-          fd !== null &&
-          "month" in fd &&
-          Number((fd as { month?: unknown }).month) === month
-      );
-    }
-    return false;
-  });
+  // 2. Process Month's Payment Methods (allocated per target month to avoid multi-month double counting)
+  const activeMonthAllocations = (yearTuitionRes.data || [])
+    .filter((p) => !isPaymentVoid(p))
+    .map((p) => ({
+      row: p,
+      allocatedAll: getReceiptAmountForMonth(p, month),
+      allocatedTuition: getReceiptAmountForMonth(p, month, { tuitionOnly: true }),
+    }))
+    .filter((entry) => entry.allocatedAll > 0);
 
   const methodMap = new Map<string, { value: number; count: number }>();
   methodMap.set("Cash Desk", { value: 0, count: 0 });
   methodMap.set("bKash", { value: 0, count: 0 });
   methodMap.set("Nagad", { value: 0, count: 0 });
   methodMap.set("Bank Transfer", { value: 0, count: 0 });
+  methodMap.set("Online Gateway", { value: 0, count: 0 });
   methodMap.set("Other", { value: 0, count: 0 });
 
   let totalMonthMethodAmount = 0;
-  for (const p of activeMonthTuitions) {
-    const amt = Number(p.amount_paid ?? 0);
-    totalMonthMethodAmount += amt;
+  for (const { row: p, allocatedAll } of activeMonthAllocations) {
+    totalMonthMethodAmount += allocatedAll;
     const rawMethod = (p.payment_method || "cash").toLowerCase();
     let cat = "Other";
-    if (rawMethod === "cash") cat = "Cash Desk";
+    if (rawMethod === "cash" || rawMethod === "counter" || rawMethod === "cash_counter") cat = "Cash Desk";
     else if (rawMethod.includes("bkash")) cat = "bKash";
     else if (rawMethod.includes("nagad")) cat = "Nagad";
     else if (rawMethod.includes("bank")) cat = "Bank Transfer";
-    else if (rawMethod === "online" || rawMethod === "mobile_banking") cat = "bKash";
+    else if (rawMethod === "online" || rawMethod === "mobile_banking" || rawMethod.includes("ssl")) cat = "Online Gateway";
 
     const item = methodMap.get(cat)!;
-    item.value += amt;
+    item.value += allocatedAll;
     item.count++;
   }
 
@@ -489,6 +509,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
     bKash: "#e2136e",
     Nagad: "#f7941d",
     "Bank Transfer": "var(--chart-3)",
+    "Online Gateway": "var(--chart-2)",
     Other: "var(--chart-7)",
   };
 
@@ -522,11 +543,12 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
   }
 
   const collectionByClass = new Map<string, number>();
-  for (const p of activeMonthTuitions) {
-    if (p.class_name) {
+  for (const { row: p, allocatedTuition } of activeMonthAllocations) {
+    if (p.class_name && allocatedTuition > 0) {
+      const key = p.class_name.trim().toLowerCase();
       collectionByClass.set(
-        p.class_name,
-        (collectionByClass.get(p.class_name) || 0) + Number(p.amount_paid ?? 0)
+        key,
+        roundCurrency((collectionByClass.get(key) || 0) + allocatedTuition)
       );
     }
   }
@@ -538,10 +560,18 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
   for (const cls of classList) {
     const cName = cls.name;
     const count = studentCountByClass.get(cName) || 0;
-    const fee = feeMap.get(cName) || 0;
+    const fee =
+      feeMap.get(cName) ??
+      Array.from(feeMap.entries()).find(([k]) => matchesClassName(k, cName))?.[1] ??
+      0;
     const expected = count * fee;
     totalExpectedTuition += expected;
-    const collected = collectionByClass.get(cName) || 0;
+    let collected = collectionByClass.get(cName.trim().toLowerCase()) || 0;
+    if (collected === 0) {
+      for (const [k, v] of collectionByClass.entries()) {
+        if (matchesClassName(k, cName)) collected = roundCurrency(collected + v);
+      }
+    }
     const due = Math.max(0, expected - collected);
     const progressPct = expected > 0 ? Math.min(100, Math.round((collected / expected) * 100)) : 0;
 
@@ -583,13 +613,14 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
       year: "numeric",
       timeZone: "Asia/Dhaka",
     }),
+    isRegisterClosed: Boolean(todayClosingLocked),
     summary: enrichedSummary,
     todayStats,
     todayCollection: todayStats.total,
     trendData,
     methodDistribution,
     classDues,
-    recentPayments: (recentRes.data ?? []) as unknown as RecentPayment[],
+    recentPayments: (recentRes.data ?? []).filter((p) => !isPaymentVoid(p)) as unknown as RecentPayment[],
     recentExpenses: (recentExpensesRes.data ?? []) as unknown as RecentExpense[],
   };
 }

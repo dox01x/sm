@@ -31,10 +31,7 @@ export function RecentReceiptsCard({
       <div>
         <div className="px-4 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <div className="min-w-0 flex-1">
-            <h2 className={DASH_SECTION_TITLE}>Recent fee receipts</h2>
-            <p className="text-[13px] text-text-muted mt-0.5">
-              Select a student to inspect receipt details
-            </p>
+            <h2 className={DASH_SECTION_TITLE}>Recent receipts</h2>
           </div>
           <Link href="/finance/payments" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
             All receipts
@@ -43,7 +40,7 @@ export function RecentReceiptsCard({
 
         {recentTxs.length === 0 ? (
           <div className="py-12 px-4 sm:px-5 text-center text-[14px] text-text-muted">
-            No collection receipts recorded yet.
+            No receipts yet.
           </div>
         ) : (
           <>
@@ -138,7 +135,7 @@ export function RecentReceiptsCard({
 
       <div className="px-4 sm:px-6 py-3.5 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
         <span className="text-text-muted tabular-nums">
-          Latest {recentTxs.length} verified receipts
+          Latest {recentTxs.length} receipts
         </span>
         <Link href="/finance/tuition/collect" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
           Collect fee

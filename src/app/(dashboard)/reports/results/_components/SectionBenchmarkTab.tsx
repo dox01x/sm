@@ -49,10 +49,10 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
           <Split className="w-6 h-6" />
         </div>
         <h2 className="font-semibold text-[17px] tracking-[-0.015em] text-foreground mb-1">
-          Single Section Cohort
+          Only One Section
         </h2>
         <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-          Cross-section benchmarking requires a class with multiple active sections. Select &quot;All Sections&quot; in the cohort filter above to compare section metrics side-by-side.
+          This comparison needs a class with more than one section. Pick &quot;All Sections&quot; above to compare them.
         </p>
       </div>
     );
@@ -65,11 +65,11 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground flex items-center gap-2">
             <Split className="w-4 h-4 text-[var(--link)]" />
-            Section-Wise Performance Indicators ({benchmark.sections.length} Sections)
+            Results by Section ({benchmark.sections.length})
           </h2>
           <Button variant="outline" size="sm" onClick={onPrint} className="h-8 gap-1.5 px-3 border-border hover:bg-surface-hover shrink-0" >
             <Printer className="w-3.5 h-3.5 text-primary" />
-            Print Benchmark Report
+            Print Report
           </Button>
         </div>
 
@@ -151,7 +151,7 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
             <div>
               <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                 <BarChart2 className="w-4 h-4 text-primary" />
-                Subject Variance & Instructional Parity Matrix
+                Subject Gaps Between Sections
               </CardTitle>
             </div>
 
@@ -170,14 +170,14 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
               <TableHeader className="bg-surface-sunken">
                 <TableRow>
                   <TableHead>Subject</TableHead>
-                  <TableHead className="w-28 text-center">Cohort Avg</TableHead>
-                  <TableHead className="w-28 text-center">Cohort Pass</TableHead>
+                  <TableHead className="w-28 text-center">Class Avg</TableHead>
+                  <TableHead className="w-28 text-center">Class Pass</TableHead>
                   {benchmark.sections.map((sec) => (
                     <TableHead key={sec.sectionId} className="w-36 text-center">
                       Sec {sec.sectionName} (Average)
                     </TableHead>
                   ))}
-                  <TableHead className="w-28 text-center">Variance</TableHead>
+                  <TableHead className="w-28 text-center">Gap</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

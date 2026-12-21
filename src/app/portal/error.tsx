@@ -14,8 +14,8 @@ export default function PortalError({
       error={error}
       reset={reset}
       logContext="Portal error"
-      title="Unable to load portal"
-      description="Something went wrong while loading this student and guardian portal page. Please try again or return to the portal home."
+      title="Could not load portal"
+      description="Something went wrong. Try again or go back."
       homeHref="/portal"
       homeLabel="Back to Portal"
     />

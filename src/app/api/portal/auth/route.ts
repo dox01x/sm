@@ -10,7 +10,9 @@ import {
   PORTAL_SESSION_MAX_AGE,
   createPortalSessionToken,
   resolveStudentPortalTokenVersion,
+  verifyPortalSessionPayload,
 } from "@/lib/portal-session";
+import { isMissingRpcError } from "@/lib/finance-utils";
 import { formatZodError, portalAuthSchema } from "@/lib/schemas/api";
 import type { Database } from "@/lib/database.types";
 
@@ -71,6 +73,7 @@ export async function POST(request: NextRequest) {
     key: `portal_auth:ip:${ip}`,
     maxAttempts: RATE_LIMIT_MAX,
     windowSeconds: RATE_LIMIT_WINDOW_SECONDS,
+    failClosed: true,
   });
 
   if (!rateLimit.allowed) {
@@ -103,6 +106,7 @@ export async function POST(request: NextRequest) {
       key: `portal_auth:challenge:${challenge_id}`,
       maxAttempts: 6,
       windowSeconds: 600,
+      failClosed: true,
     });
     if (!challengeRateLimit.allowed) {
       return NextResponse.json(
@@ -129,55 +133,127 @@ export async function POST(request: NextRequest) {
     }
 
     const otpDb = supabase as unknown as OtpChallengeTableClient;
-    const { data: challenge, error: challengeErr } = await otpDb
-      .from("portal_otp_challenges")
-      .select("id, student_id, email, code_hash, attempts, max_attempts, expires_at, consumed_at")
-      .eq("id", challenge_id)
-      .maybeSingle();
+    let claimedChallenge: {
+      id: string;
+      student_id: string;
+      code_hash: string;
+      attempts: number;
+      max_attempts: number;
+      expires_at: string;
+    } | null = null;
+    let attemptAlreadyIncremented = false;
 
-    if (challengeErr) {
-      console.error("[PortalAuth] OTP challenge lookup failed:", challengeErr.message);
+    // Prefer atomic row-locked attempt increment via `claim_portal_otp_attempt` RPC
+    // to prevent concurrent OTP brute-force races across parallel requests.
+    const rpcRes = await (supabase as unknown as {
+      rpc: (
+        fn: string,
+        args: Record<string, unknown>
+      ) => Promise<{
+        data: Array<{
+          id: string;
+          student_id: string;
+          code_hash: string;
+          attempts: number;
+          max_attempts: number;
+          expires_at: string;
+        }> | null;
+        error: { code?: string; message?: string } | null;
+      }>;
+    }).rpc("claim_portal_otp_attempt", { p_challenge_id: challenge_id });
+
+    if (!rpcRes.error) {
+      attemptAlreadyIncremented = true;
+      const rows = Array.isArray(rpcRes.data) ? rpcRes.data : [];
+      claimedChallenge = rows[0] ?? null;
+
+      if (!claimedChallenge) {
+        const { data: meta } = await otpDb
+          .from("portal_otp_challenges")
+          .select("id, attempts, max_attempts, expires_at, consumed_at")
+          .eq("id", challenge_id)
+          .maybeSingle();
+
+        if (
+          meta &&
+          !meta.consumed_at &&
+          new Date(meta.expires_at).getTime() > Date.now() &&
+          meta.attempts >= meta.max_attempts
+        ) {
+          return NextResponse.json(
+            { error: "Maximum OTP attempts reached. Please request a new verification code." },
+            { status: 429 }
+          );
+        }
+        return NextResponse.json(
+          { error: "Verification code is invalid, expired, or already used. Please request a new code." },
+          { status: 401 }
+        );
+      }
+    } else if (
+      isMissingRpcError(rpcRes.error) ||
+      (process.env.NODE_ENV !== "production" && rpcRes.error.code === "42501")
+    ) {
+      const { data: challenge, error: challengeErr } = await otpDb
+        .from("portal_otp_challenges")
+        .select("id, student_id, email, code_hash, attempts, max_attempts, expires_at, consumed_at")
+        .eq("id", challenge_id)
+        .maybeSingle();
+
+      if (challengeErr) {
+        console.error("[PortalAuth] OTP challenge lookup failed:", challengeErr.message);
+        return NextResponse.json({ error: "Verification failed." }, { status: 500 });
+      }
+
+      if (!challenge || challenge.consumed_at) {
+        return NextResponse.json(
+          { error: "Verification code is invalid or already used. Please request a new code." },
+          { status: 401 }
+        );
+      }
+
+      if (new Date(challenge.expires_at).getTime() <= Date.now()) {
+        return NextResponse.json(
+          { error: "Verification code has expired. Please request a new code." },
+          { status: 401 }
+        );
+      }
+
+      if (challenge.attempts >= challenge.max_attempts) {
+        return NextResponse.json(
+          { error: "Maximum OTP attempts reached. Please request a new verification code." },
+          { status: 429 }
+        );
+      }
+
+      claimedChallenge = challenge;
+    } else {
+      console.error("[PortalAuth] claim_portal_otp_attempt RPC failed:", rpcRes.error.message);
       return NextResponse.json({ error: "Verification failed." }, { status: 500 });
     }
 
-    if (!challenge || challenge.consumed_at) {
-      return NextResponse.json(
-        { error: "Verification code is invalid or already used. Please request a new code." },
-        { status: 401 }
-      );
-    }
-
-    if (new Date(challenge.expires_at).getTime() <= Date.now()) {
-      return NextResponse.json(
-        { error: "Verification code has expired. Please request a new code." },
-        { status: 401 }
-      );
-    }
-
-    if (challenge.attempts >= challenge.max_attempts) {
-      return NextResponse.json(
-        { error: "Maximum OTP attempts reached. Please request a new verification code." },
-        { status: 429 }
-      );
-    }
-
-    const isValidOtp = verifyPortalOtpHash(challenge.id, otp, challenge.code_hash);
+    const isValidOtp = verifyPortalOtpHash(claimedChallenge.id, otp, claimedChallenge.code_hash);
     if (!isValidOtp) {
-      const nextAttempts = challenge.attempts + 1;
-      await otpDb
-        .from("portal_otp_challenges")
-        .update({
-          attempts: nextAttempts,
-          ...(nextAttempts >= challenge.max_attempts
-            ? { consumed_at: new Date().toISOString() }
-            : {}),
-        })
-        .eq("id", challenge.id)
-        .is("consumed_at", null)
-        .select("id")
-        .maybeSingle();
+      const nextAttempts = attemptAlreadyIncremented
+        ? claimedChallenge.attempts
+        : claimedChallenge.attempts + 1;
 
-      const remaining = Math.max(0, challenge.max_attempts - nextAttempts);
+      if (!attemptAlreadyIncremented || nextAttempts >= claimedChallenge.max_attempts) {
+        await otpDb
+          .from("portal_otp_challenges")
+          .update({
+            attempts: nextAttempts,
+            ...(nextAttempts >= claimedChallenge.max_attempts
+              ? { consumed_at: new Date().toISOString() }
+              : {}),
+          })
+          .eq("id", claimedChallenge.id)
+          .is("consumed_at", null)
+          .select("id")
+          .maybeSingle();
+      }
+
+      const remaining = Math.max(0, claimedChallenge.max_attempts - nextAttempts);
       return NextResponse.json(
         {
           error:
@@ -190,13 +266,16 @@ export async function POST(request: NextRequest) {
     }
 
     // Atomically consume the OTP challenge to prevent concurrent replay
+    const finalAttempts = attemptAlreadyIncremented
+      ? claimedChallenge.attempts
+      : claimedChallenge.attempts + 1;
     const { data: consumedRow, error: consumeErr } = await otpDb
       .from("portal_otp_challenges")
       .update({
         consumed_at: new Date().toISOString(),
-        attempts: challenge.attempts + 1,
+        attempts: finalAttempts,
       })
-      .eq("id", challenge.id)
+      .eq("id", claimedChallenge.id)
       .is("consumed_at", null)
       .select("id")
       .maybeSingle();
@@ -211,7 +290,7 @@ export async function POST(request: NextRequest) {
     const { data: rawStudent, error: studentErr } = await supabase
       .from("students")
       .select("id, student_id, class_id, section_id, roll, name, classes(id, name), sections(id, name)")
-      .eq("id", challenge.student_id)
+      .eq("id", claimedChallenge.student_id)
       .maybeSingle();
 
     if (studentErr || !rawStudent) {
@@ -248,7 +327,31 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
+  // Server-side revocation: bump student's portal_token_version so a previously stolen
+  // portal_session cookie is immediately invalidated after logout.
+  try {
+    const token = request?.cookies?.get(PORTAL_SESSION_COOKIE)?.value;
+    const payload = verifyPortalSessionPayload(token);
+    if (payload?.studentId) {
+      const admin = createAdminClient();
+      const currentVersion = await resolveStudentPortalTokenVersion(admin, payload.studentId);
+      const nextVersion = (currentVersion ?? payload.tokenVersion) + 1;
+      await (admin as unknown as {
+        from: (t: string) => {
+          update: (vals: Record<string, unknown>) => {
+            eq: (col: string, val: string) => Promise<unknown>;
+          };
+        };
+      })
+        .from("students")
+        .update({ portal_token_version: nextVersion })
+        .eq("id", payload.studentId);
+    }
+  } catch (err) {
+    console.warn("[PortalAuth] Logout token revocation warning:", err);
+  }
+
   const response = NextResponse.json({ success: true });
   response.cookies.set(PORTAL_SESSION_COOKIE, "", {
     path: "/",

@@ -69,7 +69,7 @@ export function FinancePulseCard({
       <div className="py-4 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[14.5px] font-semibold text-foreground">
-            Period cashflow
+            Money in and out
           </h3>
           {isClassFiltered && (
             <span className="text-[12.5px] text-text-muted">
@@ -98,7 +98,7 @@ export function FinancePulseCard({
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-border">
-            <dt className="font-semibold text-foreground min-w-0">Net cashflow</dt>
+            <dt className="font-semibold text-foreground min-w-0">Net balance</dt>
             <dd
               className={`font-semibold shrink-0 whitespace-nowrap ${
                 netCashflow >= 0
@@ -117,7 +117,7 @@ export function FinancePulseCard({
       <div className="py-4 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[14.5px] font-semibold text-foreground">
-            Digital gateways
+            Online payments
           </h3>
           <span className="text-[13px] text-text-muted tabular-nums">
             BDT {finance.onlineCollection.toLocaleString()}
@@ -152,7 +152,7 @@ export function FinancePulseCard({
           Income &amp; expense
         </Link>
         <Link href="/finance/tuition/overdue?month=all" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
-          Overdue register
+          Unpaid fees
         </Link>
       </div>
     </section>

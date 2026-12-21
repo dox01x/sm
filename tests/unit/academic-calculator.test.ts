@@ -89,6 +89,18 @@ export function runComprehensiveTests() {
   const resMct10Fail = calculateSubjectGrade(2, 10); // 20%
   assert(!resMct10Fail.isPass && resMct10Fail.grade === "F", `2/10 MCT (20%) must be F, got ${resMct10Fail.grade}`);
 
+  // 75-mark subjects must evaluate raw marks against DEFAULT_GRADING_75, never percentage
+  const res75AMinus = calculateSubjectGrade(45, 75); // 60% -> A- (3.50), NOT A+
+  assert(res75AMinus.grade === "A-" && res75AMinus.gradePoint === 3.5, `45/75 must be A- (3.50), got ${res75AMinus.grade} (${res75AMinus.gradePoint})`);
+  const res75Fail = calculateSubjectGrade(20, 75); // 26.67% -> F (0.00), NOT D
+  assert(!res75Fail.isPass && res75Fail.grade === "F" && res75Fail.gradePoint === 0, `20/75 must be F (0.00), got ${res75Fail.grade} (${res75Fail.gradePoint})`);
+  const res75APlus = calculateSubjectGrade(60, 75); // 80% -> A+ (5.00)
+  assert(res75APlus.grade === "A+" && res75APlus.gradePoint === 5.0, `60/75 must be A+ (5.00), got ${res75APlus.grade}`);
+
+  // Custom passMarks override
+  const resCustomPass = calculateSubjectGrade(35, 100, undefined, 40);
+  assert(!resCustomPass.isPass && resCustomPass.grade === "F", `35/100 with passMarks=40 must be F, got ${resCustomPass.grade}`);
+
   const mctEffective = resolveEffectiveExamSubjectMarks({
     subject: { full_marks: 100, pass_marks: 33 },
     exam: { exam_type: "mct" },

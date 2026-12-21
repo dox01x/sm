@@ -49,6 +49,47 @@ function getBadgeToneClasses(tone: KpiTone): string {
   }
 }
 
+function splitMiddotParts(text: string): string[] {
+  return text
+    .split(/\s+·\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function renderFactLine(text: string, className: string) {
+  const parts = splitMiddotParts(text);
+  if (parts.length > 1) {
+    return (
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums min-w-0",
+          className
+        )}
+      >
+        {parts.map((part, idx) => (
+          <React.Fragment key={`${part}-${idx}`}>
+            {idx > 0 && (
+              <span
+                aria-hidden="true"
+                className="text-text-muted/55 select-none shrink-0"
+              >
+                ·
+              </span>
+            )}
+            <span className="whitespace-nowrap">{part}</span>
+          </React.Fragment>
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <p className={cn("tabular-nums break-words sm:truncate", className)}>
+      {text}
+    </p>
+  );
+}
+
 /**
  * Unified hairline-divided KPI strip shared across `/dashboard`, `/exams`,
  * `/students`, and module summaries ("The Orderly Academy" — `DESIGN.md`).
@@ -60,6 +101,8 @@ export function KpiStrip({
   className,
 }: KpiStripProps) {
   if (items.length === 0) return null;
+
+  const hasAnySecondary = items.some((item) => Boolean(item.secondaryFact));
 
   const resolvedCols =
     columns ?? (items.length === 2 ? 2 : items.length === 3 ? 3 : 4);
@@ -93,9 +136,16 @@ export function KpiStrip({
         {items.map((cell) => {
           const isInteractive = Boolean(cell.href || cell.onClick);
           const isActive = Boolean(cell.active);
+          const primaryParts = splitMiddotParts(cell.primaryFact);
+          const secondaryParts = cell.secondaryFact
+            ? splitMiddotParts(cell.secondaryFact)
+            : [];
+          const hasAlignedPairs =
+            primaryParts.length === 2 && secondaryParts.length === 2;
+
           const inner = (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-h-6">
                 <span
                   className={cn(
                     "text-[13px] font-semibold transition-colors truncate",
@@ -122,8 +172,8 @@ export function KpiStrip({
                 )}
               </div>
 
-              <div className="space-y-2 min-w-0">
-                <div className="flex items-baseline gap-1.5 min-w-0">
+              <div className="mt-3 space-y-2 min-w-0">
+                <div className="flex items-baseline gap-1.5 min-h-[34px] min-w-0">
                   {cell.prefix && (
                     <span className="text-[13.5px] font-semibold text-text-muted shrink-0">
                       {cell.prefix}
@@ -151,26 +201,73 @@ export function KpiStrip({
                 )}
               </div>
 
-              <div className="space-y-0.5 text-[13px] leading-snug">
-                <p className="font-medium text-text-secondary tabular-nums break-words sm:truncate">
-                  {cell.primaryFact}
-                </p>
-                {cell.secondaryFact && (
-                  <p
-                    className={cn(
-                      "tabular-nums break-words sm:truncate",
+              {hasAlignedPairs ? (
+                <div
+                  className={cn(
+                    "mt-auto pt-3.5 text-[13px] leading-[1.4] tabular-nums",
+                    hasAnySecondary && "min-h-[54px]"
+                  )}
+                >
+                  <div className="grid grid-cols-[minmax(0,max-content)_auto_minmax(0,1fr)] items-baseline gap-x-2 gap-y-1">
+                    <span className="font-medium text-text-secondary truncate">
+                      {primaryParts[0]}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="text-text-muted/55 select-none"
+                    >
+                      ·
+                    </span>
+                    <span className="font-medium text-text-secondary truncate">
+                      {primaryParts[1]}
+                    </span>
+                    <span
+                      className={cn(
+                        "truncate",
+                        cell.secondaryFactClassName || "text-text-muted"
+                      )}
+                    >
+                      {secondaryParts[0]}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="text-text-muted/55 select-none"
+                    >
+                      ·
+                    </span>
+                    <span
+                      className={cn(
+                        "truncate",
+                        cell.secondaryFactClassName || "text-text-muted"
+                      )}
+                    >
+                      {secondaryParts[1]}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  className={cn(
+                    "mt-auto pt-3.5 space-y-1 text-[13px] leading-[1.4]",
+                    hasAnySecondary && "min-h-[54px]"
+                  )}
+                >
+                  {renderFactLine(
+                    cell.primaryFact,
+                    "font-medium text-text-secondary"
+                  )}
+                  {cell.secondaryFact &&
+                    renderFactLine(
+                      cell.secondaryFact,
                       cell.secondaryFactClassName || "text-text-muted"
                     )}
-                  >
-                    {cell.secondaryFact}
-                  </p>
-                )}
-              </div>
+                </div>
+              )}
             </>
           );
 
           const cellClass =
-            "flex flex-col justify-between gap-2.5 sm:gap-3 p-4 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none";
+            "flex flex-col p-4 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none";
 
           if (cell.href) {
             return (

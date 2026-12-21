@@ -10,8 +10,9 @@ import type {
   Section,
   Student,
 } from "@/lib/database.types";
-import { getCachedSchoolInfo, subscribeMasterCacheInvalidation } from "@/lib/cache/master-data-cache";
-import { getDhakaDateString } from "@/lib/date-utils";
+import { getCachedExamConfigs, getCachedSchoolInfo, subscribeMasterCacheInvalidation } from "@/lib/cache/master-data-cache";
+import { getDhakaDateString, getDhakaYearMonth } from "@/lib/date-utils";
+import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
 import type { FeeDetailItem } from "@/types/finance";
 
 export type SubjectMark = {
@@ -47,17 +48,42 @@ export function mapSubjectMarks(
       | { name?: string | null; pass_marks?: number | null; full_marks?: number | null }
       | Array<{ name?: string | null; pass_marks?: number | null; full_marks?: number | null }>
       | null;
-  }> | null | undefined
+  }> | null | undefined,
+  examConfigs?: ReadonlyArray<{ exam_id: string; subject_id: string; full_marks?: number | null; weight_percent?: number | null }> | null,
+  exams?: ReadonlyArray<Pick<Exam, "id" | "exam_type">> | null
 ): SubjectMark[] {
+  const configMap = new Map<string, { full_marks: number; weight_percent: number }>();
+  for (const cfg of examConfigs || []) {
+    configMap.set(`${cfg.exam_id}:${cfg.subject_id}`, {
+      full_marks: Number(cfg.full_marks || 0),
+      weight_percent: Number(cfg.weight_percent ?? 100),
+    });
+  }
+  const examMap = new Map<string, Pick<Exam, "id" | "exam_type">>();
+  for (const ex of exams || []) {
+    examMap.set(ex.id, ex);
+  }
+
   return (rows || []).map((m) => {
     const subj = Array.isArray(m.subjects) ? m.subjects[0] : m.subjects;
+    const cfg = configMap.get(`${m.exam_id}:${m.subject_id}`) ?? null;
+    const exam = examMap.get(m.exam_id) ?? null;
+    const resolved = resolveEffectiveExamSubjectMarks({
+      subject: {
+        full_marks: Number(subj?.full_marks ?? 0),
+        pass_marks: Number(subj?.pass_marks ?? 0),
+      },
+      exam: exam ? { exam_type: exam.exam_type } : null,
+      examConfig: cfg,
+      applyWeight: false,
+    });
     return {
       subjectId: m.subject_id,
       subjectName: subj?.name || "-",
       examId: m.exam_id,
       total: Number(m.total || 0),
-      passMark: Number(subj?.pass_marks || 33),
-      fullMark: Number(subj?.full_marks || 100),
+      passMark: resolved.passMarks,
+      fullMark: resolved.fullMarks,
     };
   });
 }
@@ -66,6 +92,7 @@ export interface MasterData {
   classes: Class[];
   sections: Section[];
   exams: Exam[];
+  examConfigs: { exam_id: string; subject_id: string; full_marks: number; weight_percent: number }[];
   schoolInfo: SchoolInfo | null;
   feeStructures: { class_name: string; fee_type: string; amount: number }[];
   timestamp: number;
@@ -84,12 +111,14 @@ export async function getMasterData(supabase: SupabaseClient<Database>): Promise
     return masterDataCache;
   }
 
-  const currentYearStr = new Date().getFullYear().toString();
-  const [classesRes, sectionsRes, examsRes, cachedSchoolInfo, feeStructRes] = await Promise.all([
+  const cachedSchoolInfo = await getCachedSchoolInfo();
+  const currentYearStr =
+    cachedSchoolInfo?.current_academic_year?.trim() || String(getDhakaYearMonth().year);
+  const [classesRes, sectionsRes, examsRes, examConfigs, feeStructRes] = await Promise.all([
     supabase.from("classes").select("id,name,numeric_value,created_at").order("numeric_value"),
     supabase.from("sections").select("id,class_id,name,created_at").order("name"),
     supabase.from("exams").select("id,name,exam_type,term,created_at").order("term").order("exam_type"),
-    getCachedSchoolInfo(),
+    getCachedExamConfigs().catch(() => []),
     supabase
       .from("fee_structure")
       .select("class_name,fee_type,amount")
@@ -101,6 +130,12 @@ export async function getMasterData(supabase: SupabaseClient<Database>): Promise
     classes: classesRes.data || [],
     sections: sectionsRes.data || [],
     exams: examsRes.data || [],
+    examConfigs: (examConfigs || []).map((c) => ({
+      exam_id: c.exam_id,
+      subject_id: c.subject_id,
+      full_marks: Number(c.full_marks || 0),
+      weight_percent: Number(c.weight_percent ?? 100),
+    })),
     schoolInfo: cachedSchoolInfo || null,
     feeStructures: feeStructRes.data || [],
     timestamp: now,
@@ -131,7 +166,7 @@ export async function prefetchStudentProfile(studentId: string) {
 
   try {
     const supabase = createClient();
-    const [studentRes, resultRes, attendanceRes, feeRes, marksRes] = await Promise.all([
+    const [studentRes, resultRes, attendanceRes, feeRes, marksRes, master] = await Promise.all([
       supabase
         .from("students")
         .select(
@@ -165,7 +200,7 @@ export async function prefetchStudentProfile(studentId: string) {
     ]);
 
     if (studentRes.data) {
-      const processedMarks = mapSubjectMarks(marksRes.data);
+      const processedMarks = mapSubjectMarks(marksRes.data, master.examConfigs, master.exams);
 
       studentProfileCache.set(studentId, {
         student: studentRes.data,

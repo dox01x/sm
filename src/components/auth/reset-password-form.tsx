@@ -181,7 +181,7 @@ export function ResetPasswordShell({
       audience="staff"
       eyebrow="Account recovery"
       heading="Set a new password"
-      description="Choose a strong password to protect your faculty or office account."
+      description="Choose a new password for your account."
       branding={branding}
       institutionName={institutionName}
       institutionLogoUrl={institutionLogoUrl}
@@ -202,7 +202,7 @@ export function ResetPasswordShell({
               aria-hidden="true"
             />
             <p className="text-[14.5px] font-medium text-foreground">
-              Verifying recovery session...
+              Checking link...
             </p>
           </m.div>
         )}
@@ -222,10 +222,10 @@ export function ResetPasswordShell({
 
             <div className="space-y-1.5">
               <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
-                Recovery link expired
+                Link expired
               </h2>
               <p className="text-[14.5px] leading-[1.55] text-text-secondary">
-                Request a fresh recovery email to set a new password.
+                Ask for a new reset link.
               </p>
             </div>
 

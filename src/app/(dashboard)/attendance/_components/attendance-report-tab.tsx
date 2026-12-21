@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { compareStudentRoll } from "@/lib/class-normalization";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { generateDocumentCode } from "@/lib/document-codes";
 import type { SchoolInfo } from "@/lib/database.types";
 import { ATTENDANCE_COLUMNS } from "@/lib/supabase/select-columns";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
@@ -73,9 +74,10 @@ type StudentSummary = {
     id: string;
     name: string;
     roll: string;
-    days: Map<number, "P" | "A">;
+    days: Map<number, "P" | "A" | "L">;
     present: number;
     absent: number;
+    late: number;
     rate: number;
 };
 
@@ -211,19 +213,25 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                     days: new Map(),
                     present: 0,
                     absent: 0,
+                    late: 0,
                     rate: 0,
                 };
                 map.set(row.student_id, s);
             }
             const day = parseInt(row.att_date.split("-")[2] ?? "", 10);
             if (!Number.isFinite(day)) continue;
-            if (row.status !== "P" && row.status !== "A") continue;
-            s.days.set(day, row.status);
-            if (row.status === "P") s.present++;
+            const normStatus = (row.status || "").toUpperCase().trim();
+            const isPresent = normStatus === "P" || normStatus === "PRESENT";
+            const isLate = normStatus === "L" || normStatus === "LATE";
+            const isAbsent = normStatus === "A" || normStatus === "ABSENT";
+            if (!isPresent && !isLate && !isAbsent) continue;
+            s.days.set(day, isPresent ? "P" : isLate ? "L" : "A");
+            if (isPresent) s.present++;
+            else if (isLate) s.late++;
             else s.absent++;
         }
         for (const s of map.values()) {
-            s.rate = calculateAttendanceRate(s.present, s.present + s.absent, 0);
+            s.rate = calculateAttendanceRate(s.present, s.present + s.absent + s.late, 0);
         }
         return Array.from(map.values()).sort((a, b) =>
             compareStudentRoll(a.roll, b.roll)
@@ -371,12 +379,15 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                             return `<td style="background: var(--p-fill-2); text-align: center; color: var(--p-ink-3); font-size: 6.8pt; padding: 1.5px 0;">—</td>`;
                         }
                         const mark =
-                            status === "P" ? "P" : status === "A" ? "A" : "";
-                        const isAbsent = status === "A";
+                            status === "P" ? "P" : status === "L" ? "L" : status === "A" ? "A" : "";
+                        const colorStyle =
+                            status === "A"
+                                ? "color: #991b1b;"
+                                : status === "L"
+                                  ? "color: #92400e;"
+                                  : "color: var(--p-ink);";
                         return `
-                    <td style="text-align: center; font-size: 7pt; font-weight: 600; padding: 1.5px 0; ${
-                        isAbsent ? "color: #991b1b;" : "color: var(--p-ink);"
-                    }">
+                    <td style="text-align: center; font-size: 7pt; font-weight: 600; padding: 1.5px 0; ${colorStyle}">
                         ${mark}
                     </td>
                 `;
@@ -417,10 +428,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
             { title: "Principal", name: schoolInfo?.principal_name || undefined },
         ]);
         const footerHtml = renderDocFooter({
-            docNo: `ATT-${classMeta.className}-${year}${String(month).padStart(
-                2,
-                "0"
-            )}`,
+            docNo: generateDocumentCode("ATT", { year }),
             timestamp: formatDhakaDate(new Date()),
             website: schoolInfo?.website,
         });
@@ -950,6 +958,14 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                                         title={`Day ${d}: Present`}
                                                                     >
                                                                         P
+                                                                    </span>
+                                                                ) : status ===
+                                                                  "L" ? (
+                                                                    <span
+                                                                        className="inline-flex size-[22px] items-center justify-center rounded-md bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border border-[var(--badge-warning-border)] font-semibold text-[12px]"
+                                                                        title={`Day ${d}: Late`}
+                                                                    >
+                                                                        L
                                                                     </span>
                                                                 ) : status ===
                                                                   "A" ? (

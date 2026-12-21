@@ -37,6 +37,14 @@ export async function GET(request: Request) {
       }
     }
 
+    const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+    if (from && !isoDateRe.test(from)) {
+      return NextResponse.json({ success: false, error: 'Invalid from date filter (expected YYYY-MM-DD)' }, { status: 400 });
+    }
+    if (to && !isoDateRe.test(to)) {
+      return NextResponse.json({ success: false, error: 'Invalid to date filter (expected YYYY-MM-DD)' }, { status: 400 });
+    }
+
     const { data: rawData, error } = await fetchAllPages<IncomeEntry>((rangeFrom, rangeTo) => {
       let query = supabase.from('income_entries').select('*');
 

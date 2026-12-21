@@ -606,7 +606,7 @@ export function GradingTab({
                   {catRules.length === 0 ? (
                     <div className="py-10 px-5 text-center space-y-2">
                       <p className="text-[14px] text-text-muted">
-                        No grading rules configured for the {cat}-mark scale yet.
+                        No grading rules set for the {cat}-mark scale yet.
                       </p>
                       <Button
                         type="button"

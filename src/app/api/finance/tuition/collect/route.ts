@@ -1,6 +1,9 @@
-import { randomUUID } from 'crypto';
+import { generateDocumentCode } from '@/lib/document-codes';
 import { NextResponse } from 'next/server';
 import { requireRole, sanitizeApiError, type AuthContext } from '@/lib/api-auth';
+import { tryCreateAdminClient } from '@/lib/supabase/admin';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/lib/database.types';
 import {
   generateReceiptNumber,
   getBangladeshLocalDateString,
@@ -20,6 +23,7 @@ import {
 import { formatZodError, tuitionCollectSchema } from '@/lib/schemas/api';
 import { matchesClassName } from '@/lib/class-normalization';
 import { writeFinanceAuditLog } from '@/lib/finance-audit';
+import { runInBackground } from '@/lib/cloudflare-runtime';
 
 interface FeeDetailItem {
   type: string;
@@ -50,15 +54,20 @@ interface InsertedTuitionRow {
 
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
+  let idempLockToken: string | undefined;
+  let idempLockAcquired = false;
   let authContext: (AuthContext & { role: string }) | null = null;
+  let idempClient: SupabaseClient<Database> | null = null;
 
   try {
     const auth = await requireRole(['super_admin', 'admin', 'accountant']);
     if (auth instanceof NextResponse) return auth;
     authContext = auth;
     const { user, supabase } = auth;
+    const lockDb = tryCreateAdminClient(supabase);
+    idempClient = lockDb;
 
-    idempotencyKey = request.headers.get('Idempotency-Key') || null;
+    idempotencyKey = request.headers.get('Idempotency-Key')?.trim() || null;
 
     let rawBody: unknown;
     try {
@@ -102,12 +111,13 @@ export async function POST(request: Request) {
     // 1. Idempotency Key Lock & Deduplication Check
     if (idempotencyKey) {
       const lock = await acquireIdempotencyLock(
-        supabase,
+        lockDb,
         idempotencyKey,
         'tuition_collect',
         parsed.data,
         user.id
       );
+      idempLockToken = lock.lockToken;
 
       if (lock.isDuplicate) {
         if (lock.inProgress) {
@@ -129,6 +139,7 @@ export async function POST(request: Request) {
           { status: lock.error?.toLowerCase().includes('unable to verify') ? 503 : 409 }
         );
       }
+      idempLockAcquired = true;
     }
 
     return await withFinanceLock(`tuition_collect:${student_id}`, async () => {
@@ -140,14 +151,14 @@ export async function POST(request: Request) {
         .maybeSingle();
 
       if (studentError) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           { success: false, error: sanitizeApiError(studentError, 'Failed to load student record') },
           { status: 500 }
         );
       }
       if (!studentData) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
         return NextResponse.json({ success: false, error: 'Student not found' }, { status: 404 });
       }
 
@@ -164,7 +175,7 @@ export async function POST(request: Request) {
         .eq('is_active', true);
 
       if (feeStructError) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           { success: false, error: sanitizeApiError(feeStructError, 'Failed to load fee structure') },
           { status: 500 }
@@ -192,7 +203,7 @@ export async function POST(request: Request) {
         .eq('year', parsedYear);
 
       if (existingPaymentsError) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           { success: false, error: sanitizeApiError(existingPaymentsError, 'Failed to load existing payments') },
           { status: 500 }
@@ -265,6 +276,16 @@ export async function POST(request: Request) {
       const validatedFeeDetails: FeeDetailItem[] = [];
 
       for (const item of fee_details) {
+        if (item.year !== undefined && item.year !== null && Number(item.year) !== parsedYear) {
+          if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
+          return NextResponse.json(
+            {
+              success: false,
+              error: `Fee item year (${item.year}) does not match payment year (${parsedYear}). Submit separate payments per academic year.`,
+            },
+            { status: 400 }
+          );
+        }
         const fType = item.type.toLowerCase().trim();
         const scheduledRate = feeRateMap.get(fType);
 
@@ -272,11 +293,11 @@ export async function POST(request: Request) {
         let alreadyPaid = 0;
         if (item.type !== 'arrears') {
           if (item.month) {
-            key = `${fType}__${item.month}__${item.year || parsedYear}`;
+            key = `${fType}__${item.month}__${parsedYear}`;
           } else if (item.exam_name) {
-            key = `${fType}__${item.exam_name.toLowerCase().trim()}__${item.year || parsedYear}`;
+            key = `${fType}__${item.exam_name.toLowerCase().trim()}__${parsedYear}`;
           } else {
-            key = `${fType}__yearly__${item.year || parsedYear}`;
+            key = `${fType}__yearly__${parsedYear}`;
           }
           alreadyPaid = cumulativePaidByKey.get(key) || 0;
         }
@@ -307,7 +328,7 @@ export async function POST(request: Request) {
             : roundCurrency(item.amount);
 
         if (!item.type || itemAmount <= 0) {
-          if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+          if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
           return NextResponse.json(
             { success: false, error: 'Invalid fee item or non-positive amount' },
             { status: 400 }
@@ -334,7 +355,7 @@ export async function POST(request: Request) {
       }
 
       if (conflicts.length > 0) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           {
             success: false,
@@ -348,7 +369,7 @@ export async function POST(request: Request) {
       // 6. Check calculation chain & discounts
       const grossPayable = roundCurrency(total_amount_due + parsedFine);
       if (parsedDiscount > grossPayable) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           { success: false, error: 'Discount cannot exceed payable fee amount' },
           { status: 400 }
@@ -357,7 +378,7 @@ export async function POST(request: Request) {
 
       const netPayable = roundCurrency(grossPayable - parsedDiscount);
       if (parsedAmountPaid > netPayable) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           {
             success: false,
@@ -382,8 +403,7 @@ export async function POST(request: Request) {
               : 'other';
       const incomeDescription = `Fees collected (${feeTypes.join(', ')}) - Receipt: ${receipt_number}`;
       const incomeMonth = primary_month || parseInt(bdMonthStr, 10);
-      const uniqueSuffix = randomUUID().replace(/-/g, '').slice(0, 12).toUpperCase();
-      const orderId = `ORD-${parsedYear}-${uniqueSuffix}`;
+      const orderId = generateDocumentCode('ORD', { year: parsedYear, length: 10 });
 
       let tuitionResult: InsertedTuitionRow | null = null;
 
@@ -419,7 +439,7 @@ export async function POST(request: Request) {
       if (!rpcError && rpcData) {
         tuitionResult = rpcData as InsertedTuitionRow;
       } else if (rpcError && !isMissingRpcError(rpcError)) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
         const status = rpcError.code === '23505' ? 409 : rpcError.code === 'P0002' ? 404 : 500;
         const fallbackMsg =
           status === 409
@@ -496,7 +516,7 @@ export async function POST(request: Request) {
               .select()
               .single();
             if (res3.error || !res3.data) {
-              if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+              if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
               return NextResponse.json(
                 {
                   success: false,
@@ -531,7 +551,7 @@ export async function POST(request: Request) {
 
         if (incomeError) {
           await supabase.from('tuition_payments').delete().eq('id', tuitionResult.id);
-          if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+          if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
           return NextResponse.json(
             {
               success: false,
@@ -568,7 +588,7 @@ export async function POST(request: Request) {
         if (orderError) {
           await supabase.from('income_entries').delete().eq('reference_id', tuitionResult.id);
           await supabase.from('tuition_payments').delete().eq('id', tuitionResult.id);
-          if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+          if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
           return NextResponse.json(
             {
               success: false,
@@ -611,15 +631,17 @@ export async function POST(request: Request) {
           .maybeSingle();
 
         if (studentData?.phone) {
-          sendPaymentConfirmationSms({
-            phone: studentData.phone,
-            studentName: studentData.name,
-            amount: parsedAmountPaid,
-            receiptNumber: receipt_number,
-            schoolName: schoolData?.name,
-          }).catch((err: unknown) => {
-            console.warn('[tuition/collect] SMS notification warning:', err);
-          });
+          runInBackground(
+            sendPaymentConfirmationSms({
+              phone: studentData.phone,
+              studentName: studentData.name,
+              amount: parsedAmountPaid,
+              receiptNumber: receipt_number,
+              schoolName: schoolData?.name,
+            }).catch((err: unknown) => {
+              console.warn('[tuition/collect] SMS notification warning:', err);
+            })
+          );
         }
       } catch (err: unknown) {
         console.warn('[tuition/collect] SMS school lookup warning:', err);
@@ -631,14 +653,15 @@ export async function POST(request: Request) {
       } as unknown as ApiResponse<TuitionPayment>;
 
       if (idempotencyKey) {
-        await completeIdempotencyLock(supabase, idempotencyKey, 200, responsePayload);
+        await completeIdempotencyLock(lockDb, idempotencyKey, 200, responsePayload, idempLockToken);
       }
 
       return NextResponse.json(responsePayload);
     });
   } catch (error: unknown) {
-    if (idempotencyKey && authContext?.supabase) {
-      await releaseIdempotencyLock(authContext.supabase, idempotencyKey);
+    const releaseDb = idempClient ?? authContext?.supabase ?? null;
+    if (idempLockAcquired && idempotencyKey && releaseDb) {
+      await releaseIdempotencyLock(releaseDb, idempotencyKey, idempLockToken);
     }
     return NextResponse.json(
       { success: false, error: sanitizeApiError(error, 'Internal server error') },

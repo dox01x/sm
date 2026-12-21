@@ -17,6 +17,16 @@ const googleSans = Google_Sans({
   variable: "--font-app-sans",
   display: "swap",
   adjustFontFallback: false,
+  fallback: [
+    "system-ui",
+    "-apple-system",
+    "BlinkMacSystemFont",
+    "Segoe UI",
+    "Roboto",
+    "Helvetica Neue",
+    "Arial",
+    "sans-serif",
+  ],
 });
 
 const newsreader = Newsreader({

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { getDhakaDateString, formatDhakaDate } from "@/lib/date-utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import { printHtml } from "@/lib/print-utils";
 import {
   renderCompactHeader,
@@ -78,6 +79,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -859,7 +861,7 @@ export function RecheckPapersSection({
       timeZone: "Asia/Dhaka",
     });
     const footerHtml = renderDocFooter({
-      docNo: `RECHECK-${selectedExam.substring(0, 8).toUpperCase()}`,
+      docNo: generateDocumentCode("RCH"),
       timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
@@ -978,7 +980,7 @@ export function RecheckPapersSection({
       timeZone: "Asia/Dhaka",
     });
     const footerHtml = renderDocFooter({
-      docNo: `RECHECK-SUM-${selectedExam.substring(0, 8).toUpperCase()}`,
+      docNo: generateDocumentCode("RCS"),
       timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
@@ -1068,12 +1070,6 @@ export function RecheckPapersSection({
       { title: "Exam Controller" },
       { title: "Principal", name: schoolInfo?.principal_name || undefined },
     ]);
-    const safeTeacherCode =
-      teacher.teacherName
-        .toUpperCase()
-        .replace(/[^A-Z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 14) || "TEACHER";
     const footerDate = new Date().toLocaleDateString("en-GB", {
       day: "2-digit",
       month: "short",
@@ -1081,7 +1077,7 @@ export function RecheckPapersSection({
       timeZone: "Asia/Dhaka",
     });
     const footerHtml = renderDocFooter({
-      docNo: `RECHECK-SLIP-${safeTeacherCode}`,
+      docNo: generateDocumentCode("RSL"),
       timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
@@ -2319,6 +2315,9 @@ export function RecheckPapersSection({
                 ? "Edit recheck paper record"
                 : "Assign paper for recheck"}
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Assign a teacher and dates for exam paper rechecking.
+            </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 py-1 sm:py-2">
@@ -2617,6 +2616,9 @@ export function RecheckPapersSection({
             <DialogTitle className="text-[17px] font-semibold text-foreground">
               Remove recheck assignment
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Confirm removal of the assigned recheck teacher and dates.
+            </DialogDescription>
           </DialogHeader>
           <div className="py-3">
             <p className="text-[14px] text-text-muted leading-relaxed">

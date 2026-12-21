@@ -44,23 +44,23 @@ function readRel(relPath: string): string {
 // T1-F6-01
 registerE2ETest({
   id: "T1-F6-01",
-  name: "Root layout loads Google_Sans (GRAD axis, --font-app-sans) & globals.css binds R3 palette tokens",
+  name: "Root layout loads Google_Sans (GRAD axis, --font-app-sans) & globals.css binds Slate & Indigo palette tokens",
   tier: 1,
   feature: "F6",
   suite: SUITE,
   kind: "baseline",
   async run() {
     const layout = readRel("src/app/layout.tsx");
-    assert.ok(layout.includes('import { Google_Sans } from "next/font/google"'));
+    assert.ok(layout.includes('Google_Sans') && layout.includes('from "next/font/google"'));
     assert.ok(layout.includes('axes: ["GRAD"]'));
     assert.ok(layout.includes('variable: "--font-app-sans"'));
 
     const globals = readRel("src/styles/globals.css");
     assert.ok(globals.includes('"Google Sans"'));
-    assert.ok(globals.includes("#F9F9F8") || globals.includes("#f9f9f8"));
+    assert.ok(globals.includes("#f8fafc") || globals.includes("#F8FAFC"));
     assert.ok(globals.includes("#3B49DF") || globals.includes("#3b49df"));
-    assert.ok(globals.includes("#111214"));
-    assert.ok(globals.includes("#7C8BFF") || globals.includes("#7c8bff"));
+    assert.ok(globals.includes("#0f172a") || globals.includes("#0F172A"));
+    assert.ok(globals.includes("#818cf8") || globals.includes("#818CF8"));
   },
 });
 
@@ -130,7 +130,7 @@ registerE2ETest({
 // T1-F6-05 (REMEDIATION M4)
 registerE2ETest({
   id: "T1-F6-05",
-  name: "global-error.tsx uses Alabaster/Carbon Charcoal + Deep Slate Indigo palette with dark mode support",
+  name: "global-error.tsx uses Slate & Indigo palette with accessible dark mode support",
   tier: 1,
   feature: "F6",
   suite: SUITE,
@@ -138,11 +138,13 @@ registerE2ETest({
   milestone: "M4",
   async run() {
     const ge = readRel("src/app/global-error.tsx");
-    assert.ok(!ge.includes("#f8fafc"), "global-error.tsx must replace Slate #f8fafc with site Alabaster/Carbon palette");
-    assert.ok(!ge.includes("#0f172a"), "global-error.tsx must replace Slate #0f172a with site palette");
     assert.ok(
-      ge.includes("#F9F9F8") || ge.includes("#f9f9f8") || ge.includes("#3B49DF"),
-      "global-error.tsx must use site palette (#F9F9F8 / #3B49DF / #111214)"
+      ge.includes("#f8fafc") && ge.includes("#0f172a") && ge.includes("#3B49DF") && ge.includes("#818cf8"),
+      "global-error.tsx must use the canonical Slate & Indigo palette (#f8fafc / #0f172a / #3B49DF / #818cf8)"
+    );
+    assert.ok(
+      ge.includes("prefers-color-scheme: dark") && ge.includes("html.dark"),
+      "global-error.tsx must support both system and explicit dark mode"
     );
   },
 });
@@ -1158,12 +1160,12 @@ registerE2ETest({
       assert.ok(!/[\u0980-\u09FF]/.test(content), `Raw Bengali character in ${f}`);
     }
 
-    // 2. Design & R3 brand preservation
+    // 2. Design & Slate Indigo brand preservation
     const globals = readRel("src/styles/globals.css");
     assert.ok(globals.includes('"Google Sans"'));
     assert.ok(globals.includes("#3B49DF") || globals.includes("#3b49df"));
     assert.ok(!readRel("src/app/(dashboard)/finance/report/yearly/page.tsx").includes("text-black"));
-    assert.ok(!readRel("src/app/global-error.tsx").includes("#f8fafc"));
+    assert.ok(readRel("src/app/global-error.tsx").includes("#3B49DF"));
 
     // 3. Architecture invariants: proxy.ts, timeout on external fetchers, error boundaries, clean nav
     assert.ok(fs.existsSync(path.join(process.cwd(), "src/proxy.ts")));

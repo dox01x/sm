@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { INSTITUTION_DEFAULTS } from '@/config/terminology';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
-import { getMonthName } from '@/lib/finance-utils';
+import { tryCreateAdminClient } from '@/lib/supabase/admin';
+import { getMonthName, isMissingRpcError } from '@/lib/finance-utils';
 import { formatZodError, salarySlipSchema } from '@/lib/schemas/api';
 import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import type { Database } from '@/lib/database.types';
@@ -109,7 +110,18 @@ export async function POST(request: Request) {
 
       try {
         if (!teacherPayment.is_printed) {
-          await supabase.from('salary_payments').update({ is_printed: true }).eq('id', salary_id);
+          const { error: rpcErr } = await (supabase as unknown as {
+            rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>;
+          }).rpc('mark_finance_document_printed', {
+            p_table: 'salary_payments',
+            p_id: salary_id,
+          });
+          if (rpcErr && isMissingRpcError(rpcErr)) {
+            await tryCreateAdminClient(supabase)
+              .from('salary_payments')
+              .update({ is_printed: true })
+              .eq('id', salary_id);
+          }
         }
       } catch {
         // non-blocking
@@ -181,7 +193,18 @@ export async function POST(request: Request) {
 
       try {
         if (!staffPayment.is_printed) {
-          await supabase.from('staff_salary_payments').update({ is_printed: true }).eq('id', salary_id);
+          const { error: rpcErr } = await (supabase as unknown as {
+            rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>;
+          }).rpc('mark_finance_document_printed', {
+            p_table: 'staff_salary_payments',
+            p_id: salary_id,
+          });
+          if (rpcErr && isMissingRpcError(rpcErr)) {
+            await tryCreateAdminClient(supabase)
+              .from('staff_salary_payments')
+              .update({ is_printed: true })
+              .eq('id', salary_id);
+          }
         }
       } catch {
         // non-blocking

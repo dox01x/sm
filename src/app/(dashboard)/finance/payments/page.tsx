@@ -40,6 +40,7 @@ import { TableSkeleton } from "@/components/feedback/table-skeleton";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -390,11 +391,17 @@ export default function PaymentsPage() {
     setPrintingReceipt(true);
     try {
       if (selectedReceiptPaymentId) {
-        await fetch("/api/finance/tuition/receipt", {
+        const auditRes = await fetch("/api/finance/tuition/receipt", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ payment_id: selectedReceiptPaymentId }),
-        }).catch(() => undefined);
+        }).catch((err: unknown) => {
+          console.warn("[Payments] Receipt print audit request failed:", err);
+          return null;
+        });
+        if (auditRes && !auditRes.ok) {
+          console.warn("[Payments] Receipt print audit returned HTTP", auditRes.status);
+        }
       }
       const html = generateTuitionReceiptHtml(selectedReceipt, {
         format: receiptFormat,
@@ -475,14 +482,14 @@ export default function PaymentsPage() {
       }
 
       if (res.ok && result.success) {
-        toast.success(result.message || "Reconciliation completed successfully.");
+        toast.success(result.message || "Payment check done.");
         void loadData(page);
       } else {
-        toast.error(result.error || `Reconciliation failed (${res.status}).`);
+        toast.error(result.error || `Payment check failed (${res.status}).`);
       }
     } catch (err: unknown) {
       toast.error(
-        err instanceof Error ? err.message : "Reconciliation request failed."
+        err instanceof Error ? err.message : "Payment check failed."
       );
     } finally {
       setReconciling(false);
@@ -512,7 +519,7 @@ export default function PaymentsPage() {
               ) : (
                 <RefreshCw className="w-4 h-4 text-primary" />
               )}
-              Reconciliation Scan
+              Check Payments
             </Button>
             <Button asChild size="sm" className="flex-auto sm:flex-none min-w-fit gap-1.5">
               <Link href="/finance/tuition/collect">
@@ -599,12 +606,10 @@ export default function PaymentsPage() {
               <AlertCircle className="w-5 h-5 text-warning shrink-0" />
               <div>
                 <h2 className="font-semibold text-[15px] text-[var(--warning-text)]">
-                  {unsettledOrders.length} online payment orders are pending
-                  verification
+                  {unsettledOrders.length} online payments need checking
                 </h2>
                 <p className="text-xs text-[var(--warning-text)]/80">
-                  Run a reconciliation scan to resolve and finalize pending
-                  payments with the gateway.
+                  Check pending payments with the payment provider.
                 </p>
               </div>
             </div>
@@ -615,7 +620,7 @@ export default function PaymentsPage() {
               onClick={handleRunReconciliation}
               disabled={reconciling}
             >
-              Reconcile Now
+              Check Now
             </Button>
           </div>
         </Card>
@@ -708,6 +713,9 @@ export default function PaymentsPage() {
               <DialogTitle className="text-lg font-semibold">
                 Payment Receipt Preview
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                Review the payment receipt layout and choose a print format.
+              </DialogDescription>
               <div
                 className="inline-flex items-center rounded-md bg-surface-sunken p-0.5 self-start sm:self-auto"
                 role="group"

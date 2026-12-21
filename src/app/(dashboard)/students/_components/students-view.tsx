@@ -727,6 +727,15 @@ export function StudentsView({
   );
   const [bgSyncing, setBgSyncing] = useState(false);
   const autoSyncRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const syncInFlightRef = useRef(false);
+
+  // Stop auto-sync and clear sheet target whenever class/section filter changes
+  // so a sheet linked to Class A is never imported into Class B.
+  useEffect(() => {
+    setAutoSyncEnabled(false);
+    setSheetsForm({ sheetId: "", range: "" });
+    setSyncStatus("idle");
+  }, [selectedClassId, selectedSectionId]);
 
   useEffect(() => {
     if (autoSyncRef.current) {
@@ -741,6 +750,8 @@ export function StudentsView({
 
     setSyncStatus("syncing");
     autoSyncRef.current = setInterval(async () => {
+      if (syncInFlightRef.current) return;
+      syncInFlightRef.current = true;
       try {
         setBgSyncing(true);
         await runSheetImport(sheetsForm.sheetId, sheetsForm.range, false);
@@ -749,6 +760,7 @@ export function StudentsView({
       } catch {
         setSyncStatus("error");
       } finally {
+        syncInFlightRef.current = false;
         setBgSyncing(false);
       }
     }, syncIntervalSec * 1000);
@@ -1584,7 +1596,7 @@ export function StudentsView({
         {classes.length === 0 ? (
           <EmptyState
             icon={School}
-            title="No classes configured"
+            title="No classes yet"
             description="Set up academic classes and sections before admitting or importing students."
             action={{
               label: "Manage classes",

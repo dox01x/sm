@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { printHtml } from '@/lib/print-utils';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { Loader2, Search, Printer, TrendingUp, TrendingDown, BarChart2, AlertTriangle } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
+import { getDhakaYearMonth } from '@/lib/date-utils';
 import { INSTITUTION_DEFAULTS } from '@/config/terminology';
 import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import { generateMonthlyReportHtml } from '@/lib/finance-receipt-template';
@@ -34,24 +35,34 @@ export default function MonthlyReportPage() {
     principal_name?: string | null;
   } | null>(null);
 
-  const currentYear = new Date().getFullYear();
-  const currentMonth = new Date().getMonth() + 1;
+  const { year: currentYear, month: currentMonth } = getDhakaYearMonth();
 
   const [month, setMonth] = useState(currentMonth.toString());
   const [year, setYear] = useState(currentYear.toString());
+  const reqSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const loadReport = async () => {
     if (!month || !year) return;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const reqSeq = ++reqSeqRef.current;
+
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch(`/api/finance/report/monthly?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`);
+      const res = await fetch(
+        `/api/finance/report/monthly?month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`,
+        { signal: controller.signal }
+      );
       let data: { success?: boolean; data?: MonthlyReport; error?: string } = {};
       try {
         data = (await res.json()) as { success?: boolean; data?: MonthlyReport; error?: string };
       } catch {
         data = { success: false, error: `Server returned status ${res.status}` };
       }
+      if (reqSeq !== reqSeqRef.current) return;
       if (res.ok && data.success && data.data) {
         setReport(data.data);
       } else {
@@ -60,13 +71,17 @@ export default function MonthlyReportPage() {
         setReport(null);
         toast.error(msg);
       }
-    } catch {
+    } catch (err: unknown) {
+      if (reqSeq !== reqSeqRef.current) return;
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       const msg = "Unable to load monthly report. Please check your connection and try again.";
       setLoadError(msg);
       setReport(null);
       toast.error(msg);
     } finally {
-      setLoading(false);
+      if (reqSeq === reqSeqRef.current) {
+        setLoading(false);
+      }
     }
   };
 
@@ -243,7 +258,7 @@ export default function MonthlyReportPage() {
 
           {/* Tuition + Salary Summary */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card className="bg-surface-sunken">
+            <Card>
               <CardContent className="p-6 text-center space-y-3">
                 <p className="text-xs text-muted-foreground font-semibold">Tuition Fees</p>
                 <div className="flex flex-col items-center gap-1">
@@ -254,7 +269,7 @@ export default function MonthlyReportPage() {
                 <Badge className="bg-surface-sunken hover:bg-surface-hover text-foreground border-0 px-2 py-0.5 font-semibold">{report.tuition_summary.collection_rate}% collected</Badge>
               </CardContent>
             </Card>
-            <Card className="bg-surface-sunken">
+            <Card>
               <CardContent className="p-6 text-center space-y-3">
                 <p className="text-xs text-muted-foreground font-semibold">Staff Salaries</p>
                 <div className="flex flex-col items-center gap-1">

@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
-import { validateAdmissionFile } from "@/lib/admission";
+import { inspectAdmissionFileMagicBytes, validateAdmissionFile } from "@/lib/admission";
 import {
   saveStudentSchema,
   quickAddStudentSchema,
@@ -27,12 +27,15 @@ import {
 } from "./mutations";
 
 const STUDENT_WRITE_ROLES = ["super_admin", "admin", "class_teacher"];
+const STUDENT_ADMIN_ROLES = ["super_admin", "admin"];
 
 const uuidSchema = z.uuid("Invalid student ID");
 
 const SAFE_STUDENT_ACTION_MESSAGES = new Set([
   "Roll number already exists in target class and section",
   "Student not found",
+  "Invalid image file content. Upload a valid JPG, PNG, or WebP image.",
+  "Invalid document file content. Upload a valid JPG, PNG, WebP image, or PDF file.",
 ]);
 
 function toSafeActionError(
@@ -50,23 +53,6 @@ function asNonEmptyFile(entry: FormDataEntryValue | null): File | null {
     return entry;
   }
   return null;
-}
-
-function resolveFileExtension(file: File): string {
-  const mime = (file.type || "").toLowerCase();
-  if (mime === "image/jpeg") return "jpg";
-  if (mime === "image/png") return "png";
-  if (mime === "image/webp") return "webp";
-  if (mime === "application/pdf") return "pdf";
-  const dotIdx = file.name.lastIndexOf(".");
-  if (dotIdx >= 0) {
-    const ext = file.name
-      .slice(dotIdx + 1)
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "");
-    if (ext) return ext;
-  }
-  return "bin";
 }
 
 async function assertClassTeacherScope(
@@ -236,15 +222,23 @@ export async function saveStudentAction(
     const uploadFile = async (
       file: File,
       bucket: "student-photos" | "attachments",
-      prefix: string
+      prefix: string,
+      kind: "photo" | "document"
     ): Promise<string> => {
-      const ext = resolveFileExtension(file);
-      const path = `students/${folderKey}/${prefix}-${ts}.${ext}`;
       const bytes = new Uint8Array(await file.arrayBuffer());
+      const magic = inspectAdmissionFileMagicBytes(bytes, kind);
+      if (!magic) {
+        throw new Error(
+          kind === "photo"
+            ? "Invalid image file content. Upload a valid JPG, PNG, or WebP image."
+            : "Invalid document file content. Upload a valid JPG, PNG, WebP image, or PDF file."
+        );
+      }
+      const path = `students/${folderKey}/${prefix}-${ts}.${magic.ext}`;
       const { error: uploadErr } = await storageClient.storage
         .from(bucket)
         .upload(path, bytes, {
-          contentType: file.type || undefined,
+          contentType: magic.mime,
           upsert: true,
         });
       if (uploadErr) {
@@ -254,21 +248,38 @@ export async function saveStudentAction(
       return path;
     };
 
+    // Never trust arbitrary client-supplied storage object keys (IDOR prevention).
+    // Only keep uploaded paths created in this request, or omit on update so existing DB values persist.
+    delete data.birth_certificate_path;
+    delete data.other_document_path;
     if (studentPhoto) {
-      const photoPath = await uploadFile(studentPhoto, "student-photos", "photo");
+      const photoPath = await uploadFile(studentPhoto, "student-photos", "photo", "photo");
       const { data: pub } = storageClient.storage
         .from("student-photos")
         .getPublicUrl(photoPath);
       if (pub?.publicUrl) {
         data.photo_url = pub.publicUrl;
       }
+    } else if (data.id && data.photo_url) {
+      // Allow clearing photo explicitly ("") or keeping the student's existing photo_url only
+      const { data: existingPhoto } = await auth.supabase
+        .from("students")
+        .select("photo_url")
+        .eq("id", data.id)
+        .maybeSingle();
+      if (data.photo_url !== existingPhoto?.photo_url) {
+        delete data.photo_url;
+      }
+    } else if (!data.id) {
+      delete data.photo_url;
     }
 
     if (birthCertFile) {
       data.birth_certificate_path = await uploadFile(
         birthCertFile,
         "attachments",
-        "birth_certificate"
+        "birth_certificate",
+        "document"
       );
     }
 
@@ -276,7 +287,8 @@ export async function saveStudentAction(
       data.other_document_path = await uploadFile(
         otherDocFile,
         "attachments",
-        "other_document"
+        "other_document",
+        "document"
       );
     }
 
@@ -342,11 +354,11 @@ export async function quickAddStudentAction(
 export async function deleteStudentAction(
   id: string
 ): Promise<{ success: boolean; message?: string }> {
-  const auth = await requireRole(STUDENT_WRITE_ROLES);
+  const auth = await requireRole(STUDENT_ADMIN_ROLES);
   if (auth instanceof NextResponse) {
     return {
       success: false,
-      message: "You are not authorized to delete students.",
+      message: "Only administrators are authorized to delete students.",
     };
   }
 
@@ -356,31 +368,6 @@ export async function deleteStudentAction(
   }
 
   try {
-    if (auth.role === "class_teacher") {
-      const { data: existing, error: lookupErr } = await auth.supabase
-        .from("students")
-        .select("class_id, section_id")
-        .eq("id", idCheck.data)
-        .maybeSingle();
-
-      if (lookupErr) {
-        return toSafeActionError(lookupErr, "Failed to verify student");
-      }
-      if (!existing) {
-        return { success: false, message: "Student not found" };
-      }
-
-      const scopeCheck = await assertClassTeacherScope(
-        auth.supabase,
-        auth.user.id,
-        auth.role,
-        [{ class_id: existing.class_id, section_id: existing.section_id }]
-      );
-      if (!scopeCheck.allowed) {
-        return { success: false, message: scopeCheck.message };
-      }
-    }
-
     await deleteStudent(idCheck.data);
     revalidatePath("/students");
     return { success: true };
@@ -453,11 +440,11 @@ export async function importStudentsFromCsvAction(input: unknown): Promise<{
   imported?: number;
   message?: string;
 }> {
-  const auth = await requireRole(STUDENT_WRITE_ROLES);
+  const auth = await requireRole(STUDENT_ADMIN_ROLES);
   if (auth instanceof NextResponse) {
     return {
       success: false,
-      message: "You are not authorized to import students.",
+      message: "Only administrators are authorized to import students.",
     };
   }
 
@@ -503,12 +490,12 @@ export async function importStudentsFromSheetsAction(input: unknown): Promise<{
   imported?: number;
   message?: string;
 }> {
-  const auth = await requireRole(STUDENT_WRITE_ROLES);
+  const auth = await requireRole(STUDENT_ADMIN_ROLES);
   if (auth instanceof NextResponse) {
     return {
       success: false,
       message:
-        "You are not authorized to import students from Google Sheets.",
+        "Only administrators are authorized to import students from Google Sheets.",
     };
   }
 

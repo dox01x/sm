@@ -41,59 +41,54 @@ export function PortalPerformanceTab({
   return (
     <div className="space-y-5">
       {/* 3-Column Standing Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+      <div className="grid grid-cols-1 sm:grid-cols-12 bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
         <div className="sm:col-span-5 p-4 sm:p-5 border-b sm:border-b-0 sm:border-r border-border">
-          <span className="text-[13px] font-mono font-medium text-text-muted">
-            Academic Standing
+          <span className="text-[13px] font-medium text-text-muted">
+            Standing
           </span>
           <p className="text-lg sm:text-xl font-semibold text-foreground mt-1.5">
-            {overallGpa && overallGpa >= 4.5
-              ? "Distinction"
-              : overallGpa && overallGpa >= 3.5
-                ? "Good Standing"
-                : "Satisfactory Progress"}
+            {overallGpa === null || overallGpa === undefined
+              ? "No exams yet"
+              : overallGpa >= 4.5
+                ? "Excellent"
+                : overallGpa >= 3.5
+                  ? "Good"
+                  : "Needs work"}
           </p>
-          <span className="text-xs text-text-secondary mt-0.5 block">
-            Official Term Evaluation
-          </span>
         </div>
 
         <div className="sm:col-span-4 p-4 sm:p-5 border-b sm:border-b-0 sm:border-r border-border">
-          <span className="text-[13px] font-mono font-medium text-text-muted">
-            Cumulative GPA
+          <span className="text-[13px] font-medium text-text-muted">
+            Overall GPA
           </span>
-          <p className="kpi-value text-2xl font-mono text-primary mt-1.5">
-            {overallGpa ? `${overallGpa.toFixed(2)} GPA` : "N/A"}
+          <p className="kpi-value text-2xl tabular-nums text-primary mt-1.5">
+            {overallGpa !== null && overallGpa !== undefined
+              ? `${overallGpa.toFixed(2)} GPA`
+              : "Pending"}
           </p>
           <span className="text-xs text-text-secondary mt-0.5 block">
-            5.00 Maximum Point Scale
+            Out of 5.00
           </span>
         </div>
 
         <div className="sm:col-span-3 p-4 sm:p-5">
-          <span className="text-[13px] font-mono font-medium text-text-muted">
+          <span className="text-[13px] font-medium text-text-muted">
             Attendance
           </span>
-          <p className="kpi-value text-2xl font-mono text-[var(--success-text)] mt-1.5">
+          <p className="kpi-value text-2xl tabular-nums text-[var(--success-text)] mt-1.5">
             {attendanceRate}%
           </p>
-          <span className="text-xs text-text-secondary mt-0.5 block">
-            Classroom presence
-          </span>
         </div>
       </div>
 
       {/* GPA Progression Chart / Table Switcher */}
       {gpaProgression.length > 0 && (
-        <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-                GPA Progression Across Examinations
+                GPA by exam
               </h2>
-              <p className="text-xs text-text-secondary mt-0.5">
-                Track term-over-term grade point average and score percentage.
-              </p>
             </div>
 
             <div className="inline-flex items-center rounded-lg border border-border bg-background p-0.5 self-start sm:self-auto">

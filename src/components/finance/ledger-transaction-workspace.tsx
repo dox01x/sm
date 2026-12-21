@@ -780,7 +780,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
         open={deleteConfirm.open}
         onOpenChange={(op) => setDeleteConfirm((prev) => ({ ...prev, open: op }))}
         title={`Delete ${isIncome ? 'Income' : 'Expense'} Entry`}
-        description={`Are you sure you want to delete this ${isIncome ? 'income' : 'expense'} record? This will adjust your institutional ledger balances.`}
+        description={`Delete this ${isIncome ? 'income' : 'expense'}? Your balance will update.`}
         confirmLabel="Delete Record"
         variant="destructive"
         loading={deleteConfirm.loading}

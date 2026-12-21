@@ -1,3 +1,5 @@
+import { generateDocumentCode } from "../../../src/lib/document-codes";
+
 export type TableRow = Record<string, unknown>;
 
 export interface QueryLogEntry {
@@ -739,11 +741,10 @@ export function createMockSupabaseClient(state: MockHarnessState) {
       if (fn === "next_document_number") {
         const prefix = String(args?.p_prefix || "DOC");
         const year = Number(args?.p_year || new Date().getFullYear());
-        const pad = Number(args?.p_pad || 6);
         const key = `${prefix}-${year}`;
         const next = (state.sequences[key] ?? 0) + 1;
         state.sequences[key] = next;
-        return { data: `${key}-${String(next).padStart(pad, "0")}`, error: null };
+        return { data: generateDocumentCode(prefix, { year, length: 8 }), error: null };
       }
 
       if (fn === "verify_document_by_serial") {

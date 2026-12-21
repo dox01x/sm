@@ -1493,6 +1493,799 @@ p, li, .pd-info-grid, .pd-signatures, .pd-summary-box, .pd-form-row {
   }
 }
 
+/* ==========================================================================
+   Academic Marksheet / Transcript (.pd-ms-*)
+   3-tier adaptive A4 portrait sizing (spacious / standard / compact):
+   - spacious: 1–9 effective rows (or term-breakdown-only annual transcript)
+   - standard: 10–15 effective rows (e.g. 13 compulsory + 1 optional)
+   - compact: 16+ effective rows
+   Strictly scoped to .pd-ms-sheet.
+   ========================================================================== */
+.pd-ms-sheet {
+  --p-ink: #090D16;
+  --p-ink-2: #111827;
+  --p-ink-3: #1E293B;
+  --p-rule: #0F172A;
+  --p-hair: #1E293B;
+  --p-table-border: #1E293B;
+  position: relative;
+  border: 1.25pt solid var(--p-rule);
+  padding: 1.4mm;
+  background: transparent;
+  box-sizing: border-box;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-ms-frame {
+  position: relative;
+  border: 0.45pt solid var(--p-hair);
+  padding: 4.2mm 5mm 3.5mm;
+  background: transparent;
+  display: flex;
+  flex-direction: column;
+  min-height: 274mm;
+  box-sizing: border-box;
+}
+
+.pd-ms-sheet--spacious .pd-ms-frame {
+  padding: 5mm 5.5mm 4mm;
+  min-height: 274mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-frame {
+  padding: 3.8mm 4.8mm 3.4mm;
+  min-height: 274mm;
+}
+
+.pd-ms-preview-host .pd-ms-frame {
+  min-height: auto;
+}
+
+.pd-ms-corner {
+  position: absolute;
+  width: 3.5mm;
+  height: 3.5mm;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.pd-ms-corner--tl {
+  top: 1.2mm;
+  left: 1.2mm;
+  border-top: 1.2pt solid var(--p-rule);
+  border-left: 1.2pt solid var(--p-rule);
+}
+
+.pd-ms-corner--tr {
+  top: 1.2mm;
+  right: 1.2mm;
+  border-top: 1.2pt solid var(--p-rule);
+  border-right: 1.2pt solid var(--p-rule);
+}
+
+.pd-ms-corner--bl {
+  bottom: 1.2mm;
+  left: 1.2mm;
+  border-bottom: 1.2pt solid var(--p-rule);
+  border-left: 1.2pt solid var(--p-rule);
+}
+
+.pd-ms-corner--br {
+  bottom: 1.2mm;
+  right: 1.2mm;
+  border-bottom: 1.2pt solid var(--p-rule);
+  border-right: 1.2pt solid var(--p-rule);
+}
+
+.pd-ms-sheet .pd-doc-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+/* Header & Title — Standard Tier (10–15 effective rows) */
+.pd-ms-sheet .pd-header-full {
+  margin-bottom: 0;
+}
+
+.pd-ms-sheet .pd-header-school-name {
+  font-size: 17.5pt;
+}
+
+.pd-ms-sheet .pd-header-address-line {
+  font-size: 9.5pt;
+  margin-top: 0.5mm;
+}
+
+.pd-ms-sheet .pd-header-meta-line,
+.pd-ms-sheet .pd-header-contact-line {
+  font-size: 8.8pt;
+  margin-top: 0.35mm;
+}
+
+.pd-ms-sheet .pd-double-rule {
+  margin-top: 1.6mm;
+  margin-bottom: 2mm;
+}
+
+.pd-ms-sheet .pd-title-wrap {
+  margin-top: 0.3mm;
+  margin-bottom: 2mm;
+}
+
+.pd-ms-sheet .pd-doc-title {
+  display: inline-block;
+  font-size: 12.2pt;
+  letter-spacing: 0.09em;
+  padding: 0.85mm 6mm;
+  border-top: 0.75pt solid var(--p-rule);
+  border-bottom: 0.75pt solid var(--p-rule);
+  background: var(--p-fill);
+}
+
+.pd-ms-sheet .pd-meta-row {
+  font-size: 8.9pt;
+  margin-bottom: 2.2mm;
+  padding: 0.9mm 1.5mm;
+  border-bottom: 0.45pt solid var(--p-hair);
+}
+
+/* Header & Title — Spacious Tier (1–9 effective rows) */
+.pd-ms-sheet--spacious .pd-header-school-name {
+  font-size: 18.5pt;
+}
+
+.pd-ms-sheet--spacious .pd-header-address-line {
+  font-size: 10pt;
+  margin-top: 0.7mm;
+}
+
+.pd-ms-sheet--spacious .pd-header-meta-line,
+.pd-ms-sheet--spacious .pd-header-contact-line {
+  font-size: 9.2pt;
+  margin-top: 0.5mm;
+}
+
+.pd-ms-sheet--spacious .pd-double-rule {
+  margin-top: 2mm;
+  margin-bottom: 2.5mm;
+}
+
+.pd-ms-sheet--spacious .pd-title-wrap {
+  margin-top: 0.5mm;
+  margin-bottom: 2.6mm;
+}
+
+.pd-ms-sheet--spacious .pd-doc-title {
+  font-size: 13pt;
+  padding: 1mm 7mm;
+}
+
+.pd-ms-sheet--spacious .pd-meta-row {
+  font-size: 9.2pt;
+  margin-bottom: 3mm;
+  padding: 1.2mm 1.8mm;
+}
+
+/* Header & Title — Compact Tier (16+ effective rows) */
+.pd-ms-sheet--compact .pd-header-school-name {
+  font-size: 16.5pt;
+}
+
+.pd-ms-sheet--compact .pd-header-address-line {
+  font-size: 9pt;
+  margin-top: 0.5mm;
+}
+
+.pd-ms-sheet--compact .pd-header-meta-line,
+.pd-ms-sheet--compact .pd-header-contact-line {
+  font-size: 8.4pt;
+  margin-top: 0.4mm;
+}
+
+.pd-ms-sheet--compact .pd-double-rule {
+  margin-top: 1.6mm;
+  margin-bottom: 2mm;
+}
+
+.pd-ms-sheet--compact .pd-title-wrap {
+  margin-top: 0.3mm;
+  margin-bottom: 2mm;
+}
+
+.pd-ms-sheet--compact .pd-doc-title {
+  font-size: 11.5pt;
+  padding: 0.8mm 5.5mm;
+}
+
+.pd-ms-sheet--compact .pd-meta-row {
+  font-size: 8.4pt;
+  margin-bottom: 2.4mm;
+  padding: 0.9mm 1.5mm;
+}
+
+/* Top Dual Block: Candidate Particulars + Top-Right Grading Scale */
+.pd-ms-top-grid {
+  display: grid;
+  grid-template-columns: 1fr 44mm;
+  gap: 2.8mm;
+  align-items: stretch;
+  margin-bottom: 2.6mm;
+}
+
+.pd-ms-sheet--spacious .pd-ms-top-grid {
+  grid-template-columns: 1fr 46mm;
+  gap: 3.2mm;
+  margin-bottom: 3.5mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-top-grid {
+  grid-template-columns: 1fr 40mm;
+  gap: 2.5mm;
+  margin-bottom: 2.2mm;
+}
+
+.pd-ms-bio-card {
+  display: flex;
+  gap: 2.5mm;
+  align-items: stretch;
+  border: 0.6pt solid var(--p-table-border);
+  border-top: 1.25pt solid var(--p-rule);
+  padding: 1.8mm 2.5mm;
+  background: var(--p-paper);
+  min-width: 0;
+}
+
+.pd-ms-sheet--spacious .pd-ms-bio-card {
+  padding: 2.4mm 3mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-bio-card {
+  padding: 1.8mm 2.2mm;
+}
+
+.pd-ms-bio-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+  line-height: 1.32;
+}
+
+.pd-ms-sheet--spacious .pd-ms-bio-table {
+  font-size: 9.5pt;
+  line-height: 1.38;
+}
+
+.pd-ms-sheet--compact .pd-ms-bio-table {
+  font-size: 8.2pt;
+  line-height: 1.32;
+}
+
+.pd-ms-bio-card--has-photo .pd-ms-bio-table {
+  font-size: 8pt;
+}
+
+.pd-ms-sheet--spacious .pd-ms-bio-card--has-photo .pd-ms-bio-table {
+  font-size: 8.4pt;
+}
+
+.pd-ms-sheet--compact .pd-ms-bio-card--has-photo .pd-ms-bio-table {
+  font-size: 7.5pt;
+}
+
+.pd-ms-bio-table tr:not(:last-child) td {
+  border-bottom: 0.3pt solid rgba(30, 41, 59, 0.42);
+}
+
+.pd-ms-bio-table td {
+  padding: 0.95mm 0.8mm;
+  vertical-align: middle;
+  color: var(--p-ink);
+}
+
+.pd-ms-sheet--spacious .pd-ms-bio-table td {
+  padding: 1.25mm 0.9mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-bio-table td {
+  padding: 0.75mm 0.7mm;
+}
+
+.pd-ms-bio-label {
+  color: var(--p-ink-2) !important;
+  white-space: nowrap;
+  width: 1%;
+  padding-right: 0.9mm !important;
+}
+
+.pd-ms-bio-val {
+  color: var(--p-ink);
+}
+
+.pd-ms-bio-table td:nth-child(2):not([colspan]) {
+  padding-right: 2.5mm;
+}
+
+.pd-ms-bio-val--nowrap {
+  white-space: nowrap;
+}
+
+.pd-ms-bio-att-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3mm;
+  width: 100%;
+}
+
+.pd-ms-bio-att-item {
+  white-space: nowrap;
+}
+
+.pd-ms-bio-name {
+  font-size: 10.2pt;
+  color: var(--p-ink);
+}
+
+.pd-ms-sheet--spacious .pd-ms-bio-name {
+  font-size: 10.8pt;
+}
+
+.pd-ms-sheet--compact .pd-ms-bio-name {
+  font-size: 9.2pt;
+}
+
+.pd-ms-bio-card--has-photo .pd-ms-bio-name {
+  font-size: 9.2pt;
+}
+
+.pd-ms-sheet--spacious .pd-ms-bio-card--has-photo .pd-ms-bio-name {
+  font-size: 9.6pt;
+}
+
+.pd-ms-sheet--compact .pd-ms-bio-card--has-photo .pd-ms-bio-name {
+  font-size: 8.6pt;
+}
+
+.pd-ms-photo-box {
+  width: 19.5mm;
+  flex-shrink: 0;
+  align-self: center;
+  border: 0.6pt solid var(--p-table-border);
+  padding: 0.6mm;
+  background: var(--p-paper);
+}
+
+.pd-ms-photo-box img {
+  width: 18mm;
+  height: 22mm;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.pd-ms-sheet--compact .pd-ms-photo-box {
+  width: 18mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-photo-box img {
+  width: 16.5mm;
+  height: 20.5mm;
+}
+
+.pd-ms-scale-box {
+  border: 0.6pt solid var(--p-table-border);
+  border-top: 1.25pt solid var(--p-rule);
+  background: var(--p-paper);
+  display: flex;
+  flex-direction: column;
+}
+
+.pd-ms-scale-table {
+  width: 100%;
+  height: 100%;
+  border-collapse: collapse;
+  font-size: 7.2pt;
+  line-height: 1.18;
+}
+
+.pd-ms-sheet--spacious .pd-ms-scale-table {
+  font-size: 7.6pt;
+}
+
+.pd-ms-sheet--compact .pd-ms-scale-table {
+  font-size: 6.7pt;
+  line-height: 1.18;
+}
+
+.pd-ms-scale-table th {
+  background: var(--p-fill) !important;
+  color: var(--p-ink) !important;
+  border: 0.4pt solid var(--p-table-border);
+  border-top: none;
+  border-bottom: 0.75pt solid var(--p-rule);
+  padding: 0.75mm 0.9mm;
+  text-align: center;
+  font-size: 6.8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.pd-ms-sheet--spacious .pd-ms-scale-table th {
+  font-size: 7.2pt;
+  padding: 0.95mm 1mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-scale-table th {
+  font-size: 6.4pt;
+  padding: 0.7mm 0.8mm;
+}
+
+.pd-ms-scale-table th:first-child,
+.pd-ms-scale-table td:first-child {
+  border-left: none;
+}
+
+.pd-ms-scale-table th:last-child,
+.pd-ms-scale-table td:last-child {
+  border-right: none;
+}
+
+.pd-ms-scale-table tr:last-child td {
+  border-bottom: none;
+}
+
+.pd-ms-scale-table td {
+  border: 0.4pt solid var(--p-table-border);
+  padding: 0.62mm 0.9mm;
+  text-align: center;
+  color: var(--p-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.pd-ms-sheet--spacious .pd-ms-scale-table td {
+  padding: 0.85mm 1mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-scale-table td {
+  padding: 0.55mm 0.8mm;
+}
+
+/* Subject Marks Table */
+.pd-ms-sheet .pd-table.pd-ms-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  border: 0.85pt solid var(--p-rule);
+}
+
+.pd-ms-sheet .pd-table.pd-ms-table th {
+  font-size: 7.8pt;
+  padding: 1.45mm 1.4mm;
+  line-height: 1.2;
+}
+
+.pd-ms-sheet .pd-table.pd-ms-table td {
+  font-size: 8.7pt;
+  padding: 1.25mm 1.7mm;
+  line-height: 1.24;
+}
+
+.pd-ms-sheet--spacious .pd-table.pd-ms-table th {
+  font-size: 8.4pt;
+  padding: 1.95mm 1.8mm;
+}
+
+.pd-ms-sheet--spacious .pd-table.pd-ms-table td {
+  font-size: 9.5pt;
+  padding: 2.05mm 2.1mm;
+  line-height: 1.3;
+}
+
+.pd-ms-sheet--compact .pd-table.pd-ms-table th {
+  font-size: 6.9pt;
+  padding: 1.05mm 1.1mm;
+}
+
+.pd-ms-sheet--compact .pd-table.pd-ms-table td {
+  font-size: 7.6pt;
+  padding: 0.95mm 1.2mm;
+  line-height: 1.22;
+}
+
+.pd-ms-sheet .pd-table.pd-ms-table td.pd-ms-gpa-cell {
+  vertical-align: middle;
+  text-align: center;
+  background: var(--p-fill) !important;
+  border-left: 0.85pt solid var(--p-rule);
+  width: 18.5mm;
+}
+
+.pd-ms-sheet--spacious .pd-table.pd-ms-table td.pd-ms-gpa-cell {
+  width: 19.5mm;
+}
+
+.pd-ms-sheet--compact .pd-table.pd-ms-table td.pd-ms-gpa-cell {
+  width: 17mm;
+}
+
+.pd-ms-gpa-val {
+  font-size: 14.5pt;
+  line-height: 1.1;
+  color: var(--p-ink);
+}
+
+.pd-ms-sheet--spacious .pd-ms-gpa-val {
+  font-size: 16pt;
+}
+
+.pd-ms-sheet--compact .pd-ms-gpa-val {
+  font-size: 12.5pt;
+}
+
+.pd-ms-sheet .pd-table.pd-ms-table td.pd-ms-paired-cell {
+  vertical-align: middle;
+  text-align: center;
+  background: var(--p-fill) !important;
+}
+
+.pd-ms-sheet .pd-table.pd-ms-table tr.pd-ms-subhead-row td {
+  background: var(--p-fill) !important;
+  color: var(--p-ink);
+  font-size: 7.8pt;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 1.05mm 1.8mm;
+  text-align: left;
+  border-top: 0.9pt solid var(--p-rule);
+}
+
+.pd-ms-sheet--spacious .pd-table.pd-ms-table tr.pd-ms-subhead-row td {
+  font-size: 8.2pt;
+  padding: 1.4mm 2mm;
+}
+
+.pd-ms-sheet--compact .pd-table.pd-ms-table tr.pd-ms-subhead-row td {
+  font-size: 7.3pt;
+  padding: 1mm 1.6mm;
+}
+
+.pd-ms-sheet .pd-table.pd-ms-table td.pd-ms-fail-cell {
+  color: var(--p-danger) !important;
+  background: #FEF2F2 !important;
+}
+
+.pd-ms-sheet .pd-table.pd-ms-table td.pd-ms-bonus-cell {
+  vertical-align: middle;
+  text-align: center;
+  background: var(--p-fill) !important;
+  border-left: 0.85pt solid var(--p-rule);
+}
+
+.pd-ms-bonus-sub {
+  display: block;
+  font-size: 6.5pt;
+  color: var(--p-ink-3);
+  margin-top: 0.3mm;
+  line-height: 1.1;
+}
+
+.pd-ms-sheet--compact .pd-ms-bonus-sub {
+  font-size: 6pt;
+}
+
+/* Result Summary Ledger */
+.pd-ms-summary {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-top: 2.6mm;
+  border: 0.75pt solid var(--p-rule);
+  background: var(--p-fill);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-ms-sheet--spacious .pd-ms-summary {
+  margin-top: 3.4mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-summary {
+  margin-top: 2mm;
+}
+
+.pd-ms-summary td {
+  padding: 2mm 2mm;
+  text-align: center;
+  vertical-align: middle;
+  border: 0.5pt solid var(--p-table-border);
+  background: var(--p-fill);
+}
+
+.pd-ms-sheet--spacious .pd-ms-summary td {
+  padding: 2.4mm 2.2mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-summary td {
+  padding: 1.7mm 2mm;
+}
+
+.pd-ms-summary-label {
+  font-size: 7.2pt;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--p-ink-2);
+}
+
+.pd-ms-sheet--spacious .pd-ms-summary-label {
+  font-size: 7.6pt;
+}
+
+.pd-ms-sheet--compact .pd-ms-summary-label {
+  font-size: 6.8pt;
+}
+
+.pd-ms-summary-val {
+  font-size: 10.8pt;
+  color: var(--p-ink);
+  margin-top: 0.5mm;
+  line-height: 1.2;
+}
+
+.pd-ms-sheet--spacious .pd-ms-summary-val {
+  font-size: 11.6pt;
+  margin-top: 0.6mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-summary-val {
+  font-size: 9.6pt;
+  margin-top: 0.4mm;
+}
+
+.pd-ms-notes-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2mm 6mm;
+  margin-top: 2mm;
+  padding: 1.4mm 2.5mm;
+  border: 0.5pt solid var(--p-hair);
+  background: var(--p-paper);
+  font-size: 8.2pt;
+  color: var(--p-ink-2);
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-ms-sheet--spacious .pd-ms-notes-bar {
+  margin-top: 2.4mm;
+  padding: 1.6mm 2.8mm;
+  font-size: 8.6pt;
+}
+
+.pd-ms-sheet--compact .pd-ms-notes-bar {
+  margin-top: 2mm;
+  padding: 1.3mm 2.5mm;
+  font-size: 7.8pt;
+}
+
+.pd-ms-term-wrap {
+  margin-top: 3mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+/* Bottom Authentication & Footer */
+.pd-ms-bottom {
+  margin-top: auto;
+  padding-top: 4.5mm;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.pd-ms-sheet--spacious .pd-ms-bottom {
+  padding-top: 5mm;
+}
+
+.pd-ms-sheet--compact .pd-ms-bottom {
+  padding-top: 3.5mm;
+}
+
+.pd-ms-auth-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 5mm;
+}
+
+.pd-ms-qr-col {
+  display: flex;
+  align-items: flex-end;
+  gap: 2.5mm;
+  flex-shrink: 0;
+}
+
+.pd-ms-sheet .pd-signatures {
+  margin-top: 0;
+  padding-top: 0;
+  gap: 5mm;
+}
+
+.pd-ms-sheet .pd-sig-space {
+  height: 10.5mm;
+}
+
+.pd-ms-sheet--spacious .pd-sig-space {
+  height: 12mm;
+}
+
+.pd-ms-sheet--compact .pd-sig-space {
+  height: 9mm;
+}
+
+.pd-ms-sheet .pd-sig-line {
+  border-top: 0.75pt solid var(--p-rule);
+  padding-top: 1.4mm;
+}
+
+.pd-ms-sheet .pd-sig-title {
+  font-size: 8.5pt;
+}
+
+.pd-ms-sheet--spacious .pd-sig-title {
+  font-size: 8.9pt;
+}
+
+.pd-ms-sheet--compact .pd-sig-title {
+  font-size: 8.2pt;
+}
+
+.pd-ms-sheet .pd-sig-sub {
+  font-size: 7.5pt;
+}
+
+.pd-ms-sheet--spacious .pd-sig-sub {
+  font-size: 7.9pt;
+}
+
+.pd-ms-sheet--compact .pd-sig-sub {
+  font-size: 7.2pt;
+}
+
+.pd-ms-sheet .pd-footer {
+  margin-top: 2.2mm;
+  padding: 1.3mm 1.5mm 0;
+  font-size: 7.2pt;
+}
+
+.pd-ms-sheet--compact .pd-footer {
+  margin-top: 2mm;
+  font-size: 7pt;
+}
+
+@media screen {
+  .pd-page--minimal:has(.pd-ms-sheet),
+  .pd-minimal-shell:has(.pd-ms-sheet) .pd-page {
+    padding: 6mm 8mm;
+    box-sizing: border-box;
+  }
+}
+
+@media print {
+  .pd-ms-sheet,
+  .pd-ms-frame,
+  .pd-ms-bio-card,
+  .pd-ms-scale-box,
+  .pd-ms-summary,
+  .pd-ms-table td,
+  .pd-ms-table th {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
 `;
 
 /**

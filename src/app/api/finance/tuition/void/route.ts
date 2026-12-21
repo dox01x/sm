@@ -56,7 +56,13 @@ export async function POST(request: Request) {
 
       if (rpcError && !isMissingRpcError(rpcError)) {
         const status =
-          rpcError.code === 'P0002' ? 404 : rpcError.code === '22023' ? 400 : 500;
+          rpcError.code === 'P0002'
+            ? 404
+            : rpcError.code === '23505'
+              ? 409
+              : rpcError.code === '22023'
+                ? 400
+                : 500;
         return NextResponse.json(
           { success: false, error: sanitizeApiError(rpcError, 'Failed to void tuition payment') },
           { status }
@@ -123,7 +129,7 @@ export async function POST(request: Request) {
         .from('tuition_payments')
         .update(updatePayload as never)
         .eq('id', payment_id)
-        .not('status', 'in', '("void","voided","refunded")')
+        .or('status.is.null,status.not.in.("void","voided","refunded")')
         .select()
         .maybeSingle();
 
@@ -156,11 +162,26 @@ export async function POST(request: Request) {
         console.warn('[tuition/void] payment_orders sync warning:', err);
       }
 
-      // 4. Remove associated income entries strictly by reference_id (never unescaped ILIKE)
+      // 4. Remove associated income entries strictly by reference_id + reference_type
       try {
-        await supabase.from('income_entries').delete().eq('reference_id', payment_id);
+        const { error: incDelErr } = await supabase
+          .from('income_entries')
+          .delete()
+          .eq('reference_id', payment_id)
+          .eq('reference_type', 'tuition_payment');
+        if (incDelErr) {
+          console.error('[tuition/void] income_entries delete error:', incDelErr);
+          return NextResponse.json(
+            { success: false, error: sanitizeApiError(incDelErr, 'Failed to reverse income entry') },
+            { status: 500 }
+          );
+        }
       } catch (err: unknown) {
-        console.warn('[tuition/void] income_entries delete warning:', err);
+        console.error('[tuition/void] income_entries delete warning:', err);
+        return NextResponse.json(
+          { success: false, error: 'Failed to reverse income entry' },
+          { status: 500 }
+        );
       }
 
       // 5. Record Audit Log

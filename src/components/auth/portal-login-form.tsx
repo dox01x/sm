@@ -359,14 +359,11 @@ export function PortalLoginForm({
           >
             <div className="mb-6">
               <p className="text-[13px] font-semibold text-[var(--gw-link)] tabular-nums">
-                Step 2 of 2 &middot; Email verification
+                Step 2 of 2
               </p>
               <h2 className="mt-1 text-[19px] font-semibold leading-[1.375] text-foreground">
-                Enter verification code
+                Enter code
               </h2>
-              <p className="mt-1 text-[14.5px] leading-[1.55] text-text-secondary">
-                Enter the 6-digit code sent to the guardian email address on file.
-              </p>
             </div>
 
             <form
@@ -378,9 +375,9 @@ export function PortalLoginForm({
                 <MailCheck className="mt-0.5 size-4.5 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="leading-snug">
-                    A 6-digit verification code has been sent to
+                    Code sent to
                   </p>
-                  <p className="mt-0.5 break-all font-mono font-semibold">
+                  <p className="mt-0.5 break-all font-semibold tabular-nums">
                     {otpMaskedEmail}
                   </p>
                 </div>
@@ -388,7 +385,7 @@ export function PortalLoginForm({
 
               <div className="space-y-2">
                 <label htmlFor="portal-otp" className={AUTH_LABEL}>
-                  6-digit email verification code
+                  6-digit code
                 </label>
                 <input
                   id="portal-otp"
@@ -483,14 +480,11 @@ export function PortalLoginForm({
           >
             <div className="mb-6">
               <p className="text-[13px] font-semibold text-[var(--gw-link)] tabular-nums">
-                Step 1 of 2 &middot; Student verification
+                Step 1 of 2
               </p>
               <h2 className="mt-1 text-[19px] font-semibold leading-[1.375] text-foreground">
-                Verify student record
+                Find student
               </h2>
-              <p className="mt-1 text-[14.5px] leading-[1.55] text-text-secondary">
-                Enter the student&apos;s roll number or ID and registered guardian phone to receive a one-time code.
-              </p>
             </div>
 
             <form
@@ -613,7 +607,7 @@ export function PortalLoginForm({
                   htmlFor="portal-guardian-email"
                   className={cn(AUTH_LABEL, "flex items-center gap-1.5")}
                 >
-                  <span>Registered guardian email</span>
+                  <span>Guardian email</span>
                   <span className="font-normal text-[13px] text-text-muted">
                     (optional)
                   </span>
@@ -623,7 +617,7 @@ export function PortalLoginForm({
                   type="email"
                   inputMode="email"
                   autoComplete="email"
-                  placeholder="Optional — leave blank to use email on file"
+                  placeholder="Leave blank if unsure"
                   disabled={busy}
                   aria-invalid={Boolean(form.formState.errors.guardianEmail)}
                   aria-describedby={
@@ -635,7 +629,7 @@ export function PortalLoginForm({
                   {...form.register("guardianEmail")}
                 />
                 <p id="portal-guardian-email-hint" className={AUTH_HINT}>
-                  We send the 6-digit code to the guardian email registered at the office. Enter an email only to confirm it matches your record. If none is on file, contact the campus office.
+                  Leave blank to use your email on file. No email? Call the office.
                 </p>
                 {form.formState.errors.guardianEmail && (
                   <p
@@ -666,10 +660,10 @@ export function PortalLoginForm({
                   {form.formState.isSubmitting ? (
                     <>
                       <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                      <span>Sending verification code...</span>
+                      <span>Sending code...</span>
                     </>
                   ) : (
-                    <span>Send verification code</span>
+                    <span>Send code</span>
                   )}
                 </button>
               </div>

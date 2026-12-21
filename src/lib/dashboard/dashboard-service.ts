@@ -949,12 +949,12 @@ export async function getFinanceMetrics(
     // 3. Today's collections (derived from periodTuitionPromise when current range already covers today)
     todayTuitionPromise,
 
-    // 4. All active tuition payments for academic year (for outstanding due calculation)
+    // 4. All active tuition payments for academic year (include advance payments for current session paid in prior year)
     fetchAllPages<TuitionDueRow>((from, to) => {
       let query = supabase
         .from("tuition_payments")
         .select("id, amount_paid, class_name, status, note, void_reason, year, student_id, fee_type, fee_details, month, payment_date")
-        .gte("payment_date", `${currentYearNum - 1}-12-31T18:00:00.000Z`);
+        .or(`year.eq.${currentYearNum},payment_date.gte.${currentYearNum - 1}-12-31T18:00:00.000Z`);
       if (filters.academicYear) {
         query = query.eq("year", currentYearNum);
       }
@@ -1004,22 +1004,22 @@ export async function getFinanceMetrics(
       .order("payment_date", { ascending: false })
       .limit(filters.classId ? 40 : 10),
 
-    // 10. Other income entries in period
-    fetchAllPages<{ id: string; amount: number }>((from, to) =>
+    // 10. Other income entries in period (exclude synced tuition rows to prevent double-counting)
+    fetchAllPages<{ id: string; amount: number; reference_type?: string | null }>((from, to) =>
       supabase
         .from("income_entries")
-        .select("id, amount")
+        .select("id, amount, reference_type")
         .gte("income_date", bounds.current.startDateStr)
         .lte("income_date", bounds.current.endDateStr)
         .order("id", { ascending: true })
         .range(from, to)
     ),
 
-    // 11. Expense entries in period
-    fetchAllPages<{ id: string; amount: number }>((from, to) =>
+    // 11. Expense entries in period (exclude synced salary rows to prevent double-counting)
+    fetchAllPages<{ id: string; amount: number; reference_type?: string | null }>((from, to) =>
       supabase
         .from("expense_entries")
-        .select("id, amount")
+        .select("id, amount, reference_type")
         .gte("expense_date", bounds.current.startDateStr)
         .lte("expense_date", bounds.current.endDateStr)
         .order("id", { ascending: true })
@@ -1331,10 +1331,18 @@ export async function getFinanceMetrics(
     totalExpected > 0 ? Math.round((totalCollectedForSession / totalExpected) * 1000) / 10 : null;
 
   const otherIncome = roundCurrency(
-    (incomeEntriesRes.data || []).reduce((sum, row) => sum + Number(row.amount || 0), 0)
+    (incomeEntriesRes.data || [])
+      .filter((row) => row.reference_type !== "tuition_payment")
+      .reduce((sum, row) => sum + Number(row.amount || 0), 0)
   );
   const totalExpenses = roundCurrency(
-    (expenseEntriesRes.data || []).reduce((sum, row) => sum + Number(row.amount || 0), 0)
+    (expenseEntriesRes.data || [])
+      .filter(
+        (row) =>
+          row.reference_type !== "salary_payment" &&
+          row.reference_type !== "staff_salary_payment"
+      )
+      .reduce((sum, row) => sum + Number(row.amount || 0), 0)
   );
   const teacherPayroll = (teacherSalaryRes.data || []).reduce(
     (sum, row) => sum + Number(row.net_salary || 0),

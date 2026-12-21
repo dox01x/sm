@@ -76,7 +76,7 @@ export function ClassOverviewTable({
 
   return (
     <section
-      aria-label="Class-wise enrollment, attendance, and fee status"
+      aria-label="Class status"
       className={cn(
         DASH_CARD,
         "overflow-hidden flex flex-col justify-between",
@@ -86,7 +86,7 @@ export function ClassOverviewTable({
       <div>
         <div className="px-4 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className={DASH_SECTION_TITLE}>Class-wise status</h2>
+            <h2 className={DASH_SECTION_TITLE}>By class</h2>
             <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
               {students.genderDistribution.male} boys ·{" "}
               {students.genderDistribution.female} girls
@@ -102,14 +102,14 @@ export function ClassOverviewTable({
           </div>
           {canViewStudents && (
             <Link href="/students" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
-              Student directory
+              All students
             </Link>
           )}
         </div>
 
         {rows.length === 0 ? (
           <div className="py-12 px-4 sm:px-5 text-center text-[14px] text-text-muted">
-            No classes or enrolled students found.
+            No classes or students yet.
           </div>
         ) : (
           <>
@@ -208,7 +208,7 @@ export function ClassOverviewTable({
                     </th>
                     {canViewFinance && (
                       <th className="px-6 text-[13px] font-semibold text-text-muted text-right">
-                        Outstanding due
+                        Due
                       </th>
                     )}
                   </tr>
@@ -313,7 +313,7 @@ export function ClassOverviewTable({
                             ) : (
                               <span
                                 className="text-text-muted"
-                                title="No active tuition fee configured for this class"
+                                title="No tuition fee set for this class"
                               >
                                 No fee set
                               </span>

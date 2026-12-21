@@ -4,6 +4,7 @@ import { ApiResponse, TuitionPayment } from '@/types/finance';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { fetchAllPages } from '@/lib/supabase/fetch-all';
 import { isPaymentVoid } from '@/lib/finance-utils';
+import { isUuid } from '@/lib/validation';
 
 interface TuitionPaymentQueryRow {
   status?: string | null;
@@ -24,6 +25,10 @@ export async function GET(request: Request) {
     const month = searchParams.get('month');
     const year = searchParams.get('year');
     const status = searchParams.get('status');
+
+    if (studentId && !isUuid(studentId)) {
+      return NextResponse.json({ success: false, error: 'Invalid student_id filter' }, { status: 400 });
+    }
 
     let parsedMonth: number | null = null;
     if (month !== null && month.trim() !== '') {

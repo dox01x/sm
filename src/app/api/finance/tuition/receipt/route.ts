@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { INSTITUTION_DEFAULTS } from '@/config/terminology';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
+import { tryCreateAdminClient } from '@/lib/supabase/admin';
+import { isMissingRpcError } from '@/lib/finance-utils';
 import { getMonthName } from '@/lib/finance-utils';
 import { formatZodError, tuitionReceiptSchema } from '@/lib/schemas/api';
 import { sanitizeInstitutionalPhone } from '@/lib/utils';
@@ -107,14 +109,26 @@ export async function POST(request: Request) {
       is_computer_generated: true,
     };
 
-    // 5. Mark as printed if not already
+    // 5. Mark as printed if not already (via SECURITY DEFINER RPC or service_role fallback under SELECT-only RLS)
     if (!payment.is_printed) {
-      const { error: printErr } = await supabase
-        .from('tuition_payments')
-        .update({ is_printed: true })
-        .eq('id', paymentId);
-      if (printErr) {
-        console.error('Failed to mark tuition receipt as printed:', printErr.message);
+      const { error: rpcPrintErr } = await (supabase as unknown as {
+        rpc: (fn: string, args: Record<string, unknown>) => Promise<{ error: { code?: string; message?: string } | null }>;
+      }).rpc('mark_finance_document_printed', {
+        p_table: 'tuition_payments',
+        p_id: paymentId,
+      });
+
+      if (rpcPrintErr && isMissingRpcError(rpcPrintErr)) {
+        const writeDb = tryCreateAdminClient(supabase);
+        const { error: printErr } = await writeDb
+          .from('tuition_payments')
+          .update({ is_printed: true })
+          .eq('id', paymentId);
+        if (printErr) {
+          console.error('Failed to mark tuition receipt as printed:', printErr.message);
+        }
+      } else if (rpcPrintErr) {
+        console.error('Failed to mark tuition receipt as printed:', rpcPrintErr.message);
       }
     }
 

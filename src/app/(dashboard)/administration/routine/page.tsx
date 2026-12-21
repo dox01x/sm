@@ -10,6 +10,7 @@ import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderC
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { formatTime12, getDhakaDayIndex } from "@/lib/date-utils";
 import { escapeHtml, sortByEnglishName, timesOverlap } from "@/lib/utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import {
     CLASS_COLUMNS,
     CLASS_ROUTINE_COLUMNS,
@@ -668,7 +669,7 @@ export default function RoutinePage() {
             ])}
 
             ${renderDocFooter({
-                docNo: `Class Routine — ${viewMode === "class" ? `${selectedClassName} (${selectedSectionName})` : getName(teachers, selectedTeacher)}`,
+                docNo: generateDocumentCode("CRT"),
                 website: schoolInfo?.website || undefined,
             })}
         `;

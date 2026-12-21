@@ -5,7 +5,6 @@ import {
   Drawer,
   DrawerBody,
   DrawerContent,
-  DrawerDescription,
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
@@ -35,17 +34,14 @@ export function PortalProfileDrawer({
         <DrawerHeader>
           <DrawerTitle className="flex items-center gap-2">
             <UserCheck className="size-5 text-primary" strokeWidth={1.75} />
-            Official Registration Record
+            Student details
           </DrawerTitle>
-          <DrawerDescription>
-            Institutional student record verified on the school register.
-          </DrawerDescription>
         </DrawerHeader>
 
         <DrawerBody className="space-y-5 text-xs">
           <div className="space-y-1.5">
-            <span className="font-mono font-semibold text-primary block text-[13px]">
-              Academic &amp; Student Profile
+            <span className="font-semibold text-primary block text-[13px]">
+              Student
             </span>
             <div className="grid grid-cols-2 gap-3 p-3.5 rounded-lg bg-surface-sunken/60">
               <div>
@@ -84,7 +80,7 @@ export function PortalProfileDrawer({
               </div>
               <div>
                 <span className="text-text-muted block text-[13px]">
-                  Residence Status
+                  Day / Hostel
                 </span>
                 <span className="font-semibold text-foreground capitalize block mt-0.5">
                   {student.residence_type
@@ -96,8 +92,8 @@ export function PortalProfileDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <span className="font-mono font-semibold text-primary block text-[13px]">
-              Guardian &amp; Family Contacts
+            <span className="font-semibold text-primary block text-[13px]">
+              Parents &amp; phone
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3.5 rounded-lg bg-surface-sunken/60">
               <div>
@@ -128,8 +124,8 @@ export function PortalProfileDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <span className="font-mono font-semibold text-primary block text-[13px]">
-              Address Records
+            <span className="font-semibold text-primary block text-[13px]">
+              Address
             </span>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-lg bg-surface-sunken/60">
               <div>
@@ -152,18 +148,18 @@ export function PortalProfileDrawer({
           </div>
 
           <div className="space-y-1.5">
-            <span className="font-mono font-semibold text-primary block text-[13px]">
-              Transport &amp; Logistics
+            <span className="font-semibold text-primary block text-[13px]">
+              School bus
             </span>
             <div className="p-3.5 rounded-lg bg-surface-sunken/60 flex flex-wrap gap-4">
               <div>
                 <span className="text-text-muted block text-[13px]">
-                  Transport Status
+                  Bus
                 </span>
                 <span className="font-semibold text-foreground block mt-0.5">
                   {student.uses_transport
-                    ? "Enrolled in School Bus"
-                    : "No Transport"}
+                    ? "Uses school bus"
+                    : "Does not use bus"}
                 </span>
               </div>
               {student.transport_route && (

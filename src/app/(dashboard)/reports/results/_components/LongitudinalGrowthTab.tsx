@@ -235,10 +235,10 @@ export function LongitudinalGrowthTab({
           <div className="space-y-1">
             <h2 className="text-[15px] font-semibold text-foreground flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-[var(--link)]" />
-              Term-over-Term Longitudinal Growth Tracker
+              Compare Two Exams
             </h2>
             <p className="text-xs text-muted-foreground">
-              Compare current examination cohort results against an earlier or subsequent term to analyze individual student progress.
+              Compare this exam with an earlier or later exam to see student progress.
             </p>
           </div>
 
@@ -253,7 +253,7 @@ export function LongitudinalGrowthTab({
 
             <Select value={comparativeExamId} onValueChange={onSelectComparativeExam}>
               <SelectTrigger className="w-60 h-8">
-                <SelectValue placeholder="Select comparative exam" />
+                <SelectValue placeholder="Pick another exam" />
               </SelectTrigger>
               <SelectContent>
                 {availableExams.map((e) => {
@@ -274,7 +274,7 @@ export function LongitudinalGrowthTab({
 
             <Button variant="default" size="sm" disabled={!comparativeExamId || loading} onClick={onCompute} className="h-8 gap-1.5 px-3 shrink-0" >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              {loading ? "Comparing..." : "Compute Trajectory"}
+              {loading ? "Comparing..." : "Compare"}
             </Button>
           </div>
         </div>
@@ -286,10 +286,10 @@ export function LongitudinalGrowthTab({
             <TrendingUp className="w-6 h-6" />
           </div>
           <h2 className="font-semibold text-[17px] tracking-[-0.015em] text-foreground mb-1">
-            Ready for Longitudinal Comparison
+            Pick an Exam to Compare
           </h2>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-            Select an examination term to compare with the active exam session above, then click &quot;Compute Trajectory&quot; to inspect student growth and regression trends.
+            Choose another exam above, then click &quot;Compare&quot; to see progress.
           </p>
         </div>
       )}
@@ -331,7 +331,7 @@ export function LongitudinalGrowthTab({
                 <p className="text-[13px] text-muted-foreground mt-1">
                   {growth.baselineExamName && growth.comparativeExamName
                     ? `${growth.baselineExamName} to ${growth.comparativeExamName}`
-                    : "Net cohort movement across exams"}
+                    : "Average change across exams"}
                 </p>
               </div>
             </button>
@@ -361,7 +361,7 @@ export function LongitudinalGrowthTab({
                   <span className="text-xs text-muted-foreground">of {totalCount}</span>
                 </div>
                 <p className="text-[13px] text-muted-foreground mt-1">
-                  Demonstrated upward GPA or mark trajectory
+                  Higher GPA or marks than last exam
                 </p>
               </div>
             </button>
@@ -443,7 +443,7 @@ export function LongitudinalGrowthTab({
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-[15px] font-semibold text-foreground">
-                      Marginal-Pass Subject Trajectory ({marginalAnalytics.totalMarginalCases} Cases Identified in {growth.baselineExamName || "Baseline"})
+                      Low-Pass Subject Progress ({marginalAnalytics.totalMarginalCases} in {growth.baselineExamName || "First Exam"})
                     </h3>
                     <Badge variant="outline" className="text-[13px] border-[var(--warning-border)] text-[var(--warning-text)] bg-[var(--warning-bg)] font-medium">
                       Subject Transition Analytics
@@ -504,7 +504,7 @@ export function LongitudinalGrowthTab({
                   onClick={() => setViewMode("deteriorating")}
                   variant={viewMode === "deteriorating" ? "default" : "outline"}
                   size="sm"
-                  className={`w-full md:w-auto min-h-0 h-10 md:h-8.5 gap-1.5 ${ viewMode === "deteriorating" ? "bg-[var(--danger-solid)] hover:bg-[var(--danger-solid-hover)] text-white" : "border-[var(--danger-border)] text-foreground" }`}
+                  className={`w-full md:w-auto min-h-0 h-10 md:h-8.5 gap-1.5 ${ viewMode === "deteriorating" ? "bg-[var(--danger-solid)] hover:bg-[var(--danger-solid-hover)] text-destructive-foreground" : "border-[var(--danger-border)] text-foreground" }`}
                 >
                   <span>{viewMode === "deteriorating" ? "Viewing Deteriorating Failures" : "Inspect Deteriorating Failures"}</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -519,7 +519,7 @@ export function LongitudinalGrowthTab({
             {viewMode === "deteriorating" ? (
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap">
                 <Button variant={chronicStatusFilter === "deteriorated" ? "default" : "outline"} size="sm" onClick={() => setChronicStatusFilter("deteriorated")}
- className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ chronicStatusFilter === "deteriorated" ?"bg-destructive hover:bg-destructive text-primary-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
+ className={`min-h-0 h-9 sm:h-8 px-3 shrink-0 whitespace-nowrap ${ chronicStatusFilter === "deteriorated" ?"bg-destructive hover:bg-destructive/90 text-destructive-foreground" :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]" }`}
  >
                   Deteriorated Failures ({chronicAnalytics?.deterioratedCount || 0})
                 </Button>
@@ -653,7 +653,7 @@ export function LongitudinalGrowthTab({
               <div className="flex items-center rounded-lg bg-surface-sunken p-0.5 shrink-0">
                 <Button variant={viewMode === "roster" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("roster")}
  className="min-h-0 h-8 sm:h-7 px-2.5 gap-1"
- title="Full Cohort Roster (Sorted by Roll)"
+ title="Full Student List (By Roll)"
  >
                   <LayoutList className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Roster</span>
@@ -667,7 +667,7 @@ export function LongitudinalGrowthTab({
                 </Button>
                 <Button variant={viewMode === "marginal" ? "secondary" : "ghost"} size="sm" onClick={() => setViewMode("marginal")}
  className="min-h-0 h-8 sm:h-7 px-2.5 gap-1.5 relative"
- title="Marginal-Pass Subject Trajectory Tracker"
+ title="Low-Pass Subject Progress"
  >
                   <Target className="w-3.5 h-3.5 text-[var(--warning-text)]" />
                   <span className="hidden sm:inline">Marginal</span>
@@ -725,12 +725,12 @@ export function LongitudinalGrowthTab({
                   <div>
                     <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
                       <Users className="w-4 h-4 text-primary" />
-                      Cohort Longitudinal Progress Roster ({filteredStudents.length})
+                      Student Progress List ({filteredStudents.length})
                     </CardTitle>
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="font-mono">
-                      Trajectory: {growth.baselineExamName || "Term 1"} to {growth.comparativeExamName || "Term 2"}
+                      {growth.baselineExamName || "Term 1"} to {growth.comparativeExamName || "Term 2"}
                     </Badge>
                   </div>
                 </div>
@@ -745,13 +745,13 @@ export function LongitudinalGrowthTab({
                       <TableHead className="w-44 text-center">
                         {growth.baselineExamName && growth.comparativeExamName
                           ? `${growth.baselineExamName.toUpperCase()} to ${growth.comparativeExamName.toUpperCase()} (GPA)`
-                          : "GPA Trajectory"}
+                          : "GPA Change"}
                       </TableHead>
                       <TableHead className="w-24 text-center">GPA Delta</TableHead>
                       <TableHead className="w-44 text-center">
                         {growth.baselineExamName && growth.comparativeExamName
                           ? `${growth.baselineExamName.toUpperCase()} to ${growth.comparativeExamName.toUpperCase()} (Marks)`
-                          : "Marks Trajectory"}
+                          : "Marks Change"}
                       </TableHead>
                       <TableHead className="w-24 text-center">Marks Delta</TableHead>
                       <TableHead className="w-28 text-center">Status</TableHead>
@@ -935,7 +935,7 @@ export function LongitudinalGrowthTab({
                         <TableHead className="w-32 text-center">
                           {growth.baselineExamName && growth.comparativeExamName
                             ? `${growth.baselineExamName} to ${growth.comparativeExamName}`
-                            : "GPA Trajectory"}
+                            : "GPA Change"}
                         </TableHead>
                         <TableHead className="w-20 text-center">Delta</TableHead>
                       </TableRow>
@@ -962,7 +962,7 @@ export function LongitudinalGrowthTab({
                       ) : (
                         <TableRow>
                           <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
-                            No students with positive trajectory under current filter.
+                            No students improved with this filter.
                           </TableCell>
                         </TableRow>
                       )}
@@ -994,7 +994,7 @@ export function LongitudinalGrowthTab({
                         <TableHead className="w-32 text-center">
                           {growth.baselineExamName && growth.comparativeExamName
                             ? `${growth.baselineExamName} to ${growth.comparativeExamName}`
-                            : "GPA Trajectory"}
+                            : "GPA Change"}
                         </TableHead>
                         <TableHead className="w-20 text-center">Delta</TableHead>
                       </TableRow>
@@ -1442,7 +1442,7 @@ export function LongitudinalGrowthTab({
                     <div>
                       <CardTitle className="text-sm font-semibold text-foreground flex items-center gap-2">
                         <AlertCircle className="w-4 h-4 text-[var(--danger-text)]" />
-                        Persistent Failure Progression & Trajectory Roster ({filteredChronicTransitions.length} Records)
+                        Repeated Failures ({filteredChronicTransitions.length})
                       </CardTitle>
                     </div>
                     <div className="flex items-center gap-2">

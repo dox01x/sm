@@ -149,7 +149,7 @@ export default function FeeStructurePage() {
         data = { success: false, error: `Server returned status ${res.status}` };
       }
       if (res.ok && data.success) {
-        toast.success("Fee structure configuration saved");
+        toast.success("Fee rates saved");
         setForm(prev => ({ ...prev, amount: '', description: '', fee_type: '' }));
         void fetchData();
       } else {
@@ -282,6 +282,7 @@ export default function FeeStructurePage() {
         return;
       }
       let created = 0;
+      let failed = 0;
       for (const item of toClone) {
         const postRes = await fetch('/api/finance/fee-structure', {
           method: 'POST',
@@ -295,8 +296,15 @@ export default function FeeStructurePage() {
           }),
         });
         if (postRes.ok) created++;
+        else failed++;
       }
-      toast.success(`Cloned ${created} fee item(s) from ${prevYearStr} into ${form.academic_year}`);
+      if (created === 0 && failed > 0) {
+        toast.error(`Failed to clone ${failed} fee item(s) into ${form.academic_year}.`);
+      } else if (failed > 0) {
+        toast.warning(`Cloned ${created} fee item(s), but ${failed} item(s) could not be saved.`);
+      } else {
+        toast.success(`Cloned ${created} fee item(s) from ${prevYearStr} into ${form.academic_year}`);
+      }
       void fetchData();
     } catch {
       toast.error("Failed to clone fee structure");
@@ -307,7 +315,7 @@ export default function FeeStructurePage() {
 
   const handlePrintFeeStructure = async () => {
     if (fees.length === 0) {
-      toast.info('No fee schedule configured to print.');
+      toast.info('No fee rates set to print.');
       return;
     }
     const [schoolInfo, { generateFeeStructureHtml }] = await Promise.all([
@@ -455,7 +463,7 @@ export default function FeeStructurePage() {
 
               <Button type="submit" disabled={submitting || !isAcademicYearValid} className="w-full min-h-[44px] sm:min-h-0 bg-primary text-primary-foreground">
                 {submitting ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
-                Save Fee Configuration
+                Save Fee Rates
               </Button>
             </form>
           </CardContent>
@@ -493,7 +501,7 @@ export default function FeeStructurePage() {
                 </div>
               ) : Object.keys(grouped).length === 0 ? (
                 <div className="text-center py-12 text-xs font-medium text-muted-foreground">
-                  No fee schedule configured for academic year {form.academic_year}. Use the form to configure classes.
+                  No fee rates set for {form.academic_year}. Use the form to add them.
                 </div>
               ) : (
                 <div className="space-y-5">

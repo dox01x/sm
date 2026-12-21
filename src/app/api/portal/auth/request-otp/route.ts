@@ -67,6 +67,7 @@ export async function POST(request: NextRequest) {
     key: `portal_otp_req:ip:${ip}`,
     maxAttempts: 5,
     windowSeconds: 60,
+    failClosed: true,
   });
 
   if (!ipLimit.allowed) {
@@ -112,6 +113,7 @@ export async function POST(request: NextRequest) {
       key: `portal_otp_req:id:${trimmedId.toLowerCase()}`,
       maxAttempts: 8,
       windowSeconds: 900,
+      failClosed: true,
     });
     if (!idLimit.allowed) {
       return NextResponse.json(
@@ -294,7 +296,10 @@ export async function POST(request: NextRequest) {
       masked_email: maskedEmail,
       expires_in: PORTAL_OTP_TTL_SECONDS,
       resend_after: PORTAL_OTP_RESEND_COOLDOWN_SECONDS,
-      ...(emailRes.mocked && process.env.NODE_ENV !== "production"
+      ...(emailRes.mocked &&
+      (process.env.NODE_ENV === "test" ||
+        (process.env.NODE_ENV === "development" &&
+          process.env.ALLOW_DEV_MOCK_OTP === "true"))
         ? { dev_mock_otp: otp }
         : {}),
     });

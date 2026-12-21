@@ -1,21 +1,16 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
+import { isDevAuthDisabled } from "@/lib/auth-flags";
 import { NextResponse } from "next/server";
 import { redirect } from "next/navigation";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 
+export { isDevAuthDisabled };
+
 export interface AssignedClassSection {
   class_id: string;
   section_id: string;
-}
-
-/**
- * Dev-only escape hatch: allows unauthenticated requests when explicitly
- * enabled via AUTH_DISABLED=true AND never in production builds.
- */
-export function isDevAuthDisabled(): boolean {
-  return process.env.NODE_ENV !== "production" && process.env.AUTH_DISABLED === "true";
 }
 
 /**
@@ -77,7 +72,7 @@ export async function requirePageRole(
   }
 
   if (!ctx.profile) {
-    redirect("/dashboard?access=denied");
+    redirect("/login?error=pending_approval");
   }
 
   if (ctx.role === "super_admin") {

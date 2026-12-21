@@ -109,13 +109,13 @@ export function getDashboardPrimaryAction(
 function getMastheadTitle(role: string): string {
   switch (role) {
     case "accountant":
-      return "Finance & fee overview";
+      return "Finance overview";
     case "class_teacher":
       return "Class overview";
     case "exam_controller":
-      return "Examination overview";
+      return "Exam overview";
     default:
-      return "Campus overview";
+      return "Overview";
   }
 }
 
@@ -147,19 +147,19 @@ export function DashboardHeader({
 
   const exportOptions = [
     {
-      label: "Summary overview (CSV)",
+      label: "Summary (CSV)",
       onClick: () => onExport("summary", "csv"),
       Icon: <Download className="size-4" strokeWidth={1.75} />,
     },
     ...(canExportFinance
       ? [
           {
-            label: "Transactions log (CSV)",
+            label: "Payments (CSV)",
             onClick: () => onExport("transactions", "csv"),
             Icon: <Download className="size-4" strokeWidth={1.75} />,
           },
           {
-            label: "Overdue tuition register (CSV)",
+            label: "Unpaid fees (CSV)",
             onClick: () => onExport("due", "csv"),
             Icon: <Download className="size-4" strokeWidth={1.75} />,
           },
@@ -212,6 +212,7 @@ export function DashboardHeader({
           <>
             {showClassFilter && (
               <Select
+                name="dashboard-class-filter"
                 value={selectedClassId || "all"}
                 onValueChange={(val) =>
                   onClassChange(val === "all" ? undefined : val)
@@ -236,6 +237,7 @@ export function DashboardHeader({
             )}
 
             <Select
+              name="dashboard-date-range"
               value={range}
               onValueChange={(val) => onRangeChange(val as DateRangePreset)}
             >
@@ -319,6 +321,7 @@ export function DashboardHeader({
           <>
             <div className="col-span-2 flex items-center gap-2 sm:contents">
               <Select
+                name="dashboard-date-range"
                 value={range}
                 onValueChange={(val) => onRangeChange(val as DateRangePreset)}
               >

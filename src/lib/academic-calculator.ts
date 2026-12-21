@@ -25,6 +25,7 @@
 
 import type { GradingRule, Subject, Mark, Student, Exam, ExamSubjectConfig } from "@/lib/database.types";
 import { ALL_DEFAULT_GRADING, SEMESTER_WEIGHTS } from "@/lib/constants/exam-defaults";
+import { compareStudentRoll } from "@/lib/class-normalization";
 
 export interface EffectiveExamMarksConfig {
     fullMarks: number;
@@ -43,6 +44,12 @@ export function resolveEffectiveExamSubjectMarks(params: {
     examConfig?: Pick<ExamSubjectConfig, "full_marks" | "weight_percent"> | null;
     pairedMctConfig?: Pick<ExamSubjectConfig, "full_marks" | "weight_percent"> | null;
     isCombinedWithMct?: boolean;
+    /**
+     * When `false`, returns the raw exam paper full/pass marks without multiplying
+     * by `weight_percent` (used for marks entry and raw paper display so marks
+     * aren't double-weighted during later result aggregation). Defaults to `true`.
+     */
+    applyWeight?: boolean;
 }): EffectiveExamMarksConfig {
     const baseFull = Number(params.subject.full_marks) > 0 ? Number(params.subject.full_marks) : 100;
     const basePass = Number(params.subject.pass_marks) > 0 ? Number(params.subject.pass_marks) : Math.round(baseFull * 0.33 * 100) / 100;
@@ -77,9 +84,10 @@ export function resolveEffectiveExamSubjectMarks(params: {
             ? Number(params.examConfig.full_marks)
             : baseFull;
 
-    // For standalone MCT exams, weight_percent applies when combined into a semester;
-    // when evaluating the MCT on its own, evaluate against its full_marks directly.
-    const effectiveWeight = params.exam?.exam_type === "mct" ? 100 : semW;
+    // For standalone MCT exams or raw exam paper entry/display (`applyWeight: false`),
+    // evaluate against configured full_marks directly without scaling by weight_percent.
+    const shouldScale = params.applyWeight !== false && params.exam?.exam_type !== "mct";
+    const effectiveWeight = shouldScale ? semW : 100;
     const scaledFull =
         effectiveWeight !== 100
             ? Math.round(configuredFull * (effectiveWeight / 100) * 100) / 100
@@ -198,7 +206,9 @@ export interface StudentRankedResult {
     displayGpa: number;
     grade: string;
     position?: number;
+    workingDays?: number;
     attendanceCount?: number;
+    absentCount?: number;
     semesterBreakdown?: SemesterResultBreakdown[];
     failedSubjectCount?: number;
     evaluationMode?: "normal" | "board_standard";
@@ -224,15 +234,20 @@ export function getGradeFromGpa(gpa: number): string {
 export function calculateSubjectGrade(
     obtainedMarks: number,
     fullMarks: number = 100,
-    customRules?: GradingRule[]
+    customRules?: GradingRule[],
+    passMarks?: number
 ): SubjectGradeResult {
     const validFullMarks = fullMarks > 0 ? fullMarks : 100;
-    const percentage = Math.round((Math.max(0, obtainedMarks) / validFullMarks) * 10000) / 100;
+    const safeObtained = Number.isFinite(obtainedMarks) ? Math.max(0, Math.min(obtainedMarks, validFullMarks)) : 0;
+    const percentage = Math.round((safeObtained / validFullMarks) * 10000) / 100;
+    const hasCustomPassMarks = typeof passMarks === "number" && Number.isFinite(passMarks) && passMarks > 0;
+    const belowCustomPass = hasCustomPassMarks && safeObtained < passMarks;
 
     // Use custom database rules if available, matching category.
-    // Only compare raw obtained marks when validFullMarks exactly equals the rule category
-    // (e.g. 25 or 50). For custom full marks like 10, 15, 20, 30, 40, or 80, always evaluate
-    // percentage against the 100-point scale so 8/10 (80%) grades as A+, never 8/25 (F).
+    // Only compare raw obtained marks when validFullMarks exactly equals a standard raw-rule
+    // category (25, 50, or 75) and every rule in the set fits within that category.
+    // For custom full marks like 10, 15, 20, 30, 40, or 80, evaluate percentage against the
+    // 100-point scale so 8/10 (80%) grades as A+, never 8/25 (F).
     const exactCategory =
         validFullMarks === 25 || validFullMarks === 50 || validFullMarks === 75 || validFullMarks === 100
             ? validFullMarks
@@ -243,13 +258,22 @@ export function calculateSubjectGrade(
             : customRules.filter((r) => r.marks_category === 100))
         : ALL_DEFAULT_GRADING.filter((r) => r.marks_category === exactCategory);
 
+    if (belowCustomPass) {
+        return {
+            grade: "F",
+            gradePoint: 0.0,
+            isPass: false,
+            percentage,
+        };
+    }
+
     if (rulesToUse.length > 0) {
         const sorted = [...rulesToUse].sort((a, b) => b.min_marks - a.min_marks);
         const usesRaw =
-            exactCategory <= 50 &&
+            exactCategory <= 75 &&
             validFullMarks === exactCategory &&
             sorted.every((r) => r.max_marks <= exactCategory);
-        const compareVal = usesRaw ? obtainedMarks : percentage;
+        const compareVal = usesRaw ? safeObtained : percentage;
 
         for (const r of sorted) {
             if (compareVal >= r.min_marks && compareVal <= r.max_marks) {
@@ -293,7 +317,14 @@ export function calculateStudentSemesterSummary(
     applicableSubjects: Subject[]
 ): StudentRankedResult {
     const totalObtained = subjectResults.reduce((sum, r) => sum + r.weightedObtained, 0);
-    const totalFull = applicableSubjects.reduce((sum, s) => sum + s.full_marks, 0);
+    const totalFull =
+        subjectResults.length > 0
+            ? subjectResults.reduce(
+                  (sum, r) =>
+                      sum + (r.weightedFull > 0 ? r.weightedFull : r.effectiveFullMarks > 0 ? r.effectiveFullMarks : r.subject.full_marks),
+                  0
+              )
+            : applicableSubjects.reduce((sum, s) => sum + s.full_marks, 0);
     const percentage = totalFull > 0 ? Math.round((totalObtained / totalFull) * 10000 + 0.0001) / 100 : 0;
 
     const mandatorySubjects = subjectResults.filter((r) => !r.subject.is_optional);
@@ -394,7 +425,14 @@ export function calculateBoardStandardSemesterSummary(
     customRules?: GradingRule[]
 ): StudentRankedResult {
     const totalObtained = subjectResults.reduce((sum, r) => sum + r.weightedObtained, 0);
-    const totalFull = applicableSubjects.reduce((sum, s) => sum + s.full_marks, 0);
+    const totalFull =
+        subjectResults.length > 0
+            ? subjectResults.reduce(
+                  (sum, r) =>
+                      sum + (r.weightedFull > 0 ? r.weightedFull : r.effectiveFullMarks > 0 ? r.effectiveFullMarks : r.subject.full_marks),
+                  0
+              )
+            : applicableSubjects.reduce((sum, s) => sum + s.full_marks, 0);
     const percentage = totalFull > 0 ? Math.round((totalObtained / totalFull) * 10000 + 0.0001) / 100 : 0;
 
     const pairedResults: PairedSubjectGroup[] = [];
@@ -425,8 +463,12 @@ export function calculateBoardStandardSemesterSummary(
             const p1Obtained = p1Result.weightedObtained;
             const p2Obtained = p2Result.weightedObtained;
             const combinedObtained = Math.round((p1Obtained + p2Obtained) * 100 + 0.0001) / 100;
-            const combinedFull = pair.fullMarks || (p1Result.weightedFull + p2Result.weightedFull);
-            const combinedPass = pair.passMarks || 66;
+            const derivedFull = Math.round((p1Result.weightedFull + p2Result.weightedFull) * 100 + 0.0001) / 100;
+            const combinedFull = derivedFull > 0 ? derivedFull : (pair.fullMarks || 200);
+            const combinedPass =
+                pair.fullMarks && combinedFull === pair.fullMarks && pair.passMarks
+                    ? pair.passMarks
+                    : Math.round(combinedFull * 0.33 * 100) / 100;
 
             const isPass = combinedObtained >= combinedPass;
             const combinedPercentage = combinedFull > 0
@@ -564,8 +606,21 @@ export function calculateStudentFinalSummary(
         }
     }
 
-    finalTotalMarks = Math.round(finalTotalMarks * 100 + 0.0001) / 100;
-    const finalTotalFull = applicableSubjects.reduce((sum, s) => sum + s.full_marks, 0);
+    finalTotalMarks =
+        actualWeightSum > 0
+            ? Math.round((finalTotalMarks / actualWeightSum) * 100 + 0.0001) / 100
+            : Math.round(finalTotalMarks * 100 + 0.0001) / 100;
+    const weightedFullFromBreakdown =
+        actualWeightSum > 0
+            ? Math.round(
+                  (breakdown.reduce((sum, b) => sum + b.totalFullMarks * (b.weight / 100), 0) / actualWeightSum) * 100 +
+                      0.0001
+              ) / 100
+            : 0;
+    const finalTotalFull =
+        weightedFullFromBreakdown > 0
+            ? weightedFullFromBreakdown
+            : applicableSubjects.reduce((sum, s) => sum + s.full_marks, 0);
     const finalPercentage = finalTotalFull > 0
         ? Math.round((finalTotalMarks / finalTotalFull) * 10000 + 0.0001) / 100
         : 0;
@@ -607,8 +662,10 @@ export function sortAndRankStudentResults(
     const getRawInternalGpa = (r: StudentRankedResult) => {
         if (r.gpa > 0) return r.gpa;
         if (r.subjects && r.subjects.length > 0) {
-            const sumGp = r.subjects.reduce((sum, s) => sum + s.gradePoint, 0);
-            return Math.round((sumGp / r.subjects.length) * 100 + 0.0001) / 100;
+            const mandatory = r.subjects.filter((s) => !s.subject.is_optional);
+            const pool = mandatory.length > 0 ? mandatory : r.subjects;
+            const sumGp = pool.reduce((sum, s) => sum + s.gradePoint, 0);
+            return Math.round((sumGp / pool.length) * 100 + 0.0001) / 100;
         }
         return 0;
     };
@@ -627,9 +684,7 @@ export function sortAndRankStudentResults(
             if (b.totalMarks !== a.totalMarks) return b.totalMarks - a.totalMarks;
             const attDiff = (b.attendanceCount || 0) - (a.attendanceCount || 0);
             if (attDiff !== 0) return attDiff;
-            const aRoll = parseInt(a.student.roll) || 0;
-            const bRoll = parseInt(b.student.roll) || 0;
-            return aRoll - bRoll;
+            return compareStudentRoll(a.student.roll, b.student.roll);
         }
 
         // Both failed: fewer failed subjects comes first
@@ -651,9 +706,7 @@ export function sortAndRankStudentResults(
         const attDiff = (b.attendanceCount || 0) - (a.attendanceCount || 0);
         if (attDiff !== 0) return attDiff;
 
-        const aRoll = parseInt(a.student.roll) || 0;
-        const bRoll = parseInt(b.student.roll) || 0;
-        return aRoll - bRoll;
+        return compareStudentRoll(a.student.roll, b.student.roll);
     });
 
     // Assign rank positions with tie preservation

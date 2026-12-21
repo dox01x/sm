@@ -6,7 +6,8 @@ import {
     generateOfficialNoticeHtml,
 } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
-import { formatDhakaDate } from "@/lib/date-utils";
+import { formatDhakaDate, getDhakaDateString } from "@/lib/date-utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import type { Notice } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -107,6 +108,7 @@ export default function NoticeBoardPage() {
     };
 
     const handleSave = async () => {
+        if (submitting) return;
         const nextErrors: { title?: string; content?: string } = {};
         if (!formData.title.trim()) {
             nextErrors.title = "Please enter a notice title.";
@@ -185,10 +187,10 @@ export default function NoticeBoardPage() {
 
             const noticeDate = new Date(n.created_at);
             const dateStr = !isNaN(noticeDate.getTime())
-                ? noticeDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" })
-                : new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
+                ? noticeDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "Asia/Dhaka" })
+                : formatDhakaDate(new Date());
 
-            const refNo = `NOT-${new Date().getFullYear()}-${n.id.substring(0, 6).toUpperCase()}`;
+            const refNo = generateDocumentCode("NOT");
             const audienceText = n.audience === "all"
                 ? "All Students, Parents & Staff"
                 : `All ${n.audience.charAt(0).toUpperCase() + n.audience.slice(1)}`;
@@ -211,7 +213,11 @@ export default function NoticeBoardPage() {
         return notices.filter((n) => {
             if (filterPriority !== "all" && n.priority !== filterPriority) return false;
             if (filterDate) {
-                const noticeIso = n.created_at ? n.created_at.slice(0, 10) : "";
+                const parsedDate = n.created_at ? new Date(n.created_at) : null;
+                const noticeIso =
+                    parsedDate && !Number.isNaN(parsedDate.getTime())
+                        ? getDhakaDateString(parsedDate)
+                        : "";
                 if (noticeIso !== filterDate) return false;
             }
             if (!q) return true;

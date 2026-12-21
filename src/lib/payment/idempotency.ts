@@ -9,11 +9,29 @@ import type { Database } from "@/lib/database.types";
 export interface IdempotencyCheckResult {
   isDuplicate: boolean;
   inProgress: boolean;
+  lockToken?: string;
   cachedResponse?: {
     status: number;
     body: unknown;
   };
   error?: string;
+}
+
+function generateLockToken(): string {
+  if (typeof globalThis !== "undefined" && globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  const hex = () => Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, "0");
+  return `${hex()}-${hex().slice(0, 4)}-4${hex().slice(0, 3)}-8${hex().slice(0, 3)}-${hex()}${hex().slice(0, 4)}`;
+}
+
+function isMissingLockTokenColumnError(err: { code?: string; message?: string } | null | undefined): boolean {
+  if (!err) return false;
+  const msg = (err.message || "").toLowerCase();
+  return (
+    (err.code === "42703" || err.code === "PGRST204") &&
+    msg.includes("lock_token")
+  );
 }
 
 /**
@@ -130,6 +148,7 @@ const memoryIdempotencyStore = new Map<
   {
     hash: string;
     status: "PROCESSING" | "COMPLETED" | "FAILED";
+    lockToken?: string;
     statusCode?: number;
     responseBody?: unknown;
     lockedAt: number;
@@ -152,6 +171,7 @@ export async function acquireIdempotencyLock(
 
   const currentHash = hashPayload(payload);
   const trimmedKey = key.trim();
+  const lockToken = generateLockToken();
 
   if (!supabase) {
     // Memory store fallback for tests
@@ -167,6 +187,15 @@ export async function acquireIdempotencyLock(
       if (existing.status === "PROCESSING") {
         return { isDuplicate: true, inProgress: true };
       }
+      if (existing.status === "FAILED") {
+        memoryIdempotencyStore.set(trimmedKey, {
+          hash: currentHash,
+          status: "PROCESSING",
+          lockToken,
+          lockedAt: Date.now(),
+        });
+        return { isDuplicate: false, inProgress: false, lockToken };
+      }
       return {
         isDuplicate: true,
         inProgress: false,
@@ -180,68 +209,111 @@ export async function acquireIdempotencyLock(
     memoryIdempotencyStore.set(trimmedKey, {
       hash: currentHash,
       status: "PROCESSING",
+      lockToken,
       lockedAt: Date.now(),
     });
-    return { isDuplicate: false, inProgress: false };
+    return { isDuplicate: false, inProgress: false, lockToken };
   }
 
   try {
     // 1. Check if key already exists
     const { data: existingRecord, error: selectErr } = await supabase
       .from("payment_idempotency_keys")
-      .select("key, scope, user_id, request_hash, status, locked_at, response_status, response_body")
+      .select("key, scope, user_id, request_hash, status, locked_at, expires_at, response_status, response_body")
       .eq("key", trimmedKey)
       .maybeSingle();
 
     if (!selectErr && existingRecord) {
-      if (
-        (existingRecord.scope && existingRecord.scope !== scope) ||
-        (existingRecord.user_id && userId && existingRecord.user_id !== userId)
-      ) {
-        return {
-          isDuplicate: true,
-          inProgress: false,
-          error: "Idempotency key belongs to a different operation or user.",
-        };
-      }
+      const expiresAtMs = existingRecord.expires_at
+        ? new Date(existingRecord.expires_at).getTime()
+        : null;
+      const isExpired = expiresAtMs !== null && Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now();
 
-      // Check payload hash match
-      if (existingRecord.request_hash !== currentHash) {
-        return {
-          isDuplicate: true,
-          inProgress: false,
-          error: "Idempotency key was previously used with a different payload.",
-        };
-      }
-
-      if (existingRecord.status === "PROCESSING") {
-        // If locked more than 60 seconds ago, consider it timed out and allow recovery
-        const lockedTime = new Date(existingRecord.locked_at).getTime();
-        if (Date.now() - lockedTime < 60000) {
+      if (!isExpired) {
+        if (
+          (existingRecord.scope && existingRecord.scope !== scope) ||
+          (existingRecord.user_id ?? null) !== (userId ?? null)
+        ) {
           return {
             isDuplicate: true,
-            inProgress: true,
-            error: "A request with this Idempotency-Key is currently in progress. Please wait.",
+            inProgress: false,
+            error: "Idempotency key belongs to a different operation or user.",
           };
         }
-      }
 
-      if (existingRecord.status === "COMPLETED") {
-        return {
-          isDuplicate: true,
-          inProgress: false,
-          cachedResponse: {
-            status: existingRecord.response_status || 200,
-            body: existingRecord.response_body,
-          },
-        };
+        // Check payload hash match
+        if (existingRecord.request_hash !== currentHash) {
+          return {
+            isDuplicate: true,
+            inProgress: false,
+            error: "Idempotency key was previously used with a different payload.",
+          };
+        }
+
+        if (existingRecord.status === "PROCESSING") {
+          // If locked more than 60 seconds ago, consider it timed out and allow recovery
+          const lockedTime = new Date(existingRecord.locked_at).getTime();
+          if (Date.now() - lockedTime < 60000) {
+            return {
+              isDuplicate: true,
+              inProgress: true,
+              error: "A request with this Idempotency-Key is currently in progress. Please wait.",
+            };
+          }
+        }
+
+        if (existingRecord.status === "COMPLETED") {
+          return {
+            isDuplicate: true,
+            inProgress: false,
+            cachedResponse: {
+              status: existingRecord.response_status || 200,
+              body: existingRecord.response_body,
+            },
+          };
+        }
+
+        if (existingRecord.status === "FAILED") {
+          let reclaimRes = await supabase
+            .from("payment_idempotency_keys")
+            .update({
+              status: "PROCESSING",
+              lock_token: lockToken,
+              locked_at: new Date().toISOString(),
+              expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+            })
+            .eq("key", trimmedKey)
+            .eq("status", "FAILED")
+            .select("key");
+          if (isMissingLockTokenColumnError(reclaimRes.error)) {
+            reclaimRes = await supabase
+              .from("payment_idempotency_keys")
+              .update({
+                status: "PROCESSING",
+                locked_at: new Date().toISOString(),
+                expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+              })
+              .eq("key", trimmedKey)
+              .eq("status", "FAILED")
+              .select("key");
+          }
+          if (reclaimRes.data && reclaimRes.data.length > 0) {
+            return { isDuplicate: false, inProgress: false, lockToken };
+          }
+        }
+      } else {
+        await supabase
+          .from("payment_idempotency_keys")
+          .delete()
+          .eq("key", trimmedKey)
+          .eq("expires_at", existingRecord.expires_at);
       }
     }
 
     // 2. Atomically acquire the lock.
     // ignoreDuplicates makes the upsert a no-op if the key already exists
     // (PK conflict) — 0 inserted rows means another request holds the lock.
-    const { data: insertedRows, error: insertErr } = await supabase
+    let insertRes = await supabase
       .from("payment_idempotency_keys")
       .upsert(
         {
@@ -250,12 +322,33 @@ export async function acquireIdempotencyLock(
           request_hash: currentHash,
           user_id: userId || null,
           status: "PROCESSING",
+          lock_token: lockToken,
           locked_at: new Date().toISOString(),
           expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
         },
         { onConflict: "key", ignoreDuplicates: true }
       )
       .select("key");
+
+    if (isMissingLockTokenColumnError(insertRes.error)) {
+      insertRes = await supabase
+        .from("payment_idempotency_keys")
+        .upsert(
+          {
+            key: trimmedKey,
+            scope,
+            request_hash: currentHash,
+            user_id: userId || null,
+            status: "PROCESSING",
+            locked_at: new Date().toISOString(),
+            expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          },
+          { onConflict: "key", ignoreDuplicates: true }
+        )
+        .select("key");
+    }
+
+    const { data: insertedRows, error: insertErr } = insertRes;
 
     if (insertErr) {
       console.error("Idempotency lock acquire failed:", insertErr.message);
@@ -279,7 +372,7 @@ export async function acquireIdempotencyLock(
       if (
         record &&
         ((record.scope && record.scope !== scope) ||
-          (record.user_id && userId && record.user_id !== userId))
+          (record.user_id ?? null) !== (userId ?? null))
       ) {
         return {
           isDuplicate: true,
@@ -310,6 +403,44 @@ export async function acquireIdempotencyLock(
         };
       }
 
+      const nextExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+      if (record && record.status === "FAILED") {
+        let reclaimFailed = await supabase
+          .from("payment_idempotency_keys")
+          .update({
+            status: "PROCESSING",
+            lock_token: lockToken,
+            locked_at: new Date().toISOString(),
+            expires_at: nextExpiresAt,
+          })
+          .eq("key", trimmedKey)
+          .eq("status", "FAILED")
+          .select("key");
+
+        if (isMissingLockTokenColumnError(reclaimFailed.error)) {
+          reclaimFailed = await supabase
+            .from("payment_idempotency_keys")
+            .update({
+              status: "PROCESSING",
+              locked_at: new Date().toISOString(),
+              expires_at: nextExpiresAt,
+            })
+            .eq("key", trimmedKey)
+            .eq("status", "FAILED")
+            .select("key");
+        }
+
+        if (reclaimFailed.data && reclaimFailed.data.length > 0) {
+          return { isDuplicate: false, inProgress: false, lockToken };
+        }
+        return {
+          isDuplicate: true,
+          inProgress: true,
+          error: "A request with this Idempotency-Key is currently in progress. Please wait.",
+        };
+      }
+
       if (!isStale) {
         return {
           isDuplicate: true,
@@ -318,16 +449,35 @@ export async function acquireIdempotencyLock(
         };
       }
 
-      // Attempt to steal a stale (>60s) PROCESSING or FAILED lock.
-      const { data: stolenRows } = await supabase
+      // Attempt to steal a stale (>60s) PROCESSING lock with a new fencing token & refreshed expiry.
+      let stealRes = await supabase
         .from("payment_idempotency_keys")
-        .update({ status: "PROCESSING", locked_at: new Date().toISOString() })
+        .update({
+          status: "PROCESSING",
+          lock_token: lockToken,
+          locked_at: new Date().toISOString(),
+          expires_at: nextExpiresAt,
+        })
         .eq("key", trimmedKey)
         .in("status", ["PROCESSING", "FAILED"])
         .lte("locked_at", new Date(Date.now() - 60000).toISOString())
         .select("key");
 
-      if (!stolenRows || stolenRows.length === 0) {
+      if (isMissingLockTokenColumnError(stealRes.error)) {
+        stealRes = await supabase
+          .from("payment_idempotency_keys")
+          .update({
+            status: "PROCESSING",
+            locked_at: new Date().toISOString(),
+            expires_at: nextExpiresAt,
+          })
+          .eq("key", trimmedKey)
+          .in("status", ["PROCESSING", "FAILED"])
+          .lte("locked_at", new Date(Date.now() - 60000).toISOString())
+          .select("key");
+      }
+
+      if (!stealRes.data || stealRes.data.length === 0) {
         return {
           isDuplicate: true,
           inProgress: true,
@@ -335,10 +485,10 @@ export async function acquireIdempotencyLock(
         };
       }
 
-      return { isDuplicate: false, inProgress: false };
+      return { isDuplicate: false, inProgress: false, lockToken };
     }
 
-    return { isDuplicate: false, inProgress: false };
+    return { isDuplicate: false, inProgress: false, lockToken };
   } catch (err: unknown) {
     console.error("Idempotency lock error:", err);
     // Fail closed on unexpected errors as well.
@@ -357,14 +507,15 @@ export async function completeIdempotencyLock(
   supabase: SupabaseClient<Database> | null,
   key: string,
   statusCode: number,
-  responseBody: unknown
+  responseBody: unknown,
+  lockToken?: string
 ): Promise<void> {
   if (!key) return;
   const trimmedKey = key.trim();
 
   if (!supabase) {
     const existing = memoryIdempotencyStore.get(trimmedKey);
-    if (existing) {
+    if (existing && (!lockToken || existing.lockToken === lockToken)) {
       existing.status = statusCode >= 200 && statusCode < 300 ? "COMPLETED" : "FAILED";
       existing.statusCode = statusCode;
       existing.responseBody = responseBody;
@@ -374,16 +525,31 @@ export async function completeIdempotencyLock(
 
   try {
     const isSuccess = statusCode >= 200 && statusCode < 300;
-    await supabase
+    const updatePayload = {
+      status: isSuccess ? "COMPLETED" : "FAILED",
+      response_status: statusCode,
+      response_body: responseBody as Database["public"]["Tables"]["payment_idempotency_keys"]["Update"]["response_body"],
+      updated_at: new Date().toISOString(),
+    };
+
+    let query = supabase
       .from("payment_idempotency_keys")
-      .update({
-        status: isSuccess ? "COMPLETED" : "FAILED",
-        response_status: statusCode,
-        response_body: responseBody as Database["public"]["Tables"]["payment_idempotency_keys"]["Update"]["response_body"],
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq("key", trimmedKey)
       .eq("status", "PROCESSING");
+
+    if (lockToken) {
+      query = query.eq("lock_token", lockToken);
+    }
+
+    const { error } = await query;
+    if (lockToken && isMissingLockTokenColumnError(error)) {
+      await supabase
+        .from("payment_idempotency_keys")
+        .update(updatePayload)
+        .eq("key", trimmedKey)
+        .eq("status", "PROCESSING");
+    }
   } catch (err) {
     console.error("Failed to complete idempotency lock:", err);
   }
@@ -394,22 +560,39 @@ export async function completeIdempotencyLock(
  */
 export async function releaseIdempotencyLock(
   supabase: SupabaseClient<Database> | null,
-  key: string
+  key: string,
+  lockToken?: string
 ): Promise<void> {
   if (!key) return;
   const trimmedKey = key.trim();
 
   if (!supabase) {
-    memoryIdempotencyStore.delete(trimmedKey);
+    const existing = memoryIdempotencyStore.get(trimmedKey);
+    if (existing && (!lockToken || existing.lockToken === lockToken)) {
+      memoryIdempotencyStore.delete(trimmedKey);
+    }
     return;
   }
 
   try {
-    await supabase
+    let query = supabase
       .from("payment_idempotency_keys")
       .delete()
       .eq("key", trimmedKey)
       .eq("status", "PROCESSING");
+
+    if (lockToken) {
+      query = query.eq("lock_token", lockToken);
+    }
+
+    const { error } = await query;
+    if (lockToken && isMissingLockTokenColumnError(error)) {
+      await supabase
+        .from("payment_idempotency_keys")
+        .delete()
+        .eq("key", trimmedKey)
+        .eq("status", "PROCESSING");
+    }
   } catch (err) {
     console.error("Failed to release idempotency lock:", err);
   }

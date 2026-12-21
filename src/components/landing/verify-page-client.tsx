@@ -14,8 +14,7 @@ import {
   TurnstileWidget,
   isTurnstileClientEnabled,
 } from "@/components/security/turnstile-widget";
-import { INSTITUTION_DEFAULTS } from "@/config/terminology";
-import { cn, formatInstitutionName } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { formatDhakaDate } from "@/lib/date-utils";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 
@@ -25,6 +24,7 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   MERIT: "Merit Certificate",
   CHARACTER: "Character Certificate",
   ADMIT: "Examination Admit Card",
+  MARKSHEET: "Academic Marksheet",
   tuition_receipt: "Tuition Fee Payment Receipt",
   salary_slip: "Teacher Salary Payslip",
   staff_salary_slip: "Staff Salary Payslip",
@@ -72,7 +72,6 @@ export function VerifyPageClient({
 }) {
   const router = useRouter();
   const turnstileEnabled = isTurnstileClientEnabled();
-  const schoolName = formatInstitutionName(branding.name, INSTITUTION_DEFAULTS.name);
   const currentYear = getDhakaYear();
 
   const [serial, setSerial] = useState("");
@@ -150,10 +149,10 @@ export function VerifyPageClient({
       >
         <header className="pb-6 border-b border-border space-y-2 max-w-[62ch]">
           <h1 className="gw-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal text-foreground leading-[1.12]">
-            Document verification
+            Verify a document
           </h1>
           <p className="text-[16px] text-text-secondary leading-[1.6]">
-            Verify transfer certificates, marksheets, fee receipts, and payslips issued by {schoolName}.
+            Check a certificate, marksheet, receipt, or payslip.
           </p>
         </header>
 
@@ -167,7 +166,7 @@ export function VerifyPageClient({
                 htmlFor="verify-serial"
                 className="text-[14px] font-medium text-foreground block"
               >
-                Serial or reference number
+                Serial number
               </label>
               <Input
                 id="verify-serial"
@@ -181,7 +180,7 @@ export function VerifyPageClient({
                 }}
                 aria-invalid={error ? "true" : undefined}
                 aria-describedby={error ? "verify-serial-error" : undefined}
-                placeholder={`e.g. TC-${currentYear}-0001`}
+                placeholder={`e.g. TC-${currentYear}-K7M4X9P2`}
                 className="h-12 font-mono text-[16px]"
               />
               {error && (
@@ -312,26 +311,26 @@ export function VerifyPageClient({
                 <dl className="border-t border-border divide-y divide-border text-[15px]">
                   <div className="py-3.5">
                     <dt className="font-medium text-foreground">
-                      Academic certificates
+                      Certificates
                     </dt>
                     <dd className="text-text-secondary mt-0.5">
-                      Transfer Certificates (TC), Character Certificates, Merit Certificates, and Testimonials.
+                      TC, character, merit certificates, and testimonials.
                     </dd>
                   </div>
                   <div className="py-3.5">
                     <dt className="font-medium text-foreground">
-                      Financial documents
+                      Receipts and payslips
                     </dt>
                     <dd className="text-text-secondary mt-0.5">
-                      Official tuition fee money receipts and faculty or staff monthly salary payslips.
+                      Tuition receipts and staff salary slips.
                     </dd>
                   </div>
                   <div className="py-3.5">
                     <dt className="font-medium text-foreground">
-                      Examination documents
+                      Exam papers
                     </dt>
                     <dd className="text-text-secondary mt-0.5">
-                      Published term marksheets and examination admit cards carrying an office serial number.
+                      Marksheets and admit cards with a serial number.
                     </dd>
                   </div>
                 </dl>

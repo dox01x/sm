@@ -2,8 +2,8 @@
 name: Basurhat Model Madrasah Design System
 description: Unified Editorial Slate and Indigo institutional design system ("The Orderly Academy") spanning the public gateway, authentication, staff ERP operations, and Guardian Portal.
 colors:
-  primary: "#6366f1"
-  primary-hover: "#4f46e5"
+  primary: "#3B49DF"
+  primary-hover: "#2F3CC4"
   secondary: "#e5e7eb"
   accent: "#e0e7ff"
   accent-foreground: "#3730a3"
@@ -14,9 +14,9 @@ colors:
   border: "#d1d5db"
   border-strong: "#8592a6"
   text-secondary: "#475569"
-  text-muted: "#64748b"
-  destructive: "#ef4444"
-  destructive-text: "#dc2626"
+  text-muted: "#475569"
+  destructive: "#dc2626"
+  destructive-text: "#b91c1c"
   success: "#157A4A"
   warning: "#B45309"
   info: "#2563EB"
@@ -203,7 +203,7 @@ components:
 
 Basurhat Model Madrasah's interface pairs calm editorial typography (`Young Serif`) with disciplined institutional clarity (`Google Sans`) on an alternating Slate canvas (`#f8fafc` and `#ffffff` in Light Mode; `#0f172a` and `#1e293b` in Dark Mode). Rather than imitating noisy SaaS dashboards or saturated gradient templates, every surface—across the public gateway (`/`), authentication (`/login`, `/portal/login`), staff ERP operations (`/dashboard`, `/exams`, `/students`, finance, attendance, marks, results, administration, and settings), and the Student & Guardian Portal (`/portal`)—prioritizes legibility, fast scanning, and predictable controls.
 
-Indigo (`#6366f1` light, `#818cf8` dark) acts exclusively as an action and interaction signal—primary buttons, links, active underlines, tab indicators, icons, and focus rings—leaving reading surfaces restful and neutral. Decorative clutter is rejected: no full-bleed slicing lines across landing sections, no sunken grey cards on light backgrounds, no `backdrop-blur` glassmorphism, no generic startup copy, and zero dummy placeholder data.
+Indigo (`#3B49DF` light, `#818cf8` dark) acts exclusively as an action and interaction signal—primary buttons, links, active underlines, tab indicators, icons, and focus rings—leaving reading surfaces restful and neutral. Decorative clutter is rejected: no full-bleed slicing lines across landing sections, no sunken grey cards on light backgrounds, no `backdrop-blur` glassmorphism, no generic startup copy, and zero dummy placeholder data.
 
 **Key Characteristics:**
 - Editorial `Young Serif` display and page masthead headings (`gw-display`) grounded by crisp `Google Sans` body copy, tabular numerals, and calibrated `GRAD` axes.
@@ -218,8 +218,8 @@ Indigo (`#6366f1` light, `#818cf8` dark) acts exclusively as an action and inter
 A disciplined Slate and Indigo palette where neutrals own structural space and Indigo signals interactivity.
 
 ### Primary
-- **Indigo Signal** (`#6366f1` light / `#818cf8` dark): Used for primary action buttons (`Apply online`, `Verify document`, `Add student`, `Enter marks`), active tab underlines, progress bars, and active focus rings. Hover shifts to Deeper Indigo (`#4f46e5`) in Light Mode and Soft Indigo (`#a5b4fc`) in Dark Mode.
-- **Indigo Link & Underline** (`#4f46e5` light / `#a5b4fc` dark): Used for editorial text links, section navigation active states, feature icons, numbered admission markers, interactive KPI hover titles, and dark-mode WCAG AAA text links.
+- **Indigo Signal** (`#3B49DF` light / `#818cf8` dark): Used for primary action buttons (`Apply online`, `Verify document`, `Add student`, `Enter marks`), active tab underlines, progress bars, and active focus rings. Hover shifts to Deeper Indigo (`#2F3CC4`) in Light Mode and Soft Indigo (`#a5b4fc`) in Dark Mode.
+- **Indigo Link & Underline** (`#3B49DF` light / `#a5b4fc` dark): Used for editorial text links, section navigation active states, feature icons, numbered admission markers, interactive KPI hover titles, and dark-mode WCAG AAA text links.
 - **Indigo Accent Tint** (`#e0e7ff` light / `rgba(129, 140, 248, 0.16)` dark): Paired with Deep Indigo Ink (`#3730a3` light / `#c7d2fe` dark) on icon wells, weekday attendance pills, active class/filter badges, interactive row hovers (`--primary-pale` / `--accent`), and the `#verify` section tint.
 - **Text Selection** (`#e0e7ff` background with `#1e293b` text in Light Mode; `rgba(129, 140, 248, 0.35)` with `#f8fafc` text in Dark Mode): Applied globally across public, portal, and dashboard layouts.
 
@@ -310,7 +310,7 @@ Canonical implementations live in [surface.ts](file:///c:/Users/Mahdi/Desktop/sm
 
 ### Buttons (`Button`, `GW_BTN_PRIMARY`, `GW_BTN_SECONDARY`)
 - **Shape:** Gently rounded rectangle (`8px` radius), `48px` height on landing CTAs (`44px` mobile / `38px–40px` desktop operational controls), `1px` active press depth (`active:translate-y-px`).
-- **Primary:** Indigo fill (`#6366f1` / `#818cf8`) with high-contrast label (`#ffffff` / `#0f172a`), hovering to `#4f46e5` / `#a5b4fc`.
+- **Primary:** Indigo fill (`#3B49DF` / `#818cf8`) with high-contrast label (`#ffffff` / `#0f172a`), hovering to `#2F3CC4` / `#a5b4fc`.
 - **Outline / Secondary:** Card fill (`#ffffff` / `#1e293b`) with `1px solid var(--border-strong)` (`#8592a6` / `#7c8ba1`), hovering border and text to `--link` over a subtle Indigo pale wash (`--primary-pale` / `--accent`).
 
 ### Navigation Tabs (`VercelTabs`, `Tabs`, `SegmentedControl`)

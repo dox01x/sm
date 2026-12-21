@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import {
     Dialog,
     DialogContent,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
     DialogFooter,
@@ -66,14 +67,18 @@ export default function SubjectsPage() {
     const fetchClasses = useCallback(async () => {
         try {
             const classData = await getCachedClasses();
-            setClasses(classData || []);
-            if (classData && classData.length > 0 && !selectedClass) {
-                setSelectedClass(classData[0].id);
+            const list = classData || [];
+            setClasses(list);
+            if (list.length > 0) {
+                setSelectedClass((prev) => prev || list[0].id);
+            } else {
+                setLoading(false);
             }
         } catch {
+            setLoading(false);
             toast.error("Failed to load classes");
         }
-    }, [selectedClass]);
+    }, []);
 
     const fetchSubjects = useCallback(async () => {
         if (!selectedClass) return;
@@ -111,6 +116,14 @@ export default function SubjectsPage() {
         }
         if (form.pass_marks < 0 || form.pass_marks > form.full_marks) {
             toast.error("Pass marks cannot exceed full marks");
+            return;
+        }
+        if (
+            (form.has_theory && form.theory_marks < 0) ||
+            (form.has_mcq && form.mcq_marks < 0) ||
+            (form.has_practical && form.practical_marks < 0)
+        ) {
+            toast.error("Component marks cannot be negative");
             return;
         }
 
@@ -264,6 +277,9 @@ export default function SubjectsPage() {
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
                         <DialogTitle>{editingSubject ? "Edit Subject" : "Add Subject"}</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Configure subject details, marks distribution, and class assignment.
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); handleSave(); }}>
                         <div className="space-y-4 py-2">
@@ -341,7 +357,7 @@ export default function SubjectsPage() {
                             {/* Mark Breakdown */}
                             <div className="space-y-3 pt-2">
                                 <div className="flex items-center justify-between">
-                                    <Label className="font-semibold text-foreground">Evaluation Breakdown</Label>
+                                    <Label className="font-semibold text-foreground">Mark Breakdown</Label>
                                     <span
                                         className={`tabular-nums text-xs font-semibold ${totalCalculated === form.full_marks ?"text-[var(--success-text)]" :"text-destructive"}`}
                                     >
@@ -578,7 +594,7 @@ export default function SubjectsPage() {
                     </div>
                     <h2 className="font-semibold text-base text-foreground mb-1">No subjects found</h2>
                     <p className="text-sm text-muted-foreground max-w-sm mx-auto mb-5 leading-relaxed">
-                        Add subjects for this class along with their marks and grading configuration.
+                        Add subjects and set their marks for this class.
                     </p>
                     <Button onClick={() => setDialogOpen(true)} size="default" className="gap-2">
                         <Plus size={16} /> Add First Subject

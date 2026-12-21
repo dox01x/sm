@@ -720,9 +720,9 @@ export function parseAddressString(raw: string | null | undefined): StructuredAd
 
   const addr: StructuredAddress = { ...defaultAddr };
 
-  // Check country
+  // Check country with word boundaries so e.g. "Indiana" does not match "India"
   for (const c of COUNTRIES) {
-    if (c !== "Bangladesh" && trimmed.includes(c)) {
+    if (c !== "Bangladesh" && new RegExp(`\\b${c.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(trimmed)) {
       addr.country = c;
       break;
     }
@@ -751,16 +751,22 @@ export function parseAddressString(raw: string | null | undefined): StructuredAd
     }
   }
 
-  // Match district from catalog if not matched
+  // Match district from catalog if not matched.
+  // When multiple candidates appear (e.g. "Noakhali, Chattogram" where Chattogram is the division),
+  // prefer candidates that do not equal the matched division name.
   if (!addr.district) {
-    for (const dist of DISTRICTS) {
-      if (new RegExp(`\\b${dist.name}\\b`, "i").test(trimmed)) {
-        addr.district = dist.name;
-        if (!addr.division) {
-          const matchingDiv = DIVISIONS.find((d) => d.id === dist.divisionId);
-          if (matchingDiv) addr.division = matchingDiv.name;
-        }
-        break;
+    const matchingDistricts = DISTRICTS.filter((dist) =>
+      new RegExp(`\\b${dist.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(trimmed)
+    );
+    const nonDivisionMatch = matchingDistricts.find(
+      (d) => !addr.division || d.name.toLowerCase() !== addr.division.toLowerCase()
+    );
+    const chosenDistrict = nonDivisionMatch ?? matchingDistricts[0];
+    if (chosenDistrict) {
+      addr.district = chosenDistrict.name;
+      if (!addr.division) {
+        const matchingDiv = DIVISIONS.find((d) => d.id === chosenDistrict.divisionId);
+        if (matchingDiv) addr.division = matchingDiv.name;
       }
     }
   }
@@ -772,7 +778,9 @@ export function parseAddressString(raw: string | null | undefined): StructuredAd
       if (distItem) {
         const relevantUpazilas = UPAZILAS.filter((u) => u.districtId === distItem.id);
         for (const upz of relevantUpazilas) {
-          if (new RegExp(`\\b${upz.name}\\b`, "i").test(trimmed)) {
+          const escaped = upz.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const pattern = new RegExp(`(?:^|[\\s,;:/-])${escaped}(?:$|[\\s,;:/-])`, "i");
+          if (pattern.test(trimmed)) {
             addr.upazila = upz.name;
             break;
           }

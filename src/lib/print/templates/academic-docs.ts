@@ -45,6 +45,7 @@
 
 import { escapeHtml, hasBengaliScript, sanitizeInstitutionalPhone, sanitizeLogoUrl } from "@/lib/utils";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { generateDocumentCode } from "@/lib/document-codes";
 import {
   type SchoolInfo,
   renderFullHeader,
@@ -105,12 +106,11 @@ export function generateTestimonialHtml(
   school: SchoolInfo | null,
   options?: CertificateSerialOptions
 ): string {
-  const rollStr = String(data.roll ?? "01").padStart(4, "0");
   const serialNo =
     options?.serialNumber ||
     data.serialNumber ||
     data.serialNo ||
-    `TEST-${new Date().getFullYear()}-${rollStr}`;
+    generateDocumentCode("TEST", { year: data.academicYear });
   const dateStr = data.date || new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const yearStr = data.academicYear || String(new Date().getFullYear());
 
@@ -239,12 +239,11 @@ export function generateTransferCertificateHtml(
   school: SchoolInfo | null,
   options?: CertificateSerialOptions
 ): string {
-  const rollStr = String(data.roll ?? "01").padStart(4, "0");
   const serialNo =
     options?.serialNumber ||
     data.serialNumber ||
     data.serialNo ||
-    `TC-${new Date().getFullYear()}-${rollStr}`;
+    generateDocumentCode("TC", { year: data.academicYear });
   const dateStr = data.date || data.issueDate || new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const bookNo = data.bookNo || `BK-${new Date().getFullYear()}`;
   const admissionNo = data.admissionNo || data.studentId || `ADM-${data.roll || "01"}`;
@@ -298,7 +297,7 @@ export function generateTransferCertificateHtml(
     { title: "Principal", name: school?.principal_name || undefined },
   ], { ornate: true });
   const footerHtml = renderDocFooter({
-    docNo: `TC #${serialNo}`,
+    docNo: serialNo,
     website: school?.website || "Official Institutional Permanent Record",
     ornate: true,
   });
@@ -386,15 +385,9 @@ export interface AdmitCardData {
 }
 
 export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInfo | null): string {
-  const rollStr = String(data.roll ?? "01").padStart(4, "0");
-  const sectionCode = data.sectionName
-    ? `${data.sectionName.trim().slice(0, 1).toUpperCase()}-`
-    : "";
   const serialNo =
     data.serialNo ||
-    (data.studentId
-      ? `ADM-${data.studentId}`
-      : `ADM-${sectionCode}${rollStr}`);
+    generateDocumentCode("ADM", { year: data.academicYear });
   const headerHtml = renderCompactHeader(school);
 
   const schedList = data.schedule || [];
@@ -641,6 +634,7 @@ export function generateBulkAdmitCardsHtml(cards: AdmitCardData[], school: Schoo
 export interface StudentIdCardData {
   id: string;
   studentId?: string;
+  verificationCode?: string;
   name: string;
   roll: string;
   className: string;
@@ -751,7 +745,7 @@ export function renderSingleIdCardBackHtml(student: StudentIdCardData, school: S
             ${schoolPhone ? `<div class="pd-num" data-emphasis="true" style="color: var(--p-ink-2); margin-top: 0.25mm;">Mobile: ${escapeHtml(schoolPhone)}</div>` : ""}
           </div>
           <div style="flex-shrink: 0;">
-            ${renderQrSvg(student.studentId || student.id, "Verify ID", { sizeMm: 12, hideCodeText: true })}
+            ${renderQrSvg(student.verificationCode || generateDocumentCode("SID", { year: student.academicYear }), "Verify ID", { sizeMm: 12, hideCodeText: true })}
           </div>
         </div>
       </div>
@@ -877,6 +871,7 @@ export interface StaffIdCardData {
   photoUrl?: string;
   validUntil?: string;
   academicYear?: string;
+  verificationCode?: string;
 }
 
 export interface StaffIdCardOptions {
@@ -965,7 +960,6 @@ export function renderSingleStaffIdCardBackHtml(
   const schoolCode = school?.school_code || "";
   const yearStr = person.academicYear || options.academicYear || school?.current_academic_year || String(new Date().getFullYear());
   const validUntil = person.validUntil || options.validUntil || `31 Dec ${yearStr}`;
-  const empId = person.employeeId || person.id;
   const distinctStaffPhone =
     (person.emergencyPhone || person.phone) &&
       (person.emergencyPhone || person.phone)?.trim() !== schoolPhone.trim()
@@ -1013,7 +1007,7 @@ export function renderSingleStaffIdCardBackHtml(
             </div>
           </div>
           <div style="flex-shrink: 0;">
-            ${renderQrSvg(empId, "Verify ID", { sizeMm: 11.5, hideCodeText: true })}
+            ${renderQrSvg(person.verificationCode || generateDocumentCode("EID", { year: yearStr }), "Verify ID", { sizeMm: 11.5, hideCodeText: true })}
           </div>
         </div>
       </div>
@@ -1151,7 +1145,7 @@ export interface AdmissionFormData {
 }
 
 export function generateAdmissionFormHtml(data: AdmissionFormData | null, school: SchoolInfo | null): string {
-  const formNo = data?.formNo || "";
+  const formNo = data ? data.formNo || generateDocumentCode("AFM") : "";
   const dateStr = data?.applicationDate || new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const normalizedGender = (data?.gender || "").trim().toLowerCase();
   const isMale = normalizedGender === "male" || normalizedGender === "m";
@@ -1312,7 +1306,7 @@ export function generateAdmissionFormHtml(data: AdmissionFormData | null, school
     ])}
 
       ${renderDocFooter({
-      docNo: formNo ? `Admission Form #${formNo}` : `Admission Form — ${new Date().getFullYear()}`,
+      docNo: formNo || generateDocumentCode("AFM"),
       website: school?.website || undefined,
     })}
       </div>
@@ -1357,7 +1351,7 @@ export function generateHonorCertificateHtml(
     options?.serialNumber ||
     data.serialNumber ||
     data.serialNo ||
-    `MERIT-${new Date().getFullYear()}-${(data.roll || "01").padStart(4, "0")}`;
+    generateDocumentCode("MERIT", { year: data.academicYear });
   const dateStr = data.date || new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" });
   const yearStr = data.academicYear || String(new Date().getFullYear());
 
@@ -1528,7 +1522,7 @@ export function generateStudentRosterHtml(options: StudentRosterOptions): string
   ])}
 
       ${renderDocFooter({
-    docNo: `Roster — ${className}${sectionName ? ` (${sectionName})` : ""}`,
+    docNo: generateDocumentCode("RST", { year: academicYear }),
     website: school?.website || undefined,
   })}
       </div>
@@ -1639,6 +1633,7 @@ export interface MarksheetPrintData {
   totalStudentsInClass?: number | null;
   totalWorkingDays?: number | null;
   daysPresent?: number | null;
+  daysAbsent?: number | null;
   remarks?: string | null;
   issueDate?: string | null;
   serialNo?: string | null;
@@ -1676,8 +1671,15 @@ function formatOrdinalRank(rank: number | null | undefined): string {
 }
 
 function formatPrintNum(value: number | null | undefined, decimals = 2): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
-  return Number.isInteger(value) ? String(value) : value.toFixed(decimals);
+  if (value === null || value === undefined) return "—";
+  const num = Number(value);
+  if (!Number.isFinite(num)) return "—";
+  return Number.isInteger(num) ? String(num) : num.toFixed(decimals);
+}
+
+function formatFixed(value: unknown, decimals = 2, fallback = "0.00"): string {
+  const num = Number(value);
+  return Number.isFinite(num) ? num.toFixed(decimals) : fallback;
 }
 
 export function renderSingleMarksheetBodyHtml(
@@ -1689,11 +1691,41 @@ export function renderSingleMarksheetBodyHtml(
       ? [...data.gradingScale].sort((a, b) => b.minPercentage - a.minPercentage)
       : DEFAULT_MARKSHEET_GRADING_SCALE;
 
+  const compulsorySubjects = data.subjects.filter((s) => !s.isOptional);
+  const optionalSubjects = data.subjects.filter((s) => Boolean(s.isOptional));
+  const hasSubjects = data.subjects.length > 0;
+  const hasMct = Boolean(data.hasMct);
   const hasHighest = data.subjects.some(
     (s) => s.highestMarks !== null && s.highestMarks !== undefined
   );
-  const showMct = Boolean(data.hasMct);
-  const compactMode = data.subjects.length > 10 || Boolean(data.isFinal && data.semesterBreakdown?.length);
+  const hasAnyPaired = data.subjects.some((s) => s.isPaired);
+  const isFinalBreakdownOnly = Boolean(
+    data.isFinal &&
+      !hasSubjects &&
+      data.semesterBreakdown &&
+      data.semesterBreakdown.length > 0
+  );
+  const effectiveRowCount =
+    data.subjects.length +
+    (optionalSubjects.length > 0 ? 1 : 0) +
+    (data.isFinal && hasSubjects && data.semesterBreakdown?.length
+      ? data.semesterBreakdown.length + 2
+      : 0);
+
+  const sizeTier: "spacious" | "standard" | "compact" =
+    isFinalBreakdownOnly || effectiveRowCount <= 9
+      ? "spacious"
+      : effectiveRowCount <= 15
+        ? "standard"
+        : "compact";
+  const sheetTierClass =
+    sizeTier === "spacious"
+      ? " pd-ms-sheet--spacious"
+      : sizeTier === "compact"
+        ? " pd-ms-sheet--compact"
+        : "";
+  const subjectCodeFontSize =
+    sizeTier === "compact" ? "6.6pt" : sizeTier === "spacious" ? "7.8pt" : "7.2pt";
   const safePhotoUrl = getSafeMediaUrl(data.photoUrl);
 
   const sessionText =
@@ -1701,13 +1733,11 @@ export function renderSingleMarksheetBodyHtml(
     school?.current_academic_year ||
     String(new Date().getFullYear());
 
-  const statusText = (
-    data.resultStatus || (data.isPassed ? "PASSED" : "FAILED")
-  ).toUpperCase();
-
   const verificationCode =
     data.verificationCode ||
-    `${data.serialNo || "TR"}-${data.rollNumber || "0"}-${sessionText}`;
+    data.serialNo ||
+    generateDocumentCode("MR", { year: sessionText });
+  const serialDisplay = data.serialNo || verificationCode;
 
   const meritText =
     data.meritPosition && data.meritPosition > 0
@@ -1716,174 +1746,134 @@ export function renderSingleMarksheetBodyHtml(
         : formatOrdinalRank(data.meritPosition)
       : "—";
 
-  const subjectRowsHtml = data.subjects
-    .map((sub, idx) => {
-      const rowStyle = compactMode
-        ? "font-size: 7.4pt; padding: 0.8mm 1.4mm;"
-        : "font-size: 8.5pt; padding: 1.6mm 2.2mm;";
+  const totalCols =
+    8 + (hasMct ? 2 : 0) + (hasHighest ? 1 : 0) + (hasAnyPaired ? 1 : 0);
 
-      const pairedCellHtml =
-        sub.pairedRowSpan && sub.pairedRowSpan > 0
-          ? `
-            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" data-emphasis="true" style="${rowStyle} vertical-align: middle; background: var(--p-fill);">
-              ${formatPrintNum(sub.pairedCombinedObtained)} / ${formatPrintNum(sub.pairedCombinedFullMarks, 0)}
+  const formatSerialNo = (n: number) => String(n).padStart(2, "0");
+
+  const renderSubjectRow = (
+    sub: MarksheetSubjectRow,
+    serialIdx: number,
+    options: {
+      isFirstCompulsory?: boolean;
+      compulsoryRowSpan?: number;
+      isOptionalSection?: boolean;
+      maxPairedSpan?: number;
+    } = {}
+  ): string => {
+    const mctCells = hasMct
+      ? `
+          <td class="pd-text-center pd-num">${sub.mctObtained !== null && sub.mctObtained !== undefined ? formatPrintNum(sub.mctObtained) : "—"}</td>
+          <td class="pd-text-center pd-num">${sub.semesterObtained !== null && sub.semesterObtained !== undefined ? formatPrintNum(sub.semesterObtained) : "—"}</td>
+        `
+      : "";
+
+    const highestCell = hasHighest
+      ? `<td class="pd-text-center pd-num" style="color: var(--p-ink-2);">${formatPrintNum(sub.highestMarks)}</td>`
+      : "";
+
+    const effectivePairedSpan =
+      sub.pairedRowSpan && sub.pairedRowSpan > 0
+        ? Math.min(sub.pairedRowSpan, Math.max(1, options.maxPairedSpan ?? sub.pairedRowSpan))
+        : 0;
+
+    const pairedCellHtml =
+      effectivePairedSpan > 0
+        ? `
+            <td rowspan="${effectivePairedSpan}" class="pd-ms-paired-cell pd-num" data-emphasis="true">
+              ${formatPrintNum(sub.pairedCombinedObtained)}
             </td>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" data-emphasis="true" style="${rowStyle} vertical-align: middle; ${sub.pairedCombinedPassed === false ? "color: #991b1b;" : "color: var(--p-ink);"
-          }">
+            <td rowspan="${effectivePairedSpan}" class="pd-text-center pd-num${sub.pairedCombinedPassed === false ? " pd-ms-fail-cell" : ""}" data-emphasis="true" style="vertical-align: middle;">
               ${escapeHtml(sub.pairedCombinedGrade || sub.grade)}
             </td>
-            <td rowspan="${sub.pairedRowSpan}" class="pd-text-center pd-num" style="${rowStyle} vertical-align: middle;">
-              ${Number(sub.pairedCombinedGradePoint ?? sub.gradePoint).toFixed(2)}
+            <td rowspan="${effectivePairedSpan}" class="pd-text-center pd-num" style="vertical-align: middle;">
+              ${formatFixed(sub.pairedCombinedGradePoint ?? sub.gradePoint)}
             </td>
           `
-          : sub.isPaired
-            ? ""
-            : `
-            <td class="pd-text-center pd-num" data-emphasis="true" style="${rowStyle} ${!sub.isPassed ? "color: #991b1b;" : "color: var(--p-ink);"
-            }">
+        : sub.isPaired
+          ? ""
+          : `
+            <td class="pd-text-center pd-num${!sub.isPassed ? " pd-ms-fail-cell" : ""}" data-emphasis="true">
               ${escapeHtml(sub.grade)}
             </td>
-            <td class="pd-text-center pd-num" style="${rowStyle}">
-              ${Number(sub.gradePoint).toFixed(2)}
+            <td class="pd-text-center pd-num">
+              ${formatFixed(sub.gradePoint)}
             </td>
           `;
 
-      const hasAnyPaired = data.subjects.some((s) => s.isPaired);
-      const nonPairedCombinedSpacer =
-        hasAnyPaired && !sub.isPaired
-          ? `<td class="pd-text-center pd-num" style="${rowStyle} color: var(--p-ink-3);">—</td>`
-          : "";
-
-      const mctCells = showMct
-        ? `
-          <td class="pd-text-center pd-num" style="${rowStyle} font-weight: 400;">
-            ${sub.mctObtained !== null && sub.mctObtained !== undefined ? formatPrintNum(sub.mctObtained) : "—"}
-          </td>
-          <td class="pd-text-center pd-num" style="${rowStyle} font-weight: 400;">
-            ${sub.semesterObtained !== null && sub.semesterObtained !== undefined ? formatPrintNum(sub.semesterObtained) : "—"}
-          </td>
-        `
+    const nonPairedCombinedSpacer =
+      hasAnyPaired && !sub.isPaired
+        ? `<td class="pd-text-center pd-num" style="color: var(--p-ink-3);">—</td>`
         : "";
 
-      const highestCell = hasHighest
-        ? `<td class="pd-text-center pd-num" style="${rowStyle} font-weight: 400; color: var(--p-ink-2);">${formatPrintNum(sub.highestMarks)}</td>`
-        : "";
-
-      return `
-        <tr>
-          <td class="pd-text-center pd-num" style="${rowStyle} color: var(--p-ink-3); width: 7mm;">${idx + 1}</td>
-          <td style="${rowStyle}">
-            <div data-emphasis="true" style="color: var(--p-ink);">
-              ${escapeHtml(sub.subjectName)}${compactMode && sub.subjectCode ? ` <span class="pd-mono" data-regular="true" style="font-size: 6.4pt; color: var(--p-ink-3);">(${escapeHtml(sub.subjectCode)})</span>` : ""}
-              ${sub.isOptional ? `<span style="font-size: 7pt; color: var(--p-ink-2);" data-regular="true"> (4th / Optional)</span>` : ""}
-            </div>
-            ${!compactMode && sub.subjectCode ? `<div class="pd-mono" style="font-size: 7pt; color: var(--p-ink-3);">Code: ${escapeHtml(sub.subjectCode)}</div>` : ""}
-          </td>
-          <td class="pd-text-center pd-num" style="${rowStyle}">${formatPrintNum(sub.fullMarks, 0)}</td>
-          <td class="pd-text-center pd-num" style="${rowStyle} color: var(--p-ink-3);">${formatPrintNum(sub.passMarks, 0)}</td>
-          ${mctCells}
-          <td class="pd-text-center pd-num" data-emphasis="true" style="${rowStyle} ${!sub.isPassed ? "color: #991b1b; background: #fef2f2;" : "color: var(--p-ink);"
-        }">
-            ${formatPrintNum(sub.obtainedMarks)}
-          </td>
-          ${highestCell}
-          ${nonPairedCombinedSpacer}
-          ${pairedCellHtml}
-        </tr>
+    let gpaColHtml = "";
+    if (options.isOptionalSection) {
+      const gpNum = Number(sub.gradePoint);
+      const bonus = sub.isPassed && Number.isFinite(gpNum) && gpNum > 2 ? gpNum - 2 : 0;
+      gpaColHtml = `
+        <td class="pd-ms-bonus-cell pd-num">
+          <span data-emphasis="true">${bonus > 0 ? `+${bonus.toFixed(2)}` : "0.00"}</span>
+          <span class="pd-ms-bonus-sub" data-regular="true">Above 2</span>
+        </td>
       `;
-    })
+    } else if (options.isFirstCompulsory && (options.compulsoryRowSpan ?? 0) > 0) {
+      const failColorStyle = !data.isPassed ? ' style="color: var(--p-danger);"' : "";
+      gpaColHtml = `
+        <td rowspan="${options.compulsoryRowSpan}" class="pd-ms-gpa-cell">
+          <div class="pd-ms-gpa-val pd-num" data-heading="true"${failColorStyle}>${formatFixed(data.gpa)}</div>
+        </td>
+      `;
+    }
+
+    const isObtainedFail =
+      sub.isPaired && sub.pairedCombinedPassed !== undefined
+        ? !sub.pairedCombinedPassed
+        : !sub.isPassed;
+
+    return `
+      <tr>
+        <td class="pd-text-center pd-num" style="color: var(--p-ink-3); width: 7.5mm;">${formatSerialNo(serialIdx)}</td>
+        <td>
+          <span data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(sub.subjectName)}</span>${sub.subjectCode ? ` <span class="pd-mono" data-regular="true" style="font-size: ${subjectCodeFontSize}; color: var(--p-ink-3);">(${escapeHtml(sub.subjectCode)})</span>` : ""}
+        </td>
+        <td class="pd-text-center pd-num">${formatPrintNum(sub.fullMarks, 0)}</td>
+        <td class="pd-text-center pd-num" style="color: var(--p-ink-3);">${formatPrintNum(sub.passMarks, 0)}</td>
+        ${mctCells}
+        <td class="pd-text-center pd-num${isObtainedFail ? " pd-ms-fail-cell" : ""}" data-emphasis="true">
+          ${formatPrintNum(sub.obtainedMarks)}
+        </td>
+        ${highestCell}
+        ${nonPairedCombinedSpacer}
+        ${pairedCellHtml}
+        ${gpaColHtml}
+      </tr>
+    `;
+  };
+
+  const compulsoryRowsHtml = compulsorySubjects
+    .map((sub, idx) =>
+      renderSubjectRow(sub, idx + 1, {
+        isFirstCompulsory: idx === 0,
+        compulsoryRowSpan: compulsorySubjects.length,
+        maxPairedSpan: compulsorySubjects.length - idx,
+      })
+    )
     .join("");
 
-  const hasAnyPaired = data.subjects.some((s) => s.isPaired);
-
-  const semesterBreakdownHtml =
-    data.isFinal && data.semesterBreakdown && data.semesterBreakdown.length > 0
+  const optionalRowsHtml =
+    optionalSubjects.length > 0
       ? `
-        <div style="margin-top: 3mm; background: transparent;">
-          <div class="pd-section-title" style="font-size: 7.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--p-ink); margin-bottom: 1.5mm;">
-            Cumulative Term Performance Breakdown
-          </div>
-          <table class="pd-table" style="margin: 0; font-size: 7.5pt;">
-            <thead>
-              <tr>
-                <th>Terminal Assessment</th>
-                <th class="pd-text-center">Weightage</th>
-                <th class="pd-text-center">Obtained</th>
-                <th class="pd-text-center">Term GPA</th>
-                <th class="pd-text-center">Weighted Score</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${data.semesterBreakdown
-        .map(
-          (sem) => `
-                  <tr>
-                    <td data-emphasis="true">${escapeHtml(sem.examName)}</td>
-                    <td class="pd-text-center pd-num">${sem.weightPercentage}%</td>
-                    <td class="pd-text-center pd-num">${formatPrintNum(sem.obtainedMarks)} / ${formatPrintNum(sem.fullMarks, 0)}</td>
-                    <td class="pd-text-center pd-num" data-emphasis="true">${sem.gpa.toFixed(2)}</td>
-                    <td class="pd-text-center pd-num">${sem.weightedScore !== undefined ? formatPrintNum(sem.weightedScore) : "—"}</td>
-                  </tr>
-                `
-        )
-        .join("")}
-            </tbody>
-          </table>
-        </div>
+        <tr class="pd-ms-subhead-row">
+          <td colspan="${totalCols}"><span data-emphasis="true">Additional Subject</span> <span data-regular="true" style="text-transform: none; letter-spacing: 0; color: var(--p-ink-2);">(GP above 2.00 adds to GPA)</span></td>
+        </tr>
+        ${optionalSubjects
+          .map((sub, idx) =>
+            renderSubjectRow(sub, compulsorySubjects.length + idx + 1, {
+              isOptionalSection: true,
+              maxPairedSpan: optionalSubjects.length - idx,
+            })
+          )
+          .join("")}
       `
       : "";
 
@@ -1891,80 +1881,280 @@ export function renderSingleMarksheetBodyHtml(
     .map(
       (g) => `
       <tr>
-        <td class="pd-text-center pd-num" data-emphasis="true" style="padding: 0.6mm 1.5mm;">${escapeHtml(g.grade)}</td>
-        <td class="pd-text-center pd-num" style="font-weight: 400; padding: 0.6mm 1.5mm;">${g.minPercentage}% – ${g.maxPercentage}%</td>
-        <td class="pd-text-center pd-num" style="font-weight: 500; padding: 0.6mm 1.5mm;">${Number(g.gradePoint).toFixed(2)}</td>
+        <td data-emphasis="true">${escapeHtml(g.grade)}</td>
+        <td>${g.minPercentage}–${g.maxPercentage}%</td>
+        <td data-emphasis="true">${formatFixed(g.gradePoint)}</td>
       </tr>
     `
     )
     .join("");
 
-  const thStyle = compactMode
-    ? "font-size: 6.8pt; padding: 1mm 1.3mm;"
-    : "font-size: 7.5pt; padding: 1.8mm 2mm;";
+  const groupShiftLabel =
+    [data.groupName, data.shiftName].filter(Boolean).join(" / ") || "General";
+
+  const hasWorkingDays =
+    data.totalWorkingDays != null &&
+    Number.isFinite(Number(data.totalWorkingDays)) &&
+    Number(data.totalWorkingDays) > 0;
+  const workingDaysDisplay = hasWorkingDays
+    ? String(Math.round(Number(data.totalWorkingDays)))
+    : "—";
+  const presentDisplay =
+    hasWorkingDays &&
+    data.daysPresent != null &&
+    Number.isFinite(Number(data.daysPresent))
+      ? String(Math.round(Number(data.daysPresent)))
+      : "—";
+  const absentDisplay = hasWorkingDays
+    ? data.daysAbsent != null && Number.isFinite(Number(data.daysAbsent))
+      ? String(Math.round(Number(data.daysAbsent)))
+      : data.daysPresent != null && Number.isFinite(Number(data.daysPresent))
+        ? String(
+            Math.max(
+              0,
+              Math.round(Number(data.totalWorkingDays)) -
+                Math.round(Number(data.daysPresent))
+            )
+          )
+        : "—"
+    : "—";
+
+  const hasDob = Boolean(data.dateOfBirth);
+  const hasReg = Boolean(data.registrationNumber);
+
+  const groupRowRightHtml = hasDob
+    ? `
+      <td class="pd-ms-bio-label">Date of Birth</td>
+      <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(formatDobDisplay(data.dateOfBirth))}</td>
+    `
+    : hasReg
+      ? `
+        <td class="pd-ms-bio-label">Reg. No.</td>
+        <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-mono" data-emphasis="true">: ${escapeHtml(data.registrationNumber)}</td>
+      `
+      : `
+        <td class="pd-ms-bio-label">Working Days</td>
+        <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${workingDaysDisplay}</td>
+      `;
+
+  const extraBioRowHtml =
+    hasDob && hasReg
+      ? `
+        <tr>
+          <td class="pd-ms-bio-label">Reg. No.</td>
+          <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-mono" data-emphasis="true">: ${escapeHtml(data.registrationNumber)}</td>
+          <td class="pd-ms-bio-label">Working Days</td>
+          <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${workingDaysDisplay}</td>
+        </tr>
+        <tr>
+          <td class="pd-ms-bio-label">Present</td>
+          <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${presentDisplay}</td>
+          <td class="pd-ms-bio-label">Absent</td>
+          <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${absentDisplay}</td>
+        </tr>
+      `
+      : hasDob || hasReg
+        ? `
+        <tr>
+          <td colspan="4">
+            <div class="pd-ms-bio-att-grid">
+              <span class="pd-ms-bio-att-item"><span class="pd-ms-bio-label">Working Days</span> <span class="pd-ms-bio-val pd-num" data-emphasis="true">: ${workingDaysDisplay}</span></span>
+              <span class="pd-ms-bio-att-item"><span class="pd-ms-bio-label">Present</span> <span class="pd-ms-bio-val pd-num" data-emphasis="true">: ${presentDisplay}</span></span>
+              <span class="pd-ms-bio-att-item"><span class="pd-ms-bio-label">Absent</span> <span class="pd-ms-bio-val pd-num" data-emphasis="true">: ${absentDisplay}</span></span>
+            </div>
+          </td>
+        </tr>
+      `
+        : `
+        <tr>
+          <td class="pd-ms-bio-label">Present</td>
+          <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${presentDisplay}</td>
+          <td class="pd-ms-bio-label">Absent</td>
+          <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${absentDisplay}</td>
+        </tr>
+      `;
+
+  const termBreakdownRowsHtml = (data.semesterBreakdown || [])
+    .map(
+      (sem, idx) => {
+        const failColorStyle = !data.isPassed ? ' style="color: var(--p-danger);"' : "";
+        return `
+        <tr>
+          <td class="pd-text-center pd-num" style="color: var(--p-ink-3); width: 7.5mm;">${formatSerialNo(idx + 1)}</td>
+          <td data-emphasis="true">${escapeHtml(sem.examName)}</td>
+          <td class="pd-text-center pd-num">${sem.weightPercentage}%</td>
+          <td class="pd-text-center pd-num">${formatPrintNum(sem.fullMarks, 0)}</td>
+          <td class="pd-text-center pd-num" data-emphasis="true">${formatPrintNum(sem.obtainedMarks)}</td>
+          <td class="pd-text-center pd-num" data-emphasis="true">${formatFixed(sem.gpa)}</td>
+          <td class="pd-text-center pd-num">${sem.weightedScore !== undefined ? formatFixed(sem.weightedScore) : "—"}</td>
+          ${isFinalBreakdownOnly && idx === 0
+          ? `<td rowspan="${data.semesterBreakdown!.length}" class="pd-ms-gpa-cell">
+                <div class="pd-ms-gpa-val pd-num" data-heading="true"${failColorStyle}>${formatFixed(data.gpa)}</div>
+              </td>`
+          : ""}
+        </tr>
+      `;
+      }
+    )
+    .join("");
+
+  const mainTableHtml = isFinalBreakdownOnly
+    ? `
+      <table class="pd-table pd-ms-table">
+        <thead>
+          <tr>
+            <th class="pd-text-center" style="width: 7.5mm;">Sl.</th>
+            <th style="text-align: left;">Terminal Assessment</th>
+            <th class="pd-text-center">Weightage</th>
+            <th class="pd-text-center">Full Marks</th>
+            <th class="pd-text-center">Obtained</th>
+            <th class="pd-text-center">Term GPA</th>
+            <th class="pd-text-center">Weighted</th>
+            <th class="pd-text-center" style="width: 17mm;">Final GPA</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${termBreakdownRowsHtml}
+        </tbody>
+      </table>
+    `
+    : `
+      <table class="pd-table pd-ms-table">
+        <thead>
+          <tr>
+            <th class="pd-text-center" style="width: 7.5mm;">Sl.</th>
+            <th style="text-align: left;">Name of Subjects</th>
+            <th class="pd-text-center">Full</th>
+            <th class="pd-text-center">Pass</th>
+            ${hasMct
+      ? `
+              <th class="pd-text-center">${escapeHtml(data.mctLabel || "MCT")}</th>
+              <th class="pd-text-center">${escapeHtml(data.semesterLabel || "Semester")}</th>
+            `
+      : ""}
+            <th class="pd-text-center">Obtained</th>
+            ${hasHighest ? `<th class="pd-text-center">Highest</th>` : ""}
+            ${hasAnyPaired ? `<th class="pd-text-center">Combined</th>` : ""}
+            <th class="pd-text-center">LG</th>
+            <th class="pd-text-center">GP</th>
+            <th class="pd-text-center" style="width: 17mm;">GPA</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${compulsoryRowsHtml}
+          ${optionalRowsHtml}
+          ${!hasSubjects ? `<tr><td colspan="${totalCols}" class="pd-text-center">No subject marks recorded.</td></tr>` : ""}
+        </tbody>
+      </table>
+    `;
+
+  const secondaryTermBreakdownHtml =
+    data.isFinal && hasSubjects && data.semesterBreakdown && data.semesterBreakdown.length > 0
+      ? `
+        <div class="pd-ms-term-wrap">
+          <div class="pd-section-title" style="font-size: 7.4pt; text-transform: uppercase; letter-spacing: 0.05em; color: var(--p-ink); margin-bottom: 1.2mm;">
+            Term Performance Breakdown
+          </div>
+          <table class="pd-table pd-ms-table">
+            <thead>
+              <tr>
+                <th class="pd-text-center" style="width: 7.5mm;">Sl.</th>
+                <th style="text-align: left;">Terminal Assessment</th>
+                <th class="pd-text-center">Weightage</th>
+                <th class="pd-text-center">Full Marks</th>
+                <th class="pd-text-center">Obtained</th>
+                <th class="pd-text-center">Term GPA</th>
+                <th class="pd-text-center">Weighted</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${termBreakdownRowsHtml}
+            </tbody>
+          </table>
+        </div>
+      `
+      : "";
+
+  const notesBarHtml = data.remarks
+    ? `
+        <div class="pd-ms-notes-bar">
+          <div style="flex: 1; text-align: left;">
+            <span>Remarks:</span> <strong data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(data.remarks)}</strong>
+          </div>
+        </div>
+      `
+    : "";
 
   return `
-    <div style="position: relative; padding: 1mm 1mm; background: transparent;">
-      <div class="pd-doc-content">
-        ${renderFullHeader(school)}
-        ${renderDocTitle(data.isFinal ? "ANNUAL ACADEMIC TRANSCRIPT" : "ACADEMIC MARKSHEET")}
+    <div class="pd-ms-sheet${sheetTierClass}">
+      <div class="pd-ms-frame">
+        <span class="pd-ms-corner pd-ms-corner--tl" aria-hidden="true"></span>
+        <span class="pd-ms-corner pd-ms-corner--tr" aria-hidden="true"></span>
+        <span class="pd-ms-corner pd-ms-corner--bl" aria-hidden="true"></span>
+        <span class="pd-ms-corner pd-ms-corner--br" aria-hidden="true"></span>
 
-        <div class="pd-meta-row">
-          <div><strong>EXAMINATION:</strong> ${escapeHtml(data.examName)}</div>
-          <div><strong>CLASS:</strong> ${escapeHtml(data.className)}${data.sectionName ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.sectionName)}` : ""}</div>
-          <div><strong>ROLL:</strong> ${escapeHtml(String(data.rollNumber ?? "—"))}</div>
-          <div><strong>SESSION:</strong> ${escapeHtml(sessionText)}</div>
-        </div>
+        <div class="pd-doc-content">
+          ${renderFullHeader(school)}
+          ${renderDocTitle(data.isFinal ? "ANNUAL ACADEMIC TRANSCRIPT" : "ACADEMIC MARKSHEET")}
 
-        <!-- Student Particulars & Grading Key -->
-        <div style="display: flex; gap: 3mm; align-items: stretch; margin-bottom: 3mm;">
-          <div style="flex: 1; border-top: 0.5pt solid var(--p-hair); border-bottom: 0.5pt solid var(--p-hair); background: transparent; padding: 1.8mm 0;">
-            <table style="width: 100%; border-collapse: collapse; font-size: 8.5pt; line-height: 1.45;">
-              <tbody>
-                <tr>
-                  <td style="width: 22%; color: var(--p-ink-2); padding: 0.5mm 0;">Student Name</td>
-                  <td data-emphasis="true" style="width: 34%; color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.studentName)}</td>
-                  <td style="width: 19%; color: var(--p-ink-2); padding: 0.5mm 0;">Student ID</td>
-                  <td class="pd-mono" data-emphasis="true" style="width: 25%; color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml(data.studentId || "—")}</td>
-                </tr>
-                <tr>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Father's Name</td>
-                  <td style="color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.fatherName || "—")}</td>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Group</td>
-                  <td style="color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml([data.groupName, data.shiftName].filter(Boolean).join(" / ") || "General")}</td>
-                </tr>
-                <tr>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Mother's Name</td>
-                  <td style="color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(data.motherName || "—")}</td>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">${data.registrationNumber ? "Reg. Number" : "Date of Birth"}</td>
-                  <td class="${data.registrationNumber ? "pd-mono" : "pd-num"}" style="color: var(--p-ink); padding: 0.5mm 0;">: ${escapeHtml(data.registrationNumber || formatDobDisplay(data.dateOfBirth) || "—")}</td>
-                </tr>
-                ${(data.registrationNumber && data.dateOfBirth) ? `
-                <tr>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;">Date of Birth</td>
-                  <td class="pd-num" style="color: var(--p-ink); padding: 0.5mm 1mm;">: ${escapeHtml(formatDobDisplay(data.dateOfBirth))}</td>
-                  <td style="color: var(--p-ink-2); padding: 0.5mm 0;"></td>
-                  <td></td>
-                </tr>
-                ` : ""}
-              </tbody>
-            </table>
+          <div class="pd-meta-row">
+            <div><strong>EXAMINATION:</strong> ${escapeHtml(data.examName)}</div>
+            <div><strong>SESSION:</strong> ${escapeHtml(sessionText)}</div>
+            <div><strong>SERIAL NO:</strong> <span class="pd-mono">${escapeHtml(serialDisplay)}</span></div>
           </div>
 
-          ${safePhotoUrl
+          <div class="pd-ms-top-grid">
+            <div class="pd-ms-bio-card${safePhotoUrl ? " pd-ms-bio-card--has-photo" : ""}" style="background: var(--p-paper);">
+              <div style="flex: 1; min-width: 0;">
+                <table class="pd-ms-bio-table">
+                  <tbody>
+                    <tr>
+                      <td class="pd-ms-bio-label">Name of Student</td>
+                      <td colspan="3" class="pd-ms-bio-val pd-ms-bio-name" data-emphasis="true">: ${escapeHtml(data.studentName)}</td>
+                    </tr>
+                    <tr>
+                      <td class="pd-ms-bio-label">Father's Name</td>
+                      <td class="pd-ms-bio-val" data-emphasis="true">: ${escapeHtml(data.fatherName || "—")}</td>
+                      <td class="pd-ms-bio-label">Roll No.</td>
+                      <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(String(data.rollNumber ?? "—"))}</td>
+                    </tr>
+                    <tr>
+                      <td class="pd-ms-bio-label">Mother's Name</td>
+                      <td class="pd-ms-bio-val" data-emphasis="true">: ${escapeHtml(data.motherName || "—")}</td>
+                      <td class="pd-ms-bio-label">Student ID</td>
+                      <td class="pd-ms-bio-val pd-ms-bio-val--nowrap pd-mono" data-emphasis="true">: ${escapeHtml(data.studentId || "—")}</td>
+                    </tr>
+                    <tr>
+                      <td class="pd-ms-bio-label">Class</td>
+                      <td class="pd-ms-bio-val" data-emphasis="true">: ${escapeHtml(data.className)}</td>
+                      <td class="pd-ms-bio-label">Section</td>
+                      <td class="pd-ms-bio-val pd-ms-bio-val--nowrap" data-emphasis="true">: ${escapeHtml(data.sectionName || "—")}</td>
+                    </tr>
+                    <tr>
+                      <td class="pd-ms-bio-label">Group</td>
+                      <td class="pd-ms-bio-val pd-ms-bio-val--nowrap" data-emphasis="true">: ${escapeHtml(groupShiftLabel)}</td>
+                      ${groupRowRightHtml}
+                    </tr>
+                    ${extraBioRowHtml}
+                  </tbody>
+                </table>
+              </div>
+              ${safePhotoUrl
       ? `
-            <div style="width: 22mm; border: 0.5pt solid var(--p-hair); padding: 1mm; background: var(--p-paper); display: flex; align-items: center; justify-content: center;">
-              <img src="${escapeHtml(safePhotoUrl)}" alt="Student" style="width: 20mm; height: 24mm; object-fit: cover; display: block;" />
+                <div class="pd-ms-photo-box">
+                  <img src="${escapeHtml(safePhotoUrl)}" alt="Student" />
+                </div>
+              `
+      : ""}
             </div>
-          `
-      : `
-            <div style="width: 42mm; border: 0.5pt solid var(--p-hair); border-top: 1.25pt solid var(--p-rule); background: var(--p-paper);">
-              <table style="width: 100%; border-collapse: collapse; font-size: 6.7pt; line-height: 1.2;">
+
+            <div class="pd-ms-scale-box" style="background: var(--p-paper);">
+              <table class="pd-ms-scale-table">
                 <thead>
-                  <tr style="background: var(--p-fill); border-bottom: 0.5pt solid var(--p-hair);">
-                    <th style="padding: 0.7mm 1mm;">Grade</th>
-                    <th style="padding: 0.7mm 1mm;">Marks</th>
-                    <th style="padding: 0.7mm 1mm;">GP</th>
+                  <tr>
+                    <th>Grade</th>
+                    <th>Marks</th>
+                    <th>GP</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1972,119 +2162,43 @@ export function renderSingleMarksheetBodyHtml(
                 </tbody>
               </table>
             </div>
-          `
-    }
-        </div>
-
-        <!-- Subject-wise Marks Table -->
-        <table class="pd-table" style="width: 100%; margin: 0;">
-          <thead>
-            <tr>
-              <th class="pd-text-center" style="${thStyle}">#</th>
-              <th style="${thStyle} text-align: left;">Subject Name</th>
-              <th class="pd-text-center" style="${thStyle}">Full Marks</th>
-              <th class="pd-text-center" style="${thStyle}">Pass Marks</th>
-              ${showMct
-      ? `
-                <th class="pd-text-center" style="${thStyle}">${escapeHtml(data.mctLabel || "MCT")}</th>
-                <th class="pd-text-center" style="${thStyle}">${escapeHtml(data.semesterLabel || "Semester")}</th>
-              `
-      : ""
-    }
-              <th class="pd-text-center" style="${thStyle}">Obtained</th>
-              ${hasHighest ? `<th class="pd-text-center" style="${thStyle}">Highest</th>` : ""}
-              ${hasAnyPaired ? `<th class="pd-text-center" style="${thStyle}">Combined</th>` : ""}
-              <th class="pd-text-center" style="${thStyle}">Grade</th>
-              <th class="pd-text-center" style="${thStyle}">GP</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${subjectRowsHtml}
-          </tbody>
-          <tfoot>
-            <tr class="pd-total-row">
-              <td colspan="2" style="${thStyle} text-align: right; text-transform: uppercase; letter-spacing: 0.04em;">
-                Grand Total Marks
-              </td>
-              <td class="pd-text-center pd-num" style="${thStyle}">${formatPrintNum(data.totalFullMarks, 0)}</td>
-              <td class="pd-text-center pd-num" style="${thStyle}">—</td>
-              ${showMct ? `<td colspan="2" class="pd-text-center" style="${thStyle}">—</td>` : ""}
-              <td class="pd-text-center pd-num" style="${thStyle} font-size: 9pt; color: var(--p-ink);">${formatPrintNum(data.totalObtained)}</td>
-              ${hasHighest ? `<td class="pd-text-center" style="${thStyle}">—</td>` : ""}
-              ${hasAnyPaired ? `<td class="pd-text-center" style="${thStyle}">—</td>` : ""}
-              <td class="pd-text-center" style="${thStyle}">—</td>
-              <td class="pd-text-center" style="${thStyle}">—</td>
-            </tr>
-          </tfoot>
-        </table>
-
-        <!-- Summary Metric Strip -->
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin-top: ${compactMode ? "1.8mm" : "3mm"}; padding: ${compactMode ? "1.3mm 0" : "2.2mm 0"}; border-top: 0.75pt solid var(--p-rule); border-bottom: 0.75pt solid var(--p-rule); background: rgba(248, 250, 252, 0.72);">
-          <div style="text-align: center;">
-            <div style="font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-3);">GPA</div>
-            <div class="pd-num" data-emphasis="true" style="font-size: 11.5pt; color: var(--p-ink); margin-top: 0.4mm;">${data.gpa.toFixed(2)}</div>
           </div>
-          <div style="text-align: center; border-left: 0.5pt solid var(--p-hair);">
-            <div style="font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-3);">Grade</div>
-            <div class="pd-num" data-emphasis="true" style="font-size: 11pt; color: var(--p-ink); margin-top: 0.4mm;">${escapeHtml(data.overallGrade)} <span style="font-size: 8.5pt; color: var(--p-ink-2);" data-regular="true">(${data.percentage.toFixed(2)}%)</span></div>
-          </div>
-          <div style="text-align: center; border-left: 0.5pt solid var(--p-hair);">
-            <div style="font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-3);">Merit Position</div>
-            <div class="pd-num" data-emphasis="true" style="font-size: 10.5pt; color: var(--p-ink); margin-top: 0.4mm;">${escapeHtml(meritText)}</div>
-          </div>
-          <div style="text-align: center; border-left: 0.5pt solid var(--p-hair);">
-            <div style="font-size: 7pt; text-transform: uppercase; letter-spacing: 0.04em; color: var(--p-ink-3);">Result</div>
-            <div data-emphasis="true" style="font-size: 10.5pt; letter-spacing: 0.05em; margin-top: 0.4mm; color: ${data.isPassed ? "#157A4A" : "#B91C1C"};">${escapeHtml(statusText)}</div>
-          </div>
-        </div>
 
-        ${semesterBreakdownHtml}
+          ${mainTableHtml}
 
-        ${((data.daysPresent != null && data.totalWorkingDays != null && data.totalWorkingDays > 0) || data.remarks) ? `
-          <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2mm 6mm; margin-top: ${compactMode ? "2mm" : "2.5mm"}; padding: 1.5mm 2.5mm; border: 0.4pt solid var(--p-hair); background: var(--p-fill); font-size: 8pt; color: var(--p-ink-2);">
-            ${(data.daysPresent != null && data.totalWorkingDays != null && data.totalWorkingDays > 0) ? `
-              <div>
-                <span>Attendance:</span>
-                <strong class="pd-num" style="color: var(--p-ink);" data-emphasis="true">
-                  ${data.daysPresent} / ${data.totalWorkingDays} Days (${((data.daysPresent / data.totalWorkingDays) * 100).toFixed(1)}%)
-                </strong>
+          <table class="pd-ms-summary" style="background: var(--p-fill);">
+            <tbody>
+              <tr>
+                <td>
+                  <div class="pd-ms-summary-label">Total Marks</div>
+                  <div class="pd-ms-summary-val pd-num" data-emphasis="true">${formatPrintNum(data.totalObtained)} / ${formatPrintNum(data.totalFullMarks, 0)}</div>
+                </td>
+                <td>
+                  <div class="pd-ms-summary-label">GPA</div>
+                  <div class="pd-ms-summary-val pd-num" data-emphasis="true"${!data.isPassed ? ' style="color: var(--p-danger);"' : ""}>${formatFixed(data.gpa)}</div>
+                </td>
+                <td>
+                  <div class="pd-ms-summary-label">Grade</div>
+                  <div class="pd-ms-summary-val" data-emphasis="true"${!data.isPassed ? ' style="color: var(--p-danger);"' : ""}>${escapeHtml(data.overallGrade)}</div>
+                </td>
+                <td>
+                  <div class="pd-ms-summary-label">Merit Position</div>
+                  <div class="pd-ms-summary-val pd-num" data-emphasis="true">${escapeHtml(meritText)}</div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+
+          ${secondaryTermBreakdownHtml}
+          ${notesBarHtml}
+
+          <div class="pd-ms-bottom">
+            <div class="pd-ms-auth-row">
+              <div class="pd-ms-qr-col">
+                ${renderQrSvg(verificationCode, "", { sizeMm: sizeTier === "compact" ? 12 : 14.5, hideCodeText: true })}
               </div>
-            ` : ""}
-            ${data.remarks ? `
-              <div style="flex: 1; text-align: ${(data.daysPresent != null && data.totalWorkingDays != null && data.totalWorkingDays > 0) ? "right" : "left"};">
-                <span>Remarks:</span> <strong style="color: var(--p-ink);" data-emphasis="true">${escapeHtml(data.remarks)}</strong>
-              </div>
-            ` : ""}
-          </div>
-        ` : ""}
-
-        ${safePhotoUrl
-      ? `
-          <div style="display: flex; justify-content: flex-start; margin-top: ${compactMode ? "2mm" : "2.5mm"};">
-            <div style="width: 44mm; border: 0.5pt solid var(--p-hair); border-top: 1.25pt solid var(--p-rule); background: var(--p-paper);">
-              <table style="width: 100%; border-collapse: collapse; font-size: 6.4pt; line-height: 1.15;">
-                <thead>
-                  <tr style="background: var(--p-fill); border-bottom: 0.5pt solid var(--p-hair);">
-                    <th style="padding: 0.5mm 0.8mm;">Grade</th>
-                    <th style="padding: 0.5mm 0.8mm;">Marks</th>
-                    <th style="padding: 0.5mm 0.8mm;">GP</th>
-                  </tr>
-                </thead>
-                <tbody>${gradingScaleHtml}</tbody>
-              </table>
-            </div>
-          </div>
-        `
-      : ""
-    }
-
-        <!-- QR Verification & Official Signatures -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; margin-top: ${compactMode ? "2mm" : "7mm"};">
-          <div style="flex-shrink: 0;">
-            ${renderQrSvg(verificationCode, "Verify", { sizeMm: compactMode ? 11.5 : 15, hideCodeText: true })}
-          </div>
-          <div style="flex: 1; max-width: 142mm;">
-            ${renderSignatureBlocks([
+              <div style="flex: 1; max-width: 132mm;">
+                ${renderSignatureBlocks([
       {
         title: "Class Teacher",
         name: data.classTeacherName || undefined,
@@ -2095,17 +2209,21 @@ export function renderSingleMarksheetBodyHtml(
         name: school?.principal_name || undefined,
       },
     ])}
-          </div>
-        </div>
+              </div>
+            </div>
 
-        ${renderDocFooter({
+            ${renderDocFooter({
       docNo: verificationCode,
       website: school?.website || undefined,
     })}
+          </div>
+        </div>
       </div>
     </div>
   `;
 }
+
+const MARKSHEET_PAGE_EXTRA_CSS = `@page { size: A4 portrait; margin: 6mm 8mm; @bottom-right { content: none; } }`;
 
 export function generateMarksheetHtml(
   school: SchoolInfo | null,
@@ -2119,7 +2237,7 @@ export function generateMarksheetHtml(
     theme: "minimal",
     minimalVariant: "document",
     school,
-    extraCss: `@page { size: A4 portrait; margin: 6.5mm 11mm 7mm; } .pd-signatures { margin-top: 2mm; } .pd-sig-space { height: 10mm; } .pd-footer { margin-top: 2mm; }`,
+    extraCss: MARKSHEET_PAGE_EXTRA_CSS,
   });
 }
 
@@ -2146,6 +2264,7 @@ export function generateBulkMarksheetsHtml(
     theme: "minimal",
     minimalVariant: "document",
     school,
+    extraCss: MARKSHEET_PAGE_EXTRA_CSS,
   });
 }
 
@@ -2261,9 +2380,6 @@ export function generateTabulationSheetHtml(
           <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize}; background: rgba(248, 250, 252, 0.65);">
             ${formatPrintNum(row.totalObtained)}
           </td>
-          <td class="pd-text-center pd-num" style="padding: ${cellPad}; font-size: ${fontSize};">
-            ${row.percentage.toFixed(1)}%
-          </td>
           <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize};">
             ${row.gpa.toFixed(2)}
           </td>
@@ -2272,10 +2388,6 @@ export function generateTabulationSheetHtml(
           </td>
           <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize};">
             ${row.meritPosition ? formatOrdinalRank(row.meritPosition) : "—"}
-          </td>
-          <td class="pd-text-center" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize}; color: ${row.isPassed ? "#157A4A" : "#991b1b"
-        };">
-            ${row.isPassed ? "PASS" : "FAIL"}
           </td>
         </tr>
       `;
@@ -2302,11 +2414,9 @@ export function generateTabulationSheetHtml(
               <th style="padding: ${cellPad}; font-size: ${fontSize}; text-align: left;">Student Name</th>
               ${subjectHeadersHtml}
               <th class="pd-text-center" style="padding: ${cellPad}; font-size: ${fontSize};">Total</th>
-              <th class="pd-text-center" style="padding: ${cellPad}; font-size: ${fontSize};">%</th>
               <th class="pd-text-center" style="padding: ${cellPad}; font-size: ${fontSize};">GPA</th>
               <th class="pd-text-center" style="padding: ${cellPad}; font-size: ${fontSize};">Grade</th>
               <th class="pd-text-center" style="padding: ${cellPad}; font-size: ${fontSize};">Rank</th>
-              <th class="pd-text-center" style="padding: ${cellPad}; font-size: ${fontSize};">Result</th>
             </tr>
           </thead>
           <tbody>
@@ -2342,7 +2452,7 @@ export function generateTabulationSheetHtml(
         </div>
 
         ${renderDocFooter({
-        docNo: `Tabulation — ${data.examName} (${data.className})`,
+        docNo: generateDocumentCode("TAB", { year: data.sessionYear }),
         website: school?.website || undefined,
       })}
       </div>
@@ -2383,9 +2493,7 @@ export function generateOfficialNoticeHtml(
   school: SchoolInfo | null,
   data: OfficialNoticePrintData
 ): string {
-  const refNo =
-    data.memoNo ||
-    (data.referenceId ? `REF/${new Date().getFullYear()}/${data.referenceId.slice(0, 8).toUpperCase()}` : `MEMO/${new Date().getFullYear()}`);
+  const refNo = data.memoNo || generateDocumentCode("NOT");
 
   const dateText =
     data.publishedDate ||
@@ -2494,7 +2602,7 @@ export function generateOfficialNoticeHtml(
         </div>
 
         ${renderDocFooter({
-      docNo: `Official Notice — ${new Date().getFullYear()}`,
+      docNo: refNo,
       website: school?.website || undefined,
     })}
       </div>

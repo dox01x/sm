@@ -58,6 +58,18 @@ export function runGeoAddressTests(): boolean {
     throw new Error(`Expected 64 districts, found ${DISTRICTS.length}`);
   }
 
+  // Test 6: Sadar upazilas with parentheses (e.g. Noakhali Sadar (Sudharam)) must parse cleanly
+  const parsedSadar = parseAddressString("Basurhat, Noakhali Sadar (Sudharam), Noakhali, Chattogram");
+  if (parsedSadar.district !== "Noakhali" || parsedSadar.upazila !== "Noakhali Sadar (Sudharam)") {
+    throw new Error(`Noakhali Sadar (Sudharam) parsing failed: ${JSON.stringify(parsedSadar)}`);
+  }
+
+  // Test 7: Word boundary check on country names ("Indiana" must not match "India")
+  const parsedIndiana = parseAddressString("Bloomington, Indiana, United States");
+  if (parsedIndiana.country === "India") {
+    throw new Error(`Country word-boundary check failed: ${JSON.stringify(parsedIndiana)}`);
+  }
+
   console.log("✔ All Address Parser & Formatter unit tests passed successfully!");
   return true;
 }

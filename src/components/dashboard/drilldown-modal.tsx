@@ -28,16 +28,16 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
     <Drawer open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DrawerContent side="right" size="sm">
         <DrawerHeader>
-          <DrawerTitle>Payment receipt</DrawerTitle>
+          <DrawerTitle>Receipt</DrawerTitle>
           <DrawerDescription className="tabular-nums">
-            Receipt #{transaction.receiptNumber}
+            #{transaction.receiptNumber}
           </DrawerDescription>
         </DrawerHeader>
 
         <DrawerBody className="space-y-5">
           <div className="pb-4 border-b border-border">
             <p className="text-[13px] font-semibold text-text-muted">
-              Amount collected
+              Amount paid
             </p>
             <p className="kpi-value text-[30px] text-[var(--success-text)] mt-1 tabular-nums">
               {formatTaka(transaction.amount)}
@@ -97,7 +97,7 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
             Close
           </Button>
           <Button asChild>
-            <Link href="/finance/payments">Open payment ledger</Link>
+            <Link href="/finance/payments">All payments</Link>
           </Button>
         </DrawerFooter>
       </DrawerContent>

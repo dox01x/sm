@@ -4,6 +4,8 @@ import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-aut
 import { formatZodError } from "@/lib/schemas/api";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 
+import { generateDocumentCode, isNonSequentialRandomCode } from "@/lib/document-codes";
+
 export const dynamic = "force-dynamic";
 
 const CERTIFICATE_PREFIX_MAP = {
@@ -12,10 +14,11 @@ const CERTIFICATE_PREFIX_MAP = {
   MERIT: "MERIT",
   CHARACTER: "CHAR",
   ADMIT: "ADM",
+  MARKSHEET: "MR",
 } as const;
 
 const issueCertificateSchema = z.object({
-  certificate_type: z.enum(["TC", "TESTIMONIAL", "MERIT", "CHARACTER", "ADMIT"]),
+  certificate_type: z.enum(["TC", "TESTIMONIAL", "MERIT", "CHARACTER", "ADMIT", "MARKSHEET"]),
   student_id: z.uuid("Invalid student_id").optional().nullable(),
   student_name: z.string().trim().min(1, "student_name is required").max(200),
   student_roll: z.string().trim().max(40).optional().nullable(),
@@ -174,35 +177,60 @@ export async function POST(request: Request) {
       const { data: seqData, error: seqError } = await db.rpc("next_document_number", {
         p_prefix: prefix,
         p_year: sequenceYear,
-        p_pad: 4,
+        p_pad: 8,
       });
-      if (!seqError && typeof seqData === "string" && seqData.trim().length > 0) {
+      if (
+        !seqError &&
+        typeof seqData === "string" &&
+        isNonSequentialRandomCode(seqData.trim())
+      ) {
         serialNumber = seqData.trim();
       }
     } catch {
-      // Fall back to non-enumerable random serial below if RPC fails
+      // Fall back to CSPRNG mixed-alphanumeric serial below if RPC is unavailable
     }
 
     if (!serialNumber) {
-      const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
-      serialNumber = `${prefix}-${sequenceYear}-R${suffix}`;
+      serialNumber = generateDocumentCode(prefix, { year: sequenceYear, length: 8 });
     }
 
-    const { data: inserted, error: insertErr } = await db
-      .from("issued_certificates")
-      .insert({
-        serial_number: serialNumber,
-        certificate_type,
-        student_id: student_id ?? null,
-        student_name: resolvedStudentName,
-        student_roll: resolvedStudentRoll,
-        class_name: resolvedClassName,
-        academic_year: academic_year ?? String(sequenceYear),
-        metadata,
-        issued_by: auth.synthetic ? null : auth.user.id,
-      })
-      .select("id, serial_number")
-      .single();
+    let inserted: { id: string; serial_number: string } | null = null;
+    let insertErr: { code?: string; message?: string } | null = null;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const attemptSerial =
+        attempt === 0
+          ? serialNumber
+          : generateDocumentCode(prefix, { year: sequenceYear, length: 8 });
+
+      const result = await db
+        .from("issued_certificates")
+        .insert({
+          serial_number: attemptSerial,
+          certificate_type,
+          student_id: student_id ?? null,
+          student_name: resolvedStudentName,
+          student_roll: resolvedStudentRoll,
+          class_name: resolvedClassName,
+          academic_year: academic_year ?? String(sequenceYear),
+          metadata,
+          issued_by: auth.synthetic ? null : auth.user.id,
+        })
+        .select("id, serial_number")
+        .single();
+
+      if (!result.error && result.data) {
+        inserted = result.data;
+        serialNumber = attemptSerial;
+        insertErr = null;
+        break;
+      }
+
+      insertErr = result.error;
+      if (result.error?.code !== "23505") {
+        break;
+      }
+    }
 
     if (insertErr || !inserted) {
       return NextResponse.json(

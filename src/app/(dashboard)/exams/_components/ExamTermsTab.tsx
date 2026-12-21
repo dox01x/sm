@@ -742,7 +742,7 @@ export function ExamTermsTab({
       {exams.length === 0 && !loading ? (
         <EmptyState
           icon={ClipboardList}
-          title="No examinations configured"
+          title="No exams yet"
           description="Add academic term series such as MCT assessments, Semester examinations, or standalone tests."
           action={{
             label: "Add first exam",
@@ -1135,7 +1135,7 @@ export function ExamTermsTab({
                   htmlFor="clone-subjects-check"
                   className="text-[13.5px] font-semibold leading-none cursor-pointer text-foreground"
                 >
-                  Copy subject configuration
+                  Copy subject marks
                 </label>
                 <p className="text-[13px] text-text-muted leading-snug">
                   Duplicates subject full marks and weights to the new exam
@@ -1195,7 +1195,7 @@ export function ExamTermsTab({
               <div className="p-4 rounded-xl bg-[var(--warning-bg)] border border-[var(--warning-border)] space-y-1.5 text-[13.5px]">
                 <p className="font-semibold text-[var(--warning-text)] flex items-center gap-1.5">
                   <AlertTriangle className="size-4" strokeWidth={1.75} />
-                  <span>Verification incomplete</span>
+                  <span>Check incomplete</span>
                 </p>
                 <p className="text-text-secondary">
                   Could not verify all linked marks, results, or schedules.
@@ -1251,7 +1251,7 @@ export function ExamTermsTab({
                       <strong className="text-foreground">
                         {deleteModalState.dutiesCount}
                       </strong>{" "}
-                      invigilation duty records
+                      room duty records
                     </p>
                   )}
                 </div>

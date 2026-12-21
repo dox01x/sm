@@ -18,8 +18,6 @@ const nextConfig: NextConfig = {
     ],
   },
   experimental: {
-    turbopackLazyDynamicImports: true,
-    turbopackLazyDynamicImportsSSR: true,
     serverActions: {
       bodySizeLimit: "14mb",
     },

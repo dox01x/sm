@@ -14,7 +14,7 @@ export default function PromotionError({
       error={error}
       reset={reset}
       logContext="Promotion module error"
-      title="Promotion workspace couldn't load"
+      title="Promotion page couldn't load"
       description="An unexpected error occurred while loading yearly promotion tools. Please try again or return to the dashboard."
     />
   );

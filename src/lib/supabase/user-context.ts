@@ -1,8 +1,10 @@
 import { cache } from "react";
 import type { User } from "@supabase/supabase-js";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { isDevAuthDisabled } from "@/lib/api-auth";
 import { isValidRole, type UserRole } from "@/lib/rbac";
+import { isDevAuthDisabled } from "@/lib/auth-flags";
+
+export { isDevAuthDisabled };
 
 export interface TeacherClassAssignment {
   class_id: string;
@@ -88,22 +90,24 @@ export const getAuthenticatedUserContext = cache(
 
     let profile: UserProfileRecord | null = null;
     if (profileRow) {
-      if (isValidRole(profileRow.role)) {
-        role = profileRow.role;
-      }
       if (profileRow.full_name) {
         userName = profileRow.full_name;
       }
-      profile = {
-        id: profileRow.id,
-        role,
-        full_name: profileRow.full_name,
-        updated_at: profileRow.updated_at,
-      };
+      // Only return a populated profile when the DB role is an active valid role;
+      // unapproved 'pending' accounts stay profile = null so requirePageRole rejects them.
+      if (isValidRole(profileRow.role)) {
+        role = profileRow.role;
+        profile = {
+          id: profileRow.id,
+          role,
+          full_name: profileRow.full_name,
+          updated_at: profileRow.updated_at,
+        };
+      }
     }
 
     let teacherAssignments: TeacherClassAssignment[] = [];
-    if (role === "class_teacher") {
+    if (profile && role === "class_teacher") {
       const { data: assignmentData } = await supabase
         .from("class_teacher_assignments")
         .select("class_id, section_id, classes(name), sections(name)")

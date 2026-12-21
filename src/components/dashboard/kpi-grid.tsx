@@ -190,10 +190,10 @@ export function KpiGrid({ role, data }: KpiGridProps) {
       },
       {
         id: "kpi-subjects",
-        label: "Configured subjects",
+        label: "Subjects",
         value: academic.configuredSubjectsCount.toLocaleString(),
-        primaryFact: `${academic.totalExams} active examination${academic.totalExams === 1 ? "" : "s"}`,
-        secondaryFact: "Marks entry & tabulation",
+        primaryFact: `${academic.totalExams} active exam${academic.totalExams === 1 ? "" : "s"}`,
+        secondaryFact: "Marks entry",
         href: resolveHref("/marks"),
       },
       {
@@ -221,10 +221,9 @@ export function KpiGrid({ role, data }: KpiGridProps) {
       },
       {
         id: "kpi-exams",
-        label: "Active examinations",
+        label: "Active exams",
         value: academic.totalExams.toLocaleString(),
-        primaryFact: `${academic.configuredSubjectsCount} configured subjects`,
-        secondaryFact: "Exam definitions & rules",
+        primaryFact: `${academic.configuredSubjectsCount} subjects`,
         href: resolveHref("/exams"),
       },
       {
@@ -235,8 +234,7 @@ export function KpiGrid({ role, data }: KpiGridProps) {
           academic.passRate !== null && academic.passRate !== undefined
             ? { text: `${academic.passRate}% pass`, tone: "success" }
             : undefined,
-        primaryFact: `${academic.aPlusCount ?? 0} students achieved A+`,
-        secondaryFact: "Marksheets & GPA summary",
+        primaryFact: `${academic.aPlusCount ?? 0} got A+`,
         href: resolveHref("/results"),
       },
       {

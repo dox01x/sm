@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -816,6 +816,9 @@ export default function TeacherShiftPage() {
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>{shiftForm.id ? "Edit" : "Add"} Duty Shift</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Assign or update a teacher duty shift schedule.
+                        </DialogDescription>
                     </DialogHeader>
                     <form noValidate onSubmit={(e) => { e.preventDefault(); void handleSaveShift(); }} className="grid gap-4 py-2">
                         <div className="grid gap-1.5">
@@ -928,6 +931,9 @@ export default function TeacherShiftPage() {
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Request Leave</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Submit a teacher leave request for review.
+                        </DialogDescription>
                     </DialogHeader>
                     <form noValidate onSubmit={(e) => { e.preventDefault(); void handleSaveLeave(); }} className="grid gap-4 py-2">
                         <div className="grid gap-1.5">
@@ -1033,7 +1039,7 @@ export default function TeacherShiftPage() {
                                                         .sort((a, b) => compareEnglishNames(a.teacher.name, b.teacher.name))
                                                         .map(({ teacher: t, isFree, subjectMatch, proxyCount }) => (
                                                         <SelectItem key={t.id} value={t.id}>
-                                                            {t.name}{isFree ? " (Free)" : " (Busy)"}{subjectMatch ? " ★" : ""}{proxyCount > 0 ? ` [${proxyCount}x]` : ""}
+                                                            {t.name}{isFree ? " (Free)" : " (Busy)"}{subjectMatch ? " (Subject match)" : ""}{proxyCount > 0 ? ` [${proxyCount}x]` : ""}
                                                         </SelectItem>
                                                     ))}
                                                 </SelectContent>

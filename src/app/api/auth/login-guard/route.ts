@@ -23,6 +23,7 @@ export async function POST(request: NextRequest) {
     key: `staff_auth_guard:ip:${ip}`,
     maxAttempts: 10,
     windowSeconds: 60,
+    failClosed: true,
   });
   if (!ipLimit.allowed) {
     return NextResponse.json(
@@ -67,6 +68,7 @@ export async function POST(request: NextRequest) {
     key: `staff_auth_guard:${action}:email:${normalizedEmail}`,
     maxAttempts: action === "forgot_password" ? 5 : 12,
     windowSeconds: 900,
+    failClosed: true,
   });
   if (!emailLimit.allowed) {
     return NextResponse.json(

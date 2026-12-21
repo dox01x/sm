@@ -307,7 +307,7 @@ export async function PATCH(request: Request) {
 
   // Snapshot previous role so we can protect the last super_admin and revoke active sessions
   let previousRole: string | null = null;
-  if (role !== undefined) {
+  if (role !== undefined || assignments !== undefined) {
     const { data: prevProfile } = await admin
       .from("profiles")
       .select("role")
@@ -315,7 +315,7 @@ export async function PATCH(request: Request) {
       .maybeSingle();
     previousRole = prevProfile?.role ?? null;
 
-    if (previousRole === "super_admin" && role !== "super_admin") {
+    if (role !== undefined && previousRole === "super_admin" && role !== "super_admin") {
       const { count: superAdminCount } = await admin
         .from("profiles")
         .select("id", { count: "exact", head: true })
@@ -329,18 +329,36 @@ export async function PATCH(request: Request) {
     }
   }
 
+  // Validate class teacher assignment eligibility BEFORE mutating profile or deleting existing assignments
+  const effectiveRole = role ?? previousRole;
+  if (assignments && assignments.length > 0 && effectiveRole !== "class_teacher") {
+    return NextResponse.json(
+      { error: "Class teacher assignments can only be saved for class_teacher accounts" },
+      { status: 400 }
+    );
+  }
+
   // Update profile
   const updates: { role?: string; full_name?: string } = {};
   if (role !== undefined) updates.role = role;
   if (full_name !== undefined) updates.full_name = full_name;
 
   if (Object.keys(updates).length > 0) {
-    const { error } = await admin.from("profiles").update(updates).eq("id", user_id);
+    const { data: updatedProfile, error } = await admin
+      .from("profiles")
+      .update(updates)
+      .eq("id", user_id)
+      .select("id")
+      .maybeSingle();
     if (error) {
+      const status = error.code === "22023" ? 400 : 500;
       return NextResponse.json(
         { error: sanitizeApiError(error, "Failed to update user profile") },
-        { status: 500 }
+        { status }
       );
+    }
+    if (!updatedProfile) {
+      return NextResponse.json({ error: "User profile not found" }, { status: 404 });
     }
   }
 
@@ -371,12 +389,17 @@ export async function PATCH(request: Request) {
       );
     }
 
-    if (assignments && assignments.length > 0 && (role === undefined || role === "class_teacher")) {
-      const assignmentRows = assignments.map((a) => ({
-        user_id,
-        class_id: a.class_id,
-        section_id: a.section_id,
-      }));
+    if (assignments && assignments.length > 0 && effectiveRole === "class_teacher") {
+      // Deduplicate class/section pairs before insert to avoid unique-constraint failures
+      const uniqueMap = new Map<string, { user_id: string; class_id: string; section_id: string }>();
+      for (const a of assignments) {
+        uniqueMap.set(`${a.class_id}:${a.section_id}`, {
+          user_id,
+          class_id: a.class_id,
+          section_id: a.section_id,
+        });
+      }
+      const assignmentRows = Array.from(uniqueMap.values());
 
       const { error: assignError } = await admin
         .from("class_teacher_assignments")

@@ -39,18 +39,15 @@ export function PortalClassRoutineTab({
       <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-            Class {classNameLabel || "General"} Weekly Routine
+            Class {classNameLabel || "General"} routine
           </h2>
-          <p className="text-xs text-text-secondary mt-0.5">
-            Official periods, subject schedule, assigned teachers, and room numbers.
-          </p>
         </div>
         <Button
           onClick={onPrintRoutine}
           size="default"
           className="h-11 px-4 font-medium gap-2"
         >
-          <Printer className="size-4" /> Print Routine
+          <Printer className="size-4" /> Print routine
         </Button>
       </div>
 
@@ -89,8 +86,8 @@ export function PortalClassRoutineTab({
           <EmptyState
             compact
             icons={[Clock]}
-            title={`No classes scheduled on ${PORTAL_DAY_NAMES[selectedDay]}`}
-            description="Select another day of the school week or print the complete timetable."
+            title={`No classes on ${PORTAL_DAY_NAMES[selectedDay]}`}
+            description="Pick another day or print the routine."
           />
         </div>
       ) : (
@@ -169,15 +166,12 @@ export function PortalExamRoutineTab({
   }, [examSchedules, selectedExam]);
 
   return (
-    <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+    <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
       <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-            Examination Schedule &amp; Routine
+            Exam routine
           </h2>
-          <p className="text-xs text-text-secondary mt-0.5">
-            Official dates, timings, examination halls, and subject papers.
-          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
@@ -233,8 +227,8 @@ export function PortalExamRoutineTab({
           <EmptyState
             compact
             icons={[BookOpen]}
-            title="No exam schedules published"
-            description="Upcoming examination timetables for this class will appear here once announced."
+            title="No exam routine yet"
+            description="Upcoming exam dates will show here."
           />
         </div>
       ) : (

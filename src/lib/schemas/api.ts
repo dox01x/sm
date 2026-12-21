@@ -255,14 +255,22 @@ export const deleteUserSchema = z.object({
 // ---------------------------------------------------------------------------
 
 const nullableMarkScore = z
-  .union([z.number().finite().min(0, "Marks cannot be negative"), z.null()])
+  .union([
+    z.number().finite().min(0, "Marks cannot be negative").max(1000, "Marks exceed maximum allowed limit"),
+    z.null(),
+  ])
   .optional()
   .transform((v) => (v === undefined ? null : v));
 
 export const marksBatchSchema = z.object({
   subject_id: z.uuid("Valid subject_id is required"),
   exam_id: z.uuid("Valid exam_id is required"),
-  academic_year: z.string().trim().min(1, "academic_year is required").max(20),
+  academic_year: z
+    .string()
+    .trim()
+    .min(1, "academic_year is required")
+    .max(20)
+    .regex(/^\d{4}(-\d{2,4})?$/, "academic_year must be a valid year (e.g. 2026 or 2026-2027)"),
   entries: z
     .array(
       z.object({
@@ -270,7 +278,7 @@ export const marksBatchSchema = z.object({
         theory: nullableMarkScore,
         mcq: nullableMarkScore,
         practical: nullableMarkScore,
-        total: z.number().finite().min(0).optional().nullable(),
+        total: z.number().finite().min(0).max(1000).optional().nullable(),
       })
     )
     .min(1, "entries must be a non-empty array")

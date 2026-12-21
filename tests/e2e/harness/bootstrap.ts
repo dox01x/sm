@@ -1,5 +1,9 @@
 import { createRequire } from "node:module";
 import path from "node:path";
+
+if (!process.env.NODE_ENV) {
+  (process.env as Record<string, string | undefined>).NODE_ENV = "test";
+}
 import {
   createMockSupabaseClient,
   type MockCookieEntry,

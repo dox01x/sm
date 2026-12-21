@@ -219,7 +219,7 @@ export async function GET(request: NextRequest) {
         .eq("student_id", studentId)
         .lte("att_date", getDhakaDateString())
         .order("att_date", { ascending: false })
-        .limit(180),
+        .limit(400),
       supabase
         .from("tuition_payments")
         .select(
@@ -289,33 +289,46 @@ export async function GET(request: NextRequest) {
     }
 
     const schoolInfo = (schoolInfoRes.data as unknown as PortalSchoolInfo | null) ?? null;
+    const currentAcademicYear = schoolInfo?.current_academic_year?.trim() || null;
     const gradingRules = gradingRulesRes.data || [];
     const publishedExams = (publishedExamsRes.data || []) as unknown as PortalExamRow[];
     const publishedExamIds = publishedExams.map((e) => e.id);
+    const scheduledExamIds = Array.from(
+      new Set(
+        (examSchedulesRes.data || [])
+          .map((s) => (s as { exam_id?: string | null }).exam_id)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    const allConfigExamIds = Array.from(new Set([...publishedExamIds, ...scheduledExamIds]));
 
-    // 3. Fetch Marks, Summary Results, and per-exam subject configs for Published Exams in parallel
+    // 3. Fetch Marks, Summary Results, and per-exam subject configs for Published & Scheduled Exams in parallel
     let marks: PortalMarkRow[] = [];
     let results: PortalResultRow[] = [];
     const examConfigMap = new Map<string, { full_marks: number; weight_percent: number }>();
-    if (publishedExamIds.length > 0) {
+    if (allConfigExamIds.length > 0) {
       const [marksRes, resultsRes, configsRes] = await Promise.all([
-        supabase
-          .from("marks")
-          .select(
-            `${MARK_COLUMNS}, subjects(id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical), exams(id, name, exam_type, term)`
-          )
-          .eq("student_id", studentId)
-          .in("exam_id", publishedExamIds),
-        supabase
-          .from("results")
-          .select(`${RESULT_COLUMNS}, exams(id, name, exam_type, term)`)
-          .eq("student_id", studentId)
-          .in("exam_id", publishedExamIds)
-          .order("created_at", { ascending: false }),
+        publishedExamIds.length > 0
+          ? supabase
+              .from("marks")
+              .select(
+                `${MARK_COLUMNS}, subjects(id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical), exams(id, name, exam_type, term)`
+              )
+              .eq("student_id", studentId)
+              .in("exam_id", publishedExamIds)
+          : Promise.resolve({ data: [], error: null }),
+        publishedExamIds.length > 0
+          ? supabase
+              .from("results")
+              .select(`${RESULT_COLUMNS}, exams(id, name, exam_type, term)`)
+              .eq("student_id", studentId)
+              .in("exam_id", publishedExamIds)
+              .order("created_at", { ascending: false })
+          : Promise.resolve({ data: [], error: null }),
         supabase
           .from("exam_subject_config")
           .select("exam_id, subject_id, full_marks, weight_percent")
-          .in("exam_id", publishedExamIds),
+          .in("exam_id", allConfigExamIds),
       ]);
       const coreStage3Queries: Array<[string, unknown]> = [
         ["marks", marksRes.error],
@@ -340,7 +353,38 @@ export async function GET(request: NextRequest) {
           weight_percent: Number(cfg.weight_percent ?? 100),
         });
       }
-      marks = ((marksRes.data || []) as unknown as PortalMarkRow[]).map((m) => {
+
+      const rawMarksRows = (marksRes.data || []) as unknown as Array<
+        PortalMarkRow & { academic_year?: string | null }
+      >;
+      const rawResultsRows = (resultsRes.data || []) as unknown as Array<
+        PortalResultRow & { academic_year?: string | null }
+      >;
+
+      const marksConcreteYears = Array.from(
+        new Set(rawMarksRows.map((m) => (m.academic_year || "").trim()).filter(Boolean))
+      ).sort((a, b) => b.localeCompare(a));
+      const resultsConcreteYears = Array.from(
+        new Set(rawResultsRows.map((r) => (r.academic_year || "").trim()).filter(Boolean))
+      ).sort((a, b) => b.localeCompare(a));
+
+      // Resolve a single consistent academic year jointly across marks & results when concrete years exist,
+      // while preserving legacy rows whose academic_year is null/unset in older datasets.
+      const allConcreteYears = Array.from(
+        new Set([...resultsConcreteYears, ...marksConcreteYears])
+      ).sort((a, b) => b.localeCompare(a));
+
+      const targetAcademicYear =
+        currentAcademicYear && allConcreteYears.includes(currentAcademicYear)
+          ? currentAcademicYear
+          : allConcreteYears[0] ?? null;
+
+      const effectiveMarksRows =
+        targetAcademicYear && marksConcreteYears.length > 0
+          ? rawMarksRows.filter((m) => (m.academic_year || "").trim() === targetAcademicYear)
+          : rawMarksRows;
+
+      marks = effectiveMarksRows.map((m) => {
         const subjectId = m.subjects?.id || (m as unknown as { subject_id?: string }).subject_id || "";
         const cfg = examConfigMap.get(`${m.exam_id}:${subjectId}`) ?? null;
         const subjectFull = Number(m.subjects?.full_marks ?? 0);
@@ -354,6 +398,7 @@ export async function GET(request: NextRequest) {
               },
               exam: m.exams ? { exam_type: m.exams.exam_type || "standalone" } : null,
               examConfig: cfg,
+              applyWeight: false,
             })
           : null;
         return {
@@ -362,14 +407,17 @@ export async function GET(request: NextRequest) {
           effective_pass_marks: resolved && resolved.passMarks > 0 ? resolved.passMarks : null,
         };
       });
-      results = (resultsRes.data || []) as unknown as PortalResultRow[];
+
+      results =
+        targetAcademicYear && resultsConcreteYears.length > 0
+          ? rawResultsRows.filter((r) => (r.academic_year || "").trim() === targetAcademicYear)
+          : rawResultsRows;
     }
 
     // 4. Attendance aggregation (already fetched in Stage 2)
     const rawAttendance = attendanceRes.data;
 
     const attendanceRecords = (rawAttendance || []) as unknown as PortalAttendanceRow[];
-    const totalDays = attendanceRecords.length;
     const isRecordPresent = (s?: string | null) => {
       const v = (s || "").toLowerCase().trim();
       return v === "p" || v === "present";
@@ -386,6 +434,8 @@ export async function GET(request: NextRequest) {
     const presentDays = attendanceRecords.filter((a) => isRecordPresent(a.status)).length;
     const lateDays = attendanceRecords.filter((a) => isRecordLate(a.status)).length;
     const absentDays = attendanceRecords.filter((a) => isRecordAbsent(a.status)).length;
+    // Exclude non-attendance rows (holidays/excused) from denominator so rate matches attendance-calculator
+    const totalDays = presentDays + lateDays + absentDays;
     const effectiveAttended = presentDays + lateDays;
     const attendanceRate =
       totalDays > 0 ? Math.round((effectiveAttended / totalDays) * 1000) / 10 : 0;
@@ -397,6 +447,10 @@ export async function GET(request: NextRequest) {
     >();
     for (const rec of attendanceRecords) {
       if (!rec.att_date) continue;
+      const isP = isRecordPresent(rec.status);
+      const isL = isRecordLate(rec.status);
+      const isA = isRecordAbsent(rec.status);
+      if (!isP && !isL && !isA) continue;
       const isoMatch = /^(\d{4})-(\d{2})/.exec(rec.att_date.trim());
       let yNum: number;
       let mNum: number;
@@ -420,9 +474,9 @@ export async function GET(request: NextRequest) {
         absent: 0,
       };
       entry.total++;
-      if (isRecordPresent(rec.status)) entry.present++;
-      else if (isRecordLate(rec.status)) entry.late++;
-      else if (isRecordAbsent(rec.status)) entry.absent++;
+      if (isP) entry.present++;
+      else if (isL) entry.late++;
+      else if (isA) entry.absent++;
       monthlyAttMap.set(key, entry);
     }
     const monthlyAttendance = Array.from(monthlyAttMap.entries())
@@ -487,7 +541,8 @@ export async function GET(request: NextRequest) {
     const paymentSummary = computeStudentPaymentSummary(
       validPayments,
       monthlyTuitionRate,
-      academicYearNum
+      academicYearNum,
+      { monthlyFeeMatcher: isApplicableStudentMonthlyFee }
     );
 
     // Build 12-month schedule for the academic year
@@ -607,15 +662,19 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // 7. Exam Schedules for Student's Class — only expose schedules for published exams (hide drafts)
-    const examSchedules = (examSchedulesRes.data || [])
-      .filter((sched) => {
-        const examRel = (sched as unknown as {
-          exams?: { is_published?: boolean | null } | Array<{ is_published?: boolean | null }> | null;
-        }).exams;
-        const examObj = Array.isArray(examRel) ? examRel[0] : examRel;
-        return examObj ? examObj.is_published === true : false;
-      })
+    // 7. Exam Schedules for Student's Class — show scheduled exam routines & admit cards
+    // scoped to the active academic year (so prior-year schedules don't mix into current routines).
+    const activeScheduleYearPrefix = `${academicYearNum}-`;
+    const allDatedSchedules = (examSchedulesRes.data || []).filter((sched) => {
+      const raw = sched as unknown as { exam_date?: string | null };
+      return Boolean(raw.exam_date);
+    });
+    const currentYearSchedules = allDatedSchedules.filter((sched) => {
+      const raw = sched as unknown as { exam_date?: string | null };
+      return Boolean(raw.exam_date && raw.exam_date.startsWith(activeScheduleYearPrefix));
+    });
+    const scopedSchedules = currentYearSchedules.length > 0 ? currentYearSchedules : allDatedSchedules;
+    const examSchedules = scopedSchedules
       .map((sched) => {
         const raw = sched as unknown as {
           exam_id?: string;
@@ -638,6 +697,7 @@ export async function GET(request: NextRequest) {
               },
               exam: exObj ? { exam_type: exObj.exam_type || "standalone" } : null,
               examConfig: cfg,
+              applyWeight: false,
             })
           : null;
         return {

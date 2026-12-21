@@ -138,7 +138,7 @@ export function ForgotPasswordShell({
       audience="staff"
       eyebrow="Account recovery"
       heading="Account recovery"
-      description="Reset your faculty or office account password to restore access to campus administration."
+      description="Reset your staff account password."
       branding={branding}
       institutionName={institutionName}
       institutionLogoUrl={institutionLogoUrl}
@@ -163,7 +163,7 @@ export function ForgotPasswordShell({
                 Check your inbox
               </h2>
               <p className="break-all text-[14.5px] leading-[1.55] text-text-secondary">
-                Recovery link sent to{" "}
+                Link sent to{" "}
                 <span className="font-semibold text-foreground">{submittedEmail}</span>
               </p>
             </div>
@@ -200,7 +200,7 @@ export function ForgotPasswordShell({
                 Send a reset link
               </h2>
               <p className="mt-1 text-[14.5px] leading-[1.55] text-text-secondary">
-                Enter your institutional email address to receive password reset instructions.
+                We&apos;ll email you a reset link.
               </p>
             </div>
 

@@ -21,6 +21,8 @@ interface MarkInputCellProps {
     onValueCommit: (value: string) => void;
     /** Optional callback for multi-row / multi-column Excel/Sheets paste */
     onGridPaste?: (startRow: number, startCol: number, matrix: string[][]) => void;
+    /** Accessible label describing student, roll, and field */
+    ariaLabel?: string;
     /** Optional: enable auto-save mode (flashes on save) */
     autoSaveEnabled?: boolean;
 }
@@ -47,6 +49,7 @@ const MarkInputCell = React.memo(function MarkInputCell({
     initialValue,
     onValueCommit,
     onGridPaste,
+    ariaLabel,
 }: MarkInputCellProps) {
     const [prevInitial, setPrevInitial] = useState(initialValue);
     const [localValue, setLocalValue] = useState(initialValue);
@@ -115,7 +118,10 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 const nextInput = document.getElementById(
                     `mark-input-${rowIndex + 1}-${colIndex}`
                 );
-                nextInput?.focus();
+                if (nextInput) {
+                    nextInput.focus();
+                    nextInput.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }
                 return;
             }
 
@@ -125,7 +131,10 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 const prevInput = document.getElementById(
                     `mark-input-${rowIndex - 1}-${colIndex}`
                 );
-                prevInput?.focus();
+                if (prevInput) {
+                    prevInput.focus();
+                    prevInput.scrollIntoView({ block: "nearest", inline: "nearest" });
+                }
                 return;
             }
 
@@ -138,7 +147,10 @@ const MarkInputCell = React.memo(function MarkInputCell({
                     const next = document.getElementById(
                         `mark-input-${rowIndex}-${colIndex + 1}`
                     );
-                    if (next) next.focus();
+                    if (next) {
+                        next.focus();
+                        next.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    }
                 }
                 return;
             }
@@ -152,7 +164,10 @@ const MarkInputCell = React.memo(function MarkInputCell({
                     const prev = document.getElementById(
                         `mark-input-${rowIndex}-${colIndex - 1}`
                     );
-                    if (prev) prev.focus();
+                    if (prev) {
+                        prev.focus();
+                        prev.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    }
                 }
                 return;
             }
@@ -250,15 +265,16 @@ const MarkInputCell = React.memo(function MarkInputCell({
                 enterKeyHint="next"
                 data-row={rowIndex}
                 data-col={colIndex}
+                aria-label={ariaLabel}
                 className={`
-                    w-full h-9 sm:h-8 px-2 text-center text-base sm:text-[13px] font-mono
-                    rounded-md border transition-colors duration-150 text-foreground font-medium
-                    outline-none focus-visible:ring-2 focus-visible:ring-primary
+                    w-full h-11 sm:h-9 px-1.5 sm:px-2 text-center text-base sm:text-sm font-mono tabular-nums
+                    rounded-none border-0 outline-none transition-colors duration-150 text-foreground font-medium
+                    placeholder:text-text-disabled
                     ${isFocused
-                        ?"bg-background border-primary ring-2 ring-primary/30 z-10 relative"
+                        ? "bg-card ring-2 ring-inset ring-primary z-10 relative font-semibold"
                         : hasError
-                            ? "border-destructive bg-destructive/5 text-destructive ring-1 ring-destructive/20"
-                            : "bg-surface-sunken border-transparent hover:border-border hover:bg-surface-hover"
+                            ? "bg-destructive/10 text-destructive ring-2 ring-inset ring-destructive/50"
+                            : "bg-transparent hover:bg-[var(--primary-pale)]/60 dark:hover:bg-[var(--accent)]/50"
                     }
                     ${hasError ? "error-shake" : ""}
                 `}

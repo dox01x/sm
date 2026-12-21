@@ -243,12 +243,12 @@ export function getActiveTableDensity(): PrintTableDensity {
 export function getPrintTableDensityCss(density: PrintTableDensity): string {
   if (density === "compact") {
     return `
-html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) th {
+html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table:not(.pd-ms-table), .pd-table-dense, table.data-table) th {
   padding: 1.1mm 1.8mm !important;
   font-size: 8pt !important;
   line-height: 1.25 !important;
 }
-html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) td {
+html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table:not(.pd-ms-table), .pd-table-dense, table.data-table) td {
   padding: 0.95mm 1.8mm !important;
   font-size: 8.5pt !important;
   line-height: 1.28 !important;
@@ -257,17 +257,17 @@ html[data-density="compact"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-
   }
   if (density === "dense") {
     return `
-html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) th {
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table:not(.pd-ms-table), .pd-table-dense, table.data-table) th {
   padding: 0.75mm 1.5mm !important;
   font-size: 7.4pt !important;
   line-height: 1.2 !important;
 }
-html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table, .pd-table-dense, table.data-table) td {
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) :is(.pd-table:not(.pd-ms-table), .pd-table-dense, table.data-table) td {
   padding: 0.55mm 1.5mm !important;
   font-size: 7.8pt !important;
   line-height: 1.2 !important;
 }
-html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page) .pd-meta-row {
+html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-card-page):not(:has(.pd-ms-sheet)) .pd-meta-row {
   margin-bottom: 2mm !important;
   font-size: 8.5pt !important;
 }

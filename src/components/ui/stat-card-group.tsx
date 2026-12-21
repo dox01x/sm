@@ -88,17 +88,24 @@ export function StatCardItem({
 }: StatCardItemProps) {
   const Comp = onClick ? "button" : "div";
 
+  const hintParts = hint
+    ? hint
+        .split(/\s+·\s+/)
+        .map((part) => part.trim())
+        .filter(Boolean)
+    : [];
+
   return (
     <Comp
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex flex-col justify-between gap-3 p-5 sm:p-6 text-left transition-colors duration-150 min-w-0",
+        "flex flex-col p-5 sm:p-6 text-left transition-colors duration-150 min-w-0",
         onClick && "hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
         className
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-h-6">
         <span className="text-[13px] font-semibold text-text-muted leading-tight">
           {label}
         </span>
@@ -114,7 +121,7 @@ export function StatCardItem({
         )}
       </div>
 
-      <div className="flex items-end justify-between gap-3">
+      <div className="mt-3 flex items-end justify-between gap-3 min-h-[34px]">
         <div className="flex items-baseline gap-1.5 min-w-0">
           {prefix && (
             <span className="text-[13px] font-medium text-text-muted shrink-0">
@@ -133,9 +140,28 @@ export function StatCardItem({
         {sparkline && sparkline.length > 1 && <MiniSparkline data={sparkline} />}
       </div>
 
-      {hint && (
-        <p className="text-[13px] text-text-muted leading-snug truncate">{hint}</p>
-      )}
+      {hint &&
+        (hintParts.length > 1 ? (
+          <div className="mt-auto pt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] text-text-muted leading-[1.4] tabular-nums min-w-0">
+            {hintParts.map((part, idx) => (
+              <React.Fragment key={`${part}-${idx}`}>
+                {idx > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="text-text-muted/55 select-none shrink-0"
+                  >
+                    ·
+                  </span>
+                )}
+                <span className="whitespace-nowrap">{part}</span>
+              </React.Fragment>
+            ))}
+          </div>
+        ) : (
+          <p className="mt-auto pt-3 text-[13px] text-text-muted leading-[1.4] tabular-nums truncate">
+            {hint}
+          </p>
+        ))}
     </Comp>
   );
 }

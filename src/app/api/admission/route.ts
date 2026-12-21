@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import { generateDocumentCode } from "@/lib/document-codes";
 import {
   admissionSchema,
   collectCrossFieldErrors,
@@ -31,12 +32,11 @@ interface InsertCapableClient {
   };
 }
 
-const REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
 function makeReference(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(6));
-  const code = Array.from(bytes, (b) => REFERENCE_ALPHABET[b % REFERENCE_ALPHABET.length]).join("");
-  return `ADM-${getTodayDhakaIso().slice(0, 4)}-${code}`;
+  return generateDocumentCode("ADM", {
+    year: getTodayDhakaIso().slice(0, 4),
+    length: 8,
+  });
 }
 
 function asNonEmptyFile(entry: FormDataEntryValue | null): File | null {
@@ -122,7 +122,7 @@ export async function POST(request: NextRequest) {
     if (!fields[k]) fields[k] = msg;
   }
 
-  const photoErr = validateAdmissionFile(studentPhoto, "photo", isMultipart);
+  const photoErr = validateAdmissionFile(studentPhoto, "photo", true);
   if (photoErr) fields.student_photo = photoErr;
 
   const birthCertErr = validateAdmissionFile(birthCertFile, "document", false);

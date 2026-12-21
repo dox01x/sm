@@ -1,8 +1,8 @@
-import { randomUUID } from "crypto";
+import { generateDocumentCode } from "@/lib/document-codes";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireRole, sanitizeApiError, type AuthContext } from "@/lib/api-auth";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, tryCreateAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import {
   PORTAL_SESSION_COOKIE,
@@ -49,6 +49,8 @@ interface InitiationResponseData {
 
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
+  let idempLockToken: string | undefined;
+  let idempLockAcquired = false;
   let authContext: (AuthContext & { role: string }) | null = null;
   let lockClient: SupabaseClient<Database> | null = null;
 
@@ -106,7 +108,7 @@ export async function POST(request: Request) {
       lockClient = supabase;
     }
 
-    idempotencyKey = request.headers.get("Idempotency-Key") || null;
+    idempotencyKey = request.headers.get("Idempotency-Key")?.trim() || null;
 
     let rawBody: unknown;
     try {
@@ -184,17 +186,31 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
+      const configuredAppUrlPrecheck = process.env.NEXT_PUBLIC_APP_URL?.trim();
+      const hasValidAppUrlPrecheck = Boolean(
+        configuredAppUrlPrecheck && /^https?:\/\//i.test(configuredAppUrlPrecheck)
+      );
+      if (!hasValidAppUrlPrecheck && process.env.NODE_ENV === "production") {
+        console.error("[PaymentCreate] NEXT_PUBLIC_APP_URL is missing or invalid in production.");
+        return NextResponse.json(
+          { success: false, error: "Online payment callback URL is not configured." },
+          { status: 503 }
+        );
+      }
     }
 
-    // 1. Check & Acquire Idempotency Lock
+    // 1. Check & Acquire Idempotency Lock (service_role client required under RLS lockdown)
+    const idempDb = tryCreateAdminClient(supabase);
+    lockClient = idempDb;
     if (idempotencyKey) {
       const lock = await acquireIdempotencyLock(
-        supabase,
+        idempDb,
         idempotencyKey,
         "payment_order_create",
         parsed.data,
         user.id
       );
+      idempLockToken = lock.lockToken;
 
       if (lock.isDuplicate) {
         if (lock.inProgress) {
@@ -213,6 +229,7 @@ export async function POST(request: Request) {
           { status: lock.error?.toLowerCase().includes("unable to verify") ? 503 : 409 }
         );
       }
+      idempLockAcquired = true;
     }
 
     // 2. Fetch student details
@@ -223,14 +240,14 @@ export async function POST(request: Request) {
       .maybeSingle();
 
     if (stdErr) {
-      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
       return NextResponse.json(
         { success: false, error: sanitizeApiError(stdErr, "Failed to load student record") },
         { status: 500 }
       );
     }
     if (!student) {
-      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
       return NextResponse.json({ success: false, error: "Student not found" }, { status: 404 });
     }
 
@@ -323,13 +340,13 @@ export async function POST(request: Request) {
         payment.amount_paid !== undefined && payment.amount_paid !== null;
       const effectiveSettledTotal = hasAmountPaid
         ? roundCurrency(
-            Math.max(
-              0,
-              Number(payment.amount_paid || 0) +
-                Number(payment.discount || 0) -
-                Number(payment.fine || 0)
-            )
+          Math.max(
+            0,
+            Number(payment.amount_paid || 0) +
+            Number(payment.discount || 0) -
+            Number(payment.fine || 0)
           )
+        )
         : detailsNominalTotal;
       const allocationRatio =
         detailsNominalTotal > 0 && effectiveSettledTotal < detailsNominalTotal
@@ -355,8 +372,8 @@ export async function POST(request: Request) {
           receipt: payment.receipt_number,
           date: payment.payment_date
             ? new Date(payment.payment_date).toLocaleDateString("en-GB", {
-                timeZone: "Asia/Dhaka",
-              })
+              timeZone: "Asia/Dhaka",
+            })
             : "previous receipt",
         });
       }
@@ -372,7 +389,7 @@ export async function POST(request: Request) {
 
       if (isPortalSession) {
         if (fType === "arrears" || scheduledRate === undefined || scheduledRate <= 0) {
-          if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+          if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
           return NextResponse.json(
             {
               success: false,
@@ -383,15 +400,26 @@ export async function POST(request: Request) {
         }
       }
 
+      if (item.year !== undefined && item.year !== null && Number(item.year) !== parsedYear) {
+        if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Fee item year (${item.year}) does not match payment year (${parsedYear}). Submit separate payments per academic year.`,
+          },
+          { status: 400 }
+        );
+      }
+
       let key = "";
       let alreadyPaid = 0;
       if (fType !== "arrears") {
         if (item.month) {
-          key = `${fType}__${item.month}__${item.year || parsedYear}`;
+          key = `${fType}__${item.month}__${parsedYear}`;
         } else if (item.exam_name) {
-          key = `${fType}__${item.exam_name.toLowerCase().trim()}__${item.year || parsedYear}`;
+          key = `${fType}__${item.exam_name.toLowerCase().trim()}__${parsedYear}`;
         } else {
-          key = `${fType}__yearly__${item.year || parsedYear}`;
+          key = `${fType}__yearly__${parsedYear}`;
         }
         alreadyPaid = cumulativePaidByKey.get(key) || 0;
 
@@ -426,7 +454,7 @@ export async function POST(request: Request) {
           : roundCurrency(item.amount);
 
       if (itemRate <= 0) {
-        if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+        if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
         return NextResponse.json(
           { success: false, error: `Invalid non-positive amount for fee "${item.type}"` },
           { status: 400 }
@@ -449,7 +477,7 @@ export async function POST(request: Request) {
     }
 
     if (conflicts.length > 0) {
-      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
       return NextResponse.json(
         {
           success: false,
@@ -462,7 +490,7 @@ export async function POST(request: Request) {
 
     const grossPayable = roundCurrency(totalAmountDue + parsedFine);
     if (parsedDiscount > grossPayable) {
-      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
       return NextResponse.json(
         { success: false, error: "Discount cannot exceed payable amount" },
         { status: 400 }
@@ -471,16 +499,15 @@ export async function POST(request: Request) {
 
     const netPayable = roundCurrency(grossPayable - parsedDiscount);
     if (gateway !== "counter" && netPayable <= 0) {
-      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
       return NextResponse.json(
         { success: false, error: "Online payment amount must be greater than zero" },
         { status: 400 }
       );
     }
 
-    // 4. Generate Collision-Free Unique Order ID via crypto.randomUUID()
-    const uniqueSuffix = randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase();
-    const orderId = `ORD-${parsedYear}-${uniqueSuffix}`;
+    // 4. Generate Collision-Free Random Alphanumeric Order ID
+    const orderId = generateDocumentCode("ORD", { year: parsedYear, length: 10 });
 
     const feeTypes = [...new Set(validatedFeeDetails.map((f) => f.type))];
     const fee_type = feeTypes.length > 1 ? "multiple" : feeTypes[0] || "tuition";
@@ -515,7 +542,7 @@ export async function POST(request: Request) {
       .single();
 
     if (insertErr || !insertedRaw) {
-      if (idempotencyKey) await releaseIdempotencyLock(supabase, idempotencyKey);
+      if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
       return NextResponse.json(
         { success: false, error: sanitizeApiError(insertErr, "Failed to create payment order") },
         { status: 500 }
@@ -535,8 +562,17 @@ export async function POST(request: Request) {
     if (gateway !== "counter") {
       const gatewayInfo = resolvedOnlineGateway ?? PaymentGatewayManager.resolveGateway(gateway);
       const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
-      const origin = configuredAppUrl && /^https?:\/\//i.test(configuredAppUrl)
-        ? configuredAppUrl.replace(/\/+$/, "")
+      const hasValidAppUrl = Boolean(configuredAppUrl && /^https?:\/\//i.test(configuredAppUrl));
+      if (!hasValidAppUrl && process.env.NODE_ENV === "production") {
+        if (idempotencyKey) await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
+        console.error("[PaymentCreate] NEXT_PUBLIC_APP_URL is missing or invalid in production.");
+        return NextResponse.json(
+          { success: false, error: "Online payment callback URL is not configured." },
+          { status: 503 }
+        );
+      }
+      const origin = hasValidAppUrl
+        ? configuredAppUrl!.replace(/\/+$/, "")
         : new URL(request.url).origin;
       const callbackBase = `${origin}/api/finance/payment/callback`;
       const orderWithStudent: PaymentOrder = {
@@ -545,20 +581,32 @@ export async function POST(request: Request) {
       };
 
       let gResult: PaymentInitiationResult;
-      if (gatewayInfo.adapter instanceof SSLCommerzGateway) {
-        const successUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=success`;
-        const failUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=failed`;
-        const cancelUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=cancelled`;
-        const ipnUrl = `${origin}/api/finance/payment/webhook?gateway=sslcommerz`;
-        gResult = await gatewayInfo.adapter.createPayment(
-          orderWithStudent,
-          successUrl,
-          failUrl,
-          cancelUrl,
-          ipnUrl
-        );
-      } else {
-        gResult = await gatewayInfo.adapter.createPayment(orderWithStudent, callbackBase);
+      try {
+        if (gatewayInfo.adapter instanceof SSLCommerzGateway) {
+          const successUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=success`;
+          const failUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=failed`;
+          const cancelUrl = `${callbackBase}?orderID=${encodeURIComponent(orderId)}&status=cancelled`;
+          const ipnUrl = `${origin}/api/finance/payment/webhook?gateway=sslcommerz`;
+          gResult = await gatewayInfo.adapter.createPayment(
+            orderWithStudent,
+            successUrl,
+            failUrl,
+            cancelUrl,
+            ipnUrl
+          );
+        } else {
+          gResult = await gatewayInfo.adapter.createPayment(orderWithStudent, callbackBase);
+        }
+      } catch (gwInitErr) {
+        await supabase
+          .from("payment_orders")
+          .update({
+            status: "FAILED",
+            idempotency_key: null,
+            failure_reason: "Failed to initiate gateway payment",
+          })
+          .eq("id", insertedOrder.id);
+        throw gwInitErr;
       }
 
       if (gResult.success) {
@@ -584,6 +632,7 @@ export async function POST(request: Request) {
           .from("payment_orders")
           .update({
             status: "FAILED",
+            idempotency_key: null,
             failure_reason: "Failed to initiate gateway payment",
           })
           .eq("id", insertedOrder.id);
@@ -597,6 +646,7 @@ export async function POST(request: Request) {
       }
     }
 
+    const responseStatus = initiationResult.success ? 200 : 502;
     const responsePayload = {
       success: initiationResult.success,
       data: {
@@ -606,14 +656,14 @@ export async function POST(request: Request) {
     };
 
     if (idempotencyKey) {
-      await completeIdempotencyLock(supabase, idempotencyKey, 200, responsePayload);
+      await completeIdempotencyLock(idempDb, idempotencyKey, responseStatus, responsePayload, idempLockToken);
     }
 
-    return NextResponse.json(responsePayload);
+    return NextResponse.json(responsePayload, { status: responseStatus });
   } catch (error: unknown) {
     const releaseClient = lockClient ?? authContext?.supabase ?? null;
-    if (idempotencyKey && releaseClient) {
-      await releaseIdempotencyLock(releaseClient, idempotencyKey);
+    if (idempLockAcquired && idempotencyKey && releaseClient) {
+      await releaseIdempotencyLock(releaseClient, idempotencyKey, idempLockToken);
     }
     return NextResponse.json(
       { success: false, error: sanitizeApiError(error, "Internal server error") },

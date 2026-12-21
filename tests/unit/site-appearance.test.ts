@@ -42,7 +42,7 @@ function readRel(relPath: string): string {
   const expectedThemeTokens: Array<{ id: string; tokens: string[] }> = [
     {
       id: "slate-indigo",
-      tokens: ["#f8fafc", "#ffffff", "#1e293b", "#6366f1", "#e5e7eb", "#e0e7ff", "#d1d5db", "#ef4444"],
+      tokens: ["#f8fafc", "#ffffff", "#1e293b", "#3B49DF", "#e5e7eb", "#e0e7ff", "#d1d5db", "#dc2626"],
     },
     {
       id: "royal-cobalt",
@@ -54,7 +54,7 @@ function readRel(relPath: string): string {
     },
     {
       id: "terracotta-navy",
-      tokens: ["#e8ebed", "#ffffff", "#333333", "#df6035", "#2f4b79", "#d6e4f0", "#cccccc", "#ef4444"],
+      tokens: ["#e8ebed", "#ffffff", "#333333", "#c2410c", "#2f4b79", "#d6e4f0", "#cccccc", "#dc2626"],
     },
     {
       id: "warm-parchment",
@@ -62,7 +62,7 @@ function readRel(relPath: string): string {
     },
     {
       id: "sage-stone",
-      tokens: ["#f8f7f4", "#ffffff", "#1a1f2e", "#7c9082", "#ced4bf", "#bfc9bb", "#e8e6e1", "#c73e3a"],
+      tokens: ["#f8f7f4", "#ffffff", "#1a1f2e", "#496252", "#ced4bf", "#bfc9bb", "#e8e6e1", "#c73e3a"],
     },
     {
       id: "monochrome-ink",

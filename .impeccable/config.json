@@ -20,6 +20,18 @@
         "value": "playfair display",
         "createdAt": "2026-12-15T02:37:22.732Z",
         "reason": "AGENTS.md spec: ornate luxury serif certificates"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "roboto",
+        "createdAt": "2026-12-19T14:52:38.686Z",
+        "reason": "pre-existing HTML email client fallback stack in src/lib/email-gateway.ts; webmail clients do not load Google Sans"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "courier new",
+        "createdAt": "2026-12-19T14:52:38.779Z",
+        "reason": "pre-existing monospace OTP code fallback font in src/lib/email-gateway.ts"
       }
     ]
   }

@@ -7,6 +7,7 @@ import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { csvRow } from "@/lib/csv";
 import { compareStudentRoll } from "@/lib/class-normalization";
 import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS, EXAM_COLUMNS, EXAM_SUBJECT_CONFIG_COLUMNS } from "@/lib/supabase/select-columns";
+import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
 import { formatDhakaDate } from "@/lib/date-utils";
 import {
@@ -173,6 +174,7 @@ export default function PromotionPage() {
                             exam: examObj,
                             examConfig: cfgObj,
                             isCombinedWithMct: false,
+                            applyWeight: false,
                         });
                         if (Number(m.total) < effective.passMarks) {
                             let set = failedSubjectsByStudent.get(studentId);
@@ -224,7 +226,7 @@ export default function PromotionPage() {
             }
         } catch (err) {
             console.error("Failed to run promotion eligibility check:", err);
-            toast.error("Failed to run promotion eligibility check.");
+            toast.error("Could not check promotion rules.");
         } finally {
             setCheckingEligibility(false);
         }
@@ -245,9 +247,17 @@ export default function PromotionPage() {
             setSchoolInfo({ current_academic_year: yr, last_promotion_year: schoolRes.data.last_promotion_year || "" });
             setTargetYear(String(Number(yr) + 1));
 
-            // Read and run pre-flight check if enabled
-            const pCheck = localStorage.getItem("promotion_check_enabled");
-            const isEnabled = pCheck === null ? true : JSON.parse(pCheck);
+            // Read and run pre-flight check if enabled (guard malformed JSON in localStorage)
+            let isEnabled = true;
+            try {
+                const pCheck = localStorage.getItem("promotion_check_enabled");
+                if (pCheck !== null) {
+                    const parsed = JSON.parse(pCheck);
+                    isEnabled = typeof parsed === "boolean" ? parsed : true;
+                }
+            } catch {
+                isEnabled = true;
+            }
             setPromotionCheckEnabled(isEnabled);
             if (isEnabled) {
                 void runEligibilityCheck(yr);
@@ -371,11 +381,20 @@ export default function PromotionPage() {
             }
             const json = await res.json();
             if (!json.success) { toast.error(json.error || "Promotion failed"); return; }
+            invalidateMasterCache();
             setResult(json.data as PromotionResult);
             setStep(3);
             toast.success("Promotion completed successfully.");
+            const { data: refreshedLogs } = await supabase
+                .from("promotion_logs")
+                .select(PROMOTION_LOG_COLUMNS)
+                .order("performed_at", { ascending: false })
+                .limit(5);
+            if (refreshedLogs) {
+                setRecentLogs(refreshedLogs as typeof recentLogs);
+            }
         } catch { toast.error("Promotion failed"); } finally { setPromoting(false); }
-    }, [targetYear, holdbackIds]);
+    }, [targetYear, holdbackIds, supabase]);
 
     const handleUndo = useCallback(async (logId: string) => {
         undoInFlightRef.current = true;
@@ -396,6 +415,7 @@ export default function PromotionPage() {
             }
             const json = await res.json();
             if (!json.success) { toast.error(json.error || "Undo failed"); return; }
+            invalidateMasterCache();
             setUndone(true);
             toast.success(`Promotion undone. Restored to year ${json.data.academic_year_restored}`);
             const { data: refreshedLogs } = await supabase
@@ -562,7 +582,7 @@ export default function PromotionPage() {
                         <Card className="border border-border bg-card">
                             <CardContent className="py-4 flex items-center gap-3 text-xs text-muted-foreground">
                                 <Loader2 size={16} className="animate-spin text-primary shrink-0" />
-                                <span>Checking student exam eligibility across the current academic year...</span>
+                                <span>Checking student exam results...</span>
                             </CardContent>
                         </Card>
                     )}

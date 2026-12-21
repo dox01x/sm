@@ -1,6 +1,9 @@
 /**
  * Master Payment & Finance Automated Test Runner
  */
+if (!process.env.NODE_ENV) {
+  (process.env as Record<string, string | undefined>).NODE_ENV = "test";
+}
 
 console.log("==============================================================================");
 console.log("🏫 SCHOOL MANAGEMENT — AUTOMATED AUDIT & TEST SUITE");
@@ -44,6 +47,7 @@ async function runAll() {
     { name: "Site Appearance (Themes, Fonts & Super Admin RBAC) Unit Tests", path: "./unit/site-appearance.test.ts" },
     { name: "Site-Wide Heading & Card Surface Hierarchy Unit Tests", path: "./unit/site-hierarchy.test.ts" },
     { name: "Deep Security Audit (2026-12) Regression Suite", path: "./unit/deep-security-audit-2026-12.test.ts" },
+    { name: "Random Mixed-Alphanumeric Serial, Reference & QR Code Unit Tests", path: "./unit/random-document-codes.test.ts" },
   ];
 
   for (const suite of testSuites) {

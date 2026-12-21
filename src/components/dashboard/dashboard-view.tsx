@@ -208,7 +208,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
         const message =
           err instanceof Error ? err.message : "An unexpected error occurred";
         setError(message);
-        toast.error("Dashboard update failed. Click refresh to try again.");
+        toast.error("Could not refresh dashboard. Try again.");
       } finally {
         if (!controller.signal.aborted) {
           setLoading(false);
@@ -363,13 +363,13 @@ export function DashboardView({ initialData, role, userName }: Props) {
     ? [
         {
           id: "school",
-          label: "Configure school profile",
+          label: "Set school info",
           done: Boolean(data.school?.name?.trim()),
           href: "/settings",
         },
         {
           id: "classes",
-          label: "Set up classes & sections",
+          label: "Add classes",
           done: (data.classes?.length ?? 0) > 0,
           href: "/classes",
         },
@@ -381,13 +381,13 @@ export function DashboardView({ initialData, role, userName }: Props) {
         },
         {
           id: "students",
-          label: "Enroll first students",
+          label: "Add students",
           done: (data.students?.totalStudents ?? 0) > 0,
           href: "/students?action=new",
         },
         {
           id: "exams",
-          label: "Create exam & schedule",
+          label: "Create exam",
           done: (data.academic?.totalExams ?? 0) > 0,
           href: "/exams",
         },
@@ -422,12 +422,12 @@ export function DashboardView({ initialData, role, userName }: Props) {
       {isEmpty && (
         <EmptyState
           icons={[Building2]}
-          title="No classes configured"
-          description="Set up academic classes and sections to begin admitting students and tracking attendance."
+          title="No classes yet"
+          description="Add classes to start adding students and marking attendance."
           action={
             canManageClasses
               ? {
-                  label: "Create first class",
+                  label: "Add first class",
                   href: "/classes",
                   icon: ArrowRight,
                   variant: "default",
@@ -440,7 +440,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
       {/* Collapsible Setup Checklist (only when institution setup is incomplete) */}
       {showOnboardingChecklist && (
         <section
-          aria-label="Institution setup checklist"
+          aria-label="Setup checklist"
           className={`${DASH_CARD} overflow-hidden`}
         >
           <div className="px-4 sm:px-5 py-3 border-b border-border flex items-center justify-between gap-3">
@@ -454,10 +454,10 @@ export function DashboardView({ initialData, role, userName }: Props) {
                 strokeWidth={1.75}
               />
               <span className="text-[14.5px] font-semibold text-foreground">
-                Institution setup checklist
+                Setup checklist
               </span>
               <Badge variant="outline" className="text-[13px] tabular-nums">
-                {completedMilestones}/{setupMilestones.length} complete
+                {completedMilestones}/{setupMilestones.length} done
               </Badge>
               {checklistOpen ? (
                 <ChevronUp className="size-4 text-text-muted shrink-0" />
@@ -537,7 +537,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
             }
           >
             <WidgetErrorBoundary
-              title="Unable to render performance timeline"
+              title="Could not load chart"
               resetKeys={[activeRange, activeClassId]}
             >
               <PerformanceTimelineCard
@@ -610,7 +610,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
       {/* 6. Academic Results, Upcoming Exams & Campus Notices/Activity */}
       {!isEmpty && data && (
         <WidgetErrorBoundary
-          title="Unable to render academic and notice summary"
+          title="Could not load summary"
           resetKeys={[activeRange, activeClassId]}
         >
           <InstitutionalPulseRow

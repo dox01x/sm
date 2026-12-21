@@ -23,36 +23,36 @@ export interface AcademicVectorCanvasProps {
 const STAFF_ITEMS = [
   {
     icon: CalendarCheck,
-    title: "Daily registers",
-    text: "Record class attendance and monitor monthly summaries.",
+    title: "Attendance",
+    text: "Take daily roll call and view monthly totals.",
   },
   {
     icon: BookOpen,
-    title: "Examinations and marksheets",
-    text: "Enter subject marks, manage grading, and publish term results.",
+    title: "Exams and results",
+    text: "Enter marks and publish term results.",
   },
   {
     icon: FileCheck2,
-    title: "Finance and official records",
-    text: "Collect tuition fees, run payroll, and issue verified documents.",
+    title: "Fees and records",
+    text: "Collect fees, pay salaries, and print certificates.",
   },
 ] as const;
 
 const PORTAL_ITEMS = [
   {
     icon: CalendarCheck,
-    title: "Attendance overview",
-    text: "View daily presence, absences, and monthly class attendance.",
+    title: "Attendance",
+    text: "See daily present, late, and absent days.",
   },
   {
     icon: BookOpen,
-    title: "Published report cards",
-    text: "Access term examination marksheets, grades, and admit cards.",
+    title: "Results",
+    text: "View marksheets, grades, and admit cards.",
   },
   {
     icon: FileCheck2,
-    title: "Fee receipts and notices",
-    text: "Review paid tuition receipts, upcoming dues, and official circulars.",
+    title: "Fees and notices",
+    text: "Check dues, receipts, and school notices.",
   },
 ] as const;
 
@@ -73,7 +73,7 @@ function deriveShortLocation(address: string): string {
  */
 export function AcademicVectorCanvas({
   audience,
-  eyebrow,
+  eyebrow: _eyebrow,
   heading,
   description,
   branding,
@@ -81,11 +81,7 @@ export function AcademicVectorCanvas({
   motto,
   className,
 }: AcademicVectorCanvasProps) {
-  const resolvedEyebrow =
-    eyebrow?.trim() ||
-    (audience === "portal"
-      ? "Student and guardian access"
-      : "Faculty and administration");
+  void _eyebrow;
 
   const resolvedHeading =
     heading?.trim() ||
@@ -95,8 +91,8 @@ export function AcademicVectorCanvas({
   const resolvedDescription =
     description?.trim() ||
     (audience === "portal"
-      ? "Check daily attendance, published report cards, examination admit cards, class routines, and tuition fee receipts with email verification."
-      : "Sign in with your faculty or office account to manage daily attendance, examination marks, tuition records, and school administration.");
+      ? "Check attendance, results, routines, and fee receipts."
+      : "Manage attendance, marks, fees, and office records.");
 
   const items = audience === "portal" ? PORTAL_ITEMS : STAFF_ITEMS;
 
@@ -120,11 +116,7 @@ export function AcademicVectorCanvas({
 
   return (
     <div className={cn("bg-transparent text-foreground", className)}>
-      <p className="text-[13.5px] font-semibold text-[var(--gw-link)]">
-        {resolvedEyebrow}
-      </p>
-
-      <h1 className="gw-display mt-3 text-[clamp(2.125rem,3.8vw,3.15rem)] leading-[1.06] text-foreground text-balance">
+      <h1 className="gw-display text-[clamp(2.125rem,3.8vw,3.15rem)] leading-[1.06] text-foreground text-balance">
         {resolvedHeading}
       </h1>
 

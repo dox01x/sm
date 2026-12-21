@@ -146,7 +146,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
               </span>
             </div>
             <p className="text-[13px] text-muted-foreground mt-1">
-              Mandatory A+ in every subject without optional boost
+              A+ in every main subject without optional bonus
             </p>
           </CardContent>
         </Card>
@@ -159,7 +159,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
             <div>
               <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-primary" />
-                Grade Distribution & Bell-Curve Cohort Analysis
+                Grade Breakdown
               </CardTitle>
             </div>
 
@@ -180,7 +180,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                   <TableHead>Descriptor & Range</TableHead>
                   <TableHead className="w-24 text-center">Candidates</TableHead>
                   <TableHead className="w-24 text-center">Share</TableHead>
-                  <TableHead className="w-44">Cohort Spread</TableHead>
+                  <TableHead className="w-44">Share</TableHead>
                   <TableHead className="w-28 text-right pr-4">Action</TableHead>
                 </TableRow>
               </TableHeader>
@@ -309,7 +309,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                   </span>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-1">
-                  Candidates achieving {selectedTier?.label} ({selectedTier?.percentage}% of cohort).
+                  Students with {selectedTier?.label} ({selectedTier?.percentage}% of class).
                 </DialogDescription>
               </div>
             </div>

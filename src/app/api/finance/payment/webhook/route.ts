@@ -10,6 +10,7 @@ import {
   getBangladeshLocalDateString,
 } from "@/lib/finance-utils";
 import { sendPaymentConfirmationSms } from "@/lib/sms-gateway";
+import { runInBackground } from "@/lib/cloudflare-runtime";
 import type { PaymentOrder, PaymentStatus, WebhookValidationResult } from "@/lib/payment/types";
 
 interface WebhookCapableGateway {
@@ -141,7 +142,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const eventId = valResult.event_id || `evt_${Date.now()}`;
+    const eventId =
+      valResult.event_id ||
+      `${gatewayParam}_${authoritativeOrderId}_${valResult.status || "UNKNOWN"}_${valResult.gateway_transaction_id || "notx"}`;
 
     // 2. Check Event Deduplication (recover stale unprocessed events rather than dropping retries)
     const { data: existingEvent } = await supabase
@@ -247,8 +250,13 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Defense-in-depth: fail closed on missing/non-finite amount or currency mismatch
-    if (order.status === "SUCCESS" || order.status === "REFUNDED") {
+    // 5. Defense-in-depth: fail closed on already-settled orders
+    if (
+      order.status === "SUCCESS" ||
+      order.status === "REFUNDED" ||
+      order.status === "PARTIALLY_REFUNDED" ||
+      order.status === "REFUND_PENDING"
+    ) {
       await supabase
         .from("payment_webhook_events")
         .update({ processed: true, processed_at: new Date().toISOString() })
@@ -259,33 +267,37 @@ export async function POST(request: Request) {
       });
     }
 
-    const expectedCurrency = (order.currency || "BDT").trim().toUpperCase();
-    const webhookCurrency = (valResult.currency || "").trim().toUpperCase();
-    const numericWebhookAmount = Number(valResult.amount);
-    if (
-      valResult.amount == null ||
-      !Number.isFinite(numericWebhookAmount) ||
-      order.amount_paid == null ||
-      roundCurrency(numericWebhookAmount) !== roundCurrency(Number(order.amount_paid)) ||
-      !webhookCurrency ||
-      webhookCurrency !== expectedCurrency
-    ) {
-      console.warn(
-        `[Webhook Security Alert] Amount or currency mismatch for ${authoritativeOrderId}: gateway=${valResult.amount} ${webhookCurrency} order=${order.amount_paid} ${expectedCurrency}`
-      );
-      await supabase
-        .from("payment_orders")
-        .update({
-          status: "VERIFICATION_REQUIRED",
-          failure_reason: "Gateway amount or currency mismatch — manual review required",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", order.id)
-        .eq("status", order.status);
-      return NextResponse.json(
-        { success: false, error: "Amount or currency mismatch detected" },
-        { status: 409 }
-      );
+    // Amount & currency match check applies strictly to SUCCESS settlements
+    // so FAILED decline IPNs lacking validated amounts still transition cleanly.
+    if (valResult.status === "SUCCESS") {
+      const expectedCurrency = (order.currency || "BDT").trim().toUpperCase();
+      const webhookCurrency = (valResult.currency || "").trim().toUpperCase();
+      const numericWebhookAmount = Number(valResult.amount);
+      if (
+        valResult.amount == null ||
+        !Number.isFinite(numericWebhookAmount) ||
+        order.amount_paid == null ||
+        roundCurrency(numericWebhookAmount) !== roundCurrency(Number(order.amount_paid)) ||
+        !webhookCurrency ||
+        webhookCurrency !== expectedCurrency
+      ) {
+        console.warn(
+          `[Webhook Security Alert] Amount or currency mismatch for ${authoritativeOrderId}: gateway=${valResult.amount} ${webhookCurrency} order=${order.amount_paid} ${expectedCurrency}`
+        );
+        await supabase
+          .from("payment_orders")
+          .update({
+            status: "VERIFICATION_REQUIRED",
+            failure_reason: "Gateway amount or currency mismatch — manual review required",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", order.id)
+          .eq("status", order.status);
+        return NextResponse.json(
+          { success: false, error: "Amount or currency mismatch detected" },
+          { status: 409 }
+        );
+      }
     }
 
     // 6. Apply State Machine Transition
@@ -388,7 +400,7 @@ export async function POST(request: Request) {
         }
 
         // Link receipt back to the order so retries stay idempotent.
-        await supabase
+        const { error: linkErr } = await supabase
           .from("payment_orders")
           .update({
             gateway_transaction_id:
@@ -397,6 +409,9 @@ export async function POST(request: Request) {
             updated_at: new Date().toISOString(),
           })
           .eq("id", order.id);
+        if (linkErr) {
+          console.error("[Webhook] Failed to link payment_order to receipt:", order.id, linkErr.message);
+        }
 
         // Non-blocking SMS notification
         try {
@@ -413,39 +428,50 @@ export async function POST(request: Request) {
             .maybeSingle();
 
           if (student?.phone) {
-            sendPaymentConfirmationSms({
-              phone: student.phone,
-              studentName: student.name,
-              amount: order.amount_paid,
-              receiptNumber: receiptNo,
-              schoolName: schoolInfo?.name,
-            }).catch(() => {});
+            runInBackground(
+              sendPaymentConfirmationSms({
+                phone: student.phone,
+                studentName: student.name,
+                amount: order.amount_paid,
+                receiptNumber: receiptNo,
+                schoolName: schoolInfo?.name,
+              }).catch(() => { })
+            );
           }
         } catch {
           // Non-blocking
         }
       }
     } else if (valResult.status === "FAILED") {
-      // Guarded update so a concurrently settled order is never overwritten.
-      await supabase
-        .from("payment_orders")
-        .update({
-          status: "FAILED",
-          failure_reason: valResult.error || "Payment declined at gateway",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", order.id)
-        .eq("status", order.status);
+      try {
+        assertValidTransition(order.status as PaymentStatus, "FAILED");
+        // Guarded update so a concurrently settled or refunded order is never overwritten.
+        await supabase
+          .from("payment_orders")
+          .update({
+            status: "FAILED",
+            failure_reason: valResult.error || "Payment declined at gateway",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", order.id)
+          .eq("status", order.status);
+      } catch (transitionErr) {
+        console.warn("[Webhook] Ignored invalid FAILED transition:", transitionErr);
+      }
     }
 
-    // 7. Mark Webhook Event as Processed
-    await supabase
-      .from("payment_webhook_events")
-      .update({
-        processed: true,
-        processed_at: new Date().toISOString(),
-      })
-      .match({ gateway: gatewayParam, event_id: eventId });
+    // 7. Mark Webhook Event as Processed ONLY for terminal transitions so a non-terminal
+    // intermediate status (e.g. PENDING) never blocks a subsequent SUCCESS/FAILED delivery.
+    const isTerminalStatus = valResult.status === "SUCCESS" || valResult.status === "FAILED";
+    if (isTerminalStatus) {
+      await supabase
+        .from("payment_webhook_events")
+        .update({
+          processed: true,
+          processed_at: new Date().toISOString(),
+        })
+        .match({ gateway: gatewayParam, event_id: eventId });
+    }
 
     // 8. Audit log
     await supabase.from("finance_audit_logs").insert({

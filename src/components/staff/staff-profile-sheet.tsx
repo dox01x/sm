@@ -151,7 +151,7 @@ export function StaffProfileSheet({
                 <DrawerHeader>
                     <DrawerTitle>Staff Profile</DrawerTitle>
                     <DrawerDescription>
-                        Administrative staff profile, payroll structure, payment history, and account controls.
+                        Staff details, salary, payments, and account access.
                     </DrawerDescription>
                 </DrawerHeader>
                 <DrawerBody className="space-y-6 min-w-0 overflow-x-hidden">

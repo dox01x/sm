@@ -7,6 +7,7 @@
 
 import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { generateDocumentCode } from "@/lib/document-codes";
 import type {
   TuitionReceiptData,
   SalarySlipData,
@@ -439,7 +440,7 @@ export function generateTuitionReceiptHtml(
           </div>
 
           ${renderDocFooter({
-      docNo: "Official Fee Receipt",
+      docNo: data.receipt_number,
       website: school?.website || undefined,
       hidePageText: isCompactDual,
     })}
@@ -636,7 +637,7 @@ export function generateSalarySlipHtml(
         </div>
 
         ${renderDocFooter({
-    docNo: "Official Salary Payslip",
+    docNo: data.slip_number,
     website: school?.website || undefined,
   })}
       </div>
@@ -906,7 +907,7 @@ export function generateDailyClosingHtml(
   ])}
 
         ${renderDocFooter({
-    docNo: `Daily Closing — ${data.date}`,
+    docNo: generateDocumentCode("DCL", { year: data.date }),
     website: school?.website || undefined,
   })}
       </div>
@@ -1075,7 +1076,7 @@ export function generateMonthlyReportHtml(
   ])}
 
         ${renderDocFooter({
-    docNo: `Monthly Statement — ${getMonthName(data.month)} ${data.year}`,
+    docNo: generateDocumentCode("MFS", { year: data.year }),
     website: school?.website || undefined,
   })}
       </div>
@@ -1182,7 +1183,7 @@ export function generateYearlyReportHtml(
   ])}
 
         ${renderDocFooter({
-    docNo: `Annual Statement — ${data.year}`,
+    docNo: generateDocumentCode("AFS", { year: data.year }),
     website: school?.website || undefined,
   })}
       </div>
@@ -1331,7 +1332,7 @@ export function generateOverdueReportHtml(
   ])}
 
         ${renderDocFooter({
-    docNo: `Overdue Register — ${yearStr}`,
+    docNo: generateDocumentCode("OVR", { year: yearStr }),
     timestamp: dateStr,
     website: school?.website || undefined,
   })}
@@ -1487,7 +1488,7 @@ export function generateFeeStructureHtml(
   ])}
 
         ${renderDocFooter({
-    docNo: `Fee Schedule — ${yearStr}`,
+    docNo: generateDocumentCode("FSC", { year: yearStr }),
     timestamp: dateStr,
     website: school?.website || undefined,
   })}

@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { toast } from "sonner";
 import { formatTaka, formatCurrency } from '@/lib/finance-utils';
 import { formatDhakaDate, getDhakaDateString } from '@/lib/date-utils';
+import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import { generateDailyClosingHtml } from '@/lib/finance-receipt-template';
 import { Loader2, RefreshCw, Printer, Banknote, CreditCard, Smartphone, Receipt, TrendingDown, Users, CalendarDays, Sun, Lock, Unlock } from "lucide-react";
 import { createClient } from '@/lib/supabase/client';
@@ -46,15 +47,27 @@ interface DailyClosingData {
   date: string;
   tuition_collected: number;
   tuition_count: number;
+  other_income?: number;
+  total_income?: number;
   total_expense: number;
   salary_paid: number;
   net_cash_in_hand: number;
+  signoff?: {
+    status: string;
+    signed_at: string;
+    signed_by_name?: string | null;
+    physical_cash: number;
+    system_net_cash: number;
+    variance: number;
+    denominations?: Record<string, number>;
+  } | null;
   method_breakdown?: {
     cash?: MethodBreakdownBucket;
     bank?: MethodBreakdownBucket;
     mobile_banking?: MethodBreakdownBucket;
   };
   tuition_payments?: DailyClosingTuitionItem[];
+  other_income_entries?: DailyClosingExpenseItem[];
   expenses?: DailyClosingExpenseItem[];
   salary_payments?: DailyClosingSalaryItem[];
 }
@@ -158,6 +171,7 @@ export default function DailyClosingPage() {
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
   const [denomCounts, setDenomCounts] = useState<Record<number, number>>({});
   const [signoff, setSignoff] = useState<DailyClosingSignoff | null>(null);
+  const [savingSignoff, setSavingSignoff] = useState(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const todayStr = getDhakaDateString();
@@ -183,22 +197,71 @@ export default function DailyClosingPage() {
     saveDenomCountsForDate(date, {});
   };
 
-  const handleSignOff = (physicalCash: number, systemNetCash: number, variance: number) => {
-    const record: DailyClosingSignoff = {
-      signedAt: new Date().toISOString(),
-      physicalCash,
-      variance,
-      systemNetCash,
-    };
-    saveSignoffForDate(date, record);
-    setSignoff(record);
-    toast.success("Daily cash closing signed off and locked.");
+  const handleSignOff = async (physicalCash: number, systemNetCash: number, variance: number) => {
+    if (savingSignoff) return;
+    setSavingSignoff(true);
+    try {
+      const res = await fetch('/api/finance/daily-closing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          date,
+          physical_cash: physicalCash,
+          system_net_cash: systemNetCash,
+          denominations: denomCounts,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+        data?: { signed_at?: string; physical_cash?: number; variance?: number; system_net_cash?: number };
+      };
+      if (res.ok && json.success) {
+        const record: DailyClosingSignoff = {
+          signedAt: json.data?.signed_at || new Date().toISOString(),
+          physicalCash: Number(json.data?.physical_cash ?? physicalCash),
+          variance: Number(json.data?.variance ?? variance),
+          systemNetCash: Number(json.data?.system_net_cash ?? systemNetCash),
+        };
+        saveSignoffForDate(date, record);
+        setSignoff(record);
+        toast.success("Daily cash closing signed off and locked.");
+        return;
+      }
+      toast.error(json.error || `Failed to save daily closing (${res.status})`);
+    } catch {
+      toast.error("Unable to save daily closing sign-off. Please try again.");
+    } finally {
+      setSavingSignoff(false);
+    }
   };
 
-  const handleUnlockSignOff = () => {
-    saveSignoffForDate(date, null);
-    setSignoff(null);
-    toast.info("Daily closing unlocked for editing.");
+  const handleUnlockSignOff = async () => {
+    if (savingSignoff) return;
+    setSavingSignoff(true);
+    try {
+      const res = await fetch('/api/finance/daily-closing', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ date, reason: 'Unlocked for recount from daily closing register' }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
+      if (res.status === 403) {
+        toast.error("Only administrators can unlock a signed-off daily closing.");
+        return;
+      }
+      if (!res.ok || !json.success) {
+        toast.error(json.error || `Failed to unlock daily closing (${res.status})`);
+        return;
+      }
+      saveSignoffForDate(date, null);
+      setSignoff(null);
+      toast.info("Daily closing unlocked for editing.");
+    } catch {
+      toast.error("Unable to unlock daily closing. Please try again.");
+    } finally {
+      setSavingSignoff(false);
+    }
   };
 
   const loadData = useCallback(async (targetDate: string) => {
@@ -234,6 +297,31 @@ export default function DailyClosingPage() {
       if (reqId !== requestIdRef.current) return;
       if (res.ok && result.success && result.data) {
         setData(result.data);
+        if (result.data.signoff && result.data.signoff.status === 'locked') {
+          const serverSignoff: DailyClosingSignoff = {
+            signedAt: result.data.signoff.signed_at,
+            physicalCash: Number(result.data.signoff.physical_cash || 0),
+            variance: Number(result.data.signoff.variance || 0),
+            systemNetCash: Number(result.data.signoff.system_net_cash || 0),
+          };
+          setSignoff(serverSignoff);
+          saveSignoffForDate(targetDate, serverSignoff);
+          if (result.data.signoff.denominations && Object.keys(result.data.signoff.denominations).length > 0) {
+            const hydrated: Record<number, number> = {};
+            for (const [k, v] of Object.entries(result.data.signoff.denominations)) {
+              const note = Number(k);
+              const qty = Number(v);
+              if (Number.isFinite(note) && Number.isFinite(qty) && qty > 0) {
+                hydrated[note] = qty;
+              }
+            }
+            setDenomCounts(hydrated);
+            saveDenomCountsForDate(targetDate, hydrated);
+          }
+        } else {
+          setSignoff(null);
+          saveSignoffForDate(targetDate, null);
+        }
       } else {
         const message = result.error || `Failed to load daily closing data (${res.status})`;
         setLoadError(message);
@@ -271,7 +359,7 @@ export default function DailyClosingPage() {
         setSchoolInfo({
           name: info.name,
           address: info.address,
-          phone: info.phone,
+          phone: sanitizeInstitutionalPhone(info.phone),
           email: info.email || undefined,
           established_year: info.established_year || undefined,
           logo_url: info.logo_url || undefined,
@@ -475,10 +563,12 @@ export default function DailyClosingPage() {
                     <Receipt className="h-5 w-5 text-foreground" strokeWidth={1.5} />
                   </div>
                 </div>
-                <div className="kpi-value text-2xl font-medium tracking-tight text-foreground tabular-nums">{formatCurrency(data.tuition_collected)}</div>
+                <div className="kpi-value text-2xl font-medium tracking-tight text-foreground tabular-nums">{formatCurrency(data.total_income ?? data.tuition_collected)}</div>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">Total Collection</p>
                 <p className="text-xs text-text-muted mt-0.5">
-                  {data.tuition_count} {data.tuition_count === 1 ? "receipt" : "receipts"} {data.date === todayStr ? "today" : "on this date"}
+                  {data.other_income && data.other_income > 0
+                    ? `Tuition ${formatCurrency(data.tuition_collected)} + Other ${formatCurrency(data.other_income)}`
+                    : `${data.tuition_count} ${data.tuition_count === 1 ? "receipt" : "receipts"} ${data.date === todayStr ? "today" : "on this date"}`}
                 </p>
               </CardContent>
             </Card>
@@ -600,22 +690,24 @@ export default function DailyClosingPage() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={savingSignoff}
                         onClick={handleUnlockSignOff}
-                        className="flex-auto sm:flex-none min-w-fit min-h-0 h-9 sm:h-8 gap-1.5"
+                        className="flex-auto sm:flex-none min-w-fit min-h-11 sm:min-h-0 sm:h-8 gap-1.5"
                       >
                         <Unlock size={13} strokeWidth={2} />
-                        Unlock
+                        {savingSignoff ? "Unlocking..." : "Unlock closing"}
                       </Button>
                     ) : (
                       <Button
                         type="button"
                         variant="default"
                         size="sm"
+                        disabled={savingSignoff}
                         onClick={() => handleSignOff(countedTotal, expectedCash, variance)}
-                        className="flex-auto sm:flex-none min-w-fit min-h-0 h-9 sm:h-8 gap-1.5"
+                        className="flex-auto sm:flex-none min-w-fit min-h-11 sm:min-h-0 sm:h-8 gap-1.5"
                       >
                         <Lock size={13} strokeWidth={2} />
-                        Sign Off &amp; Lock Closing
+                        {savingSignoff ? "Saving..." : "Sign off & lock"}
                       </Button>
                     )}
                   </div>
@@ -627,7 +719,7 @@ export default function DailyClosingPage() {
                       const inputId = `denom-${noteVal}`;
                       return (
                         <div key={noteVal} className="flex items-center justify-between gap-2 rounded-lg bg-surface-sunken px-2.5 py-2">
-                          <label htmlFor={inputId} className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
+                          <label htmlFor={inputId} className="tabular-nums text-xs font-semibold text-foreground whitespace-nowrap">
                             BDT {noteVal}
                           </label>
                           <Input
@@ -643,7 +735,7 @@ export default function DailyClosingPage() {
                               const parsed = Math.max(0, parseInt(e.target.value || "0", 10) || 0);
                               updateDenomCount(noteVal, parsed);
                             }}
-                            className="h-7 w-16 text-right font-mono px-1.5"
+                            className="h-10 sm:h-8 w-16 text-right tabular-nums px-1.5"
                           />
                         </div>
                       );
@@ -655,11 +747,11 @@ export default function DailyClosingPage() {
                       <strong className="font-mono text-foreground tabular-nums text-right">{formatTaka(expectedCash)}</strong>
                     </div>
                     <div className="flex items-center justify-between sm:block sm:text-center gap-2">
-                      <span className="text-muted-foreground">Physical Cash Counted: </span>
+                      <span className="text-muted-foreground">Cash Counted: </span>
                       <strong className="font-mono text-foreground tabular-nums text-right">{formatTaka(countedTotal)}</strong>
                     </div>
                     <div className="flex items-center justify-between sm:block sm:text-right gap-2">
-                      <span className="text-muted-foreground">Variance: </span>
+                      <span className="text-muted-foreground">Difference: </span>
                       <strong className={`font-mono tabular-nums text-right ${!hasCount ? "text-muted-foreground" : variance === 0 ? "text-[var(--success-text)]" : "text-destructive"}`}>
                         {variance > 0 ? `+${formatTaka(variance)}` : formatTaka(variance)}
                       </strong>
@@ -828,8 +920,43 @@ export default function DailyClosingPage() {
             </Card>
           )}
 
+          {/* Other Income Entries */}
+          {data.other_income_entries && data.other_income_entries.length > 0 && (
+            <Card className="bg-card border border-border shadow-none">
+              <CardHeader className="pb-3 border-b border-border">
+                <CardTitle className="text-sm font-semibold text-foreground">
+                  Other Income ({data.other_income_entries.length})
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-surface-sunken hover:bg-surface-hover border-border">
+                        <TableHead className="w-10">#</TableHead>
+                        <TableHead>Category</TableHead>
+                        <TableHead>Description</TableHead>
+                        <TableHead className="text-right">Amount</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {data.other_income_entries.map((inc, i) => (
+                        <TableRow key={i} className="border-border">
+                          <TableCell className="text-xs font-medium text-text-muted">{i + 1}</TableCell>
+                          <TableCell className="text-xs font-semibold text-foreground capitalize">{inc.category.replace('_', ' ')}</TableCell>
+                          <TableCell className="text-xs text-muted-foreground">{inc.description}</TableCell>
+                          <TableCell className="text-right font-mono font-semibold text-foreground tabular-nums">{formatTaka(Number(inc.amount))}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           {/* Empty state */}
-          {data.tuition_count === 0 && (!data.expenses || data.expenses.length === 0) && (!data.salary_payments || data.salary_payments.length === 0) && (
+          {data.tuition_count === 0 && (!data.other_income_entries || data.other_income_entries.length === 0) && (!data.expenses || data.expenses.length === 0) && (!data.salary_payments || data.salary_payments.length === 0) && (
             <div className="text-center py-16 text-muted-foreground bg-surface-sunken rounded-lg">
               <CalendarDays size={40} strokeWidth={1.5} className="mx-auto mb-3 text-muted-foreground/40" />
               <p className="font-semibold text-foreground">No transactions found</p>

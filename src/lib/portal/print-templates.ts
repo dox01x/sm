@@ -1,7 +1,13 @@
 import { printHtml } from "@/lib/print-utils";
-import { formatDhakaDate } from "@/lib/date-utils";
+import { formatDhakaDate, getDhakaDateString } from "@/lib/date-utils";
+import {
+  resolveSemesterAttendanceWindow,
+  summarizeSingleStudentAttendance,
+  type ExamMetaLike,
+} from "@/lib/attendance/semester-attendance";
 import { getMonthName } from "@/lib/finance-utils";
 import { escapeHtml, sanitizeInstitutionalPhone } from "@/lib/utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { calculateSubjectGrade } from "@/lib/academic-calculator";
 import { generateTuitionReceiptHtml } from "@/lib/finance-receipt-template";
@@ -62,7 +68,7 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
       Number.isFinite(rawPass) && rawPass > 0
         ? rawPass
         : fullM !== null
-          ? Math.round(fullM * 0.33)
+          ? Math.round(fullM * 0.33 * 100) / 100
           : null;
     const tot = Number(m.total) || 0;
     const gradeInfo =
@@ -83,10 +89,9 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
     };
   });
 
-  const isOverallPassed =
-    overallGrade !== "F" &&
-    gpa > 0 &&
-    (subjectRows.length === 0 || subjectRows.every((s) => s.isPassed));
+  const isOverallPassed = examResult
+    ? overallGrade !== "F" && gpa > 0
+    : subjectRows.length === 0 || subjectRows.every((s) => s.isPassed);
 
   const rules100 = (data.grading_rules || [])
     .filter((r) => r.marks_category === 100)
@@ -94,17 +99,54 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
   const gradingScale: MarksheetGradingScaleItem[] | undefined =
     rules100.length > 0
       ? rules100.map((r) => ({
-          grade: r.grade,
-          minPercentage: r.min_marks,
-          maxPercentage: r.max_marks,
-          gradePoint: r.grade_point,
-        }))
+        grade: r.grade,
+        minPercentage: r.min_marks,
+        maxPercentage: r.max_marks,
+        gradePoint: r.grade_point,
+      }))
       : undefined;
 
   const sessionYear = String(
     exam.academic_year || schoolInfo?.current_academic_year || new Date().getFullYear()
   );
-  const serialNo = `TR-${sessionYear}-${String(student.roll || "01").padStart(4, "0")}`;
+  const serialNo = generateDocumentCode("MR", { year: sessionYear });
+
+  const examMap = new Map<string, ExamMetaLike>();
+  for (const e of data.publishedExams || []) {
+    examMap.set(e.id, { id: e.id, exam_type: e.exam_type, term: e.term });
+  }
+  for (const s of data.examSchedules || []) {
+    if (s.exams?.id && !examMap.has(s.exams.id)) {
+      examMap.set(s.exams.id, {
+        id: s.exams.id,
+        exam_type: s.exams.exam_type,
+        term: s.exams.term,
+      });
+    }
+  }
+  const targetExamMeta: ExamMetaLike = examMap.get(exam.id) || {
+    id: exam.id,
+    exam_type: exam.exam_type,
+    term: exam.term,
+  };
+  const attWindow = resolveSemesterAttendanceWindow({
+    targetExam: targetExamMeta,
+    isFinal: false,
+    exams: Array.from(examMap.values()),
+    schedules: (data.examSchedules || []).map((s) => ({
+      exam_id: s.exam_id,
+      class_id: student.classes?.id ?? null,
+      exam_date: s.exam_date,
+    })),
+    classId: student.classes?.id ?? null,
+    academicYear: sessionYear,
+    todayDhaka: getDhakaDateString(),
+  });
+  const attSummary = summarizeSingleStudentAttendance(
+    data.attendance?.records || [],
+    data.attendance?.records || [],
+    attWindow
+  );
 
   const html = generateMarksheetHtml(
     (schoolInfo || null) as unknown as PrintSchoolInfo,
@@ -126,6 +168,9 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
       overallGrade,
       isPassed: isOverallPassed,
       meritPosition: examResult?.position ?? null,
+      totalWorkingDays: attSummary.workingDays > 0 ? attSummary.workingDays : null,
+      daysPresent: attSummary.workingDays > 0 ? attSummary.present : null,
+      daysAbsent: attSummary.workingDays > 0 ? attSummary.absent : null,
       serialNo,
       subjects: subjectRows,
       gradingScale,
@@ -202,7 +247,7 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
   if (!data?.student) return;
   const { student, schoolInfo, classRoutine } = data;
   const yearStr = String(schoolInfo?.current_academic_year || new Date().getFullYear());
-  const serialNo = `ROUTINE-${(student.classes?.name || "CLASS").toUpperCase()}-${String(student.roll || "01").padStart(4, "0")}`;
+  const serialNo = generateDocumentCode("RTN", { year: yearStr });
   const dateStr = formatDhakaDate(new Date(), {
     day: "2-digit",
     month: "long",
@@ -335,7 +380,7 @@ export function printPortalExamRoutine(
       ? targetExamName
       : "Official Examination Routine";
   const yearStr = String(schoolInfo?.current_academic_year || new Date().getFullYear());
-  const serialNo = `EXAM-${(student.classes?.name || "CLASS").toUpperCase()}-${String(student.roll || "01").padStart(4, "0")}`;
+  const serialNo = generateDocumentCode("EXM", { year: yearStr });
 
   const headerHtml = renderFullHeader(schoolInfo);
   const titleHtml = renderDocTitle("EXAMINATION ROUTINE");
@@ -354,11 +399,11 @@ export function printPortalExamRoutine(
     .map((s, idx) => {
       const examDateStr = s.exam_date
         ? formatDhakaDate(s.exam_date, {
-            weekday: "short",
-            day: "2-digit",
-            month: "short",
-            year: "numeric",
-          })
+          weekday: "short",
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
         : "TBA";
       const resolvedFullMarks = s.effective_full_marks ?? s.subjects?.full_marks ?? "—";
       return `
@@ -477,6 +522,7 @@ export function printPortalAdmitCard(
 
   const html = generateAdmitCardHtml(
     {
+      serialNo: generateDocumentCode("ADM", { year: yearStr }),
       examName: examTitle,
       academicYear: yearStr,
       studentName: student.name,

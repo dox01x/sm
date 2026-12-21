@@ -8,6 +8,7 @@ import { printHtml } from "@/lib/print-utils";
 import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { escapeHtml } from "@/lib/utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import { formatDhakaDate } from "@/lib/date-utils";
 import {
     CLASS_COLUMNS,
@@ -20,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -347,18 +348,18 @@ export default function ExamSchedulePage() {
                 });
                 if (!res.ok) {
                     const errJson = (await res.json().catch(() => ({}))) as { error?: string };
-                    toast.error(errJson.error || `Failed to save exam configuration (${res.status})`);
+                    toast.error(errJson.error || `Could not save exam settings (${res.status})`);
                     return;
                 }
                 const result = (await res.json().catch(() => ({}))) as { success?: boolean; error?: string };
                 if (!result.success) {
-                    toast.error(result.error || "Failed to save exam configuration");
+                    toast.error(result.error || "Could not save exam settings");
                     return;
                 }
                 lastSyncedConfigRef.current = serialized;
             } catch (err) {
                 console.error("Failed to save exam config to database:", err);
-                toast.error("Failed to save exam configuration");
+                toast.error("Could not save exam settings");
             }
         }, 400);
 
@@ -634,7 +635,7 @@ export default function ExamSchedulePage() {
             ])}
 
             ${renderDocFooter({
-                docNo: `ExamSchedule-${examName?.replace(/\s+/g, "_") || "General"}`,
+                docNo: generateDocumentCode("EXS"),
                 website: schoolInfo?.website || undefined,
             })}
         `;
@@ -715,7 +716,7 @@ export default function ExamSchedulePage() {
 
             await loadSchedules();
             setCloneDialogOpen(false);
-            toast.success(`Cloned ${sourceRows.length} schedule slot(s) and shift configuration. Review exam dates as needed.`);
+            toast.success(`Copied ${sourceRows.length} slot(s) and shifts. Check the dates.`);
         } catch {
             toast.error("Failed to clone exam schedule");
         } finally {
@@ -1183,6 +1184,9 @@ export default function ExamSchedulePage() {
                             <Copy className="h-4 w-4" />
                             Clone Schedule From Previous Exam
                         </DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Copy shifts, instructions, and subject slots from an earlier exam into the selected exam.
+                        </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-2">
                         <div className="grid gap-1.5">
@@ -1217,6 +1221,9 @@ export default function ExamSchedulePage() {
                             <Stack className="h-4 w-4" />
                             {shiftForm.id ? "Edit" : "Create"} Shift
                         </DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Configure shift name, exam time window, and assigned classes.
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); saveShift(); }} className="grid gap-4 py-2">
                         <div className="grid gap-1.5">
@@ -1287,6 +1294,9 @@ export default function ExamSchedulePage() {
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
                         <DialogTitle>Manage Exam Dates</DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Add or remove exam dates for the selected exam schedule.
+                        </DialogDescription>
                     </DialogHeader>
                     <div className="grid gap-4 py-2">
                         <div className="flex gap-2">
@@ -1324,6 +1334,9 @@ export default function ExamSchedulePage() {
                         <DialogTitle>
                             {formData.id ? "Edit" : "Assign Subject"} — {getName(classes, formData.class_id)}
                         </DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Assign or update the subject scheduled for this class and date.
+                        </DialogDescription>
                     </DialogHeader>
                     <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} className="grid gap-4 py-2">
                         <div className="text-sm text-muted-foreground">
@@ -1523,7 +1536,7 @@ export default function ExamSchedulePage() {
                           : confirmAction?.kind === "delete-entry"
                             ? "This will remove this subject from the exam schedule slot. You can reassign it later."
                             : confirmAction?.kind === "delete-shift"
-                              ? "This shift configuration will be removed from the exam routine. Existing scheduled subjects remain intact."
+                              ? "This shift will be removed from the routine. Scheduled subjects stay saved."
                               : "This will remove all scheduled subjects across all shifts and dates for this exam. Seat plans and duties that depend on them will also be removed. This action cannot be undone."
                 }
                 confirmLabel={

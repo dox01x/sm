@@ -113,14 +113,20 @@ export async function GET(request: NextRequest) {
 
         const emptyResult = { data: [] as unknown[], error: null };
 
+        const canSearchStudentPhone =
+            role === "super_admin" || role === "admin" || role === "class_teacher";
+
         const [studentsRes, teachersRes, staffsRes, classesRes, subjectsRes, examsRes, noticesRes] =
             await Promise.all([
                 hasStudentScope
                     ? (() => {
+                          const searchCols = canSearchStudentPhone
+                              ? `name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat},phone.ilike.${pat}`
+                              : `name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat}`;
                           let q = supabase
                               .from("students")
-                              .select("id, name, roll, student_id, phone, classes(name), sections(name)")
-                              .or(`name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat},phone.ilike.${pat}`)
+                              .select("id, name, roll, student_id, classes(name), sections(name)")
+                              .or(searchCols)
                               .limit(limit);
                           if (studentOrScope) q = q.or(studentOrScope);
                           return q;

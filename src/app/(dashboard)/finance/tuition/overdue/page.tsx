@@ -154,6 +154,7 @@ function OverdueTuitionContent() {
 
   // Auto-run the query on first load and filter changes with AbortController cleanup
   useEffect(() => {
+    setSelectedStudentIds([]);
     void loadOverdue();
     return () => {
       requestIdRef.current += 1;
@@ -329,7 +330,7 @@ function OverdueTuitionContent() {
                   size="sm"
                   disabled={bulkReminding || bulkTargetCount === 0}
                   onClick={() => setBulkConfirmOpen(true)}
-                  title="Sends SMS reminders via the configured SMS gateway (standard SMS charges apply)"
+                  title="Sends SMS reminders (standard SMS charges apply)"
                   className="w-full sm:w-auto gap-1.5 min-h-[44px] sm:min-h-0"
                 >
                   {bulkReminding ? (

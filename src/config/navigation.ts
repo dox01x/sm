@@ -102,7 +102,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { title: ROUTE_TERMINOLOGY["/finance/ledger"].title, icon: TrendingUp, href: "/finance/ledger" },
       { title: ROUTE_TERMINOLOGY["/finance/daily-closing"].title, icon: Sun, href: "/finance/daily-closing" },
       {
-        title: "Financial Reports",
+        title: ROUTE_TERMINOLOGY["/finance/report/monthly"].title,
         icon: FileText,
         href: "/finance/report/monthly",
         activePrefixes: ["/finance/report"],

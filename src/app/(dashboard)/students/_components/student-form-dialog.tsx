@@ -595,7 +595,7 @@ export function StudentFormDialog({
                       <RequiredStar />
                     </Label>
                     <div className="h-11 sm:h-10 px-3 rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] flex items-center text-[13px] text-[var(--danger-text)]">
-                      No sections configured
+                      No sections yet
                     </div>
                   </div>
                 )}

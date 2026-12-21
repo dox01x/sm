@@ -424,7 +424,7 @@ export default function CollectTuitionPage() {
       ? supabase
           .from('fee_structure')
           .select('class_name, fee_type, amount, description')
-          .eq('academic_year', currentYear.toString())
+          .eq('academic_year', paymentYear.toString())
           .eq('is_active', true)
       : Promise.resolve({ data: null, error: null });
 
@@ -491,7 +491,7 @@ export default function CollectTuitionPage() {
     }
 
     setPastPayments(pastRes.data || []);
-  }, [supabase, currentYear, resetBilling]);
+  }, [supabase, paymentYear, resetBilling]);
 
   const loadStudentData = useCallback(async (
     queryVal: string,
@@ -582,6 +582,50 @@ export default function CollectTuitionPage() {
       window.history.replaceState({}, '', '/finance/tuition/collect');
     }
   }, [initDone, loadStudentData]);
+
+  // Reload class fee structure whenever paymentYear changes for an already-selected student
+  const studentClassName = student ? getJoinedName(student.classes) : '';
+  useEffect(() => {
+    const clsName = studentClassName;
+    if (!student?.id || !clsName || !/^\d{4}$/.test(paymentYear)) return;
+    let cancelled = false;
+    (async () => {
+      const { data: allStructs, error } = await supabase
+        .from('fee_structure')
+        .select('class_name, fee_type, amount, description')
+        .eq('academic_year', paymentYear)
+        .eq('is_active', true);
+      if (cancelled || error || !allStructs) return;
+      const exactStructs = allStructs.filter(
+        (s) => s.class_name.trim().toLowerCase() === clsName.trim().toLowerCase()
+      );
+      const structs =
+        exactStructs.length > 0
+          ? exactStructs
+          : allStructs.filter((s) => matchesClassName(s.class_name, clsName));
+      if (structs.length > 0) {
+        const sortedStructs = [...structs].sort((a, b) => {
+          const aType = a.fee_type.toLowerCase().trim();
+          const bType = b.fee_type.toLowerCase().trim();
+          const aRank = aType === 'tuition' ? 0 : aType.includes('tuition') ? 1 : isMonthlyFee(aType) ? 2 : 3;
+          const bRank = bType === 'tuition' ? 0 : bType.includes('tuition') ? 1 : isMonthlyFee(bType) ? 2 : 3;
+          return aRank - bRank;
+        });
+        setUsingDefaultFees(false);
+        setFees(sortedStructs.map((s) => ({
+          type: s.fee_type,
+          amount: Number(s.amount),
+          label: formatFeeLabel(s.fee_type, s.description),
+          selected: s.fee_type.toLowerCase().trim() === 'tuition',
+        })));
+      } else {
+        setUsingDefaultFees(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [student?.id, studentClassName, paymentYear, supabase]);
 
   // ──────────────────────── Class/Section handlers ────────────────────────
   const handleClassChange = async (classId: string) => {
@@ -1490,7 +1534,7 @@ export default function CollectTuitionPage() {
               {usingDefaultFees && (
                 <div className="mt-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-xs text-[var(--warning-text)] flex items-center justify-between gap-2 flex-wrap">
                   <span>
-                    No active Fee Structure found for {getJoinedName(student.classes) || 'this class'} ({currentYear}). Showing fallback amounts.
+                    No active Fee Structure found for {getJoinedName(student.classes) || 'this class'} ({paymentYear}). Showing fallback amounts.
                   </span>
                   <Link href="/finance/fee-structure" className="font-semibold underline underline-offset-2 hover:opacity-80 shrink-0">
                     Configure Fee Structure

@@ -74,8 +74,8 @@ export function PortalResultsTab({
     return (
       <EmptyState
         icons={[Award, BookOpen]}
-        title="No Published Exam Results"
-        description="Examination marks are being evaluated by the academic council and will appear here once published."
+        title="No results yet"
+        description="Results will show here once published."
       />
     );
   }
@@ -103,26 +103,26 @@ export function PortalResultsTab({
       </div>
 
       {currentExam && (
-        <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+        <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
           <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
                   {currentExam.name}
                 </h2>
-                <Badge variant="success" dot className="text-[13px] font-mono">
-                  Official Result
+                <Badge variant="success" dot className="text-[13px]">
+                  Published
                 </Badge>
               </div>
               <p className="text-xs text-text-secondary mt-0.5">
-                Academic Year {currentExam.academic_year || new Date().getFullYear()}
+                Session {currentExam.academic_year || new Date().getFullYear()}
                 {currentExam.term ? ` · Term ${currentExam.term}` : ""}
               </p>
             </div>
 
             <div className="flex items-center gap-2.5 flex-wrap">
               {currentExamResult && (
-                <div className="flex items-center gap-2.5 bg-background px-3.5 h-11 rounded-lg border border-border text-xs font-semibold text-foreground font-mono">
+                <div className="flex items-center gap-2.5 bg-background px-3.5 h-11 rounded-lg border border-border text-xs font-semibold text-foreground tabular-nums">
                   <span>
                     GPA:{" "}
                     <strong className="text-primary">
@@ -170,8 +170,8 @@ export function PortalResultsTab({
               <EmptyState
                 compact
                 icons={[Award]}
-                title="Subject marks pending"
-                description="Subject marks for this examination are currently being finalized."
+                title="Marks not ready"
+                description="Marks are still being entered."
               />
             </div>
           ) : (

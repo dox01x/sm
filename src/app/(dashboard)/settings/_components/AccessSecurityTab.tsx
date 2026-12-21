@@ -85,7 +85,7 @@ export function AccessSecurityTab({ role }: AccessSecurityTabProps) {
                 </Badge>
               </div>
               <p className="text-[13.5px] text-text-secondary leading-relaxed">
-                Read-only verification of server- and client-enforced access across every module and administrative workflow.
+                Read-only list of what each role can view or edit.
               </p>
             </div>
             <Button

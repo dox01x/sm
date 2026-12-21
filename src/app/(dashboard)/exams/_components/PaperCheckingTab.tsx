@@ -16,6 +16,7 @@ import {
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { cn, compareEnglishNames, escapeHtml, sortByEnglishName } from "@/lib/utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
@@ -49,6 +50,7 @@ import { TableSkeleton } from "@/components/feedback/table-skeleton";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -182,10 +184,12 @@ export function PaperCheckingTab({
   exams,
   selectedExamId: controlledExamId,
   onSelectExam,
+  onDirtyChange,
 }: {
   exams: Exam[];
   selectedExamId?: string;
   onSelectExam?: (examId: string) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const isExamControlled = controlledExamId !== undefined;
   const [internalExam, setInternalExam] = useState("");
@@ -198,6 +202,7 @@ export function PaperCheckingTab({
   const [loadedExamId, setLoadedExamId] = useState("");
   const distReqIdRef = useRef(0);
   const schedReqIdRef = useRef(0);
+  const updatingRowIdRef = useRef<string | null>(null);
   const [distributions, setDistributions] = useState<Distribution[]>([]);
   const [classes, setClasses] = useState<ClassInfo[]>([]);
   const [sections, setSections] = useState<SectionInfo[]>([]);
@@ -227,6 +232,13 @@ export function PaperCheckingTab({
   >("all");
   const [classRatesModalOpen, setClassRatesModalOpen] =
     useState<boolean>(false);
+
+  useEffect(() => {
+    onDirtyChange?.(dialogOpen || classRatesModalOpen);
+    return () => {
+      onDirtyChange?.(false);
+    };
+  }, [onDirtyChange, dialogOpen, classRatesModalOpen]);
   const [editingClassRates, setEditingClassRates] = useState<
     Record<string, string>
   >({});
@@ -1151,162 +1163,201 @@ export function PaperCheckingTab({
     }
 
     setSaving(true);
-    const existingRecord = editingId
-      ? distributions.find((d) => d.id === editingId)
-      : distributions.find(
-          (d) =>
-            d.class_id === form.class_id &&
-            d.section_id === (form.section_id || null) &&
-            d.subject_id === form.subject_id
-        );
-    const recheckTeacherId = form.recheck_teacher_id || null;
-    const recheckTeacherChanged = Boolean(
-      recheckTeacherId &&
-        existingRecord?.recheck_teacher_id &&
-        existingRecord.recheck_teacher_id !== recheckTeacherId
-    );
-    const recheckFields = !recheckTeacherId
-      ? {
-          recheck_teacher_id: null,
-          date_recheck_given: null,
-          date_recheck_returned: null,
-          recheck_status: null,
-        }
-      : recheckTeacherChanged
+    try {
+      const existingRecord = editingId
+        ? distributions.find((d) => d.id === editingId)
+        : distributions.find(
+            (d) =>
+              d.class_id === form.class_id &&
+              d.section_id === (form.section_id || null) &&
+              d.subject_id === form.subject_id
+          );
+      const recheckTeacherId = form.recheck_teacher_id || null;
+      const recheckTeacherChanged = Boolean(
+        recheckTeacherId &&
+          existingRecord?.recheck_teacher_id &&
+          existingRecord.recheck_teacher_id !== recheckTeacherId
+      );
+      const recheckFields = !recheckTeacherId
         ? {
-            recheck_teacher_id: recheckTeacherId,
+            recheck_teacher_id: null,
             date_recheck_given: null,
             date_recheck_returned: null,
-            recheck_status: "pending",
+            recheck_status: null,
           }
-        : {
-            recheck_teacher_id: recheckTeacherId,
-            recheck_status: existingRecord?.recheck_status || "pending",
-          };
+        : recheckTeacherChanged
+          ? {
+              recheck_teacher_id: recheckTeacherId,
+              date_recheck_given: null,
+              date_recheck_returned: null,
+              recheck_status: "pending",
+            }
+          : {
+              recheck_teacher_id: recheckTeacherId,
+              recheck_status: existingRecord?.recheck_status || "pending",
+            };
 
-    const effectiveDateGiven =
-      form.date_given || (form.date_returned ? getDhakaDateString() : "1970-01-01");
+      const effectiveDateGiven =
+        form.date_given || (form.date_returned ? getDhakaDateString() : "1970-01-01");
 
-    const record = {
-      exam_id: selectedExam,
-      class_id: form.class_id,
-      section_id: form.section_id || null,
-      subject_id: form.subject_id,
-      teacher_id: form.teacher_id,
-      ...recheckFields,
-      total_copies: totalCopiesNum,
-      date_given: effectiveDateGiven,
-      date_returned: form.date_returned || null,
-      date_received_from_hall: form.date_received_from_hall || null,
-      status: form.date_returned ? "returned" : "pending",
-      notes: form.notes || null,
-    };
+      const record = {
+        exam_id: selectedExam,
+        class_id: form.class_id,
+        section_id: form.section_id || null,
+        subject_id: form.subject_id,
+        teacher_id: form.teacher_id,
+        ...recheckFields,
+        total_copies: totalCopiesNum,
+        date_given: effectiveDateGiven,
+        date_returned: form.date_returned || null,
+        date_received_from_hall: form.date_received_from_hall || null,
+        status: form.date_returned ? "returned" : "pending",
+        notes: form.notes || null,
+      };
 
-    let saveError: unknown = null;
-    if (editingId) {
-      const { error } = await supabase
-        .from("exam_paper_distributions")
-        .update(record)
-        .eq("id", editingId);
-      saveError = error;
-      if (error) toast.error("Failed to update");
-      else toast.success("Distribution updated");
-    } else {
-      const targetSectionId = form.section_id || null;
-      const duplicate = distributions.find(
-        (d) =>
-          d.class_id === form.class_id &&
-          d.section_id === targetSectionId &&
-          d.subject_id === form.subject_id
-      );
-      if (duplicate) {
+      let saveError: unknown = null;
+      if (editingId) {
         const { error } = await supabase
           .from("exam_paper_distributions")
           .update(record)
-          .eq("id", duplicate.id);
+          .eq("id", editingId);
         saveError = error;
-        if (error) toast.error("Failed to update existing distribution");
-        else toast.success("Existing distribution updated");
+        if (error) toast.error("Failed to update");
+        else toast.success("Distribution updated");
       } else {
-        const { error } = await supabase
-          .from("exam_paper_distributions")
-          .insert(record);
-        saveError = error;
-        if (error) toast.error("Failed to add distribution");
-        else toast.success("Distribution added");
+        const targetSectionId = form.section_id || null;
+        const duplicate = distributions.find(
+          (d) =>
+            d.class_id === form.class_id &&
+            d.section_id === targetSectionId &&
+            d.subject_id === form.subject_id
+        );
+        if (duplicate) {
+          const { error } = await supabase
+            .from("exam_paper_distributions")
+            .update(record)
+            .eq("id", duplicate.id);
+          saveError = error;
+          if (error) toast.error("Failed to update existing distribution");
+          else toast.success("Existing distribution updated");
+        } else {
+          const { error } = await supabase
+            .from("exam_paper_distributions")
+            .insert(record);
+          saveError = error;
+          if (error) toast.error("Failed to add distribution");
+          else toast.success("Distribution added");
+        }
       }
-    }
-    setSaving(false);
-    if (!saveError) {
-      setDialogOpen(false);
-      void loadDistributions(selectedExam, true);
+      if (!saveError) {
+        setDialogOpen(false);
+        void loadDistributions(selectedExam, true);
+      }
+    } catch (err) {
+      console.error("[PaperCheckingTab] Save failed:", err);
+      toast.error("Failed to save distribution. Please try again.");
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleDelete = async () => {
     if (!idToDelete) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("exam_paper_distributions")
-      .delete()
-      .eq("id", idToDelete);
-    if (error) toast.error("Failed to delete");
-    else {
-      toast.success("Distribution deleted");
-      void loadDistributions(selectedExam, true);
+    try {
+      const { error } = await supabase
+        .from("exam_paper_distributions")
+        .delete()
+        .eq("id", idToDelete);
+      if (error) toast.error("Failed to delete");
+      else {
+        toast.success("Distribution deleted");
+        void loadDistributions(selectedExam, true);
+      }
+    } catch (err) {
+      console.error("[PaperCheckingTab] Delete failed:", err);
+      toast.error("Failed to delete distribution. Please try again.");
+    } finally {
+      setSaving(false);
+      setDeleteConfirmOpen(false);
+      setIdToDelete(null);
     }
-    setSaving(false);
-    setDeleteConfirmOpen(false);
-    setIdToDelete(null);
   };
 
   const handleMarkReturned = async (id: string) => {
-    const today = getDhakaDateString();
-    const existing = distributions.find((d) => d.id === id);
-    const updatePayload: {
-      date_returned: string;
-      status: string;
-      date_given?: string;
-    } = { date_returned: today, status: "returned" };
-    if (!existing || !normalizePaperDate(existing.date_given)) {
-      updatePayload.date_given = today;
-    }
-    const { error } = await supabase
-      .from("exam_paper_distributions")
-      .update(updatePayload)
-      .eq("id", id);
-    if (error) toast.error("Failed to update");
-    else {
-      toast.success("Marked as returned");
-      void loadDistributions(selectedExam, true);
+    if (updatingRowIdRef.current === id) return;
+    updatingRowIdRef.current = id;
+    try {
+      const today = getDhakaDateString();
+      const existing = distributions.find((d) => d.id === id);
+      const updatePayload: {
+        date_returned: string;
+        status: string;
+        date_given?: string;
+      } = { date_returned: today, status: "returned" };
+      if (!existing || !normalizePaperDate(existing.date_given)) {
+        updatePayload.date_given = today;
+      }
+      const { error } = await supabase
+        .from("exam_paper_distributions")
+        .update(updatePayload)
+        .eq("id", id);
+      if (error) toast.error("Failed to update");
+      else {
+        toast.success("Marked as returned");
+        void loadDistributions(selectedExam, true);
+      }
+    } catch (err) {
+      console.error("[PaperCheckingTab] Mark returned failed:", err);
+      toast.error("Failed to update status");
+    } finally {
+      if (updatingRowIdRef.current === id) updatingRowIdRef.current = null;
     }
   };
 
   const handleMarkReceivedFromHall = async (id: string) => {
-    const todayStr = getDhakaDateString();
-    const { error } = await supabase
-      .from("exam_paper_distributions")
-      .update({ date_received_from_hall: todayStr })
-      .eq("id", id);
-    if (error) {
+    if (updatingRowIdRef.current === id) return;
+    updatingRowIdRef.current = id;
+    try {
+      const todayStr = getDhakaDateString();
+      const { error } = await supabase
+        .from("exam_paper_distributions")
+        .update({ date_received_from_hall: todayStr })
+        .eq("id", id);
+      if (error) {
+        toast.error("Failed to update receipt date");
+      } else {
+        toast.success("Papers marked as received from hall");
+        void loadDistributions(selectedExam, true);
+      }
+    } catch (err) {
+      console.error("[PaperCheckingTab] Mark received failed:", err);
       toast.error("Failed to update receipt date");
-    } else {
-      toast.success("Papers marked as received from hall");
-      void loadDistributions(selectedExam, true);
+    } finally {
+      if (updatingRowIdRef.current === id) updatingRowIdRef.current = null;
     }
   };
 
   const handleMarkGiven = async (id: string) => {
-    const todayStr = getDhakaDateString();
-    const { error } = await supabase
-      .from("exam_paper_distributions")
-      .update({ date_given: todayStr })
-      .eq("id", id);
-    if (error) {
+    if (updatingRowIdRef.current === id) return;
+    updatingRowIdRef.current = id;
+    try {
+      const todayStr = getDhakaDateString();
+      const { error } = await supabase
+        .from("exam_paper_distributions")
+        .update({ date_given: todayStr })
+        .eq("id", id);
+      if (error) {
+        toast.error("Failed to update date");
+      } else {
+        toast.success("Papers marked as given");
+        void loadDistributions(selectedExam, true);
+      }
+    } catch (err) {
+      console.error("[PaperCheckingTab] Mark given failed:", err);
       toast.error("Failed to update date");
-    } else {
-      toast.success("Papers marked as given");
-      void loadDistributions(selectedExam, true);
+    } finally {
+      if (updatingRowIdRef.current === id) updatingRowIdRef.current = null;
     }
   };
 
@@ -1748,7 +1799,7 @@ export function PaperCheckingTab({
       timeZone: "Asia/Dhaka",
     });
     const footerHtml = renderDocFooter({
-      docNo: `EVAL-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
+      docNo: generateDocumentCode("EVB"),
       timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
@@ -1885,7 +1936,7 @@ export function PaperCheckingTab({
       timeZone: "Asia/Dhaka",
     });
     const footerHtml = renderDocFooter({
-      docNo: `VOUCHER-${teacherData.teacherName.toUpperCase().replace(/\s+/g, "-")}`,
+      docNo: generateDocumentCode("EVV"),
       timestamp: footerDate,
       website: schoolInfo?.website || undefined,
     });
@@ -2030,7 +2081,7 @@ export function PaperCheckingTab({
       { title: "Principal", name: schoolInfo?.principal_name || undefined },
     ]);
     const footerHtml = renderDocFooter({
-      docNo: `DISTRIB-${selectedExam.substring(0, 8).toUpperCase()}`,
+      docNo: generateDocumentCode("EVD"),
       timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
@@ -2102,7 +2153,7 @@ export function PaperCheckingTab({
               },
               {
                 value: "remuneration",
-                label: "Remuneration & bill",
+                label: "Pay & bill",
                 icon: <Coins className="size-4" />,
               },
             ]}
@@ -2312,7 +2363,7 @@ export function PaperCheckingTab({
             <EmptyState
               icon={FileText}
               title="Select an exam to manage paper checking"
-              description="Track answer script distribution from exam halls to examiners, recheckers, and evaluation bills."
+              description="Track answer papers given to teachers and their checking bills."
             />
           )}
 
@@ -2971,7 +3022,7 @@ export function PaperCheckingTab({
                     className="flex-auto sm:flex-none min-w-fit h-11 sm:h-10 px-4 rounded-lg gap-1.5 font-semibold"
                   >
                     <Printer className="size-4" strokeWidth={1.75} />
-                    <span>Print remuneration bill</span>
+                    <span>Print bill</span>
                   </Button>
                 )}
             </div>
@@ -2980,8 +3031,8 @@ export function PaperCheckingTab({
           {!selectedExam ? (
             <EmptyState
               icon={Coins}
-              title="Select an exam to view remuneration"
-              description="Review class-wise evaluation rates, script counts, and printable remuneration vouchers."
+              title="Pick an exam to see bills"
+              description="Check per-paper rates, paper counts, and print teacher pay bills."
             />
           ) : isExamDataLoading ? (
             <div className="space-y-4">
@@ -2996,12 +3047,12 @@ export function PaperCheckingTab({
               />
 
               <section
-                aria-label="Teacher remuneration bill sheet"
+                aria-label="Teacher checking bill"
                 className={cn(DASH_CARD, "overflow-hidden")}
               >
                 <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-2">
                   <h2 className={DASH_SECTION_TITLE}>
-                    Teacher remuneration bill sheet
+                    Teacher checking bill
                   </h2>
                   <Badge variant="neutral" className="tabular-nums">
                     {teacherRemunerationList.length}{" "}
@@ -3324,6 +3375,9 @@ export function PaperCheckingTab({
                 />
                 <span>Class-wise checking &amp; recheck rates (BDT)</span>
               </DialogTitle>
+              <DialogDescription className="sr-only">
+                Configure per-paper checking and recheck rates in BDT for each class.
+              </DialogDescription>
               <Button
                 type="button"
                 variant="outline"
@@ -3337,7 +3391,7 @@ export function PaperCheckingTab({
           </DialogHeader>
           <div className="py-3 space-y-3">
             <p className="text-[13.5px] text-text-muted">
-              Set evaluation fee and rechecking fee per script for each class.
+              Set checking and rechecking pay per paper for each class.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[340px] overflow-y-auto pr-1 thin-scrollbar">
               {classes.map((cls) => (
@@ -3428,6 +3482,9 @@ export function PaperCheckingTab({
             <DialogTitle className="text-[17px] font-semibold">
               {editingId ? "Edit distribution" : "Add paper distribution"}
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Assign or update exam paper distribution details for checking.
+            </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-2">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -3676,6 +3733,9 @@ export function PaperCheckingTab({
             <DialogTitle className="text-[17px] font-semibold text-foreground">
               Confirm delete
             </DialogTitle>
+            <DialogDescription className="sr-only">
+              Confirm deletion of the selected paper distribution record.
+            </DialogDescription>
           </DialogHeader>
           <div className="py-3">
             <p className="text-[14px] text-text-muted leading-relaxed">

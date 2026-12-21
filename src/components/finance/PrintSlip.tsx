@@ -85,7 +85,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
             <strong>MONTH &amp; YEAR:</strong> {data.month_name} {data.year}
           </div>
           <div>
-            <strong>DISBURSAL DATE:</strong> {formattedDate}
+            <strong>PAID ON:</strong> {formattedDate}
           </div>
           <div>
             <strong>METHOD:</strong> {formatPaymentMethodLabel(data.payment_method || 'bank')}
@@ -224,7 +224,7 @@ export default function PrintSlip({ data, className = '' }: PrintSlipProps) {
         <div
           dangerouslySetInnerHTML={{
             __html: renderDocFooter({
-              docNo: 'Official Salary Payslip',
+              docNo: data.slip_number,
               website: school.website || undefined,
             }),
           }}

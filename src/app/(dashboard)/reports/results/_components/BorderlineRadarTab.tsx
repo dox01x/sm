@@ -402,7 +402,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             <div>
               <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
                 <Users className="w-4 h-4 text-primary" />
-                Comprehensive Student Risk Stratification ({filteredAtRiskStudents.length} Students)
+                At-Risk Students ({filteredAtRiskStudents.length})
               </CardTitle>
             </div>
 

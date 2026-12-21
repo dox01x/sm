@@ -5,6 +5,7 @@ export interface RateLimitResult {
   count: number;
   remaining: number;
   retryAfter: number;
+  unavailable?: boolean;
 }
 
 interface RpcCapableAdminClient {
@@ -100,8 +101,10 @@ export async function checkDistributedRateLimit(options: {
   key: string;
   maxAttempts: number;
   windowSeconds: number;
+  failClosed?: boolean;
 }): Promise<RateLimitResult> {
-  const { key, maxAttempts, windowSeconds } = options;
+  const { key, maxAttempts, windowSeconds, failClosed = false } = options;
+  const shouldFailClosed = failClosed && process.env.NODE_ENV === "production";
 
   if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
     try {
@@ -128,7 +131,27 @@ export async function checkDistributedRateLimit(options: {
     } catch (err) {
       console.error("[RateLimit] check_rate_limit exception:", err);
     }
+
+    if (shouldFailClosed) {
+      return {
+        allowed: false,
+        count: maxAttempts + 1,
+        remaining: 0,
+        retryAfter: 60,
+        unavailable: true,
+      };
+    }
   } else if (process.env.NODE_ENV === "production") {
+    if (shouldFailClosed) {
+      console.error("[RateLimit] SUPABASE_SERVICE_ROLE_KEY is missing in production; failing closed.");
+      return {
+        allowed: false,
+        count: maxAttempts + 1,
+        remaining: 0,
+        retryAfter: 60,
+        unavailable: true,
+      };
+    }
     console.warn("[RateLimit] SUPABASE_SERVICE_ROLE_KEY is missing in production; falling back to isolate-local memory limiter.");
   }
 

@@ -79,9 +79,9 @@ export function PortalHeader({
             size="default"
             className="hidden sm:inline-flex px-3 font-medium text-text-secondary hover:text-foreground gap-1.5"
           >
-            <Link href="/" title="Back to Institutional Gateway">
+            <Link href="/" title="Back to Home">
               <Home className="size-3.5" strokeWidth={1.75} />
-              <span>Gateway</span>
+              <span>Home</span>
             </Link>
           </Button>
 
@@ -130,8 +130,13 @@ export function PortalHeader({
               <span className="text-foreground font-semibold block leading-tight">
                 {student.name}
               </span>
-              <span className="text-text-muted text-[13px] font-mono">
-                Roll {student.roll} · {student.classes?.name || ""}
+              <span className="text-text-muted text-[13px] tabular-nums">
+                {[
+                  student.roll ? `Roll ${student.roll}` : "",
+                  student.classes?.name || "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </div>
           </button>

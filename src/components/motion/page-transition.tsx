@@ -17,16 +17,23 @@ export interface PageTransitionProps {
 export function PageTransition({ children, className }: PageTransitionProps) {
   const pathname = usePathname();
   const prefersReducedMotion = useReducedMotion();
+  const [hasMounted, setHasMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setHasMounted(true);
+  }, []);
+
+  const shouldAnimate = hasMounted && !prefersReducedMotion;
 
   return (
     <m.div
       key={pathname}
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 4 }}
+      initial={shouldAnimate ? { opacity: 0, y: 4 } : false}
       animate={{ opacity: 1, y: 0 }}
       transition={
-        prefersReducedMotion
-          ? { duration: 0 }
-          : { duration: 0.12, ease: EASE_SOFT }
+        shouldAnimate
+          ? { duration: 0.12, ease: EASE_SOFT }
+          : { duration: 0 }
       }
       className={className}
     >

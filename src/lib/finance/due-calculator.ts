@@ -1,4 +1,68 @@
-import { roundCurrency, isPaymentVoid } from '@/lib/finance-utils';
+import { roundCurrency, isPaymentVoid, getBangladeshLocalDateString } from '@/lib/finance-utils';
+
+export function isTuitionFeeType(type?: string | null): boolean {
+  if (!type) return false;
+  const normalized = type.toLowerCase().trim();
+  return normalized === 'tuition' || normalized === 'tuition fee';
+}
+
+/**
+ * Allocates a tuition_payments receipt's paid amount to a specific target month,
+ * prorating discounts/partial settlements across multi-item `fee_details`.
+ * When `tuitionOnly` is true, non-tuition items (exam, session, hostel, etc.)
+ * are excluded so tuition collection rates and overdue balances stay exact.
+ */
+export function getReceiptAmountForMonth(
+  p: {
+    amount_paid: number | null;
+    month?: number | null;
+    fee_type?: string | null;
+    fee_details?: unknown;
+  },
+  targetMonth: number,
+  options?: { tuitionOnly?: boolean }
+): number {
+  const paid = Number(p.amount_paid ?? 0);
+  if (paid <= 0) return 0;
+
+  if (Array.isArray(p.fee_details) && p.fee_details.length > 0) {
+    const items = p.fee_details.filter(
+      (fd): fd is { type?: unknown; month?: unknown; amount?: unknown } =>
+        typeof fd === 'object' && fd !== null
+    );
+    const nominalTotal = items.reduce((sum, fd) => sum + Math.max(0, Number(fd.amount ?? 0)), 0);
+    const matching = items.filter((fd) => {
+      if (Number(fd.month) !== targetMonth) return false;
+      if (options?.tuitionOnly) {
+        return isTuitionFeeType(String(fd.type ?? 'tuition'));
+      }
+      return true;
+    });
+    if (matching.length === 0) return 0;
+    const matchingNominal = matching.reduce((sum, fd) => sum + Math.max(0, Number(fd.amount ?? 0)), 0);
+    if (nominalTotal > 0 && matchingNominal > 0) {
+      return roundCurrency(Math.min(paid, (paid * matchingNominal) / nominalTotal));
+    }
+    return roundCurrency(paid / items.length);
+  }
+
+  if (Number(p.month) === targetMonth) {
+    if (options?.tuitionOnly && p.fee_type && !isTuitionFeeType(p.fee_type)) {
+      return 0;
+    }
+    return roundCurrency(paid);
+  }
+  return 0;
+}
+
+function getDhakaDaysOverdue(year: number, month: number, dueDayOfMonth: number, today: Date): number {
+  const todayDhaka = getBangladeshLocalDateString(today);
+  const dueDateStr = `${year}-${String(month).padStart(2, '0')}-${String(Math.max(1, Math.min(28, dueDayOfMonth))).padStart(2, '0')}`;
+  const todayMs = new Date(`${todayDhaka}T00:00:00Z`).getTime();
+  const dueMs = new Date(`${dueDateStr}T00:00:00Z`).getTime();
+  if (!Number.isFinite(todayMs) || !Number.isFinite(dueMs) || todayMs <= dueMs) return 0;
+  return Math.floor((todayMs - dueMs) / (1000 * 60 * 60 * 24));
+}
 
 export const MONTHLY_FEE_TYPES: readonly string[] = [
   'tuition',
@@ -69,13 +133,14 @@ function getAllocatedFeeDetails(
   p: PaymentRecord,
   fallbackYear: number
 ): Array<FeeDetailItem & { effectiveAmount: number }> {
+  const bdDateParts = p.payment_date ? getBangladeshLocalDateString(p.payment_date).split('-') : null;
   const effectiveYear =
     Number(p.year) ||
-    (p.payment_date ? new Date(p.payment_date).getUTCFullYear() : fallbackYear);
+    (bdDateParts ? Number(bdDateParts[0]) : fallbackYear);
   const effectiveMonth = p.month
     ? Number(p.month)
-    : p.payment_date
-      ? new Date(p.payment_date).getUTCMonth() + 1
+    : bdDateParts
+      ? Number(bdDateParts[1])
       : undefined;
 
   const details: FeeDetailItem[] =
@@ -83,13 +148,13 @@ function getAllocatedFeeDetails(
       ? p.fee_details
       : effectiveMonth
         ? [
-            {
-              type: p.fee_type || 'tuition',
-              month: effectiveMonth,
-              year: effectiveYear,
-              amount: p.amount_paid,
-            },
-          ]
+          {
+            type: p.fee_type || 'tuition',
+            month: effectiveMonth,
+            year: effectiveYear,
+            amount: p.amount_paid,
+          },
+        ]
         : [];
 
   const nominalTotal = details.reduce(
@@ -100,13 +165,13 @@ function getAllocatedFeeDetails(
   const hasAmountPaid = p.amount_paid !== undefined && p.amount_paid !== null;
   const effectiveSettledTotal = hasAmountPaid
     ? roundCurrency(
-        Math.max(
-          0,
-          Number(p.amount_paid || 0) +
-            Number(p.discount || 0) -
-            Number(p.fine || 0)
-        )
+      Math.max(
+        0,
+        Number(p.amount_paid || 0) +
+        Number(p.discount || 0) -
+        Number(p.fine || 0)
       )
+    )
     : nominalTotal;
 
   const ratio =
@@ -127,8 +192,13 @@ function getAllocatedFeeDetails(
 export function computeStudentPaymentSummary(
   pastPayments: PaymentRecord[] | null | undefined,
   tuitionFeeRate: number,
-  targetYear: number
+  targetYear: number,
+  options?: {
+    /** Optional matcher for which monthly fee types count toward `tuitionFeeRate`. Defaults to tuition-only. */
+    monthlyFeeMatcher?: (feeType: string) => boolean;
+  }
 ): StudentPaymentHistorySummary {
+  const isIncludedMonthlyFee = options?.monthlyFeeMatcher ?? isTuitionFeeType;
   const months: number[] = [];
   const partials: Record<number, PartialPaidMonth> = {};
   const yearly: string[] = [];
@@ -152,6 +222,11 @@ export function computeStudentPaymentSummary(
   for (const p of activePayments) {
     const details = getAllocatedFeeDetails(p, targetYear);
 
+    const hasCurrentYearTuition = details.some((fd) => {
+      const fdYear = Number(fd.year) || Number(p.year) || targetYear;
+      return fdYear === targetYear && isTuitionFeeType(fd.type) && Boolean(fd.month);
+    });
+
     const isCurrentYearMonthlyOnly =
       details.length > 0 &&
       details.every((fd) => {
@@ -165,7 +240,21 @@ export function computeStudentPaymentSummary(
       );
       const remaining = roundCurrency(net - Number(p.amount_paid || 0));
       if (remaining > 0) {
-        arrears = roundCurrency(arrears + remaining);
+        if (hasCurrentYearTuition) {
+          // Only allocate the non-tuition share to arrears so tuition shortfall isn't
+          // double-counted across both arrears and partiallyPaidMonths.
+          const nominalTuition = details
+            .filter((fd) => (Number(fd.year) || Number(p.year) || targetYear) === targetYear && isTuitionFeeType(fd.type) && Boolean(fd.month))
+            .reduce((sum, fd) => roundCurrency(sum + Number(fd.amount || 0)), 0);
+          const effectiveTuition = details
+            .filter((fd) => (Number(fd.year) || Number(p.year) || targetYear) === targetYear && isTuitionFeeType(fd.type) && Boolean(fd.month))
+            .reduce((sum, fd) => roundCurrency(sum + fd.effectiveAmount), 0);
+          const tuitionShortfall = roundCurrency(Math.max(0, nominalTuition - effectiveTuition));
+          const nonTuitionRemaining = roundCurrency(Math.max(0, remaining - tuitionShortfall));
+          arrears = roundCurrency(arrears + nonTuitionRemaining);
+        } else {
+          arrears = roundCurrency(arrears + remaining);
+        }
       }
     }
 
@@ -183,12 +272,15 @@ export function computeStudentPaymentSummary(
       if (fdYear !== targetYear) continue;
 
       const fType = (fd.type || '').toLowerCase().trim();
-      if (isMonthlyFee(fType) && fd.month) {
+      if (isIncludedMonthlyFee(fType) && fd.month) {
         const m = Number(fd.month);
         const paidAmt = fd.effectiveAmount;
         if (paidAmt > 0) {
           paidByMonth.set(m, roundCurrency((paidByMonth.get(m) || 0) + paidAmt));
         }
+      } else if (isMonthlyFee(fType)) {
+        // Non-included monthly fees (e.g. hostel/transport in tuition-only mode) must never mark tuition as paid
+        continue;
       } else if (isPerExamFee(fType) && fd.exam_name) {
         const examKey = `${fType}__${fd.exam_name}`;
         if (!paidExams.includes(examKey)) paidExams.push(examKey);
@@ -264,7 +356,7 @@ export function calculateStudentOverdue({
       const fdYear = Number(fd.year) || Number(p.year);
       if (fdYear && fdYear !== year) continue;
       const fType = (fd.type || '').toLowerCase().trim();
-      if (isMonthlyFee(fType) && Number(fd.month) === month) {
+      if (isTuitionFeeType(fType) && Number(fd.month) === month) {
         alreadyPaid = roundCurrency(alreadyPaid + fd.effectiveAmount);
       }
     }
@@ -273,9 +365,7 @@ export function calculateStudentOverdue({
   const outstanding = roundCurrency(Math.max(0, scheduledFee - alreadyPaid));
   if (outstanding <= 0) return null;
 
-  const dueDate = new Date(year, month - 1, dueDayOfMonth);
-  const diffTime = today.getTime() - dueDate.getTime();
-  const days_overdue = diffTime > 0 ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
+  const days_overdue = getDhakaDaysOverdue(year, month, dueDayOfMonth, today);
 
   return {
     student_info: {
@@ -332,7 +422,8 @@ export function calculateStudentCumulativeOverdue({
   dueDayOfMonth = 10,
 }: CumulativeOverdueCalculationParams): StudentCumulativeOverdueResult | null {
   const activePayments = (payments || []).filter((p) => !isPaymentVoid(p));
-  const effectiveMaxMonth = Math.max(1, Math.min(12, maxMonth ?? (today.getMonth() + 1)));
+  const bdTodayMonth = Number(getBangladeshLocalDateString(today).split('-')[1]) || 1;
+  const effectiveMaxMonth = Math.max(1, Math.min(12, maxMonth ?? bdTodayMonth));
 
   const summary = computeStudentPaymentSummary(activePayments, scheduledFee, year);
 
@@ -360,9 +451,7 @@ export function calculateStudentCumulativeOverdue({
   if (totalOutstanding <= 0) return null;
 
   const earliestMonth = unpaidMonths.length > 0 ? unpaidMonths[0] : effectiveMaxMonth;
-  const dueDate = new Date(year, earliestMonth - 1, dueDayOfMonth);
-  const diffTime = today.getTime() - dueDate.getTime();
-  const days_overdue = diffTime > 0 ? Math.ceil(diffTime / (1000 * 60 * 60 * 24)) : 0;
+  const days_overdue = getDhakaDaysOverdue(year, earliestMonth, dueDayOfMonth, today);
 
   return {
     student_info: {

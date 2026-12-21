@@ -14,8 +14,8 @@ export default function ExamsError({
       error={error}
       reset={reset}
       logContext="Exams module error"
-      title="Examinations workspace couldn't load"
-      description="An unexpected error occurred while loading exam configurations. Please try again or return to the dashboard."
+      title="Examinations page couldn't load"
+      description="Something went wrong loading exams. Try again or go back to the dashboard."
     />
   );
 }

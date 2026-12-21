@@ -15,6 +15,7 @@ import {
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import type { SchoolInfo } from "@/lib/database.types";
 import { cn, compareEnglishNames, escapeHtml, sortByEnglishName } from "@/lib/utils";
+import { generateDocumentCode } from "@/lib/document-codes";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
@@ -250,7 +251,7 @@ export function ExamDutiesTab({
     description: string;
     allowBulkGateway: boolean;
   }>({
-    title: "Notify invigilators",
+    title: "Notify teachers on duty",
     description:
       "Choose Mobile SIM SMS or WhatsApp to send exam duty details to each teacher.",
     allowBulkGateway: true,
@@ -384,7 +385,7 @@ export function ExamDutiesTab({
                   .map((g) => ({
                     id: String(g.id),
                     name: String(g.name),
-                    designation: g.designation || "Guest Invigilator",
+                    designation: g.designation || "Guest Teacher",
                     phone: g.phone || "",
                     duties:
                       typeof g.default_duties === "number"
@@ -1163,7 +1164,7 @@ export function ExamDutiesTab({
       !selectedShift ||
       duties.length === 0
     ) {
-      toast.error("Assign invigilators first before sending notifications");
+      toast.error("Assign teachers before sending alerts");
       return;
     }
     const payload = buildShiftNotificationPayload();
@@ -1180,7 +1181,7 @@ export function ExamDutiesTab({
       }))
     );
     setNotifyDialogMeta({
-      title: `Notify shift invigilators — ${payload.shiftName}`,
+      title: `Notify shift teachers — ${payload.shiftName}`,
       description: `${payload.examName} · ${payload.formattedDate}${payload.dayName ? ` (${payload.dayName})` : ""
         } · ${payload.startTime}${payload.endTime ? ` – ${payload.endTime}` : ""
         }. Choose Mobile SIM SMS or WhatsApp.`,
@@ -1303,7 +1304,7 @@ export function ExamDutiesTab({
       !selectedShift ||
       duties.length === 0
     ) {
-      toast.error("Assign invigilators first before sending SMS");
+      toast.error("Assign teachers before sending SMS");
       return;
     }
     setNotifying(true);
@@ -1617,7 +1618,7 @@ export function ExamDutiesTab({
       .join(" ");
     const titleHtml = renderDocTitle(rosterTitle);
     const footerHtml = renderDocFooter({
-      docNo: `DUTY-ROSTER-${selectedDate || "SESSION"}`,
+      docNo: generateDocumentCode("DTR"),
       timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
@@ -1639,7 +1640,7 @@ export function ExamDutiesTab({
             <th style="width: 58px; text-align: center;">Hall</th>
             <th style="width: 19%;">Class</th>
             <th style="width: 21%;">Subject</th>
-            <th>Invigilator Name</th>
+            <th>Teacher Name</th>
             <th style="width: 135px; text-align: center;">Signature</th>
           </tr>
         </thead>
@@ -1690,7 +1691,7 @@ export function ExamDutiesTab({
       .map((g) => ({
         id: g.id,
         name: g.name,
-        designation: g.designation || "Guest Invigilator",
+        designation: g.designation || "Guest Teacher",
         phone: g.phone || "—",
         count: g.duties,
         isGuest: true,
@@ -1735,7 +1736,7 @@ export function ExamDutiesTab({
       .join("");
 
     const reportTitle = hasRate
-      ? "EXAMINATION DUTY & REMUNERATION BILL"
+      ? "EXAM DUTY & PAY BILL"
       : "EXAMINATION DUTY SUMMARY";
 
     const headerHtml = renderCompactHeader(schoolInfo, { centered: true });
@@ -1746,7 +1747,7 @@ export function ExamDutiesTab({
       { title: "Principal", name: schoolInfo?.principal_name || undefined },
     ]);
     const footerHtml = renderDocFooter({
-      docNo: `DUTY-BILL-${selectedExam.substring(0, 8).toUpperCase()}`,
+      docNo: generateDocumentCode("DTB"),
       timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
@@ -1880,7 +1881,7 @@ export function ExamDutiesTab({
       },
     ]);
     const footerHtml = renderDocFooter({
-      docNo: `SLIP-${t.name.toUpperCase().replace(/\s+/g, "-")}`,
+      docNo: generateDocumentCode("DTS"),
       timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
       website: schoolInfo?.website || undefined,
     });
@@ -1978,7 +1979,7 @@ export function ExamDutiesTab({
       },
       {
         id: "duty-assigned",
-        label: "Shift invigilators",
+        label: "Shift teachers",
         value: duties.length.toLocaleString(),
         primaryFact: `${teachers.length} faculty members available`,
       },
@@ -2091,7 +2092,7 @@ export function ExamDutiesTab({
                 if (nextDate === selectedDate) return;
                 runWithDutyDirtyCheck(
                   "Discard unsaved duty changes?",
-                  "You have unsaved invigilation duty changes on the current exam day. Switching days now will discard those edits.",
+                  "You have unsaved duty changes for this day. Switching days will lose them.",
                   () => setSelectedDate(nextDate)
                 );
               }}
@@ -2122,7 +2123,7 @@ export function ExamDutiesTab({
                 if (nextShift === selectedShift) return;
                 runWithDutyDirtyCheck(
                   "Discard unsaved duty changes?",
-                  "You have unsaved invigilation duty changes in this shift. Switching shifts now will discard those edits.",
+                  "You have unsaved duty changes for this shift. Switching shifts will lose them.",
                   () => setSelectedShift(nextShift)
                 );
               }}
@@ -2190,7 +2191,7 @@ export function ExamDutiesTab({
                 className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
                 title={
                   hasDutyRate
-                    ? "Print total duty & remuneration bill"
+                    ? "Print duty pay bill"
                     : "Print total duty counts report"
                 }
               >
@@ -2232,8 +2233,8 @@ export function ExamDutiesTab({
       {!selectedExam && (
         <EmptyState
           icon={UserCheck}
-          title="Select an exam to manage invigilation"
-          description="Choose an examination, date, and shift to assign room invigilators, balance duty counts, and notify teachers."
+          title="Pick an exam for room duty"
+          description="Choose an exam, date, and shift to assign teachers to rooms."
         />
       )}
 
@@ -2259,7 +2260,7 @@ export function ExamDutiesTab({
 
       {selectedShift && (
         <>
-          <ExamKpiStrip items={dutyKpiItems} ariaLabel="Invigilation metrics" />
+          <ExamKpiStrip items={dutyKpiItems} ariaLabel="Exam duty summary" />
 
           {/* Shift Subjects Reference */}
           {shiftSubjectsSummary.length > 0 && (
@@ -2485,7 +2486,7 @@ export function ExamDutiesTab({
                           })}
                           {roomDutiesList.length === 0 && (
                             <div className="flex items-center min-h-[36px] text-[13px] text-text-muted">
-                              No invigilator assigned yet
+                              No teacher assigned yet
                             </div>
                           )}
                         </div>
@@ -2629,7 +2630,7 @@ export function ExamDutiesTab({
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[13px] font-semibold text-[var(--warning-text)] inline-flex items-center gap-1.5">
                                   <Users className="size-3.5" />
-                                  <span>Guest invigilators</span>
+                                  <span>Guest teachers</span>
                                 </span>
                                 <Link
                                   href="/settings?tab=duty"
