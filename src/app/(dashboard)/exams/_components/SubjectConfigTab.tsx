@@ -11,7 +11,15 @@ import type {
 import { SUBJECT_COLUMNS } from "@/lib/supabase/select-columns";
 import { getCachedSubjects } from "@/lib/cache/master-data-cache";
 import { sortClassesByGrade } from "@/lib/class-normalization";
-import { cn } from "@/lib/utils";
+import {
+  computeCombinedWeightedMarks,
+  DEFAULT_PASS_MARKS_RATIO,
+  formatTwoDecimals,
+  resolveEffectiveExamComponents,
+  roundToTwoDecimals,
+  scaleComponentsToFullMarks,
+} from "@/lib/academic-calculator";
+import { cn, normalizeBengaliDigits } from "@/lib/utils";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
@@ -68,6 +76,9 @@ import {
   SquareX,
   Calculator,
   ArrowUpDown,
+  ArrowLeftRight,
+  Percent,
+  Split,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -85,14 +96,316 @@ interface SubjectConfigTabProps {
 
 interface SubjectEdit {
   full_marks: string;
+  pass_marks: string;
+  theory_marks: string;
+  mcq_marks: string;
+  practical_marks: string;
   weight_percent: string;
+  pass_is_manual?: boolean;
 }
 
-function parsePositiveIntMarks(raw: string): number {
-  const trimmed = raw.trim();
-  if (!/^\d+$/.test(trimmed)) return NaN;
+type EditableField =
+  | "full_marks"
+  | "pass_marks"
+  | "theory_marks"
+  | "mcq_marks"
+  | "practical_marks"
+  | "weight_percent";
+
+const EDITABLE_FIELDS: EditableField[] = [
+  "full_marks",
+  "pass_marks",
+  "theory_marks",
+  "mcq_marks",
+  "practical_marks",
+  "weight_percent",
+];
+
+interface RowBaseline {
+  full: number;
+  theory: number;
+  mcq: number;
+  practical: number;
+}
+
+function parseNonNegativeDecimal(raw: string, allowEmptyAsZero = false): number {
+  const trimmed = normalizeBengaliDigits(raw).trim();
+  if (trimmed === "") return allowEmptyAsZero ? 0 : NaN;
+  if (!/^(\d+(\.\d*)?|\.\d+)$/.test(trimmed)) return NaN;
   const num = Number(trimmed);
-  return Number.isSafeInteger(num) && num > 0 ? num : NaN;
+  if (!Number.isFinite(num) || num < 0) return NaN;
+  return roundToTwoDecimals(num);
+}
+
+function applyBlurNormalization(
+  prev: Record<string, SubjectEdit>,
+  subId: string,
+  field: EditableField,
+  baseline?: RowBaseline,
+  pairedCfg?: ExamSubjectConfig | null
+): Record<string, SubjectEdit> {
+  const current = prev[subId];
+  if (!current) return prev;
+
+  if (field === "full_marks") {
+    const nextFull = parsePositiveDecimal(current.full_marks);
+    if (Number.isNaN(nextFull)) return prev;
+    const curWp = parsePositiveDecimal(current.weight_percent);
+    const { autoPassMarks } = computeCombinedWeightedMarks({
+      ownFullMarks: nextFull,
+      ownWeightPercent: Number.isNaN(curWp) ? 100 : curWp,
+      pairedFullMarks: pairedCfg ? pairedCfg.full_marks : null,
+      pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+    });
+
+    if (baseline && Math.abs(nextFull - baseline.full) >= 0.005) {
+      const scaled = scaleComponentsToFullMarks(nextFull, {
+        hasTheory: baseline.theory > 0,
+        hasMcq: baseline.mcq > 0,
+        hasPractical: baseline.practical > 0,
+        theoryMarks: baseline.theory,
+        mcqMarks: baseline.mcq,
+        practicalMarks: baseline.practical,
+      });
+      return {
+        ...prev,
+        [subId]: {
+          ...current,
+          full_marks: formatTwoDecimals(nextFull),
+          pass_marks: current.pass_is_manual
+            ? current.pass_marks
+            : formatTwoDecimals(autoPassMarks),
+          theory_marks: formatTwoDecimals(scaled.theoryMarks),
+          mcq_marks: formatTwoDecimals(scaled.mcqMarks),
+          practical_marks: formatTwoDecimals(scaled.practicalMarks),
+        },
+      };
+    }
+
+    return {
+      ...prev,
+      [subId]: {
+        ...current,
+        full_marks: formatTwoDecimals(nextFull),
+        pass_marks: current.pass_is_manual
+          ? current.pass_marks
+          : formatTwoDecimals(autoPassMarks),
+      },
+    };
+  }
+
+  if (field === "pass_marks") {
+    const val = parseNonNegativeDecimal(current.pass_marks, false);
+    if (Number.isNaN(val)) return prev;
+    const curFm = parsePositiveDecimal(current.full_marks);
+    const curWp = parsePositiveDecimal(current.weight_percent);
+    const { autoPassMarks } = computeCombinedWeightedMarks({
+      ownFullMarks: Number.isNaN(curFm) ? 0 : curFm,
+      ownWeightPercent: Number.isNaN(curWp) ? 100 : curWp,
+      pairedFullMarks: pairedCfg ? pairedCfg.full_marks : null,
+      pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+    });
+    return {
+      ...prev,
+      [subId]: {
+        ...current,
+        pass_marks: formatTwoDecimals(val),
+        pass_is_manual: Math.abs(val - autoPassMarks) >= 0.01,
+      },
+    };
+  }
+
+  if (field === "weight_percent") {
+    const val = parsePositiveDecimal(current.weight_percent);
+    if (Number.isNaN(val)) return prev;
+    const curFm = parsePositiveDecimal(current.full_marks);
+    const { autoPassMarks } = computeCombinedWeightedMarks({
+      ownFullMarks: Number.isNaN(curFm) ? 0 : curFm,
+      ownWeightPercent: val,
+      pairedFullMarks: pairedCfg ? pairedCfg.full_marks : null,
+      pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+    });
+    return {
+      ...prev,
+      [subId]: {
+        ...current,
+        weight_percent: formatTwoDecimals(val),
+        pass_marks: current.pass_is_manual
+          ? current.pass_marks
+          : formatTwoDecimals(autoPassMarks),
+      },
+    };
+  }
+
+  const compVal = parseNonNegativeDecimal(current[field], true);
+  if (Number.isNaN(compVal)) return prev;
+  return {
+    ...prev,
+    [subId]: {
+      ...current,
+      [field]: formatTwoDecimals(compVal),
+    },
+  };
+}
+
+function parsePositiveDecimal(raw: string): number {
+  const num = parseNonNegativeDecimal(raw, false);
+  return Number.isFinite(num) && num > 0 ? num : NaN;
+}
+
+function buildEditFromConfigOrSubject(
+  sub: Subject,
+  cfg?: ExamSubjectConfig | null,
+  pairedCfg?: ExamSubjectConfig | null
+): SubjectEdit {
+  const baseFull =
+    cfg && Number(cfg.full_marks) > 0
+      ? roundToTwoDecimals(Number(cfg.full_marks))
+      : Number(sub.full_marks) > 0
+        ? roundToTwoDecimals(Number(sub.full_marks))
+        : 100;
+
+  const weight =
+    cfg && Number(cfg.weight_percent) > 0
+      ? roundToTwoDecimals(Number(cfg.weight_percent))
+      : 100;
+
+  const { combinedWeighted, autoPassMarks } = computeCombinedWeightedMarks({
+    ownFullMarks: baseFull,
+    ownWeightPercent: weight,
+    pairedFullMarks: pairedCfg?.full_marks ?? null,
+    pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+  });
+
+  let passMarks = autoPassMarks;
+  let passIsManual = false;
+  if (
+    cfg?.pass_marks != null &&
+    Number.isFinite(Number(cfg.pass_marks)) &&
+    Number(cfg.pass_marks) >= 0
+  ) {
+    const savedPass = roundToTwoDecimals(Number(cfg.pass_marks));
+    passMarks = Math.min(combinedWeighted, Math.max(0, savedPass));
+    passIsManual = Math.abs(passMarks - autoPassMarks) >= 0.01;
+  }
+
+  const components = resolveEffectiveExamComponents({
+    subject: sub,
+    examConfig: cfg ?? null,
+    effectiveFullMarks: baseFull,
+  });
+
+  return {
+    full_marks: formatTwoDecimals(baseFull),
+    pass_marks: formatTwoDecimals(passMarks),
+    theory_marks: formatTwoDecimals(components.hasTheory ? components.theoryMarks : 0),
+    mcq_marks: formatTwoDecimals(components.hasMcq ? components.mcqMarks : 0),
+    practical_marks: formatTwoDecimals(
+      components.hasPractical ? components.practicalMarks : 0
+    ),
+    weight_percent: formatTwoDecimals(weight),
+    pass_is_manual: passIsManual,
+  };
+}
+
+function buildStandardEdit(pairedCfg?: ExamSubjectConfig | null): SubjectEdit {
+  const { autoPassMarks } = computeCombinedWeightedMarks({
+    ownFullMarks: 100,
+    ownWeightPercent: 100,
+    pairedFullMarks: pairedCfg?.full_marks ?? null,
+    pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+  });
+  return {
+    full_marks: "100.00",
+    pass_marks: formatTwoDecimals(autoPassMarks),
+    theory_marks: "100.00",
+    mcq_marks: "0.00",
+    practical_marks: "0.00",
+    weight_percent: "100.00",
+    pass_is_manual: false,
+  };
+}
+
+function evaluateRow(
+  edit: SubjectEdit,
+  pairedCfg?: ExamSubjectConfig | null,
+  showPassMarks = true
+) {
+  const fm = parsePositiveDecimal(edit.full_marks);
+  const pm = parseNonNegativeDecimal(edit.pass_marks, false);
+  const tm = parseNonNegativeDecimal(edit.theory_marks, true);
+  const mm = parseNonNegativeDecimal(edit.mcq_marks, true);
+  const prm = parseNonNegativeDecimal(edit.practical_marks, true);
+  const wp = parsePositiveDecimal(edit.weight_percent);
+
+  const isFmInvalid = Number.isNaN(fm);
+  const isTmInvalid = Number.isNaN(tm);
+  const isMmInvalid = Number.isNaN(mm);
+  const isPrmInvalid = Number.isNaN(prm);
+  const isWpInvalid = Number.isNaN(wp) || wp > 100;
+
+  const { ownWeighted, pairedWeighted, combinedWeighted, autoPassMarks } =
+    computeCombinedWeightedMarks({
+      ownFullMarks: isFmInvalid ? 0 : fm,
+      ownWeightPercent: isWpInvalid ? 0 : wp,
+      pairedFullMarks: pairedCfg ? pairedCfg.full_marks : null,
+      pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+    });
+
+  const isPmInvalid =
+    showPassMarks &&
+    (Number.isNaN(pm) ||
+      (!isFmInvalid && !isWpInvalid && pm > combinedWeighted + 0.005));
+
+  const componentSum =
+    !isTmInvalid && !isMmInvalid && !isPrmInvalid
+      ? roundToTwoDecimals(tm + mm + prm)
+      : NaN;
+
+  const isBreakdownMismatch =
+    !isFmInvalid &&
+    !Number.isNaN(componentSum) &&
+    Math.abs(componentSum - fm) >= 0.005;
+
+  const effectiveContrib = ownWeighted;
+
+  const hasError =
+    isFmInvalid ||
+    isPmInvalid ||
+    isTmInvalid ||
+    isMmInvalid ||
+    isPrmInvalid ||
+    isWpInvalid ||
+    isBreakdownMismatch;
+
+  const isPassCustomized =
+    showPassMarks &&
+    !isPmInvalid &&
+    Math.abs(pm - autoPassMarks) >= 0.01;
+
+  return {
+    fm,
+    pm,
+    tm,
+    mm,
+    prm,
+    wp,
+    componentSum,
+    ownWeighted,
+    pairedWeighted,
+    combinedWeighted,
+    autoPassMarks,
+    effectiveContrib,
+    isFmInvalid,
+    isPmInvalid,
+    isTmInvalid,
+    isMmInvalid,
+    isPrmInvalid,
+    isWpInvalid,
+    isBreakdownMismatch,
+    isPassCustomized,
+    hasError,
+  };
 }
 
 export function SubjectConfigTab({
@@ -136,11 +449,18 @@ export function SubjectConfigTab({
   }>({ open: false, pendingAction: null, title: "", description: "" });
 
   const [bulkMarksDialogOpen, setBulkMarksDialogOpen] = useState(false);
-  const [bulkMarksValue, setBulkMarksValue] = useState("100");
+  const [bulkMarksValue, setBulkMarksValue] = useState("100.00");
+  const [bulkPassPctDialogOpen, setBulkPassPctDialogOpen] = useState(false);
+  const [bulkPassPctValue, setBulkPassPctValue] = useState("33.00");
   const [bulkWeightDialogOpen, setBulkWeightDialogOpen] = useState(false);
-  const [bulkWeightValue, setBulkWeightValue] = useState("100");
+  const [bulkWeightValue, setBulkWeightValue] = useState("100.00");
+  const [bulkSplitDialogOpen, setBulkSplitDialogOpen] = useState(false);
+  const [bulkSplitTheoryPct, setBulkSplitTheoryPct] = useState("70.00");
+  const [bulkSplitMcqPct, setBulkSplitMcqPct] = useState("30.00");
+  const [bulkSplitPracticalPct, setBulkSplitPracticalPct] = useState("0.00");
 
   const inputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const fullMarksBaselineRef = useRef<Record<string, RowBaseline>>({});
 
   // Track configured subject count per class for the selected exam (for chip badges)
   const [configuredCountByClass, setConfiguredCountByClass] = useState<
@@ -179,6 +499,51 @@ export function SubjectConfigTab({
     };
   }, [selectedExamId, examConfigs]);
 
+  const activeExam = useMemo(
+    () => exams.find((e) => e.id === selectedExamId) ?? null,
+    [exams, selectedExamId]
+  );
+  const isMctExam = activeExam?.exam_type === "mct";
+  const showPassMarks = !isMctExam;
+
+  const pairedExam = useMemo(() => {
+    if (!activeExam || activeExam.term == null) return null;
+    if (activeExam.exam_type === "semester") {
+      return (
+        exams.find(
+          (e) => e.exam_type === "mct" && e.term === activeExam.term
+        ) ?? null
+      );
+    }
+    if (activeExam.exam_type === "mct") {
+      return (
+        exams.find(
+          (e) => e.exam_type === "semester" && e.term === activeExam.term
+        ) ?? null
+      );
+    }
+    return null;
+  }, [exams, activeExam]);
+
+  const pairedConfigBySubjectId = useMemo(() => {
+    const map = new Map<string, ExamSubjectConfig>();
+    if (!pairedExam) return map;
+    for (const cfg of examConfigs) {
+      if (cfg.exam_id === pairedExam.id) {
+        map.set(cfg.subject_id, cfg);
+      }
+    }
+    return map;
+  }, [examConfigs, pairedExam]);
+
+  const activeEditableFields = useMemo(
+    () =>
+      showPassMarks
+        ? EDITABLE_FIELDS
+        : EDITABLE_FIELDS.filter((f) => f !== "pass_marks"),
+    [showPassMarks]
+  );
+
   const isDirty = useMemo(() => {
     const editKeys = Object.keys(configEdits);
     const origKeys = Object.keys(originalEdits);
@@ -187,15 +552,12 @@ export function SubjectConfigTab({
       const current = configEdits[key];
       const orig = originalEdits[key];
       if (!orig) return true;
-      if (
-        current.full_marks !== orig.full_marks ||
-        current.weight_percent !== orig.weight_percent
-      ) {
-        return true;
+      for (const field of activeEditableFields) {
+        if (current[field] !== orig[field]) return true;
       }
     }
     return false;
-  }, [configEdits, originalEdits]);
+  }, [configEdits, originalEdits, activeEditableFields]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
@@ -274,10 +636,11 @@ export function SubjectConfigTab({
       ownConfigs.forEach((cfg) => {
         const sub = subjects.find((s) => s.id === cfg.subject_id);
         if (sub) {
-          edits[sub.id] = {
-            full_marks: cfg.full_marks.toString(),
-            weight_percent: cfg.weight_percent.toString(),
-          };
+          edits[sub.id] = buildEditFromConfigOrSubject(
+            sub,
+            cfg,
+            pairedConfigBySubjectId.get(sub.id) ?? null
+          );
         }
       });
     } else {
@@ -299,28 +662,27 @@ export function SubjectConfigTab({
       }
 
       subjects.forEach((sub) => {
+        const pairedCfg = pairedConfigBySubjectId.get(sub.id) ?? null;
         if (fallbackExamId) {
           const fallback = examConfigs.find(
             (c) => c.exam_id === fallbackExamId && c.subject_id === sub.id
           );
           if (fallback) {
-            edits[sub.id] = {
-              full_marks: fallback.full_marks.toString(),
-              weight_percent: fallback.weight_percent.toString(),
-            };
+            edits[sub.id] = buildEditFromConfigOrSubject(
+              sub,
+              fallback,
+              pairedCfg
+            );
             return;
           }
         }
-        edits[sub.id] = {
-          full_marks: sub.full_marks.toString(),
-          weight_percent: "100",
-        };
+        edits[sub.id] = buildEditFromConfigOrSubject(sub, null, pairedCfg);
       });
     }
 
     setConfigEdits(edits);
     setOriginalEdits(JSON.parse(JSON.stringify(edits)));
-  }, [selectedExamId, subjects, examConfigs, exams]);
+  }, [selectedExamId, subjects, examConfigs, exams, pairedConfigBySubjectId]);
 
   const handleExamChange = (newExamId: string) => {
     if (newExamId === selectedExamId) return;
@@ -392,46 +754,54 @@ export function SubjectConfigTab({
   const metrics = useMemo(() => {
     let totalFullMarks = 0;
     let weightedContributionSum = 0;
-    let hasInvalidValues = false;
+    let combinedContributionSum = 0;
+    let weightSum = 0;
+    let invalidCount = 0;
 
     activeSubjects.forEach((s) => {
       const edit = configEdits[s.id];
-      if (edit) {
-        const fm = parsePositiveIntMarks(edit.full_marks);
-        const wp = parseFloat(edit.weight_percent);
-        if (isNaN(fm) || fm <= 0 || isNaN(wp) || wp <= 0 || wp > 100) {
-          hasInvalidValues = true;
-        } else {
-          totalFullMarks += fm;
-          weightedContributionSum += (fm * wp) / 100;
-        }
+      if (!edit) return;
+      const pairedCfg = pairedConfigBySubjectId.get(s.id) ?? null;
+      const row = evaluateRow(edit, pairedCfg, showPassMarks);
+      if (row.hasError) {
+        invalidCount++;
+      }
+      if (!row.isFmInvalid) {
+        totalFullMarks += row.fm;
+      }
+      if (!row.isWpInvalid) {
+        weightSum += row.wp;
+      }
+      if (!row.isFmInvalid && !row.isWpInvalid) {
+        weightedContributionSum += row.ownWeighted;
+        combinedContributionSum += row.combinedWeighted;
       }
     });
 
     const avgWeight =
       activeSubjects.length > 0
-        ? Math.round(
-          (activeSubjects.reduce(
-            (acc, s) =>
-              acc + (parseFloat(configEdits[s.id]?.weight_percent) || 0),
-            0
-          ) /
-            activeSubjects.length) *
-          10
-        ) / 10
+        ? roundToTwoDecimals(weightSum / activeSubjects.length)
         : 0;
 
     return {
       totalSubjectsInClass: subjects.length,
       activeCount: activeSubjects.length,
       removedCount: removedSubjects.length,
-      totalFullMarks: Math.round(totalFullMarks),
-      effectiveContributionTotal:
-        Math.round(weightedContributionSum * 100) / 100,
+      totalFullMarks: roundToTwoDecimals(totalFullMarks),
+      effectiveContributionTotal: roundToTwoDecimals(weightedContributionSum),
+      combinedContributionTotal: roundToTwoDecimals(combinedContributionSum),
       avgWeight,
-      hasInvalidValues,
+      invalidCount,
+      hasInvalidValues: invalidCount > 0,
     };
-  }, [subjects, activeSubjects, removedSubjects, configEdits]);
+  }, [
+    subjects,
+    activeSubjects,
+    removedSubjects,
+    configEdits,
+    pairedConfigBySubjectId,
+    showPassMarks,
+  ]);
 
   const hasSavedConfigForExam = useMemo(
     () =>
@@ -466,22 +836,27 @@ export function SubjectConfigTab({
       {
         id: "cfg-total-marks",
         label: "Total full marks",
-        value: metrics.totalFullMarks.toLocaleString(),
+        value: formatTwoDecimals(metrics.totalFullMarks),
         primaryFact: "Aggregate exam marks",
       },
       {
         id: "cfg-weight",
         label: "Average weight",
-        value: metrics.avgWeight,
+        value: formatTwoDecimals(metrics.avgWeight),
         unit: "%",
-        primaryFact: `Effective total ${metrics.effectiveContributionTotal}`,
+        primaryFact: pairedExam
+          ? `Term total ${formatTwoDecimals(metrics.combinedContributionTotal)}`
+          : `Weighted total ${formatTwoDecimals(metrics.effectiveContributionTotal)}`,
       },
       {
         id: "cfg-status",
         label: "Status",
         value: metrics.hasInvalidValues ? "Check marks" : "Valid",
         badge: metrics.hasInvalidValues
-          ? { text: "Invalid entry", tone: "danger" }
+          ? {
+            text: `${metrics.invalidCount} issue${metrics.invalidCount === 1 ? "" : "s"}`,
+            tone: "danger",
+          }
           : isDirty
             ? { text: "Unsaved edits", tone: "warning" }
             : !hasSavedConfigForExam
@@ -489,17 +864,197 @@ export function SubjectConfigTab({
               : !hasSavedConfigForClass
                 ? { text: "Not set", tone: "neutral" }
                 : { text: "Synced", tone: "success" },
-        primaryFact: isDirty
-          ? "Click Save to apply"
-          : !hasSavedConfigForExam
-            ? "Previewing defaults — save to persist"
-            : !hasSavedConfigForClass
-              ? "No saved rules for this class yet"
-              : "Matches saved exam rules",
+        primaryFact: metrics.hasInvalidValues
+          ? "Fix highlighted mark totals"
+          : isDirty
+            ? "Click Save to apply"
+            : !hasSavedConfigForExam
+              ? "Previewing defaults — save to persist"
+              : !hasSavedConfigForClass
+                ? "No saved rules for this class yet"
+                : "Matches saved exam rules",
       },
     ],
-    [metrics, isDirty, hasSavedConfigForExam, hasSavedConfigForClass]
+    [metrics, isDirty, hasSavedConfigForExam, hasSavedConfigForClass, pairedExam]
   );
+
+  const updateField = (
+    subId: string,
+    field: EditableField,
+    value: string
+  ) => {
+    const normalized = normalizeBengaliDigits(value);
+    if (normalized !== "" && !/^(\d*(\.\d*)?)$/.test(normalized)) {
+      return;
+    }
+    const pairedCfg = pairedConfigBySubjectId.get(subId) ?? null;
+    setConfigEdits((prev) => {
+      const current = prev[subId];
+      if (!current) return prev;
+      const next: SubjectEdit = {
+        ...current,
+        [field]: normalized,
+      };
+
+      if (field === "pass_marks") {
+        const parsedPm = parseNonNegativeDecimal(normalized, false);
+        const curFm = parsePositiveDecimal(current.full_marks);
+        const curWp = parsePositiveDecimal(current.weight_percent);
+        if (!Number.isNaN(parsedPm) && !Number.isNaN(curFm) && !Number.isNaN(curWp)) {
+          const { autoPassMarks } = computeCombinedWeightedMarks({
+            ownFullMarks: curFm,
+            ownWeightPercent: curWp,
+            pairedFullMarks: pairedCfg?.full_marks ?? null,
+            pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+          });
+          next.pass_is_manual = Math.abs(parsedPm - autoPassMarks) >= 0.01;
+        } else {
+          next.pass_is_manual = true;
+        }
+      } else if (field === "mcq_marks" || field === "practical_marks") {
+        // When the row's components were already balanced against Full marks,
+        // auto-adjust Theory to absorb the remainder as MCQ or Practical changes.
+        const curFm = parsePositiveDecimal(current.full_marks);
+        const prevTm = parseNonNegativeDecimal(current.theory_marks, true);
+        const prevMm = parseNonNegativeDecimal(current.mcq_marks, true);
+        const prevPrm = parseNonNegativeDecimal(current.practical_marks, true);
+        const wasBalanced =
+          !Number.isNaN(curFm) &&
+          !Number.isNaN(prevTm) &&
+          !Number.isNaN(prevMm) &&
+          !Number.isNaN(prevPrm) &&
+          Math.abs(roundToTwoDecimals(prevTm + prevMm + prevPrm) - curFm) < 0.005;
+
+        if (wasBalanced) {
+          const nextMm =
+            field === "mcq_marks"
+              ? parseNonNegativeDecimal(normalized, true)
+              : prevMm;
+          const nextPrm =
+            field === "practical_marks"
+              ? parseNonNegativeDecimal(normalized, true)
+              : prevPrm;
+          if (!Number.isNaN(nextMm) && !Number.isNaN(nextPrm)) {
+            const remainingTheory = roundToTwoDecimals(curFm - nextMm - nextPrm);
+            if (remainingTheory >= 0) {
+              next.theory_marks = formatTwoDecimals(remainingTheory);
+            }
+          }
+        }
+      } else if (
+        (field === "full_marks" || field === "weight_percent") &&
+        showPassMarks &&
+        !current.pass_is_manual
+      ) {
+        const nextFm = parsePositiveDecimal(
+          field === "full_marks" ? normalized : current.full_marks
+        );
+        const nextWp = parsePositiveDecimal(
+          field === "weight_percent" ? normalized : current.weight_percent
+        );
+        if (!Number.isNaN(nextFm) && !Number.isNaN(nextWp) && nextWp <= 100) {
+          const { autoPassMarks } = computeCombinedWeightedMarks({
+            ownFullMarks: nextFm,
+            ownWeightPercent: nextWp,
+            pairedFullMarks: pairedCfg?.full_marks ?? null,
+            pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+          });
+          next.pass_marks = formatTwoDecimals(autoPassMarks);
+        }
+      }
+
+      return {
+        ...prev,
+        [subId]: next,
+      };
+    });
+  };
+
+  const handleResetRowPassToAuto = (subId: string) => {
+    const pairedCfg = pairedConfigBySubjectId.get(subId) ?? null;
+    setConfigEdits((prev) => {
+      const current = prev[subId];
+      if (!current) return prev;
+      const fm = parsePositiveDecimal(current.full_marks);
+      const wp = parsePositiveDecimal(current.weight_percent);
+      if (Number.isNaN(fm) || Number.isNaN(wp)) return prev;
+      const { autoPassMarks } = computeCombinedWeightedMarks({
+        ownFullMarks: fm,
+        ownWeightPercent: wp,
+        pairedFullMarks: pairedCfg?.full_marks ?? null,
+        pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+      });
+      return {
+        ...prev,
+        [subId]: {
+          ...current,
+          pass_marks: formatTwoDecimals(autoPassMarks),
+          pass_is_manual: false,
+        },
+      };
+    });
+  };
+
+  const handleFullMarksFocus = (subId: string, edit: SubjectEdit) => {
+    const fm = parsePositiveDecimal(edit.full_marks);
+    const tm = parseNonNegativeDecimal(edit.theory_marks, true);
+    const mm = parseNonNegativeDecimal(edit.mcq_marks, true);
+    const prm = parseNonNegativeDecimal(edit.practical_marks, true);
+    if (!Number.isNaN(fm)) {
+      fullMarksBaselineRef.current[subId] = {
+        full: fm,
+        theory: Number.isNaN(tm) ? fm : tm,
+        mcq: Number.isNaN(mm) ? 0 : mm,
+        practical: Number.isNaN(prm) ? 0 : prm,
+      };
+    }
+  };
+
+  const handleFieldBlur = (subId: string, field: EditableField) => {
+    const baseline =
+      field === "full_marks" ? fullMarksBaselineRef.current[subId] : undefined;
+    if (field === "full_marks") {
+      delete fullMarksBaselineRef.current[subId];
+    }
+    const pairedCfg = pairedConfigBySubjectId.get(subId) ?? null;
+    setConfigEdits((prev) =>
+      applyBlurNormalization(prev, subId, field, baseline, pairedCfg)
+    );
+  };
+
+  const handleMatchBreakdown = (subId: string) => {
+    setConfigEdits((prev) => {
+      const current = prev[subId];
+      if (!current) return prev;
+      const fm = parsePositiveDecimal(current.full_marks);
+      if (Number.isNaN(fm)) return prev;
+      const tm = parseNonNegativeDecimal(current.theory_marks, true);
+      const mm = parseNonNegativeDecimal(current.mcq_marks, true);
+      const prm = parseNonNegativeDecimal(current.practical_marks, true);
+      const safeTm = Number.isNaN(tm) ? 0 : tm;
+      const safeMm = Number.isNaN(mm) ? 0 : mm;
+      const safePrm = Number.isNaN(prm) ? 0 : prm;
+
+      const scaled = scaleComponentsToFullMarks(fm, {
+        hasTheory: safeTm > 0,
+        hasMcq: safeMm > 0,
+        hasPractical: safePrm > 0,
+        theoryMarks: safeTm,
+        mcqMarks: safeMm,
+        practicalMarks: safePrm,
+      });
+
+      return {
+        ...prev,
+        [subId]: {
+          ...current,
+          theory_marks: formatTwoDecimals(scaled.theoryMarks),
+          mcq_marks: formatTwoDecimals(scaled.mcqMarks),
+          practical_marks: formatTwoDecimals(scaled.practicalMarks),
+        },
+      };
+    });
+  };
 
   const handleRemoveSubject = (subjectId: string) => {
     setConfigEdits((prev) => {
@@ -514,10 +1069,11 @@ export function SubjectConfigTab({
   const handleReAddSubject = (subject: Subject) => {
     setConfigEdits((prev) => ({
       ...prev,
-      [subject.id]: {
-        full_marks: subject.full_marks.toString(),
-        weight_percent: "100",
-      },
+      [subject.id]: buildEditFromConfigOrSubject(
+        subject,
+        null,
+        pairedConfigBySubjectId.get(subject.id) ?? null
+      ),
     }));
     toast.success(`${subject.name} added to exam`);
   };
@@ -526,10 +1082,11 @@ export function SubjectConfigTab({
     const edits: Record<string, SubjectEdit> = { ...configEdits };
     subjects.forEach((sub) => {
       if (!edits[sub.id]) {
-        edits[sub.id] = {
-          full_marks: sub.full_marks.toString(),
-          weight_percent: "100",
-        };
+        edits[sub.id] = buildEditFromConfigOrSubject(
+          sub,
+          null,
+          pairedConfigBySubjectId.get(sub.id) ?? null
+        );
       }
     });
     setConfigEdits(edits);
@@ -541,16 +1098,19 @@ export function SubjectConfigTab({
     toast.info("All subjects removed from this exam");
   };
 
-  const handleResetToClassDefaults = () => {
+  const handleResetToStandardMarks = () => {
     const edits: Record<string, SubjectEdit> = {};
     subjects.forEach((sub) => {
-      edits[sub.id] = {
-        full_marks: sub.full_marks.toString(),
-        weight_percent: "100",
-      };
+      edits[sub.id] = buildStandardEdit(
+        pairedConfigBySubjectId.get(sub.id) ?? null
+      );
     });
     setConfigEdits(edits);
-    toast.success("Reset all subjects to class default marks (100% weight)");
+    toast.success(
+      showPassMarks
+        ? "Reset all subjects to 100.00 full / 100.00% weight with auto 33% pass marks"
+        : "Reset all subjects to 100.00 full / 100.00% weight"
+    );
   };
 
   const handleDiscardChanges = () => {
@@ -559,37 +1119,155 @@ export function SubjectConfigTab({
   };
 
   const handleApplyBulkMarks = () => {
-    const val = parsePositiveIntMarks(bulkMarksValue);
-    if (isNaN(val) || val <= 0) {
-      toast.error("Please enter a valid positive integer for full marks");
+    const val = parsePositiveDecimal(bulkMarksValue);
+    if (Number.isNaN(val) || val <= 0) {
+      toast.error("Enter a valid positive number for full marks");
       return;
     }
     setConfigEdits((prev) => {
       const next: Record<string, SubjectEdit> = {};
       Object.entries(prev).forEach(([subId, edit]) => {
-        next[subId] = { ...edit, full_marks: val.toString() };
+        const pairedCfg = pairedConfigBySubjectId.get(subId) ?? null;
+        const prevRow = evaluateRow(edit, pairedCfg, showPassMarks);
+        const scaled = scaleComponentsToFullMarks(val, {
+          hasTheory: !prevRow.isTmInvalid && prevRow.tm > 0,
+          hasMcq: !prevRow.isMmInvalid && prevRow.mm > 0,
+          hasPractical: !prevRow.isPrmInvalid && prevRow.prm > 0,
+          theoryMarks: prevRow.isTmInvalid ? 0 : prevRow.tm,
+          mcqMarks: prevRow.isMmInvalid ? 0 : prevRow.mm,
+          practicalMarks: prevRow.isPrmInvalid ? 0 : prevRow.prm,
+        });
+        const { autoPassMarks } = computeCombinedWeightedMarks({
+          ownFullMarks: val,
+          ownWeightPercent: prevRow.isWpInvalid ? 100 : prevRow.wp,
+          pairedFullMarks: pairedCfg?.full_marks ?? null,
+          pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+        });
+        next[subId] = {
+          ...edit,
+          full_marks: formatTwoDecimals(val),
+          pass_marks: edit.pass_is_manual
+            ? edit.pass_marks
+            : formatTwoDecimals(autoPassMarks),
+          theory_marks: formatTwoDecimals(scaled.theoryMarks),
+          mcq_marks: formatTwoDecimals(scaled.mcqMarks),
+          practical_marks: formatTwoDecimals(scaled.practicalMarks),
+        };
       });
       return next;
     });
     setBulkMarksDialogOpen(false);
-    toast.success(`Set full marks to ${val} for all active subjects`);
+    toast.success(
+      `Set full marks to ${formatTwoDecimals(val)} for all active subjects`
+    );
   };
 
-  const handleApplyBulkWeight = () => {
-    const val = parseFloat(bulkWeightValue);
-    if (isNaN(val) || val <= 0 || val > 100) {
-      toast.error("Weight percentage must be between 0.1 and 100");
+  const handleApplyBulkPassPct = () => {
+    const pct = parseNonNegativeDecimal(bulkPassPctValue, false);
+    if (Number.isNaN(pct) || pct < 0 || pct > 100) {
+      toast.error("Pass percentage must be between 0.00 and 100.00");
       return;
     }
     setConfigEdits((prev) => {
       const next: Record<string, SubjectEdit> = {};
       Object.entries(prev).forEach(([subId, edit]) => {
-        next[subId] = { ...edit, weight_percent: val.toString() };
+        const pairedCfg = pairedConfigBySubjectId.get(subId) ?? null;
+        const row = evaluateRow(edit, pairedCfg, showPassMarks);
+        const computedPass =
+          !row.isFmInvalid && !row.isWpInvalid
+            ? roundToTwoDecimals((row.combinedWeighted * pct) / 100)
+            : 0;
+        next[subId] = {
+          ...edit,
+          pass_marks: formatTwoDecimals(computedPass),
+          pass_is_manual: Math.abs(pct - DEFAULT_PASS_MARKS_RATIO * 100) >= 0.01,
+        };
+      });
+      return next;
+    });
+    setBulkPassPctDialogOpen(false);
+    toast.success(
+      `Set pass marks to ${formatTwoDecimals(pct)}% of ${pairedExam ? "combined term total" : "weighted marks"} for all active subjects`
+    );
+  };
+
+  const handleApplyBulkWeight = () => {
+    const val = parsePositiveDecimal(bulkWeightValue);
+    if (Number.isNaN(val) || val <= 0 || val > 100) {
+      toast.error("Weight percentage must be between 0.01 and 100.00");
+      return;
+    }
+    setConfigEdits((prev) => {
+      const next: Record<string, SubjectEdit> = {};
+      Object.entries(prev).forEach(([subId, edit]) => {
+        const pairedCfg = pairedConfigBySubjectId.get(subId) ?? null;
+        const fm = parsePositiveDecimal(edit.full_marks);
+        const { autoPassMarks } = computeCombinedWeightedMarks({
+          ownFullMarks: Number.isNaN(fm) ? 0 : fm,
+          ownWeightPercent: val,
+          pairedFullMarks: pairedCfg?.full_marks ?? null,
+          pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
+        });
+        next[subId] = {
+          ...edit,
+          weight_percent: formatTwoDecimals(val),
+          pass_marks: edit.pass_is_manual
+            ? edit.pass_marks
+            : formatTwoDecimals(autoPassMarks),
+        };
       });
       return next;
     });
     setBulkWeightDialogOpen(false);
-    toast.success(`Set weight to ${val}% for all active subjects`);
+    toast.success(
+      `Set weight to ${formatTwoDecimals(val)}% for all active subjects`
+    );
+  };
+
+  const handleApplyBulkSplit = () => {
+    const tPct = parseNonNegativeDecimal(bulkSplitTheoryPct, true);
+    const mPct = parseNonNegativeDecimal(bulkSplitMcqPct, true);
+    const pPct = parseNonNegativeDecimal(bulkSplitPracticalPct, true);
+    if (Number.isNaN(tPct) || Number.isNaN(mPct) || Number.isNaN(pPct)) {
+      toast.error("Component split percentages must be valid non-negative numbers");
+      return;
+    }
+    const pctSum = roundToTwoDecimals(tPct + mPct + pPct);
+    if (Math.abs(pctSum - 100) >= 0.01) {
+      toast.error(
+        `Theory + MCQ + Practical percentages (${formatTwoDecimals(pctSum)}%) must equal 100.00%`
+      );
+      return;
+    }
+    setConfigEdits((prev) => {
+      const next: Record<string, SubjectEdit> = {};
+      Object.entries(prev).forEach(([subId, edit]) => {
+        const fm = parsePositiveDecimal(edit.full_marks);
+        if (Number.isNaN(fm)) {
+          next[subId] = edit;
+          return;
+        }
+        const scaled = scaleComponentsToFullMarks(fm, {
+          hasTheory: tPct > 0,
+          hasMcq: mPct > 0,
+          hasPractical: pPct > 0,
+          theoryMarks: tPct,
+          mcqMarks: mPct,
+          practicalMarks: pPct,
+        });
+        next[subId] = {
+          ...edit,
+          theory_marks: formatTwoDecimals(scaled.theoryMarks),
+          mcq_marks: formatTwoDecimals(scaled.mcqMarks),
+          practical_marks: formatTwoDecimals(scaled.practicalMarks),
+        };
+      });
+      return next;
+    });
+    setBulkSplitDialogOpen(false);
+    toast.success(
+      `Applied ${formatTwoDecimals(tPct)} / ${formatTwoDecimals(mPct)} / ${formatTwoDecimals(pPct)}% split to all active subjects`
+    );
   };
 
   const handleCopyFromExam = async () => {
@@ -600,9 +1278,7 @@ export function SubjectConfigTab({
         (c) => c.exam_id === sourceExamId
       );
       if (sourceConfigs.length === 0) {
-        toast.error(
-          "This exam has no saved subject marks"
-        );
+        toast.error("This exam has no saved subject marks");
         setCopyingConfig(false);
         return;
       }
@@ -613,10 +1289,11 @@ export function SubjectConfigTab({
       subjects.forEach((sub) => {
         const match = sourceConfigs.find((c) => c.subject_id === sub.id);
         if (match) {
-          edits[sub.id] = {
-            full_marks: match.full_marks.toString(),
-            weight_percent: match.weight_percent.toString(),
-          };
+          edits[sub.id] = buildEditFromConfigOrSubject(
+            sub,
+            match,
+            pairedConfigBySubjectId.get(sub.id) ?? null
+          );
           matchedCount++;
         }
       });
@@ -643,48 +1320,111 @@ export function SubjectConfigTab({
     }
   };
 
-  const handleSave = async (isSilent = false) => {
+  const handleSave = async (
+    isSilent = false,
+    editsOverride?: Record<string, SubjectEdit>
+  ) => {
     if (saving || loadingSubjects) return;
     if (!selectedExamId || !selectedClassId) {
       toast.error("Please select both an exam and a class");
       return;
     }
 
-    const activeIds = Object.keys(configEdits);
-    for (const subId of activeIds) {
-      const edit = configEdits[subId];
-      const fm = parsePositiveIntMarks(edit.full_marks);
-      const wp = parseFloat(edit.weight_percent);
-      const sub = subjects.find((s) => s.id === subId);
+    let workingEdits = editsOverride ?? configEdits;
+    const pendingBaselineIds = Object.keys(fullMarksBaselineRef.current);
+    if (pendingBaselineIds.length > 0) {
+      for (const subId of pendingBaselineIds) {
+        const baseline = fullMarksBaselineRef.current[subId];
+        delete fullMarksBaselineRef.current[subId];
+        workingEdits = applyBlurNormalization(
+          workingEdits,
+          subId,
+          "full_marks",
+          baseline,
+          pairedConfigBySubjectId.get(subId) ?? null
+        );
+      }
+      setConfigEdits(workingEdits);
+    }
 
-      if (isNaN(fm) || fm <= 0) {
+    const activeIds = Object.keys(workingEdits);
+    const normalizedEdits: Record<string, SubjectEdit> = {};
+
+    for (const subId of activeIds) {
+      const edit = workingEdits[subId];
+      const sub = subjects.find((s) => s.id === subId);
+      const subName = sub?.name || "Subject";
+      const pairedCfg = pairedConfigBySubjectId.get(subId) ?? null;
+      const row = evaluateRow(edit, pairedCfg, showPassMarks);
+
+      if (row.isFmInvalid) {
+        toast.error(`Full marks for "${subName}" must be greater than 0.00.`);
+        return;
+      }
+      if (showPassMarks && row.isPmInvalid) {
         toast.error(
-          `Full marks for "${sub?.name || "Subject"}" must be a positive whole number.`
+          `Pass marks for "${subName}" must be between 0.00 and ${formatTwoDecimals(row.combinedWeighted)}.`
         );
         return;
       }
-      if (isNaN(wp) || wp <= 0 || wp > 100) {
+      if (row.isTmInvalid || row.isMmInvalid || row.isPrmInvalid) {
         toast.error(
-          `Invalid weight % for "${sub?.name || "Subject"}". Must be between 0.1 and 100.`
+          `Theory, MCQ, and Practical marks for "${subName}" cannot be negative.`
         );
         return;
       }
+      if (row.isBreakdownMismatch) {
+        toast.error(
+          `Theory + MCQ + Practical (${formatTwoDecimals(row.componentSum)}) must equal full marks (${formatTwoDecimals(row.fm)}) for "${subName}".`
+        );
+        return;
+      }
+      if (row.isWpInvalid) {
+        toast.error(
+          `Weight % for "${subName}" must be between 0.01 and 100.00.`
+        );
+        return;
+      }
+
+      const resolvedPassForSave = showPassMarks
+        ? row.pm
+        : roundToTwoDecimals(row.fm * DEFAULT_PASS_MARKS_RATIO);
+
+      normalizedEdits[subId] = {
+        full_marks: formatTwoDecimals(row.fm),
+        pass_marks: formatTwoDecimals(resolvedPassForSave),
+        theory_marks: formatTwoDecimals(row.tm),
+        mcq_marks: formatTwoDecimals(row.mm),
+        practical_marks: formatTwoDecimals(row.prm),
+        weight_percent: formatTwoDecimals(row.wp),
+        pass_is_manual: showPassMarks
+          ? Math.abs(resolvedPassForSave - row.autoPassMarks) >= 0.01
+          : false,
+      };
     }
 
     setSaving(true);
     try {
       const upserts = activeIds.map((subId) => {
-        const edit = configEdits[subId];
-        const sub = subjects.find((s) => s.id === subId);
-        const parsedFullMarks = parsePositiveIntMarks(edit.full_marks);
-        const parsedWeight = parseFloat(edit.weight_percent);
+        const norm = normalizedEdits[subId];
+        const fm = parsePositiveDecimal(norm.full_marks);
+        const pm = parseNonNegativeDecimal(norm.pass_marks, false);
+        const tm = parseNonNegativeDecimal(norm.theory_marks, true);
+        const mm = parseNonNegativeDecimal(norm.mcq_marks, true);
+        const prm = parseNonNegativeDecimal(norm.practical_marks, true);
+        const wp = parsePositiveDecimal(norm.weight_percent);
         return {
           exam_id: selectedExamId,
           subject_id: subId,
-          full_marks: Number.isFinite(parsedFullMarks)
-            ? parsedFullMarks
-            : (sub?.full_marks ?? 0),
-          weight_percent: Number.isFinite(parsedWeight) ? parsedWeight : 0,
+          full_marks: fm,
+          pass_marks: pm,
+          has_theory: tm > 0,
+          has_mcq: mm > 0,
+          has_practical: prm > 0,
+          theory_marks: tm,
+          mcq_marks: mm,
+          practical_marks: prm,
+          weight_percent: wp,
         };
       });
 
@@ -704,18 +1444,89 @@ export function SubjectConfigTab({
         const { error: upsertError } = await supabase
           .from("exam_subject_config")
           .upsert(upserts, { onConflict: "exam_id,subject_id" });
-        if (upsertError) throw upsertError;
+        if (upsertError) {
+          const msg = upsertError.message || "";
+          if (
+            upsertError.code === "42703" ||
+            upsertError.code === "PGRST204" ||
+            msg.includes("pass_marks") ||
+            msg.includes("theory_marks")
+          ) {
+            toast.error(
+              "Apply migration 20261222000000_exam_subject_config_marks_breakdown.sql in Supabase before saving pass marks and Theory/MCQ/Practical."
+            );
+            return;
+          }
+          throw upsertError;
+        }
       }
 
-      setOriginalEdits(JSON.parse(JSON.stringify(configEdits)));
-      toast.success(
-        isSilent ? "Saved" : "Subject marks saved."
-      );
+      // If saving an MCT exam, automatically re-sync paired Semester rows whose
+      // pass_marks still matched the previous auto-33% (never overwrite custom pass marks).
+      let syncedSemesterPassCount = 0;
+      if (isMctExam && pairedExam) {
+        const prevOwnBySubject = new Map(
+          examConfigs
+            .filter((c) => c.exam_id === selectedExamId)
+            .map((c) => [c.subject_id, c])
+        );
+        const newOwnBySubject = new Map(
+          upserts.map((u) => [u.subject_id, u])
+        );
+        const passSyncTasks: PromiseLike<unknown>[] = [];
+
+        for (const sub of subjects) {
+          const semCfg = pairedConfigBySubjectId.get(sub.id);
+          if (!semCfg || semCfg.pass_marks == null) continue;
+          const prevMct = prevOwnBySubject.get(sub.id) ?? null;
+          const nextMct = newOwnBySubject.get(sub.id) ?? null;
+
+          const { autoPassMarks: oldAutoPass } = computeCombinedWeightedMarks({
+            ownFullMarks: Number(semCfg.full_marks),
+            ownWeightPercent: Number(semCfg.weight_percent),
+            pairedFullMarks: prevMct ? Number(prevMct.full_marks) : null,
+            pairedWeightPercent: prevMct ? Number(prevMct.weight_percent) : null,
+          });
+          const { autoPassMarks: newAutoPass } = computeCombinedWeightedMarks({
+            ownFullMarks: Number(semCfg.full_marks),
+            ownWeightPercent: Number(semCfg.weight_percent),
+            pairedFullMarks: nextMct ? nextMct.full_marks : null,
+            pairedWeightPercent: nextMct ? nextMct.weight_percent : null,
+          });
+
+          const savedSemPass = roundToTwoDecimals(Number(semCfg.pass_marks));
+          if (
+            Math.abs(savedSemPass - oldAutoPass) < 0.01 &&
+            Math.abs(newAutoPass - savedSemPass) >= 0.01
+          ) {
+            syncedSemesterPassCount++;
+            passSyncTasks.push(
+              supabase
+                .from("exam_subject_config")
+                .update({ pass_marks: newAutoPass })
+                .eq("id", semCfg.id)
+            );
+          }
+        }
+
+        if (passSyncTasks.length > 0) {
+          await Promise.all(passSyncTasks);
+        }
+      }
+
+      setConfigEdits(normalizedEdits);
+      setOriginalEdits(JSON.parse(JSON.stringify(normalizedEdits)));
+      if (syncedSemesterPassCount > 0 && pairedExam) {
+        const pairedName = pairedExam.name.replace(/\bSEMESTER\b/g, "Semester");
+        toast.success(
+          `Subject marks saved. Auto-updated ${syncedSemesterPassCount} pass mark${syncedSemesterPassCount === 1 ? "" : "s"} on ${pairedName}.`
+        );
+      } else {
+        toast.success(isSilent ? "Saved" : "Subject marks saved.");
+      }
       onRefresh();
     } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Could not save"
-      );
+      toast.error(err instanceof Error ? err.message : "Could not save");
     } finally {
       setSaving(false);
     }
@@ -724,21 +1535,33 @@ export function SubjectConfigTab({
   const handleKeyDown = (
     e: React.KeyboardEvent<HTMLInputElement>,
     subId: string,
-    field: "full_marks" | "weight_percent"
+    field: EditableField
   ) => {
-    if (
-      ["e", "E", "+", "-"].includes(e.key) ||
-      (field === "full_marks" && e.key === ".")
-    ) {
-      e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
       return;
     }
+
     const visibleSubs = filteredActiveSubjects;
     const idx = visibleSubs.findIndex((s) => s.id === subId);
+    const colIdx = activeEditableFields.indexOf(field);
+
     if (e.key === "Enter") {
       e.preventDefault();
+      const baseline =
+        field === "full_marks" ? fullMarksBaselineRef.current[subId] : undefined;
+      if (field === "full_marks") {
+        delete fullMarksBaselineRef.current[subId];
+      }
+      const nextEdits = applyBlurNormalization(
+        configEdits,
+        subId,
+        field,
+        baseline,
+        pairedConfigBySubjectId.get(subId) ?? null
+      );
+      setConfigEdits(nextEdits);
       if (!saving && !loadingSubjects) {
-        void handleSave(true);
+        void handleSave(true, nextEdits);
       }
       return;
     }
@@ -752,10 +1575,46 @@ export function SubjectConfigTab({
       e.preventDefault();
       const prev = visibleSubs[idx - 1];
       if (prev) inputRefs.current[`${prev.id}-${field}`]?.focus();
+      return;
+    }
+    if (
+      e.key === "ArrowRight" &&
+      e.currentTarget.selectionStart === e.currentTarget.value.length &&
+      colIdx >= 0 &&
+      colIdx < activeEditableFields.length - 1
+    ) {
+      e.preventDefault();
+      const nextField = activeEditableFields[colIdx + 1];
+      inputRefs.current[`${subId}-${nextField}`]?.focus();
+      return;
+    }
+    if (
+      e.key === "ArrowLeft" &&
+      e.currentTarget.selectionStart === 0 &&
+      colIdx > 0
+    ) {
+      e.preventDefault();
+      const prevField = activeEditableFields[colIdx - 1];
+      inputRefs.current[`${subId}-${prevField}`]?.focus();
+      return;
+    }
+
+    const allowedKeys = [
+      "Backspace",
+      "Delete",
+      "Tab",
+      "ArrowLeft",
+      "ArrowRight",
+      "Home",
+      "End",
+      "Escape",
+      ".",
+    ];
+    if (!allowedKeys.includes(e.key) && !/^[0-9\u09E6-\u09EF]$/.test(e.key)) {
+      e.preventDefault();
     }
   };
 
-  const activeExam = exams.find((e) => e.id === selectedExamId);
   const activeClass = sortedClasses.find((c) => c.id === selectedClassId);
 
   return (
@@ -786,12 +1645,34 @@ export function SubjectConfigTab({
                 </SelectContent>
               </Select>
             )}
-            <div className="text-[13.5px] text-text-secondary">
-              Configuring marks &amp; weighting for{" "}
-              <span className="font-semibold text-foreground">
-                {activeExam?.name.replace(/\bSEMESTER\b/g, "Semester") ||
-                  "selected examination"}
-              </span>
+            <div className="space-y-1">
+              <div className="text-[13.5px] text-text-secondary">
+                Configuring marks, components &amp; weighting for{" "}
+                <span className="font-semibold text-foreground">
+                  {activeExam?.name.replace(/\bSEMESTER\b/g, "Semester") ||
+                    "selected examination"}
+                </span>
+              </div>
+              {pairedExam && (
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-text-muted">
+                  <span>
+                    {showPassMarks
+                      ? `Paired with ${pairedExam.name.replace(/\bSEMESTER\b/g, "Semester")} — Weighted total combines both exams, and Pass marks auto-calculates at 33% of that sum (editable).`
+                      : `Paired with ${pairedExam.name.replace(/\bSEMESTER\b/g, "Semester")} — Weighted total combines both exams. Pass marks are configured on ${pairedExam.name.replace(/\bSEMESTER\b/g, "Semester")}.`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => handleExamChange(pairedExam.id)}
+                    className="inline-flex items-center gap-1 font-semibold text-[var(--link)] hover:underline underline-offset-2 cursor-pointer shrink-0"
+                  >
+                    <ArrowLeftRight className="size-3.5" strokeWidth={1.75} />
+                    <span>
+                      Switch to{" "}
+                      {pairedExam.name.replace(/\bSEMESTER\b/g, "Semester")}
+                    </span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -814,29 +1695,51 @@ export function SubjectConfigTab({
                   <span>Bulk actions</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
+              <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuLabel>Marks &amp; weight shortcuts</DropdownMenuLabel>
                 <DropdownMenuItem
                   onClick={() => {
-                    setBulkMarksValue("100");
+                    setBulkMarksValue("100.00");
                     setBulkMarksDialogOpen(true);
                   }}
                 >
                   <Calculator />
                   <span>Batch set full marks...</span>
                 </DropdownMenuItem>
+                {showPassMarks && (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setBulkPassPctValue("33.00");
+                      setBulkPassPctDialogOpen(true);
+                    }}
+                  >
+                    <Percent />
+                    <span>Batch set pass %...</span>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                   onClick={() => {
-                    setBulkWeightValue("100");
+                    setBulkSplitTheoryPct("70.00");
+                    setBulkSplitMcqPct("30.00");
+                    setBulkSplitPracticalPct("0.00");
+                    setBulkSplitDialogOpen(true);
+                  }}
+                >
+                  <Split />
+                  <span>Batch set component split...</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setBulkWeightValue("100.00");
                     setBulkWeightDialogOpen(true);
                   }}
                 >
                   <ArrowUpDown />
                   <span>Batch set weight %...</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleResetToClassDefaults}>
+                <DropdownMenuItem onClick={handleResetToStandardMarks}>
                   <RotateCcw />
-                  <span>Reset to class defaults</span>
+                  <span>Reset to standard marks (100.00)</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>Exam copy &amp; scope</DropdownMenuLabel>
@@ -917,7 +1820,7 @@ export function SubjectConfigTab({
                     {typeof count === "number" && count > 0 && (
                       <span
                         className={cn(
-                          "rounded-md px-1.5 py-0.5 text-[12px] leading-none tabular-nums",
+                          "rounded-md px-1.5 py-0.5 text-xs leading-none tabular-nums",
                           isSelected
                             ? "bg-card/85 text-[var(--link)]"
                             : "bg-muted text-text-muted"
@@ -939,7 +1842,7 @@ export function SubjectConfigTab({
         <EmptyState
           icon={SlidersHorizontal}
           title="Select an examination and class"
-          description="Choose an examination from the top bar and a class above to adjust subject full marks and result weights."
+          description="Choose an examination from the top bar and a class above to configure full marks, pass marks, theory, MCQ, practical, and result weights."
         />
       )}
 
@@ -968,320 +1871,790 @@ export function SubjectConfigTab({
           />
         )}
 
-      {/* Content: Unified KPI Strip + Subject Table */}
+      {/* Content: Unified KPI Strip + Subject Marks Table */}
       {selectedExamId &&
         selectedClassId &&
         !loadingSubjects &&
         subjects.length > 0 && (
-        <div className="space-y-5">
-          <ExamKpiStrip
-            items={kpiItems}
-            ariaLabel="Subject configuration summary"
-          />
+          <div className="space-y-5">
+            <ExamKpiStrip
+              items={kpiItems}
+              ariaLabel="Subject configuration summary"
+            />
 
-          <section
-            aria-label="Subject marks and weight configuration"
-            className={cn(DASH_CARD, "overflow-hidden")}
-          >
-            <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h2 className={DASH_SECTION_TITLE}>
-                  {activeClass?.name} subjects
-                </h2>
-                <Badge variant="neutral" className="tabular-nums">
-                  {filteredActiveSubjects.length} of {subjects.length} active
-                </Badge>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-                <div className="relative w-full sm:w-52">
-                  <Search
-                    className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
-                    strokeWidth={1.75}
-                  />
-                  <Input
-                    type="search"
-                    aria-label="Search subjects"
-                    placeholder="Search subject..."
-                    className="pl-9 h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
+            <section
+              aria-label="Subject marks, component breakdown, and weight configuration"
+              className={cn(DASH_CARD, "overflow-hidden")}
+            >
+              <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 flex-wrap">
+                  <h2 className={DASH_SECTION_TITLE}>
+                    {activeClass?.name} subjects &amp; marks
+                  </h2>
+                  <Badge variant="neutral" className="tabular-nums">
+                    {filteredActiveSubjects.length} of {subjects.length} active
+                  </Badge>
                 </div>
 
-                {availableGroups.length > 0 && (
-                  <Select value={groupFilter} onValueChange={setGroupFilter}>
-                    <SelectTrigger
-                      aria-label="Filter by stream group"
-                      className="h-10 w-full sm:w-[140px] rounded-lg border-border-strong bg-card font-medium"
-                    >
-                      <SelectValue placeholder="All groups" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All groups</SelectItem>
-                      <SelectItem value="none">Common only</SelectItem>
-                      {availableGroups.map((g) => (
-                        <SelectItem key={g} value={g}>
-                          {g}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              </div>
-            </div>
+                <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                  <div className="relative w-full sm:w-52">
+                    <Search
+                      className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+                      strokeWidth={1.75}
+                    />
+                    <Input
+                      type="search"
+                      aria-label="Search subjects"
+                      placeholder="Search subject..."
+                      className="pl-9 h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                  </div>
 
-            {filteredActiveSubjects.length === 0 ? (
-              <div className="py-12 px-5 text-center space-y-2.5">
-                <SquareX
-                  className="size-8 text-text-muted mx-auto"
-                  strokeWidth={1.5}
-                />
-                <p className="text-[14px] text-text-muted">
-                  {searchQuery || groupFilter !== "all"
-                    ? "No subjects match your search or filter."
-                    : "All subjects are currently excluded for this exam."}
-                </p>
-                {searchQuery || groupFilter !== "all" ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setSearchQuery("");
-                      setGroupFilter("all");
-                    }}
-                    className="border-border-strong"
-                  >
-                    Clear filters
-                  </Button>
-                ) : (
-                  removedSubjects.length > 0 && (
+                  {availableGroups.length > 0 && (
+                    <Select value={groupFilter} onValueChange={setGroupFilter}>
+                      <SelectTrigger
+                        aria-label="Filter by stream group"
+                        className="h-10 w-full sm:w-[140px] rounded-lg border-border-strong bg-card font-medium"
+                      >
+                        <SelectValue placeholder="All groups" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All groups</SelectItem>
+                        <SelectItem value="none">Common only</SelectItem>
+                        {availableGroups.map((g) => (
+                          <SelectItem key={g} value={g}>
+                            {g}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                </div>
+              </div>
+
+              {filteredActiveSubjects.length === 0 ? (
+                <div className="py-12 px-5 text-center space-y-2.5">
+                  <SquareX
+                    className="size-8 text-text-muted mx-auto"
+                    strokeWidth={1.5}
+                  />
+                  <p className="text-[14px] text-text-muted">
+                    {searchQuery || groupFilter !== "all"
+                      ? "No subjects match your search or filter."
+                      : "All subjects are currently excluded for this exam."}
+                  </p>
+                  {searchQuery || groupFilter !== "all" ? (
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      onClick={handleIncludeAllSubjects}
-                      className="border-border-strong gap-1.5"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setGroupFilter("all");
+                      }}
+                      className="border-border-strong"
                     >
-                      <Plus className="size-3.5" strokeWidth={1.75} />
-                      <span>Include all subjects</span>
+                      Clear filters
                     </Button>
-                  )
-                )}
-              </div>
-            ) : (
-              <div className="w-full max-w-full overflow-x-auto thin-scrollbar">
-                <Table variant="plain">
-                  <TableHeader>
-                    <TableRow className="border-b border-border-strong hover:bg-transparent">
-                      <TableHead className="w-12 text-center">#</TableHead>
-                      <TableHead>Subject</TableHead>
-                      <TableHead className="text-center">Group</TableHead>
-                      <TableHead className="text-center">
-                        Class default
-                      </TableHead>
-                      <TableHead className="text-center w-36">
-                        Full marks
-                      </TableHead>
-                      <TableHead className="text-center w-36">
-                        Weight %
-                      </TableHead>
-                      <TableHead className="text-center">
-                        Weighted marks
-                      </TableHead>
-                      <TableHead className="w-16 text-center">Exclude</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+                  ) : (
+                    removedSubjects.length > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleIncludeAllSubjects}
+                        className="border-border-strong gap-1.5"
+                      >
+                        <Plus className="size-3.5" strokeWidth={1.75} />
+                        <span>Include all subjects</span>
+                      </Button>
+                    )
+                  )}
+                </div>
+              ) : (
+                <>
+                  {/* Mobile stacked editor */}
+                  <div className="md:hidden divide-y divide-border">
                     {filteredActiveSubjects.map((sub, idx) => {
                       const edit = configEdits[sub.id];
                       if (!edit) return null;
-                      const parsedFm = parsePositiveIntMarks(edit.full_marks);
-                      const fm = Number.isNaN(parsedFm) ? 0 : parsedFm;
-                      const wp = parseFloat(edit.weight_percent);
-                      const isFmInvalid = Number.isNaN(parsedFm);
-                      const isWpInvalid = isNaN(wp) || wp <= 0 || wp > 100;
-                      const effectiveContrib =
-                        !isFmInvalid && !isWpInvalid
-                          ? Math.round(((fm * wp) / 100) * 100) / 100
-                          : 0;
-                      const resolvedPassMarks =
-                        fm > 0 &&
-                          sub.full_marks > 0 &&
-                          Math.abs(fm - sub.full_marks) >= 0.01
-                          ? Math.round(
-                            fm *
-                            ((sub.pass_marks || sub.full_marks * 0.33) /
-                              sub.full_marks) *
-                            100
-                          ) / 100
-                          : sub.pass_marks;
+                      const pairedCfg = pairedConfigBySubjectId.get(sub.id) ?? null;
+                      const row = evaluateRow(edit, pairedCfg, showPassMarks);
 
                       return (
-                        <TableRow
-                          key={sub.id}
-                          className="hover:bg-surface-hover transition-colors"
-                        >
-                          <TableCell className="text-center text-[13px] text-text-muted tabular-nums">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell>
-                            <div className="space-y-0.5">
-                              <span className="font-semibold text-[14px] text-foreground">
-                                {sub.name}
-                              </span>
-                              <div className="flex items-center gap-1.5 text-[13px] text-text-muted tabular-nums">
-                                <span>Pass: {resolvedPassMarks}</span>
-                                {sub.has_mcq && <span>· MCQ</span>}
-                                {sub.has_practical && <span>· Practical</span>}
+                        <div key={sub.id} className="p-4 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-[12.5px] text-text-muted tabular-nums">
+                                  {idx + 1}.
+                                </span>
+                                <span className="font-semibold text-[14.5px] text-foreground truncate">
+                                  {sub.name}
+                                </span>
+                                {sub.is_optional && (
+                                  <Badge variant="secondary" className="text-xs">
+                                    Optional
+                                  </Badge>
+                                )}
                               </div>
+                              <p className="text-[12.5px] text-text-muted mt-0.5 tabular-nums">
+                                {sub.group_name && sub.group_name !== "Common"
+                                  ? sub.group_name
+                                  : "Common"}{" "}
+                                · {pairedExam ? "Weighted total" : "Weighted"}:{" "}
+                                <span className="font-semibold text-foreground">
+                                  {formatTwoDecimals(row.combinedWeighted)}
+                                </span>
+                                {pairedExam && row.pairedWeighted > 0 && (
+                                  <span className="ml-1">
+                                    ({formatTwoDecimals(row.ownWeighted)} +{" "}
+                                    {formatTwoDecimals(row.pairedWeighted)})
+                                  </span>
+                                )}
+                              </p>
                             </div>
-                          </TableCell>
-                          <TableCell className="text-center text-[13.5px]">
-                            {sub.group_name && sub.group_name !== "Common" ? (
-                              <span className="font-medium text-foreground">
-                                {sub.group_name}
-                              </span>
-                            ) : (
-                              <span className="text-text-muted">Common</span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center text-[13.5px] text-text-muted tabular-nums">
-                            {sub.full_marks}
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              ref={(el) => {
-                                inputRefs.current[`${sub.id}-full_marks`] = el;
-                              }}
-                              type="number"
-                              min={1}
-                              aria-label={`Full marks for ${sub.name}`}
-                              value={edit.full_marks}
-                              className={cn(
-                                "h-10 text-center min-w-[78px] font-semibold rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm",
-                                isFmInvalid &&
-                                "border-destructive focus-visible:ring-destructive"
-                              )}
-                              onChange={(e) =>
-                                setConfigEdits((prev) => ({
-                                  ...prev,
-                                  [sub.id]: {
-                                    ...prev[sub.id],
-                                    full_marks: e.target.value,
-                                  },
-                                }))
-                              }
-                              onKeyDown={(e) =>
-                                handleKeyDown(e, sub.id, "full_marks")
-                              }
-                            />
-                          </TableCell>
-                          <TableCell className="p-2">
-                            <Input
-                              ref={(el) => {
-                                inputRefs.current[`${sub.id}-weight_percent`] =
-                                  el;
-                              }}
-                              type="number"
-                              min={0.1}
-                              max={100}
-                              step="any"
-                              aria-label={`Weight percentage for ${sub.name}`}
-                              value={edit.weight_percent}
-                              className={cn(
-                                "h-10 text-center min-w-[78px] font-semibold rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm",
-                                isWpInvalid &&
-                                "border-destructive focus-visible:ring-destructive"
-                              )}
-                              onChange={(e) =>
-                                setConfigEdits((prev) => ({
-                                  ...prev,
-                                  [sub.id]: {
-                                    ...prev[sub.id],
-                                    weight_percent: e.target.value,
-                                  },
-                                }))
-                              }
-                              onKeyDown={(e) =>
-                                handleKeyDown(e, sub.id, "weight_percent")
-                              }
-                            />
-                          </TableCell>
-                          <TableCell className="text-center text-[14px] font-semibold text-foreground tabular-nums">
-                            {effectiveContrib}
-                          </TableCell>
-                          <TableCell className="p-2 text-center">
                             <Button
                               type="button"
                               variant="ghost"
                               size="icon-sm"
-                              className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive shrink-0"
                               onClick={() => handleRemoveSubject(sub.id)}
                               aria-label={`Exclude ${sub.name} from this exam`}
-                              title={`Exclude ${sub.name} from this exam`}
                             >
                               <Trash2 className="size-4" strokeWidth={1.75} />
                             </Button>
-                          </TableCell>
-                        </TableRow>
+                          </div>
+
+                          <div className="grid grid-cols-3 gap-2">
+                            <div className="space-y-1">
+                              <Label className="text-[13px] text-text-muted">
+                                Full marks
+                              </Label>
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                aria-label={`Full marks for ${sub.name}`}
+                                value={edit.full_marks}
+                                onFocus={(e) => {
+                                  handleFullMarksFocus(sub.id, edit);
+                                  e.target.select();
+                                }}
+                                onChange={(e) =>
+                                  updateField(sub.id, "full_marks", e.target.value)
+                                }
+                                onBlur={() =>
+                                  handleFieldBlur(sub.id, "full_marks")
+                                }
+                                onKeyDown={(e) =>
+                                  handleKeyDown(e, sub.id, "full_marks")
+                                }
+                                className={cn(
+                                  "h-10 text-center font-semibold rounded-lg border-border-strong bg-background tabular-nums text-sm",
+                                  row.isFmInvalid &&
+                                  "border-destructive focus-visible:ring-destructive"
+                                )}
+                              />
+                            </div>
+                            {showPassMarks && (
+                              <div className="space-y-1">
+                                <div className="flex items-center justify-between gap-1">
+                                  <Label className="text-[13px] text-text-muted">
+                                    Pass marks
+                                  </Label>
+                                  {row.isPassCustomized && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleResetRowPassToAuto(sub.id)}
+                                      className="text-xs font-medium text-[var(--link)] hover:underline underline-offset-2 cursor-pointer tabular-nums"
+                                    >
+                                      Auto {formatTwoDecimals(row.autoPassMarks)}
+                                    </button>
+                                  )}
+                                </div>
+                                <Input
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  aria-label={`Pass marks for ${sub.name}`}
+                                  value={edit.pass_marks}
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) =>
+                                    updateField(sub.id, "pass_marks", e.target.value)
+                                  }
+                                  onBlur={() =>
+                                    handleFieldBlur(sub.id, "pass_marks")
+                                  }
+                                  onKeyDown={(e) =>
+                                    handleKeyDown(e, sub.id, "pass_marks")
+                                  }
+                                  className={cn(
+                                    "h-10 text-center font-semibold rounded-lg border-border-strong bg-background tabular-nums text-sm",
+                                    row.isPmInvalid &&
+                                    "border-destructive focus-visible:ring-destructive"
+                                  )}
+                                />
+                              </div>
+                            )}
+                            <div className="space-y-1">
+                              <Label className="text-[13px] text-text-muted">
+                                Weight %
+                              </Label>
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                aria-label={`Weight percentage for ${sub.name}`}
+                                value={edit.weight_percent}
+                                onFocus={(e) => e.target.select()}
+                                onChange={(e) =>
+                                  updateField(
+                                    sub.id,
+                                    "weight_percent",
+                                    e.target.value
+                                  )
+                                }
+                                onBlur={() =>
+                                  handleFieldBlur(sub.id, "weight_percent")
+                                }
+                                onKeyDown={(e) =>
+                                  handleKeyDown(e, sub.id, "weight_percent")
+                                }
+                                className={cn(
+                                  "h-10 text-center font-semibold rounded-lg border-border-strong bg-background tabular-nums text-sm",
+                                  row.isWpInvalid &&
+                                  "border-destructive focus-visible:ring-destructive"
+                                )}
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-[13px] text-text-muted">
+                                Theory
+                              </Label>
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                aria-label={`Theory marks for ${sub.name}`}
+                                value={edit.theory_marks}
+                                onFocus={(e) => e.target.select()}
+                                onChange={(e) =>
+                                  updateField(
+                                    sub.id,
+                                    "theory_marks",
+                                    e.target.value
+                                  )
+                                }
+                                onBlur={() =>
+                                  handleFieldBlur(sub.id, "theory_marks")
+                                }
+                                onKeyDown={(e) =>
+                                  handleKeyDown(e, sub.id, "theory_marks")
+                                }
+                                className={cn(
+                                  "h-10 text-center font-medium rounded-lg border-border-strong bg-background tabular-nums text-sm",
+                                  (row.isTmInvalid || row.isBreakdownMismatch) &&
+                                  "border-destructive focus-visible:ring-destructive"
+                                )}
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-[13px] text-text-muted">
+                                MCQ
+                              </Label>
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                aria-label={`MCQ marks for ${sub.name}`}
+                                value={edit.mcq_marks}
+                                onFocus={(e) => e.target.select()}
+                                onChange={(e) =>
+                                  updateField(sub.id, "mcq_marks", e.target.value)
+                                }
+                                onBlur={() =>
+                                  handleFieldBlur(sub.id, "mcq_marks")
+                                }
+                                onKeyDown={(e) =>
+                                  handleKeyDown(e, sub.id, "mcq_marks")
+                                }
+                                className={cn(
+                                  "h-10 text-center font-medium rounded-lg border-border-strong bg-background tabular-nums text-sm",
+                                  (row.isMmInvalid || row.isBreakdownMismatch) &&
+                                  "border-destructive focus-visible:ring-destructive"
+                                )}
+                              />
+                            </div>
+                            <div className="space-y-1">
+                              <Label className="text-[13px] text-text-muted">
+                                Practical
+                              </Label>
+                              <Input
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                aria-label={`Practical marks for ${sub.name}`}
+                                value={edit.practical_marks}
+                                onFocus={(e) => e.target.select()}
+                                onChange={(e) =>
+                                  updateField(
+                                    sub.id,
+                                    "practical_marks",
+                                    e.target.value
+                                  )
+                                }
+                                onBlur={() =>
+                                  handleFieldBlur(sub.id, "practical_marks")
+                                }
+                                onKeyDown={(e) =>
+                                  handleKeyDown(e, sub.id, "practical_marks")
+                                }
+                                className={cn(
+                                  "h-10 text-center font-medium rounded-lg border-border-strong bg-background tabular-nums text-sm",
+                                  (row.isPrmInvalid || row.isBreakdownMismatch) &&
+                                  "border-destructive focus-visible:ring-destructive"
+                                )}
+                              />
+                            </div>
+                          </div>
+
+                          {row.isBreakdownMismatch && (
+                            <div className="flex items-center justify-between gap-2 text-[12.5px] text-destructive">
+                              <span className="tabular-nums">
+                                Split total {formatTwoDecimals(row.componentSum)} /{" "}
+                                {formatTwoDecimals(row.fm)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleMatchBreakdown(sub.id)}
+                                className="font-semibold underline underline-offset-2 cursor-pointer"
+                              >
+                                Match full marks
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       );
                     })}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
+                  </div>
 
-            {/* Excluded Subjects Restoration Footer */}
-            {removedSubjects.length > 0 && (
-              <div className="px-5 sm:px-6 py-4 border-t border-border bg-background/50 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[13px] font-semibold text-text-secondary">
-                    Excluded subjects ({removedSubjects.length})
-                    <span className="font-normal text-text-muted ml-1.5">
-                      Click a subject to restore it to this exam
-                    </span>
-                  </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleIncludeAllSubjects}
-                    className="h-8 text-[var(--link)] hover:bg-[var(--accent)]/40 gap-1"
-                  >
-                    <Plus className="size-3.5" strokeWidth={1.75} />
-                    <span>Restore all</span>
-                  </Button>
-                </div>
-                <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
-                  {removedSubjects.map((sub) => (
+                  {/* Desktop spreadsheet table */}
+                  <div className="hidden md:block w-full max-w-full overflow-x-auto thin-scrollbar">
+                    <Table variant="plain">
+                      <TableHeader>
+                        <TableRow className="border-b border-border-strong hover:bg-transparent">
+                          <TableHead className="w-11 text-center">#</TableHead>
+                          <TableHead className="min-w-[170px]">Subject</TableHead>
+                          <TableHead className="text-center w-26">
+                            Full marks
+                          </TableHead>
+                          {showPassMarks && (
+                            <TableHead className="text-center w-26">
+                              Pass marks
+                            </TableHead>
+                          )}
+                          <TableHead className="text-center w-24">
+                            Theory
+                          </TableHead>
+                          <TableHead className="text-center w-24">
+                            MCQ
+                          </TableHead>
+                          <TableHead className="text-center w-24">
+                            Practical
+                          </TableHead>
+                          <TableHead className="text-center w-26">
+                            Weight %
+                          </TableHead>
+                          <TableHead className="text-center w-32">
+                            {pairedExam ? "Weighted total" : "Weighted"}
+                          </TableHead>
+                          <TableHead className="w-14 text-center">
+                            Exclude
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {filteredActiveSubjects.map((sub, idx) => {
+                          const edit = configEdits[sub.id];
+                          if (!edit) return null;
+                          const pairedCfg =
+                            pairedConfigBySubjectId.get(sub.id) ?? null;
+                          const row = evaluateRow(
+                            edit,
+                            pairedCfg,
+                            showPassMarks
+                          );
+
+                          return (
+                            <TableRow
+                              key={sub.id}
+                              className="hover:bg-surface-hover transition-colors"
+                            >
+                              <TableCell className="text-center text-[13px] text-text-muted tabular-nums">
+                                {idx + 1}
+                              </TableCell>
+                              <TableCell>
+                                <div className="space-y-0.5">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-semibold text-[14px] text-foreground">
+                                      {sub.name}
+                                    </span>
+                                    {sub.is_optional && (
+                                      <Badge
+                                        variant="secondary"
+                                        className="text-xs px-1.5 py-0"
+                                      >
+                                        Optional
+                                      </Badge>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-1.5 text-[12.5px] text-text-muted flex-wrap">
+                                    <span>
+                                      {sub.group_name &&
+                                        sub.group_name !== "Common"
+                                        ? sub.group_name
+                                        : "Common"}
+                                    </span>
+                                    {row.isPassCustomized && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleResetRowPassToAuto(sub.id)
+                                          }
+                                          className="text-[var(--link)] font-medium hover:underline underline-offset-2 cursor-pointer tabular-nums"
+                                          title="Reset pass marks to 33% of weighted total"
+                                        >
+                                          Auto pass{" "}
+                                          {formatTwoDecimals(row.autoPassMarks)}
+                                        </button>
+                                      </>
+                                    )}
+                                    {row.isBreakdownMismatch && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="text-destructive font-medium tabular-nums">
+                                          Split{" "}
+                                          {formatTwoDecimals(row.componentSum)} /{" "}
+                                          {formatTwoDecimals(row.fm)}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleMatchBreakdown(sub.id)
+                                          }
+                                          className="text-[var(--link)] font-medium hover:underline underline-offset-2 cursor-pointer"
+                                        >
+                                          Fix
+                                        </button>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+                              </TableCell>
+
+                              <TableCell className="p-1.5">
+                                <Input
+                                  ref={(el) => {
+                                    inputRefs.current[`${sub.id}-full_marks`] =
+                                      el;
+                                  }}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  aria-label={`Full marks for ${sub.name}`}
+                                  value={edit.full_marks}
+                                  onFocus={(e) => {
+                                    handleFullMarksFocus(sub.id, edit);
+                                    e.target.select();
+                                  }}
+                                  className={cn(
+                                    "h-9 text-center min-w-[78px] font-semibold rounded-lg border-border-strong bg-background tabular-nums text-sm px-2",
+                                    row.isFmInvalid &&
+                                    "border-destructive focus-visible:ring-destructive"
+                                  )}
+                                  onChange={(e) =>
+                                    updateField(
+                                      sub.id,
+                                      "full_marks",
+                                      e.target.value
+                                    )
+                                  }
+                                  onBlur={() =>
+                                    handleFieldBlur(sub.id, "full_marks")
+                                  }
+                                  onKeyDown={(e) =>
+                                    handleKeyDown(e, sub.id, "full_marks")
+                                  }
+                                />
+                              </TableCell>
+
+                              {showPassMarks && (
+                                <TableCell className="p-1.5">
+                                  <Input
+                                    ref={(el) => {
+                                      inputRefs.current[`${sub.id}-pass_marks`] =
+                                        el;
+                                    }}
+                                    type="text"
+                                    inputMode="decimal"
+                                    autoComplete="off"
+                                    aria-label={`Pass marks for ${sub.name}`}
+                                    value={edit.pass_marks}
+                                    onFocus={(e) => e.target.select()}
+                                    className={cn(
+                                      "h-9 text-center min-w-[78px] font-medium rounded-lg border-border-strong bg-background tabular-nums text-sm px-2",
+                                      row.isPmInvalid &&
+                                      "border-destructive focus-visible:ring-destructive"
+                                    )}
+                                    onChange={(e) =>
+                                      updateField(
+                                        sub.id,
+                                        "pass_marks",
+                                        e.target.value
+                                      )
+                                    }
+                                    onBlur={() =>
+                                      handleFieldBlur(sub.id, "pass_marks")
+                                    }
+                                    onKeyDown={(e) =>
+                                      handleKeyDown(e, sub.id, "pass_marks")
+                                    }
+                                  />
+                                </TableCell>
+                              )}
+
+                              <TableCell className="p-1.5">
+                                <Input
+                                  ref={(el) => {
+                                    inputRefs.current[
+                                      `${sub.id}-theory_marks`
+                                    ] = el;
+                                  }}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  aria-label={`Theory marks for ${sub.name}`}
+                                  value={edit.theory_marks}
+                                  onFocus={(e) => e.target.select()}
+                                  className={cn(
+                                    "h-9 text-center min-w-[72px] rounded-lg border-border-strong bg-background tabular-nums text-sm px-2",
+                                    row.tm === 0 && !row.isTmInvalid
+                                      ? "text-text-muted"
+                                      : "font-medium text-foreground",
+                                    (row.isTmInvalid ||
+                                      row.isBreakdownMismatch) &&
+                                    "border-destructive focus-visible:ring-destructive"
+                                  )}
+                                  onChange={(e) =>
+                                    updateField(
+                                      sub.id,
+                                      "theory_marks",
+                                      e.target.value
+                                    )
+                                  }
+                                  onBlur={() =>
+                                    handleFieldBlur(sub.id, "theory_marks")
+                                  }
+                                  onKeyDown={(e) =>
+                                    handleKeyDown(e, sub.id, "theory_marks")
+                                  }
+                                />
+                              </TableCell>
+
+                              <TableCell className="p-1.5">
+                                <Input
+                                  ref={(el) => {
+                                    inputRefs.current[`${sub.id}-mcq_marks`] =
+                                      el;
+                                  }}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  aria-label={`MCQ marks for ${sub.name}`}
+                                  value={edit.mcq_marks}
+                                  onFocus={(e) => e.target.select()}
+                                  className={cn(
+                                    "h-9 text-center min-w-[72px] rounded-lg border-border-strong bg-background tabular-nums text-sm px-2",
+                                    row.mm === 0 && !row.isMmInvalid
+                                      ? "text-text-muted"
+                                      : "font-medium text-foreground",
+                                    (row.isMmInvalid ||
+                                      row.isBreakdownMismatch) &&
+                                    "border-destructive focus-visible:ring-destructive"
+                                  )}
+                                  onChange={(e) =>
+                                    updateField(
+                                      sub.id,
+                                      "mcq_marks",
+                                      e.target.value
+                                    )
+                                  }
+                                  onBlur={() =>
+                                    handleFieldBlur(sub.id, "mcq_marks")
+                                  }
+                                  onKeyDown={(e) =>
+                                    handleKeyDown(e, sub.id, "mcq_marks")
+                                  }
+                                />
+                              </TableCell>
+
+                              <TableCell className="p-1.5">
+                                <Input
+                                  ref={(el) => {
+                                    inputRefs.current[
+                                      `${sub.id}-practical_marks`
+                                    ] = el;
+                                  }}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  aria-label={`Practical marks for ${sub.name}`}
+                                  value={edit.practical_marks}
+                                  onFocus={(e) => e.target.select()}
+                                  className={cn(
+                                    "h-9 text-center min-w-[72px] rounded-lg border-border-strong bg-background tabular-nums text-sm px-2",
+                                    row.prm === 0 && !row.isPrmInvalid
+                                      ? "text-text-muted"
+                                      : "font-medium text-foreground",
+                                    (row.isPrmInvalid ||
+                                      row.isBreakdownMismatch) &&
+                                    "border-destructive focus-visible:ring-destructive"
+                                  )}
+                                  onChange={(e) =>
+                                    updateField(
+                                      sub.id,
+                                      "practical_marks",
+                                      e.target.value
+                                    )
+                                  }
+                                  onBlur={() =>
+                                    handleFieldBlur(sub.id, "practical_marks")
+                                  }
+                                  onKeyDown={(e) =>
+                                    handleKeyDown(e, sub.id, "practical_marks")
+                                  }
+                                />
+                              </TableCell>
+
+                              <TableCell className="p-1.5">
+                                <Input
+                                  ref={(el) => {
+                                    inputRefs.current[
+                                      `${sub.id}-weight_percent`
+                                    ] = el;
+                                  }}
+                                  type="text"
+                                  inputMode="decimal"
+                                  autoComplete="off"
+                                  aria-label={`Weight percentage for ${sub.name}`}
+                                  value={edit.weight_percent}
+                                  onFocus={(e) => e.target.select()}
+                                  className={cn(
+                                    "h-9 text-center min-w-[78px] font-semibold rounded-lg border-border-strong bg-background tabular-nums text-sm px-2",
+                                    row.isWpInvalid &&
+                                    "border-destructive focus-visible:ring-destructive"
+                                  )}
+                                  onChange={(e) =>
+                                    updateField(
+                                      sub.id,
+                                      "weight_percent",
+                                      e.target.value
+                                    )
+                                  }
+                                  onBlur={() =>
+                                    handleFieldBlur(sub.id, "weight_percent")
+                                  }
+                                  onKeyDown={(e) =>
+                                    handleKeyDown(e, sub.id, "weight_percent")
+                                  }
+                                />
+                              </TableCell>
+
+                              <TableCell className="text-center tabular-nums">
+                                <div className="text-[14px] font-semibold text-foreground">
+                                  {formatTwoDecimals(row.combinedWeighted)}
+                                </div>
+                                {pairedExam && row.pairedWeighted > 0 && (
+                                  <div className="text-xs text-text-muted">
+                                    {formatTwoDecimals(row.ownWeighted)} +{" "}
+                                    {formatTwoDecimals(row.pairedWeighted)}
+                                  </div>
+                                )}
+                              </TableCell>
+
+                              <TableCell className="p-1.5 text-center">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  onClick={() => handleRemoveSubject(sub.id)}
+                                  aria-label={`Exclude ${sub.name} from this exam`}
+                                  title={`Exclude ${sub.name} from this exam`}
+                                >
+                                  <Trash2 className="size-4" strokeWidth={1.75} />
+                                </Button>
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
+              )}
+
+              {/* Excluded Subjects Restoration Footer */}
+              {removedSubjects.length > 0 && (
+                <div className="px-5 sm:px-6 py-4 border-t border-border bg-background/50 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[13px] font-semibold text-text-secondary">
+                      Excluded subjects ({removedSubjects.length})
+                      <span className="font-normal text-text-muted ml-1.5">
+                        Click a subject to restore it to this exam
+                      </span>
+                    </p>
                     <Button
-                      key={sub.id}
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="sm"
-                      className="w-full sm:w-auto justify-between sm:justify-start h-10 sm:h-9 min-h-0 gap-1.5 border-border-strong bg-card text-foreground hover:border-[var(--link)] hover:text-[var(--link)]"
-                      onClick={() => handleReAddSubject(sub)}
+                      onClick={handleIncludeAllSubjects}
+                      className="h-8 text-[var(--link)] hover:bg-[var(--accent)]/40 gap-1"
                     >
-                      <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
-                        <Plus
-                          className="size-3.5 text-primary shrink-0"
-                          strokeWidth={1.75}
-                        />
-                        <span className="truncate">{sub.name}</span>
-                      </span>
-                      <span className="text-[13px] text-text-muted tabular-nums shrink-0">
-                        ({sub.full_marks})
-                      </span>
+                      <Plus className="size-3.5" strokeWidth={1.75} />
+                      <span>Restore all</span>
                     </Button>
-                  ))}
+                  </div>
+                  <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
+                    {removedSubjects.map((sub) => (
+                      <Button
+                        key={sub.id}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full sm:w-auto justify-between sm:justify-start h-10 sm:h-9 min-h-0 gap-1.5 border-border-strong bg-card text-foreground hover:border-[var(--link)] hover:text-[var(--link)]"
+                        onClick={() => handleReAddSubject(sub)}
+                      >
+                        <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                          <Plus
+                            className="size-3.5 text-primary shrink-0"
+                            strokeWidth={1.75}
+                          />
+                          <span className="truncate">{sub.name}</span>
+                        </span>
+                      </Button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
+              )}
+            </section>
+          </div>
+        )}
 
       {/* Dialog: Batch Set Full Marks */}
       <Dialog open={bulkMarksDialogOpen} onOpenChange={setBulkMarksDialogOpen}>
@@ -1293,52 +2666,141 @@ export function SubjectConfigTab({
             </DialogTitle>
             <DialogDescription className="text-[13.5px]">
               Apply a uniform full marks value to all active subjects in{" "}
-              {activeClass?.name}.
+              {activeClass?.name}. Pass marks and active component splits scale
+              proportionally to 2 decimal places.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="bulk-full-marks-input" className="font-semibold">
-                Full marks value
-              </Label>
-              <Input
-                id="bulk-full-marks-input"
-                type="number"
-                min={1}
-                value={bulkMarksValue}
-                onChange={(e) => setBulkMarksValue(e.target.value)}
-                placeholder="100"
-                className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
-              />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleApplyBulkMarks();
+            }}
+          >
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="bulk-full-marks-input" className="font-semibold">
+                  Full marks value
+                </Label>
+                <Input
+                  id="bulk-full-marks-input"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={bulkMarksValue}
+                  onChange={(e) => {
+                    const v = normalizeBengaliDigits(e.target.value);
+                    if (v === "" || /^(\d*(\.\d*)?)$/.test(v)) {
+                      setBulkMarksValue(v);
+                    }
+                  }}
+                  placeholder="100.00"
+                  className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[100, 75, 50, 25, 20].map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setBulkMarksValue(formatTwoDecimals(preset))}
+                    className="border-border-strong tabular-nums"
+                  >
+                    {formatTwoDecimals(preset)} marks
+                  </Button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {[100, 75, 50, 25].map((preset) => (
-                <Button
-                  key={preset}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setBulkMarksValue(preset.toString())}
-                  className="border-border-strong tabular-nums"
-                >
-                  {preset} marks
-                </Button>
-              ))}
+            <DialogFooter className="gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBulkMarksDialogOpen(false)}
+                className="border-border-strong"
+              >
+                Cancel
+              </Button>
+              <Button type="submit">Apply to active subjects</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Batch Set Pass % */}
+      <Dialog
+        open={bulkPassPctDialogOpen}
+        onOpenChange={setBulkPassPctDialogOpen}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-[17px] font-semibold flex items-center gap-2">
+              <Percent className="size-4 text-primary" strokeWidth={1.75} />
+              <span>Batch set pass percentage</span>
+            </DialogTitle>
+            <DialogDescription className="text-[13.5px]">
+              Compute pass marks for all active subjects as a percentage of each
+              subject&apos;s{" "}
+              {pairedExam
+                ? "combined term weighted total (MCT + Semester)"
+                : "weighted marks"}
+              , rounded to 2 decimal places.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleApplyBulkPassPct();
+            }}
+          >
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="bulk-pass-pct-input" className="font-semibold">
+                  Pass percentage (%)
+                </Label>
+                <Input
+                  id="bulk-pass-pct-input"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={bulkPassPctValue}
+                  onChange={(e) => {
+                    const v = normalizeBengaliDigits(e.target.value);
+                    if (v === "" || /^(\d*(\.\d*)?)$/.test(v)) {
+                      setBulkPassPctValue(v);
+                    }
+                  }}
+                  placeholder="33.00"
+                  className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[33, 33.33, 40, 50].map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setBulkPassPctValue(formatTwoDecimals(preset))}
+                    className="border-border-strong tabular-nums"
+                  >
+                    {formatTwoDecimals(preset)}%
+                  </Button>
+                ))}
+              </div>
             </div>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setBulkMarksDialogOpen(false)}
-              className="border-border-strong"
-            >
-              Cancel
-            </Button>
-            <Button type="button" onClick={handleApplyBulkMarks}>
-              Apply to active subjects
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBulkPassPctDialogOpen(false)}
+                className="border-border-strong"
+              >
+                Cancel
+              </Button>
+              <Button type="submit">Apply to active subjects</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -1357,51 +2819,180 @@ export function SubjectConfigTab({
               Apply a uniform result contribution weight to all active subjects.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="bulk-weight-input" className="font-semibold">
-                Weight percentage (%)
-              </Label>
-              <Input
-                id="bulk-weight-input"
-                type="number"
-                min={0.1}
-                max={100}
-                step="any"
-                value={bulkWeightValue}
-                onChange={(e) => setBulkWeightValue(e.target.value)}
-                placeholder="100"
-                className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
-              />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleApplyBulkWeight();
+            }}
+          >
+            <div className="space-y-4 py-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="bulk-weight-input" className="font-semibold">
+                  Weight percentage (%)
+                </Label>
+                <Input
+                  id="bulk-weight-input"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={bulkWeightValue}
+                  onChange={(e) => {
+                    const v = normalizeBengaliDigits(e.target.value);
+                    if (v === "" || /^(\d*(\.\d*)?)$/.test(v)) {
+                      setBulkWeightValue(v);
+                    }
+                  }}
+                  placeholder="100.00"
+                  className="h-11 rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[100, 80, 50, 33.33, 20].map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setBulkWeightValue(formatTwoDecimals(preset))}
+                    className="border-border-strong tabular-nums"
+                  >
+                    {formatTwoDecimals(preset)}%
+                  </Button>
+                ))}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {[100, 50, 25, 20].map((preset) => (
-                <Button
-                  key={preset}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setBulkWeightValue(preset.toString())}
-                  className="border-border-strong tabular-nums"
-                >
-                  {preset}%
-                </Button>
-              ))}
+            <DialogFooter className="gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBulkWeightDialogOpen(false)}
+                className="border-border-strong"
+              >
+                Cancel
+              </Button>
+              <Button type="submit">Apply to active subjects</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog: Batch Set Component Split */}
+      <Dialog
+        open={bulkSplitDialogOpen}
+        onOpenChange={setBulkSplitDialogOpen}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-[17px] font-semibold flex items-center gap-2">
+              <Split className="size-4 text-primary" strokeWidth={1.75} />
+              <span>Batch set component split</span>
+            </DialogTitle>
+            <DialogDescription className="text-[13.5px]">
+              Distribute each active subject&apos;s full marks into Theory, MCQ,
+              and Practical percentages (must sum to 100.00%).
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleApplyBulkSplit();
+            }}
+          >
+            <div className="space-y-4 py-2">
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { label: "Theory only (100%)", t: 100, m: 0, p: 0 },
+                  { label: "Theory + MCQ (70 / 30)", t: 70, m: 30, p: 0 },
+                  { label: "Theory + MCQ + Prac (50 / 25 / 25)", t: 50, m: 25, p: 25 },
+                ].map((preset) => (
+                  <Button
+                    key={preset.label}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setBulkSplitTheoryPct(formatTwoDecimals(preset.t));
+                      setBulkSplitMcqPct(formatTwoDecimals(preset.m));
+                      setBulkSplitPracticalPct(formatTwoDecimals(preset.p));
+                    }}
+                    className="border-border-strong tabular-nums"
+                  >
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="bulk-split-theory" className="font-semibold">
+                    Theory %
+                  </Label>
+                  <Input
+                    id="bulk-split-theory"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={bulkSplitTheoryPct}
+                    onChange={(e) => {
+                      const v = normalizeBengaliDigits(e.target.value);
+                      if (v === "" || /^(\d*(\.\d*)?)$/.test(v)) {
+                        setBulkSplitTheoryPct(v);
+                      }
+                    }}
+                    className="h-11 text-center rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="bulk-split-mcq" className="font-semibold">
+                    MCQ %
+                  </Label>
+                  <Input
+                    id="bulk-split-mcq"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={bulkSplitMcqPct}
+                    onChange={(e) => {
+                      const v = normalizeBengaliDigits(e.target.value);
+                      if (v === "" || /^(\d*(\.\d*)?)$/.test(v)) {
+                        setBulkSplitMcqPct(v);
+                      }
+                    }}
+                    className="h-11 text-center rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="bulk-split-practical" className="font-semibold">
+                    Practical %
+                  </Label>
+                  <Input
+                    id="bulk-split-practical"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={bulkSplitPracticalPct}
+                    onChange={(e) => {
+                      const v = normalizeBengaliDigits(e.target.value);
+                      if (v === "" || /^(\d*(\.\d*)?)$/.test(v)) {
+                        setBulkSplitPracticalPct(v);
+                      }
+                    }}
+                    className="h-11 text-center rounded-lg border-border-strong bg-background tabular-nums text-base md:text-sm"
+                  />
+                </div>
+              </div>
             </div>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setBulkWeightDialogOpen(false)}
-              className="border-border-strong"
-            >
-              Cancel
-            </Button>
-            <Button type="button" onClick={handleApplyBulkWeight}>
-              Apply to active subjects
-            </Button>
-          </DialogFooter>
+            <DialogFooter className="gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setBulkSplitDialogOpen(false)}
+                className="border-border-strong"
+              >
+                Cancel
+              </Button>
+              <Button type="submit">Apply to active subjects</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 
@@ -1414,7 +3005,8 @@ export function SubjectConfigTab({
               <span>Copy from another exam</span>
             </DialogTitle>
             <DialogDescription className="text-[13.5px]">
-              Copy subject full marks and weights into{" "}
+              Copy subject marks, pass marks, Theory/MCQ/Practical split, and
+              weights into{" "}
               <span className="font-semibold text-foreground">
                 {activeExam?.name}
               </span>{" "}

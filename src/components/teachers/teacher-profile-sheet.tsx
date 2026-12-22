@@ -560,6 +560,7 @@ export function TeacherProfileSheet({
                 exam_id: string;
                 subject_id: string;
                 full_marks: number;
+                pass_marks?: number | null;
                 weight_percent: number;
             }
 
@@ -595,18 +596,33 @@ export function TeacherProfileSheet({
             const [marksRes, configsRes] = await Promise.all([
                 fetchMarksChunked(),
                 configExamIds.length > 0
-                    ? fetchAllPages<PerfConfigRow>((from, to) =>
-                        supabase
-                            .from("exam_subject_config")
-                            .select("id, exam_id, subject_id, full_marks, weight_percent")
-                            .in("subject_id", subjectIds)
-                            .in("exam_id", configExamIds)
-                            .order("id")
-                            .range(from, to) as unknown as PromiseLike<{
-                                data: PerfConfigRow[] | null;
-                                error: PostgrestError | null;
-                            }>
-                    )
+                    ? (async () => {
+                        const primary = await fetchAllPages<PerfConfigRow>((from, to) =>
+                            supabase
+                                .from("exam_subject_config")
+                                .select("id, exam_id, subject_id, full_marks, pass_marks, weight_percent")
+                                .in("subject_id", subjectIds)
+                                .in("exam_id", configExamIds)
+                                .order("id")
+                                .range(from, to) as unknown as PromiseLike<{
+                                    data: PerfConfigRow[] | null;
+                                    error: PostgrestError | null;
+                                }>
+                        );
+                        if (!primary.error) return primary;
+                        return fetchAllPages<PerfConfigRow>((from, to) =>
+                            supabase
+                                .from("exam_subject_config")
+                                .select("id, exam_id, subject_id, full_marks, weight_percent")
+                                .in("subject_id", subjectIds)
+                                .in("exam_id", configExamIds)
+                                .order("id")
+                                .range(from, to) as unknown as PromiseLike<{
+                                    data: PerfConfigRow[] | null;
+                                    error: PostgrestError | null;
+                                }>
+                        );
+                    })()
                     : Promise.resolve({ data: [] as PerfConfigRow[], error: null }),
             ]);
 

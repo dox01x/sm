@@ -5,6 +5,7 @@ import {
     CLASS_COLUMNS,
     EXAM_COLUMNS,
     EXAM_SUBJECT_CONFIG_COLUMNS,
+    EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS,
     GRADING_RULE_COLUMNS,
     SCHOOL_INFO_COLUMNS,
     SECTION_COLUMNS,
@@ -197,12 +198,27 @@ export async function getCachedExamConfigs(): Promise<ExamSubjectConfig[]> {
                 error: PostgrestError | null;
             }>
         );
-        if (error || !data) {
-            console.warn("[MasterCache] exam_subject_config fetch failed:", error?.message);
-            return memoryCache.examConfigs?.data ?? [];
+        if (!error && data) {
+            memoryCache.examConfigs = { data, timestamp: Date.now() };
+            return data;
         }
-        memoryCache.examConfigs = { data, timestamp: Date.now() };
-        return data;
+        // Fallback query if new breakdown columns (pass_marks, theory/mcq/practical) are not migrated yet
+        const { data: legacyData, error: legacyError } = await fetchAllPages<ExamSubjectConfig>((from, to) =>
+            supabase
+                .from("exam_subject_config")
+                .select(EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS)
+                .order("id", { ascending: true })
+                .range(from, to) as unknown as PromiseLike<{
+                data: ExamSubjectConfig[] | null;
+                error: PostgrestError | null;
+            }>
+        );
+        if (!legacyError && legacyData) {
+            memoryCache.examConfigs = { data: legacyData, timestamp: Date.now() };
+            return legacyData;
+        }
+        console.warn("[MasterCache] exam_subject_config fetch failed:", error?.message || legacyError?.message);
+        return memoryCache.examConfigs?.data ?? [];
     });
 }
 

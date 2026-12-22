@@ -6,12 +6,17 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { compareStudentRoll, filterDisplayClasses } from "@/lib/class-normalization";
-import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
+import {
+    resolveEffectiveExamComponents,
+    resolveEffectiveExamSubjectMarks,
+    roundToTwoDecimals,
+} from "@/lib/academic-calculator";
 import { getDhakaYearMonth } from "@/lib/date-utils";
 import {
     CLASS_COLUMNS,
     EXAM_COLUMNS,
     EXAM_SUBJECT_CONFIG_COLUMNS,
+    EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS,
     MARK_COLUMNS,
     SECTION_COLUMNS,
     SHEET_CONFIG_COLUMNS,
@@ -194,6 +199,15 @@ export default function MarksPage() {
     const currentConfig = examSubjectConfigs.find(
         (c) => c.exam_id === selectedExam && c.subject_id === selectedSubject
     );
+    const pairedMctExam =
+        currentExam?.exam_type === "semester" && currentExam.term != null
+            ? exams.find((e) => e.exam_type === "mct" && e.term === currentExam.term) ?? null
+            : null;
+    const pairedMctConfig = pairedMctExam
+        ? examSubjectConfigs.find(
+              (c) => c.exam_id === pairedMctExam.id && c.subject_id === selectedSubject
+          ) ?? null
+        : null;
     const rawSubjectFullMarks = Number(currentSubject?.full_marks ?? 0);
     const rawSubjectPassMarks = Number(currentSubject?.pass_marks ?? 0);
     const rawConfigFullMarks = Number(currentConfig?.full_marks ?? 0);
@@ -208,33 +222,44 @@ export default function MarksPage() {
         isCombinedWithMct: false,
         applyWeight: false,
     });
+    const resolvedCombinedPassConfig = pairedMctConfig
+        ? resolveEffectiveExamSubjectMarks({
+              subject: {
+                  full_marks: rawSubjectFullMarks,
+                  pass_marks: rawSubjectPassMarks,
+              },
+              exam: currentExam ?? null,
+              examConfig: currentConfig ?? null,
+              pairedMctConfig,
+              isCombinedWithMct: true,
+              applyWeight: true,
+          })
+        : resolvedMarksConfig;
     const effectiveFullMarks = hasConfiguredFullMarks
-        ? (currentSubject ? resolvedMarksConfig.fullMarks : rawConfigFullMarks)
+        ? (currentSubject ? resolvedMarksConfig.fullMarks : roundToTwoDecimals(rawConfigFullMarks))
         : 0;
     const effectivePassMarks = hasConfiguredFullMarks
         ? (currentSubject
-            ? resolvedMarksConfig.passMarks
-            : Math.round(effectiveFullMarks * 0.33 * 100) / 100)
+            ? resolvedCombinedPassConfig.passMarks
+            : roundToTwoDecimals(effectiveFullMarks * 0.33))
         : 0;
     const isMctUsingDefault = Boolean(isMCT && currentSubject && !currentConfig);
-    const scaleFactor =
-        currentSubject && currentSubject.full_marks > 0
-            ? effectiveFullMarks / currentSubject.full_marks
-            : 1;
-    const effectiveTheoryMarks = currentSubject
-        ? Math.round(currentSubject.theory_marks * scaleFactor)
-        : 0;
-    const effectiveMcqMarks = currentSubject
-        ? Math.round(currentSubject.mcq_marks * scaleFactor)
-        : 0;
-    const effectivePracticalMarks = currentSubject
-        ? Math.round(currentSubject.practical_marks * scaleFactor)
-        : 0;
+    const resolvedComponents = resolveEffectiveExamComponents({
+        subject: currentSubject ?? null,
+        examConfig: currentConfig ?? null,
+        effectiveFullMarks,
+    });
+    const effectiveTheoryMarks = resolvedComponents.theoryMarks;
+    const effectiveMcqMarks = resolvedComponents.mcqMarks;
+    const effectivePracticalMarks = resolvedComponents.practicalMarks;
+    const effectiveHasTheory = resolvedComponents.hasTheory;
+    const effectiveHasMcq = resolvedComponents.hasMcq;
+    const effectiveHasPractical = resolvedComponents.hasPractical;
 
     const useDetailed = detailedMarks && !isMCT;
-    const showTheory = useDetailed && (currentSubject?.has_theory ?? false);
-    const showMcq = useDetailed && (currentSubject?.has_mcq ?? false);
-    const showPractical = useDetailed && (currentSubject?.has_practical ?? false);
+    const showTheory = useDetailed && effectiveHasTheory;
+    const showMcq = useDetailed && effectiveHasMcq;
+    const showPractical = useDetailed && effectiveHasPractical;
     const maxTheory = isMCT ? effectiveFullMarks : effectiveTheoryMarks;
     const maxMcq = effectiveMcqMarks;
     const maxPractical = effectivePracticalMarks;
@@ -270,16 +295,29 @@ export default function MarksPage() {
             const [classesRes, examsRes, configsRes, schoolRes, countsRes] = await Promise.all([
                 supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
                 supabase.from("exams").select(EXAM_COLUMNS).order("term").order("exam_type"),
-                fetchAllPages<ExamSubjectConfig>((from, to) =>
-                    supabase
-                        .from("exam_subject_config")
-                        .select(EXAM_SUBJECT_CONFIG_COLUMNS)
-                        .order("id", { ascending: true })
-                        .range(from, to) as unknown as PromiseLike<{
-                        data: ExamSubjectConfig[] | null;
-                        error: PostgrestError | null;
-                    }>
-                ),
+                (async () => {
+                    const primary = await fetchAllPages<ExamSubjectConfig>((from, to) =>
+                        supabase
+                            .from("exam_subject_config")
+                            .select(EXAM_SUBJECT_CONFIG_COLUMNS)
+                            .order("id", { ascending: true })
+                            .range(from, to) as unknown as PromiseLike<{
+                                data: ExamSubjectConfig[] | null;
+                                error: PostgrestError | null;
+                            }>
+                    );
+                    if (!primary.error) return primary;
+                    return fetchAllPages<ExamSubjectConfig>((from, to) =>
+                        supabase
+                            .from("exam_subject_config")
+                            .select(EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS)
+                            .order("id", { ascending: true })
+                            .range(from, to) as unknown as PromiseLike<{
+                                data: ExamSubjectConfig[] | null;
+                                error: PostgrestError | null;
+                            }>
+                    );
+                })(),
                 supabase.from("school_info").select("detailed_marks,current_academic_year").limit(1).maybeSingle(),
                 fetchAllPages<StudentCountRow>((from, to) =>
                     supabase
@@ -287,9 +325,9 @@ export default function MarksPage() {
                         .select("class_id, section_id")
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
-                        data: StudentCountRow[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: StudentCountRow[] | null;
+                            error: PostgrestError | null;
+                        }>
                 ),
             ]);
 
@@ -526,9 +564,9 @@ export default function MarksPage() {
                     return query
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
-                        data: Student[] | null;
-                        error: PostgrestError | null;
-                    }>;
+                            data: Student[] | null;
+                            error: PostgrestError | null;
+                        }>;
                 });
 
                 if (studentsRes.error) {
@@ -564,9 +602,9 @@ export default function MarksPage() {
                     return markQuery
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
-                        data: Mark[] | null;
-                        error: PostgrestError | null;
-                    }>;
+                            data: Mark[] | null;
+                            error: PostgrestError | null;
+                        }>;
                 });
 
                 if (marksRes.error) {
@@ -583,12 +621,12 @@ export default function MarksPage() {
             const orderedMarks =
                 academicYear === "all"
                     ? [...existingMarks].sort((a, b) => {
-                          const yearCmp = (b.academic_year || "").localeCompare(
-                              a.academic_year || ""
-                          );
-                          if (yearCmp !== 0) return yearCmp;
-                          return (b.created_at || "").localeCompare(a.created_at || "");
-                      })
+                        const yearCmp = (b.academic_year || "").localeCompare(
+                            a.academic_year || ""
+                        );
+                        if (yearCmp !== 0) return yearCmp;
+                        return (b.created_at || "").localeCompare(a.created_at || "");
+                    })
                     : existingMarks;
 
             // Defensive session check when specific academicYear returns 0 marks
@@ -656,13 +694,20 @@ export default function MarksPage() {
 
             const examObj = exams.find((e) => e.id === selectedExam);
             const subObj = subjects.find((s) => s.id === selectedSubject);
+            const cfgObj = examConfigsRef.current.find(
+                (c) => c.exam_id === selectedExam && c.subject_id === selectedSubject
+            );
+            const compFlags = resolveEffectiveExamComponents({
+                subject: subObj ?? null,
+                examConfig: cfgObj ?? null,
+            });
             const detailedActive = detailedMarks && examObj?.exam_type !== "mct";
             const count = countEnteredMarks(
                 entries,
                 detailedActive,
-                subObj?.has_theory ?? false,
-                subObj?.has_mcq ?? false,
-                subObj?.has_practical ?? false
+                compFlags.hasTheory,
+                compFlags.hasMcq,
+                compFlags.hasPractical
             );
 
             markEntriesRef.current = entries;
@@ -734,29 +779,37 @@ export default function MarksPage() {
                         let hasInput = false;
 
                         if (useDetailed && (showTheory || showMcq || showPractical)) {
-                            const tStr = (entry.theory || "").trim();
-                            const mStr = (entry.mcq || "").trim();
-                            const pStr = (entry.practical || "").trim();
+                            const tStr = showTheory ? (entry.theory || "").trim() : "";
+                            const mStr = showMcq ? (entry.mcq || "").trim() : "";
+                            const pStr = showPractical ? (entry.practical || "").trim() : "";
 
                             theory =
-                                tStr !== "" ? (isNaN(parseFloat(tStr)) ? 0 : parseFloat(tStr)) : null;
+                                tStr !== ""
+                                    ? (isNaN(parseFloat(tStr)) ? 0 : roundToTwoDecimals(parseFloat(tStr)))
+                                    : null;
                             mcq =
-                                mStr !== "" ? (isNaN(parseFloat(mStr)) ? 0 : parseFloat(mStr)) : null;
+                                mStr !== ""
+                                    ? (isNaN(parseFloat(mStr)) ? 0 : roundToTwoDecimals(parseFloat(mStr)))
+                                    : null;
                             practical =
-                                pStr !== "" ? (isNaN(parseFloat(pStr)) ? 0 : parseFloat(pStr)) : null;
-                            total = (theory ?? 0) + (mcq ?? 0) + (practical ?? 0);
+                                pStr !== ""
+                                    ? (isNaN(parseFloat(pStr)) ? 0 : roundToTwoDecimals(parseFloat(pStr)))
+                                    : null;
+                            total = roundToTwoDecimals((theory ?? 0) + (mcq ?? 0) + (practical ?? 0));
 
                             hasInput = tStr !== "" || mStr !== "" || pStr !== "";
                         } else {
                             const mStr = (entry.marks || "").trim();
                             const val =
-                                mStr !== "" ? (isNaN(parseFloat(mStr)) ? 0 : parseFloat(mStr)) : 0;
+                                mStr !== ""
+                                    ? (isNaN(parseFloat(mStr)) ? 0 : roundToTwoDecimals(parseFloat(mStr)))
+                                    : 0;
                             total = val;
-                            if (currentSubject?.has_theory !== false) {
+                            if (effectiveHasTheory) {
                                 theory = mStr !== "" ? val : null;
-                            } else if (currentSubject?.has_mcq) {
+                            } else if (effectiveHasMcq) {
                                 mcq = mStr !== "" ? val : null;
-                            } else if (currentSubject?.has_practical) {
+                            } else if (effectiveHasPractical) {
                                 practical = mStr !== "" ? val : null;
                             }
 
@@ -859,6 +912,9 @@ export default function MarksPage() {
         [
             currentSubject,
             useDetailed,
+            effectiveHasTheory,
+            effectiveHasMcq,
+            effectiveHasPractical,
             showTheory,
             showMcq,
             showPractical,
@@ -890,9 +946,9 @@ export default function MarksPage() {
             setMarkEntries((curr) => ({ ...curr, [studentId]: nextEntry }));
             setHasUnsaved(true);
 
-            const hasTheoryFlag = currentSubject?.has_theory ?? false;
-            const hasMcqFlag = currentSubject?.has_mcq ?? false;
-            const hasPracticalFlag = currentSubject?.has_practical ?? false;
+            const hasTheoryFlag = effectiveHasTheory;
+            const hasMcqFlag = effectiveHasMcq;
+            const hasPracticalFlag = effectiveHasPractical;
             const wasEntered = isMarkEntryEntered(
                 prev,
                 useDetailed,
@@ -920,7 +976,7 @@ export default function MarksPage() {
                 void handleSaveRef.current(true);
             }, 600);
         },
-        [currentSubject, useDetailed]
+        [useDetailed, effectiveHasTheory, effectiveHasMcq, effectiveHasPractical]
     );
 
     const handleGridPaste = useCallback(
@@ -930,12 +986,12 @@ export default function MarksPage() {
                 field: "marks" | "theory" | "mcq" | "practical";
                 max: number;
             }> = !useDetailed
-                ? [{ field: "marks", max: effectiveFullMarks }]
-                : [
-                      ...(showTheory ? [{ field: "theory" as const, max: maxTheory }] : []),
-                      ...(showMcq ? [{ field: "mcq" as const, max: maxMcq }] : []),
-                      ...(showPractical ? [{ field: "practical" as const, max: maxPractical }] : []),
-                  ];
+                    ? [{ field: "marks", max: effectiveFullMarks }]
+                    : [
+                        ...(showTheory ? [{ field: "theory" as const, max: maxTheory }] : []),
+                        ...(showMcq ? [{ field: "mcq" as const, max: maxMcq }] : []),
+                        ...(showPractical ? [{ field: "practical" as const, max: maxPractical }] : []),
+                    ];
             if (visibleCols.length === 0) return;
 
             const nextEntries: Record<string, MarkEntryData> = { ...markEntriesRef.current };
@@ -1006,9 +1062,9 @@ export default function MarksPage() {
                 countEnteredMarks(
                     nextEntries,
                     useDetailed,
-                    currentSubject?.has_theory ?? false,
-                    currentSubject?.has_mcq ?? false,
-                    currentSubject?.has_practical ?? false
+                    effectiveHasTheory,
+                    effectiveHasMcq,
+                    effectiveHasPractical
                 )
             );
             setHasUnsaved(true);
@@ -1036,13 +1092,15 @@ export default function MarksPage() {
             students,
             useDetailed,
             effectiveFullMarks,
+            effectiveHasTheory,
+            effectiveHasMcq,
+            effectiveHasPractical,
             showTheory,
             maxTheory,
             showMcq,
             maxMcq,
             showPractical,
             maxPractical,
-            currentSubject,
         ]
     );
 
@@ -1132,15 +1190,15 @@ export default function MarksPage() {
                 countEnteredMarks(
                     newEntries,
                     useDetailed,
-                    currentSubject?.has_theory ?? false,
-                    currentSubject?.has_mcq ?? false,
-                    currentSubject?.has_practical ?? false
+                    effectiveHasTheory,
+                    effectiveHasMcq,
+                    effectiveHasPractical
                 )
             );
             setHasUnsaved(true);
             return matched;
         },
-        [students, useDetailed, currentSubject]
+        [students, useDetailed, effectiveHasTheory, effectiveHasMcq, effectiveHasPractical]
     );
 
     const handleGoogleSheetsFetch = useCallback(async () => {
@@ -1304,14 +1362,14 @@ export default function MarksPage() {
                 countEnteredMarks(
                     newEntries,
                     useDetailed,
-                    currentSubject?.has_theory ?? false,
-                    currentSubject?.has_mcq ?? false,
-                    currentSubject?.has_practical ?? false
+                    effectiveHasTheory,
+                    effectiveHasMcq,
+                    effectiveHasPractical
                 )
             );
             setHasUnsaved(true);
         },
-        [useDetailed, currentSubject]
+        [useDetailed, effectiveHasTheory, effectiveHasMcq, effectiveHasPractical]
     );
 
     /** Toggle auto-sync with config persistence */
@@ -1558,7 +1616,7 @@ export default function MarksPage() {
                             subjectName={currentSubject.name}
                             examName={currentExam?.name || ""}
                             fullMarks={effectiveFullMarks}
-                            passMarks={effectivePassMarks}
+                            passMarks={isMCT ? undefined : effectivePassMarks}
                             isMctUsingDefault={isMctUsingDefault}
                             studentCount={students.length}
                             enteredCount={enteredCount}

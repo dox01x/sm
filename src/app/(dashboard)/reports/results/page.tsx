@@ -13,7 +13,7 @@ import {
   isBoardEvaluationClass,
   compareStudentRoll,
 } from "@/lib/class-normalization";
-import { EXAM_SUBJECT_CONFIG_COLUMNS } from "@/lib/supabase/select-columns";
+import { EXAM_SUBJECT_CONFIG_COLUMNS, EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS } from "@/lib/supabase/select-columns";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -90,6 +90,7 @@ import {
   calculateSubjectGrade,
   DEFAULT_BOARD_SUBJECT_PAIRS,
   getGradeFromGpa,
+  resolveEffectiveExamComponents,
   resolveEffectiveExamSubjectMarks,
   type StudentSubjectCalculation,
   type SubjectPairConfig,
@@ -568,10 +569,17 @@ export default function ResultsReportsPage() {
           .select("id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical, theory_marks, mcq_marks, practical_marks, is_optional, class_id, group_name")
           .eq("class_id", selectedClass)
           .order("name"),
-        supabase
-          .from("exam_subject_config")
-          .select(EXAM_SUBJECT_CONFIG_COLUMNS)
-          .in("exam_id", targetExamIds),
+        (async () => {
+          const primary = await supabase
+            .from("exam_subject_config")
+            .select(EXAM_SUBJECT_CONFIG_COLUMNS)
+            .in("exam_id", targetExamIds);
+          if (!primary.error) return primary;
+          return supabase
+            .from("exam_subject_config")
+            .select(EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS)
+            .in("exam_id", targetExamIds);
+        })(),
       ]);
       if (subErr) throw subErr;
       if (cfgErr) throw cfgErr;
@@ -1103,7 +1111,33 @@ export default function ResultsReportsPage() {
       setSubjectStats(activeStats);
       setStudentFailureList(studentSummaries);
 
-      const comprehensive = computeComprehensiveAnalytics(evaluatedRecords, subjects, sections);
+      const subjectsWithExamComponents = subjects.map((subj) => {
+        const sC = freshExamConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id) ?? null;
+        const resolved = resolveEffectiveExamSubjectMarks({
+          subject: subj,
+          exam: selectedExamObj,
+          examConfig: sC,
+          isCombinedWithMct: false,
+          applyWeight: false,
+        });
+        const comps = resolveEffectiveExamComponents({
+          subject: subj,
+          examConfig: sC,
+          effectiveFullMarks: resolved.fullMarks,
+        });
+        return {
+          ...subj,
+          full_marks: resolved.fullMarks,
+          pass_marks: resolved.passMarks,
+          has_theory: comps.hasTheory,
+          has_mcq: comps.hasMcq,
+          has_practical: comps.hasPractical,
+          theory_marks: comps.theoryMarks,
+          mcq_marks: comps.mcqMarks,
+          practical_marks: comps.practicalMarks,
+        };
+      });
+      const comprehensive = computeComprehensiveAnalytics(evaluatedRecords, subjectsWithExamComponents, sections);
       setComprehensiveAnalytics(comprehensive);
       setEvaluatedStudentsState(evaluatedRecords);
       setLongitudinalGrowth(null);
@@ -1521,10 +1555,17 @@ export default function ResultsReportsPage() {
             : selectedAcademicYear;
 
       const [{ data: freshCompCfgs, error: compCfgErr }, fetchedCompMarks] = await Promise.all([
-        supabase
-          .from("exam_subject_config")
-          .select("id, exam_id, subject_id, full_marks, weight_percent, created_at")
-          .in("exam_id", targetCompExamIds),
+        (async () => {
+          const primary = await supabase
+            .from("exam_subject_config")
+            .select(EXAM_SUBJECT_CONFIG_COLUMNS)
+            .in("exam_id", targetCompExamIds);
+          if (!primary.error) return primary;
+          return supabase
+            .from("exam_subject_config")
+            .select(EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS)
+            .in("exam_id", targetCompExamIds);
+        })(),
         fetchMarksForCohort(targetCompExamIds, studentIds, yearFilterToUse),
       ]);
 

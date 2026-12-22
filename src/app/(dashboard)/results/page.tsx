@@ -441,6 +441,7 @@ export default function ResultsPage() {
                         grade: passedSubject ? gradeInfo.grade : "F",
                         gradePoint: passedSubject ? gradeInfo.gradePoint : 0,
                         effectiveFullMarks: wF,
+                        effectivePassMarks: effectiveConfig.passMarks,
                         weightedObtained: wO,
                         weightedFull: wF,
                         mctObtained: mctO,
@@ -1137,7 +1138,10 @@ export default function ResultsPage() {
                         subjectRows.push({
                             subjectName: paper.subject.name,
                             fullMarks: paper.weightedFull,
-                            passMarks: computeScaledPass(paper.subject, paper.weightedFull),
+                            passMarks:
+                                typeof paper.effectivePassMarks === "number"
+                                    ? paper.effectivePassMarks
+                                    : computeScaledPass(paper.subject, paper.weightedFull),
                             obtainedMarks: paper.weightedObtained,
                             mctObtained: pairedMctExam ? (paper.mctObtained ?? null) : null,
                             semesterObtained: pairedMctExam ? (paper.semesterObtained ?? null) : null,
@@ -1161,11 +1165,13 @@ export default function ResultsPage() {
                     const rawPass = Number(s.subject.pass_marks ?? 0);
                     const basePass = baseFull > 0 ? (rawPass > 0 ? rawPass : Math.round(baseFull * 0.33)) : 0;
                     const scaledPass =
-                        baseFull <= 0
-                            ? 0
-                            : Math.abs(s.weightedFull - baseFull) < 0.01
-                                ? basePass
-                                : Math.round(s.weightedFull * (basePass / baseFull) * 100) / 100;
+                        typeof s.effectivePassMarks === "number"
+                            ? s.effectivePassMarks
+                            : baseFull <= 0
+                                ? 0
+                                : Math.abs(s.weightedFull - baseFull) < 0.01
+                                    ? basePass
+                                    : Math.round(s.weightedFull * (basePass / baseFull) * 100) / 100;
                     subjectRows.push({
                         subjectName: s.subject.name,
                         fullMarks: s.weightedFull,

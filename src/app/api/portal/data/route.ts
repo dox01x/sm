@@ -305,7 +305,7 @@ export async function GET(request: NextRequest) {
     // 3. Fetch Marks, Summary Results, and per-exam subject configs for Published & Scheduled Exams in parallel
     let marks: PortalMarkRow[] = [];
     let results: PortalResultRow[] = [];
-    const examConfigMap = new Map<string, { full_marks: number; weight_percent: number }>();
+    const examConfigMap = new Map<string, { full_marks: number; pass_marks?: number | null; weight_percent: number }>();
     if (allConfigExamIds.length > 0) {
       const [marksRes, resultsRes, configsRes] = await Promise.all([
         publishedExamIds.length > 0
@@ -325,10 +325,17 @@ export async function GET(request: NextRequest) {
               .in("exam_id", publishedExamIds)
               .order("created_at", { ascending: false })
           : Promise.resolve({ data: [], error: null }),
-        supabase
-          .from("exam_subject_config")
-          .select("exam_id, subject_id, full_marks, weight_percent")
-          .in("exam_id", allConfigExamIds),
+        (async () => {
+          const primary = await supabase
+            .from("exam_subject_config")
+            .select("exam_id, subject_id, full_marks, pass_marks, weight_percent")
+            .in("exam_id", allConfigExamIds);
+          if (!primary.error) return primary;
+          return supabase
+            .from("exam_subject_config")
+            .select("exam_id, subject_id, full_marks, weight_percent")
+            .in("exam_id", allConfigExamIds);
+        })(),
       ]);
       const coreStage3Queries: Array<[string, unknown]> = [
         ["marks", marksRes.error],
@@ -347,9 +354,16 @@ export async function GET(request: NextRequest) {
         console.warn("[Portal Data] Optional query failed (examSubjectConfig):", configsRes.error);
       }
 
-      for (const cfg of configsRes.data || []) {
+      for (const cfg of (configsRes.data || []) as Array<{
+        exam_id: string;
+        subject_id: string;
+        full_marks?: number | null;
+        pass_marks?: number | null;
+        weight_percent?: number | null;
+      }>) {
         examConfigMap.set(`${cfg.exam_id}:${cfg.subject_id}`, {
           full_marks: Number(cfg.full_marks || 0),
+          pass_marks: cfg.pass_marks != null ? Number(cfg.pass_marks) : null,
           weight_percent: Number(cfg.weight_percent ?? 100),
         });
       }

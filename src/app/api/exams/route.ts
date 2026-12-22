@@ -128,30 +128,70 @@ export async function POST(request: Request) {
     }
 
     if (clone_from_exam_id && copy_subject_config) {
-      const { data: sourceConfigs, error: cfgError } = await fetchAllPages<{
+      type ClonedConfigRow = {
         subject_id: string;
         full_marks: number;
+        pass_marks?: number | null;
+        has_theory?: boolean | null;
+        has_mcq?: boolean | null;
+        has_practical?: boolean | null;
+        theory_marks?: number | null;
+        mcq_marks?: number | null;
+        practical_marks?: number | null;
         weight_percent: number;
-      }>((from, to) =>
+      };
+      const primaryCfg = await fetchAllPages<ClonedConfigRow>((from, to) =>
         supabase
           .from("exam_subject_config")
-          .select("subject_id, full_marks, weight_percent")
+          .select("subject_id, full_marks, pass_marks, has_theory, has_mcq, has_practical, theory_marks, mcq_marks, practical_marks, weight_percent")
           .eq("exam_id", clone_from_exam_id)
           .order("subject_id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
-          data: { subject_id: string; full_marks: number; weight_percent: number }[] | null;
+          data: ClonedConfigRow[] | null;
           error: PostgrestError | null;
         }>
       );
 
-      if (!cfgError && sourceConfigs && sourceConfigs.length > 0) {
-        const clonedConfigs = sourceConfigs.map((c) => ({
+      if (!primaryCfg.error && primaryCfg.data && primaryCfg.data.length > 0) {
+        const clonedConfigs = primaryCfg.data.map((c) => ({
           exam_id: newExam.id,
           subject_id: c.subject_id,
           full_marks: c.full_marks,
+          pass_marks: c.pass_marks ?? undefined,
+          has_theory: c.has_theory ?? undefined,
+          has_mcq: c.has_mcq ?? undefined,
+          has_practical: c.has_practical ?? undefined,
+          theory_marks: c.theory_marks ?? undefined,
+          mcq_marks: c.mcq_marks ?? undefined,
+          practical_marks: c.practical_marks ?? undefined,
           weight_percent: c.weight_percent,
         }));
         await supabase.from("exam_subject_config").insert(clonedConfigs);
+      } else if (primaryCfg.error) {
+        const legacyCfg = await fetchAllPages<{
+          subject_id: string;
+          full_marks: number;
+          weight_percent: number;
+        }>((from, to) =>
+          supabase
+            .from("exam_subject_config")
+            .select("subject_id, full_marks, weight_percent")
+            .eq("exam_id", clone_from_exam_id)
+            .order("subject_id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{
+            data: { subject_id: string; full_marks: number; weight_percent: number }[] | null;
+            error: PostgrestError | null;
+          }>
+        );
+        if (!legacyCfg.error && legacyCfg.data && legacyCfg.data.length > 0) {
+          const clonedConfigs = legacyCfg.data.map((c) => ({
+            exam_id: newExam.id,
+            subject_id: c.subject_id,
+            full_marks: c.full_marks,
+            weight_percent: c.weight_percent,
+          }));
+          await supabase.from("exam_subject_config").insert(clonedConfigs);
+        }
       }
     }
 

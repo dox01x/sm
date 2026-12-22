@@ -2,6 +2,7 @@
 
 import React, { useCallback, useMemo } from "react";
 import type { Student } from "@/lib/database.types";
+import { formatTwoDecimals, roundToTwoDecimals } from "@/lib/academic-calculator";
 import MarkInputCell from "./mark-input-cell";
 
 /** Shape of a single student's marks data */
@@ -109,10 +110,17 @@ const MarksTableRow = React.memo(function MarksTableRow({
         [student.id, onCellCommit]
     );
 
+    const hasAnyDetailedInput = useDetailed && (
+        (showTheory && entry.theory.trim() !== "") ||
+        (showMcq && entry.mcq.trim() !== "") ||
+        (showPractical && entry.practical.trim() !== "")
+    );
     const detailedTotal = useDetailed
-        ? (parseFloat(entry.theory) || 0) +
-          (showMcq ? (parseFloat(entry.mcq) || 0) : 0) +
-          (showPractical ? (parseFloat(entry.practical) || 0) : 0)
+        ? roundToTwoDecimals(
+              (showTheory ? (parseFloat(entry.theory) || 0) : 0) +
+              (showMcq ? (parseFloat(entry.mcq) || 0) : 0) +
+              (showPractical ? (parseFloat(entry.practical) || 0) : 0)
+          )
         : 0;
 
     const isEven = rowIndex % 2 === 0;
@@ -224,14 +232,14 @@ const MarksTableRow = React.memo(function MarksTableRow({
                 <td className="px-2 py-0 text-center w-[64px] min-w-[64px] sm:w-24 sm:min-w-[84px] border-r border-border last:border-r-0">
                     <span
                         className={`font-mono text-[13px] font-semibold tabular-nums ${
-                            detailedTotal > effectiveFullMarks
+                            detailedTotal > effectiveFullMarks + 0.005
                                 ? "text-destructive"
-                                : detailedTotal > 0
+                                : hasAnyDetailedInput
                                   ? "text-foreground"
                                   : "text-text-disabled"
                         }`}
                     >
-                        {detailedTotal || "—"}
+                        {hasAnyDetailedInput ? formatTwoDecimals(detailedTotal) : "—"}
                     </span>
                 </td>
             )}
@@ -294,7 +302,7 @@ const MarksTable = React.memo(function MarksTable({
                             <th className="text-center px-2 sm:px-3 py-2.5 font-semibold text-[13px] text-text-secondary w-[104px] min-w-[104px] sm:w-32 sm:min-w-[128px] border-r border-border last:border-r-0 whitespace-nowrap">
                                 Marks{" "}
                                 <span className="ml-1 text-xs font-mono text-text-muted font-normal tabular-nums">
-                                    ({effectiveFullMarks})
+                                    ({formatTwoDecimals(effectiveFullMarks)})
                                 </span>
                             </th>
                         )}
@@ -302,7 +310,7 @@ const MarksTable = React.memo(function MarksTable({
                             <th className="text-center px-1.5 sm:px-3 py-2.5 font-semibold text-[13px] text-text-secondary w-[78px] min-w-[78px] sm:w-28 sm:min-w-[104px] border-r border-border last:border-r-0 whitespace-nowrap">
                                 Theory
                                 <span className="block sm:inline sm:ml-1 font-mono text-xs font-normal text-text-muted tabular-nums">
-                                    ({maxTheory})
+                                    ({formatTwoDecimals(maxTheory)})
                                 </span>
                             </th>
                         )}
@@ -310,7 +318,7 @@ const MarksTable = React.memo(function MarksTable({
                             <th className="text-center px-1.5 sm:px-3 py-2.5 font-semibold text-[13px] text-text-secondary w-[78px] min-w-[78px] sm:w-28 sm:min-w-[104px] border-r border-border last:border-r-0 whitespace-nowrap">
                                 MCQ
                                 <span className="block sm:inline sm:ml-1 font-mono text-xs font-normal text-text-muted tabular-nums">
-                                    ({maxMcq})
+                                    ({formatTwoDecimals(maxMcq)})
                                 </span>
                             </th>
                         )}
@@ -318,7 +326,7 @@ const MarksTable = React.memo(function MarksTable({
                             <th className="text-center px-1.5 sm:px-3 py-2.5 font-semibold text-[13px] text-text-secondary w-[78px] min-w-[78px] sm:w-28 sm:min-w-[104px] border-r border-border last:border-r-0 whitespace-nowrap">
                                 Practical
                                 <span className="block sm:inline sm:ml-1 font-mono text-xs font-normal text-text-muted tabular-nums">
-                                    ({maxPractical})
+                                    ({formatTwoDecimals(maxPractical)})
                                 </span>
                             </th>
                         )}
@@ -326,7 +334,7 @@ const MarksTable = React.memo(function MarksTable({
                             <th className="text-center px-1.5 sm:px-3 py-2.5 font-semibold text-[13px] text-text-secondary w-[64px] min-w-[64px] sm:w-24 sm:min-w-[84px] border-r border-border last:border-r-0 whitespace-nowrap">
                                 Total
                                 <span className="block sm:inline sm:ml-1 font-mono text-xs font-normal text-text-muted tabular-nums">
-                                    ({effectiveFullMarks})
+                                    ({formatTwoDecimals(effectiveFullMarks)})
                                 </span>
                             </th>
                         )}

@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { csvRow } from "@/lib/csv";
 import { compareStudentRoll } from "@/lib/class-normalization";
-import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS, EXAM_COLUMNS, EXAM_SUBJECT_CONFIG_COLUMNS } from "@/lib/supabase/select-columns";
+import { SCHOOL_INFO_COLUMNS, PROMOTION_LOG_COLUMNS, EXAM_COLUMNS, EXAM_SUBJECT_CONFIG_COLUMNS, EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS } from "@/lib/supabase/select-columns";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
 import { formatDhakaDate } from "@/lib/date-utils";
@@ -122,16 +122,29 @@ export default function PromotionPage() {
                     }>
                 ),
                 supabase.from("exams").select(EXAM_COLUMNS),
-                fetchAllPages<ExamSubjectConfig>((from, to) =>
-                    supabase
-                        .from("exam_subject_config")
-                        .select(EXAM_SUBJECT_CONFIG_COLUMNS)
-                        .order("id", { ascending: true })
-                        .range(from, to) as unknown as PromiseLike<{
-                        data: ExamSubjectConfig[] | null;
-                        error: PostgrestError | null;
-                    }>
-                ),
+                (async () => {
+                    const primary = await fetchAllPages<ExamSubjectConfig>((from, to) =>
+                        supabase
+                            .from("exam_subject_config")
+                            .select(EXAM_SUBJECT_CONFIG_COLUMNS)
+                            .order("id", { ascending: true })
+                            .range(from, to) as unknown as PromiseLike<{
+                            data: ExamSubjectConfig[] | null;
+                            error: PostgrestError | null;
+                        }>
+                    );
+                    if (!primary.error) return primary;
+                    return fetchAllPages<ExamSubjectConfig>((from, to) =>
+                        supabase
+                            .from("exam_subject_config")
+                            .select(EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS)
+                            .order("id", { ascending: true })
+                            .range(from, to) as unknown as PromiseLike<{
+                            data: ExamSubjectConfig[] | null;
+                            error: PostgrestError | null;
+                        }>
+                    );
+                })(),
             ]);
             if (marksRes.error) throw marksRes.error;
             if (examsRes.error) throw examsRes.error;

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { resolveEffectiveExamComponents, roundToTwoDecimals } from "@/lib/academic-calculator";
 import { formatZodError, marksBatchSchema } from "@/lib/schemas/api";
 
 const STUDENT_VERIFY_BATCH_SIZE = 200;
@@ -63,12 +64,21 @@ export async function POST(req: NextRequest) {
                 .select("class_id,full_marks,theory_marks,mcq_marks,practical_marks,has_theory,has_mcq,has_practical")
                 .eq("id", subject_id)
                 .maybeSingle(),
-            supabase
-                .from("exam_subject_config")
-                .select("full_marks")
-                .eq("exam_id", exam_id)
-                .eq("subject_id", subject_id)
-                .maybeSingle(),
+            (async () => {
+                const fullRes = await supabase
+                    .from("exam_subject_config")
+                    .select("full_marks,pass_marks,has_theory,has_mcq,has_practical,theory_marks,mcq_marks,practical_marks,weight_percent")
+                    .eq("exam_id", exam_id)
+                    .eq("subject_id", subject_id)
+                    .maybeSingle();
+                if (!fullRes.error) return fullRes;
+                return supabase
+                    .from("exam_subject_config")
+                    .select("full_marks,weight_percent")
+                    .eq("exam_id", exam_id)
+                    .eq("subject_id", subject_id)
+                    .maybeSingle();
+            })(),
             supabase
                 .from("exams")
                 .select("exam_type")
@@ -182,25 +192,56 @@ export async function POST(req: NextRequest) {
                 );
             }
         }
-        const effectiveFullMarks =
-            (examConfig as { full_marks?: number } | null)?.full_marks ?? subject.full_marks;
+        const examConfigRow = examConfig as {
+            full_marks?: number;
+            pass_marks?: number | null;
+            has_theory?: boolean | null;
+            has_mcq?: boolean | null;
+            has_practical?: boolean | null;
+            theory_marks?: number | null;
+            mcq_marks?: number | null;
+            practical_marks?: number | null;
+            weight_percent?: number;
+        } | null;
+
+        const effectiveFullMarks = roundToTwoDecimals(
+            examConfigRow?.full_marks && Number(examConfigRow.full_marks) > 0
+                ? Number(examConfigRow.full_marks)
+                : Number(subject.full_marks || 0)
+        );
 
         // Guard against misconfigured subjects with zero full_marks
-        if (!subject.full_marks || subject.full_marks <= 0) {
+        if (!effectiveFullMarks || effectiveFullMarks <= 0) {
             return NextResponse.json(
-                { error: "Subject has invalid full_marks (0 or negative). Please fix the subject configuration." },
+                { error: "Subject has invalid full_marks (0 or negative). Please configure marks in Examinations > Subjects & marks." },
                 { status: 400 }
             );
         }
 
-        const scaleFactor = effectiveFullMarks / subject.full_marks;
-        const scaledMaxTheory = subject.has_theory
-            ? Math.round((subject.theory_marks || 0) * scaleFactor)
-            : 0;
-        const maxMcq = subject.has_mcq ? Math.round((subject.mcq_marks || 0) * scaleFactor) : 0;
-        const maxPractical = subject.has_practical
-            ? Math.round((subject.practical_marks || 0) * scaleFactor)
-            : 0;
+        const effectiveComponents = resolveEffectiveExamComponents({
+            subject,
+            examConfig: examConfigRow
+                ? {
+                      full_marks: effectiveFullMarks,
+                      weight_percent: Number(examConfigRow.weight_percent ?? 100),
+                      pass_marks: examConfigRow.pass_marks,
+                      has_theory: examConfigRow.has_theory,
+                      has_mcq: examConfigRow.has_mcq,
+                      has_practical: examConfigRow.has_practical,
+                      theory_marks: examConfigRow.theory_marks,
+                      mcq_marks: examConfigRow.mcq_marks,
+                      practical_marks: examConfigRow.practical_marks,
+                  }
+                : null,
+            effectiveFullMarks,
+        });
+
+        const effectiveHasTheory = effectiveComponents.hasTheory;
+        const effectiveHasMcq = effectiveComponents.hasMcq;
+        const effectiveHasPractical = effectiveComponents.hasPractical;
+        const scaledMaxTheory = effectiveComponents.theoryMarks;
+        const maxMcq = effectiveComponents.mcqMarks;
+        const maxPractical = effectiveComponents.practicalMarks;
 
         // ── 4. Validate every entry ──
         const validationErrors: string[] = [];
@@ -227,7 +268,7 @@ export async function POST(req: NextRequest) {
             }
 
             // If simple-mode submission passed total as theory for a subject without theory
-            if (isSimpleModeAllowed && !subject.has_theory && e.theory !== null) {
+            if (isSimpleModeAllowed && !effectiveHasTheory && e.theory !== null) {
                 if (e.mcq === null && e.practical === null && e.total == null) {
                     e.total = e.theory;
                     e.theory = null;
@@ -238,53 +279,53 @@ export async function POST(req: NextRequest) {
             // a single entered score is accepted up to effectiveFullMarks even when the
             // subject defines multiple component caps (theory/MCQ/practical).
             const isSingleTheoryEntry = isSimpleModeAllowed && e.mcq === null && e.practical === null;
-            const isSingleMcqEntry = isSimpleModeAllowed && !subject.has_theory && e.theory === null && e.practical === null;
-            const isSinglePracticalEntry = isSimpleModeAllowed && !subject.has_theory && !subject.has_mcq && e.theory === null && e.mcq === null;
+            const isSingleMcqEntry = isSimpleModeAllowed && !effectiveHasTheory && e.theory === null && e.practical === null;
+            const isSinglePracticalEntry = isSimpleModeAllowed && !effectiveHasTheory && !effectiveHasMcq && e.theory === null && e.mcq === null;
             const entryMaxTheory = isSingleTheoryEntry ? effectiveFullMarks : scaledMaxTheory;
             const entryMaxMcq = isSingleMcqEntry ? effectiveFullMarks : maxMcq;
             const entryMaxPractical = isSinglePracticalEntry ? effectiveFullMarks : maxPractical;
 
             // Validate theory component flags and boundaries
-            if (!subject.has_theory && e.theory !== null) {
+            if (!effectiveHasTheory && e.theory !== null) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): theory marks provided for a subject that has no theory component`
                 );
-            } else if (e.theory !== null && (e.theory < 0 || e.theory > entryMaxTheory)) {
+            } else if (e.theory !== null && (e.theory < 0 || e.theory > entryMaxTheory + 0.005)) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): theory ${e.theory} out of range [0, ${entryMaxTheory}]`
                 );
             }
 
             // Validate MCQ component flags and boundaries
-            if (!subject.has_mcq && e.mcq !== null) {
+            if (!effectiveHasMcq && e.mcq !== null) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): MCQ marks provided for a subject that has no MCQ component`
                 );
-            } else if (e.mcq !== null && (e.mcq < 0 || e.mcq > entryMaxMcq)) {
+            } else if (e.mcq !== null && (e.mcq < 0 || e.mcq > entryMaxMcq + 0.005)) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): mcq ${e.mcq} out of range [0, ${entryMaxMcq}]`
                 );
             }
 
             // Validate practical component flags and boundaries
-            if (!subject.has_practical && e.practical !== null) {
+            if (!effectiveHasPractical && e.practical !== null) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): practical marks provided for a subject that has no practical component`
                 );
-            } else if (e.practical !== null && (e.practical < 0 || e.practical > entryMaxPractical)) {
+            } else if (e.practical !== null && (e.practical < 0 || e.practical > entryMaxPractical + 0.005)) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): practical ${e.practical} out of range [0, ${entryMaxPractical}]`
                 );
             }
 
             // Calculate & verify total sum consistency
-            const computedTotal = (e.theory ?? 0) + (e.mcq ?? 0) + (e.practical ?? 0);
+            const computedTotal = roundToTwoDecimals((e.theory ?? 0) + (e.mcq ?? 0) + (e.practical ?? 0));
             const totalToUse =
                 e.theory !== null || e.mcq !== null || e.practical !== null
                     ? computedTotal
-                    : Number(e.total ?? 0);
+                    : roundToTwoDecimals(Number(e.total ?? 0));
 
-            if (isNaN(totalToUse) || totalToUse < 0 || totalToUse > effectiveFullMarks) {
+            if (isNaN(totalToUse) || totalToUse < 0 || totalToUse > effectiveFullMarks + 0.005) {
                 validationErrors.push(
                     `Entry ${i} (${e.student_id}): total ${totalToUse} out of range [0, ${effectiveFullMarks}]`
                 );
@@ -295,9 +336,9 @@ export async function POST(req: NextRequest) {
                 subject_id,
                 exam_id,
                 academic_year,
-                theory: subject.has_theory ? e.theory : null,
-                mcq: subject.has_mcq ? e.mcq : null,
-                practical: subject.has_practical ? e.practical : null,
+                theory: effectiveHasTheory ? (e.theory !== null ? roundToTwoDecimals(e.theory) : null) : null,
+                mcq: effectiveHasMcq ? (e.mcq !== null ? roundToTwoDecimals(e.mcq) : null) : null,
+                practical: effectiveHasPractical ? (e.practical !== null ? roundToTwoDecimals(e.practical) : null) : null,
                 total: totalToUse,
             });
         }

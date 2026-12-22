@@ -22,7 +22,9 @@ export const STUDENT_EXTENDED_COLUMNS =
     `${STUDENT_COLUMNS},student_name_bangla,birth_certificate_no,religion,nationality,father_nid,mother_nid,permanent_address,academic_year,programme,shift,admission_date,previous_institution,secondary_guardian_name,secondary_guardian_relation,secondary_guardian_phone,quotas,other_quota_name,birth_certificate_path,other_document_path,notes`;
 export const EXAM_COLUMNS = "id,name,exam_type,term,is_published,created_at";
 export const GRADING_RULE_COLUMNS = "id,marks_category,min_marks,max_marks,grade,grade_point,created_at";
-export const EXAM_SUBJECT_CONFIG_COLUMNS = "id,exam_id,subject_id,full_marks,weight_percent,created_at";
+export const EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS = "id,exam_id,subject_id,full_marks,weight_percent,created_at";
+export const EXAM_SUBJECT_CONFIG_COLUMNS =
+    "id,exam_id,subject_id,full_marks,pass_marks,has_theory,has_mcq,has_practical,theory_marks,mcq_marks,practical_marks,weight_percent,created_at";
 export const MARK_COLUMNS =
     "id,student_id,subject_id,exam_id,academic_year,theory,mcq,practical,total,created_at";
 export const RESULT_COLUMNS =

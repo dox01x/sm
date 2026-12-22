@@ -49,13 +49,14 @@ export function mapSubjectMarks(
       | Array<{ name?: string | null; pass_marks?: number | null; full_marks?: number | null }>
       | null;
   }> | null | undefined,
-  examConfigs?: ReadonlyArray<{ exam_id: string; subject_id: string; full_marks?: number | null; weight_percent?: number | null }> | null,
+  examConfigs?: ReadonlyArray<{ exam_id: string; subject_id: string; full_marks?: number | null; pass_marks?: number | null; weight_percent?: number | null }> | null,
   exams?: ReadonlyArray<Pick<Exam, "id" | "exam_type">> | null
 ): SubjectMark[] {
-  const configMap = new Map<string, { full_marks: number; weight_percent: number }>();
+  const configMap = new Map<string, { full_marks: number; pass_marks?: number | null; weight_percent: number }>();
   for (const cfg of examConfigs || []) {
     configMap.set(`${cfg.exam_id}:${cfg.subject_id}`, {
       full_marks: Number(cfg.full_marks || 0),
+      pass_marks: cfg.pass_marks != null ? Number(cfg.pass_marks) : null,
       weight_percent: Number(cfg.weight_percent ?? 100),
     });
   }
@@ -92,7 +93,7 @@ export interface MasterData {
   classes: Class[];
   sections: Section[];
   exams: Exam[];
-  examConfigs: { exam_id: string; subject_id: string; full_marks: number; weight_percent: number }[];
+  examConfigs: { exam_id: string; subject_id: string; full_marks: number; pass_marks?: number | null; weight_percent: number }[];
   schoolInfo: SchoolInfo | null;
   feeStructures: { class_name: string; fee_type: string; amount: number }[];
   timestamp: number;
@@ -134,6 +135,7 @@ export async function getMasterData(supabase: SupabaseClient<Database>): Promise
       exam_id: c.exam_id,
       subject_id: c.subject_id,
       full_marks: Number(c.full_marks || 0),
+      pass_marks: c.pass_marks != null ? Number(c.pass_marks) : null,
       weight_percent: Number(c.weight_percent ?? 100),
     })),
     schoolInfo: cachedSchoolInfo || null,

@@ -2,6 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
+import { formatTwoDecimals } from "@/lib/academic-calculator";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Save, Loader2, CheckCircle2 } from "lucide-react";
@@ -64,21 +65,21 @@ const MarksToolbar = React.memo(function MarksToolbar({
                     </Badge>
                 ) : null}
                 {fullMarks !== undefined && (
-                    <span className="text-[13px] font-medium">
-                        Full Marks: <strong className="text-foreground">{fullMarks}</strong>
+                    <span className="text-[13px] font-medium tabular-nums">
+                        Full Marks: <strong className="text-foreground">{formatTwoDecimals(fullMarks)}</strong>
                         {passMarks !== undefined && (
                             <>
-                                {" · "}Pass: <strong className="text-foreground">{passMarks}</strong>
+                                {" · "}Pass: <strong className="text-foreground">{formatTwoDecimals(passMarks)}</strong>
                             </>
                         )}
                     </span>
                 )}
                 {isMctUsingDefault && (
                     <Link
-                        href="/exams?tab=config"
+                        href="/exams?tab=subjectConfig"
                         className="inline-flex items-center rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-2 py-0.5 text-[13px] font-medium text-[var(--warning-text)] hover:bg-[var(--warning-bg)]"
                     >
-                        Subject default — set MCT full marks in Exam Config
+                        Set MCT marks in Subjects &amp; marks
                     </Link>
                 )}
             </div>

@@ -4,6 +4,11 @@
 import {
   getGradeFromGpa,
   calculateSubjectGrade,
+  computeCombinedWeightedMarks,
+  roundToTwoDecimals,
+  formatTwoDecimals,
+  scaleComponentsToFullMarks,
+  resolveEffectiveExamComponents,
   resolveEffectiveExamSubjectMarks,
   calculateStudentSemesterSummary,
   calculateStudentFinalSummary,
@@ -108,6 +113,105 @@ export function runComprehensiveTests() {
     isCombinedWithMct: false,
   });
   assert(mctEffective.fullMarks === 20 && Math.abs(mctEffective.passMarks - 6.6) < 0.05, `MCT 20 config must resolve full=20, pass=6.6, got ${JSON.stringify(mctEffective)}`);
+
+  // 2b. Test 2-decimal nearest rounding, formatting, and per-exam marks/components overrides
+  console.log("\n2b. Testing 2-decimal rounding, formatting, and per-exam marks breakdown...");
+  assert(roundToTwoDecimals(16.666666) === 16.67, "16.666666 must round to 16.67");
+  assert(roundToTwoDecimals(33.333333) === 33.33, "33.333333 must round to 33.33");
+  assert(roundToTwoDecimals(1.005) === 1.01, "1.005 must round to 1.01 (no binary float truncation)");
+  assert(roundToTwoDecimals(24.9975) === 25, "24.9975 must round to 25");
+  assert(formatTwoDecimals(100) === "100.00", "100 must format as 100.00");
+  assert(formatTwoDecimals(16.5) === "16.50", "16.5 must format as 16.50");
+  assert(formatTwoDecimals(16.666666) === "16.67", "16.666666 must format as 16.67");
+  assert(formatTwoDecimals(-0) === "0.00", "-0 must format as 0.00");
+
+  // Explicit per-exam pass_marks on weighted scale (standalone / unpaired)
+  const perExamExplicit = resolveEffectiveExamSubjectMarks({
+    subject: { full_marks: 100, pass_marks: 33 },
+    exam: { exam_type: "semester" },
+    examConfig: { full_marks: 50, pass_marks: 16, weight_percent: 80 },
+    isCombinedWithMct: false,
+    applyWeight: true,
+  });
+  assert(
+    perExamExplicit.fullMarks === 40 && perExamExplicit.passMarks === 16,
+    `50 full at 80% weight with pass=16 must resolve full=40, pass=16, got ${JSON.stringify(perExamExplicit)}`
+  );
+
+  // Combined MCT + Semester weighted sum and auto 33% / manual pass marks
+  const combined80Plus20 = computeCombinedWeightedMarks({
+    ownFullMarks: 80,
+    ownWeightPercent: 100,
+    pairedFullMarks: 20,
+    pairedWeightPercent: 100,
+  });
+  assert(
+    combined80Plus20.ownWeighted === 80 &&
+      combined80Plus20.pairedWeighted === 20 &&
+      combined80Plus20.combinedWeighted === 100 &&
+      combined80Plus20.autoPassMarks === 33,
+    `80@100% + 20@100% must yield combined=100.00 and autoPass=33.00, got ${JSON.stringify(combined80Plus20)}`
+  );
+
+  const combinedWeightedCase = computeCombinedWeightedMarks({
+    ownFullMarks: 100,
+    ownWeightPercent: 80,
+    pairedFullMarks: 25,
+    pairedWeightPercent: 80,
+  });
+  assert(
+    combinedWeightedCase.combinedWeighted === 100 && combinedWeightedCase.autoPassMarks === 33,
+    `100@80% (80) + 25@80% (20) must yield combined=100.00 and autoPass=33.00, got ${JSON.stringify(combinedWeightedCase)}`
+  );
+
+  const combinedCustomPass = resolveEffectiveExamSubjectMarks({
+    subject: { full_marks: 100, pass_marks: 33 },
+    exam: { exam_type: "semester" },
+    examConfig: { full_marks: 80, pass_marks: 40, weight_percent: 100 },
+    pairedMctConfig: { full_marks: 20, weight_percent: 100 },
+    isCombinedWithMct: true,
+    applyWeight: true,
+  });
+  assert(
+    combinedCustomPass.fullMarks === 100 && combinedCustomPass.passMarks === 40,
+    `Combined 80+20 with custom Semester pass_marks=40 must resolve full=100, pass=40 directly, got ${JSON.stringify(combinedCustomPass)}`
+  );
+
+  // Explicit per-exam Theory/MCQ/Practical breakdown overrides subject defaults
+  const explicitComps = resolveEffectiveExamComponents({
+    subject: { full_marks: 100, has_theory: true, has_mcq: false, has_practical: false, theory_marks: 100, mcq_marks: 0, practical_marks: 0 },
+    examConfig: {
+      full_marks: 100,
+      weight_percent: 100,
+      has_theory: true,
+      has_mcq: true,
+      has_practical: true,
+      theory_marks: 50,
+      mcq_marks: 25,
+      practical_marks: 25,
+    },
+  });
+  assert(
+    explicitComps.hasTheory && explicitComps.hasMcq && explicitComps.hasPractical &&
+      explicitComps.theoryMarks === 50 && explicitComps.mcqMarks === 25 && explicitComps.practicalMarks === 25,
+    `Per-exam component breakdown must override subject defaults, got ${JSON.stringify(explicitComps)}`
+  );
+
+  // Proportional scaling preserves exact 2-decimal sum without drift
+  const scaledThreeWay = scaleComponentsToFullMarks(50, {
+    hasTheory: true,
+    hasMcq: true,
+    hasPractical: true,
+    theoryMarks: 1,
+    mcqMarks: 1,
+    practicalMarks: 1,
+  });
+  const scaledSum = roundToTwoDecimals(scaledThreeWay.theoryMarks + scaledThreeWay.mcqMarks + scaledThreeWay.practicalMarks);
+  assert(
+    scaledSum === 50,
+    `Scaled components must sum to 50.00 exactly, got ${scaledSum} (${JSON.stringify(scaledThreeWay)})`
+  );
+  console.log("✓ 2-decimal rounding & per-exam marks breakdown tests passed.");
   console.log("✓ calculateSubjectGrade & MCT full_marks override tests passed.");
 
   // 3. Test calculateStudentSemesterSummary
@@ -152,12 +256,46 @@ export function runComprehensiveTests() {
     mockStudent("std-1", "Student One", "1"),
     [s1, s2, s3],
     {
-      1: { ...summary1, gpa: 4.0, displayGpa: 4.0, totalMarks: 400 },
-      2: { ...summary1, gpa: 5.0, displayGpa: 5.0, totalMarks: 450 },
+      1: { ...summary1, gpa: 4.0, displayGpa: 4.0, grade: "A", totalMarks: 400 },
+      2: { ...summary1, gpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 450 },
     },
     { 1: 0.5, 2: 0.5 }
   );
   assert(finalSummary.displayGpa === 4.5, `Expected weighted displayGpa 4.50, got ${finalSummary.displayGpa}`);
+
+  // 0.00 (25%) + 0.00 (25%) + 5.00 (50%) = 2.50 -> Grade C (even when 1st & 2nd semester failed)
+  const finalPartialTerms = calculateStudentFinalSummary(
+    mockStudent("std-partial", "Mujahidul Islam", "40"),
+    [s1, s2, s3],
+    {
+      1: { ...summaryFail, gpa: 3.33, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+      2: { ...summaryFail, gpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+      3: { ...summary1, gpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 590.4, totalFullMarks: 600 },
+    },
+    { 1: 0.25, 2: 0.25, 3: 0.5 }
+  );
+  assert(
+    finalPartialTerms.displayGpa === 2.5 &&
+      finalPartialTerms.grade === "C" &&
+      finalPartialTerms.totalMarks === 295.2,
+    `Expected weighted Final GPA 2.50 / Grade C / 295.20 marks, got GPA=${finalPartialTerms.displayGpa} grade=${finalPartialTerms.grade} marks=${finalPartialTerms.totalMarks}`
+  );
+
+  // Weighted GPA < 1.00 (e.g. 3.00 * 25% = 0.75) -> Grade F / displayGpa 0.00
+  const finalBelowPass = calculateStudentFinalSummary(
+    mockStudent("std-low", "Student Low", "41"),
+    [s1, s2, s3],
+    {
+      1: { ...summary1, gpa: 3.0, displayGpa: 3.0, grade: "B", totalMarks: 300, totalFullMarks: 600 },
+      2: { ...summaryFail, gpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+      3: { ...summaryFail, gpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+    },
+    { 1: 0.25, 2: 0.25, 3: 0.5 }
+  );
+  assert(
+    finalBelowPass.grade === "F" && finalBelowPass.displayGpa === 0.0,
+    `Expected weighted GPA 0.75 (< 1.00) to be F / 0.00, got ${finalBelowPass.grade} / ${finalBelowPass.displayGpa}`
+  );
   console.log("✓ calculateStudentFinalSummary tests passed.");
 
   // 5. Test sortAndRankStudentResults (4-Tier Tie-Breaking)

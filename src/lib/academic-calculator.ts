@@ -33,27 +33,295 @@ export interface EffectiveExamMarksConfig {
     weightPercent: number;
 }
 
+export interface EffectiveExamComponents {
+    hasTheory: boolean;
+    hasMcq: boolean;
+    hasPractical: boolean;
+    theoryMarks: number;
+    mcqMarks: number;
+    practicalMarks: number;
+}
+
+/**
+ * Rounds a numeric value to the nearest 2 decimal places (half-away-from-zero)
+ * so displayed and stored values remain as close as possible to the exact number
+ * without IEEE-754 drift (e.g., 16.6666 -> 16.67, 1.005 -> 1.01, 24.9975 -> 25).
+ */
+export function roundToTwoDecimals(value: number): number {
+    if (!Number.isFinite(value)) return 0;
+    const rounded = Math.round(Math.abs(value) * 100 + 1e-9) / 100;
+    if (rounded === 0) return 0;
+    return value < 0 ? -rounded : rounded;
+}
+
+/**
+ * Formats any numeric value to exactly 2 decimal places using nearest rounding
+ * (e.g., 100 -> "100.00", 16.5 -> "16.50", 16.6666 -> "16.67").
+ */
+export function formatTwoDecimals(value: number): string {
+    return roundToTwoDecimals(value).toFixed(2);
+}
+
+/**
+ * Proportionally scales enabled mark components (theory, mcq, practical) to a
+ * target fullMarks value, rounding each component to 2 decimal places and
+ * absorbing any +/-0.01 rounding residual into the largest active component
+ * so their sum matches targetFullMarks exactly.
+ */
+export function scaleComponentsToFullMarks(
+    targetFullMarks: number,
+    source: {
+        hasTheory: boolean;
+        hasMcq: boolean;
+        hasPractical: boolean;
+        theoryMarks: number;
+        mcqMarks: number;
+        practicalMarks: number;
+    }
+): EffectiveExamComponents {
+    const safeFull = roundToTwoDecimals(Math.max(0, targetFullMarks));
+    const hasTheory = Boolean(source.hasTheory && source.theoryMarks > 0);
+    const hasMcq = Boolean(source.hasMcq && source.mcqMarks > 0);
+    const hasPractical = Boolean(source.hasPractical && source.practicalMarks > 0);
+
+    const activeTotal =
+        (hasTheory ? source.theoryMarks : 0) +
+        (hasMcq ? source.mcqMarks : 0) +
+        (hasPractical ? source.practicalMarks : 0);
+
+    if (safeFull <= 0 || activeTotal <= 0) {
+        return {
+            hasTheory: safeFull > 0,
+            hasMcq: false,
+            hasPractical: false,
+            theoryMarks: safeFull,
+            mcqMarks: 0,
+            practicalMarks: 0,
+        };
+    }
+
+    const ratio = safeFull / activeTotal;
+    let theoryMarks = hasTheory ? roundToTwoDecimals(source.theoryMarks * ratio) : 0;
+    let mcqMarks = hasMcq ? roundToTwoDecimals(source.mcqMarks * ratio) : 0;
+    let practicalMarks = hasPractical ? roundToTwoDecimals(source.practicalMarks * ratio) : 0;
+
+    const sum = roundToTwoDecimals(theoryMarks + mcqMarks + practicalMarks);
+    const diff = roundToTwoDecimals(safeFull - sum);
+
+    if (Math.abs(diff) >= 0.005) {
+        const candidates: Array<{ key: "theory" | "mcq" | "practical"; val: number }> = [];
+        if (hasTheory) candidates.push({ key: "theory", val: theoryMarks });
+        if (hasMcq) candidates.push({ key: "mcq", val: mcqMarks });
+        if (hasPractical) candidates.push({ key: "practical", val: practicalMarks });
+        candidates.sort((a, b) => b.val - a.val);
+        const primary = candidates[0]?.key;
+        if (primary === "theory") theoryMarks = roundToTwoDecimals(Math.max(0, theoryMarks + diff));
+        else if (primary === "mcq") mcqMarks = roundToTwoDecimals(Math.max(0, mcqMarks + diff));
+        else if (primary === "practical") practicalMarks = roundToTwoDecimals(Math.max(0, practicalMarks + diff));
+    }
+
+    return {
+        hasTheory: hasTheory && theoryMarks > 0,
+        hasMcq: hasMcq && mcqMarks > 0,
+        hasPractical: hasPractical && practicalMarks > 0,
+        theoryMarks,
+        mcqMarks,
+        practicalMarks,
+    };
+}
+
+type ExamSubjectConfigMarksSlice = Pick<ExamSubjectConfig, "full_marks" | "weight_percent"> &
+    Partial<
+        Pick<
+            ExamSubjectConfig,
+            | "pass_marks"
+            | "has_theory"
+            | "has_mcq"
+            | "has_practical"
+            | "theory_marks"
+            | "mcq_marks"
+            | "practical_marks"
+        >
+    >;
+
+/**
+ * Resolves the effective Theory / MCQ / Practical flags and mark caps for a
+ * subject in a specific exam, preferring `exam_subject_config` over legacy
+ * subject-level defaults.
+ */
+export function resolveEffectiveExamComponents(params: {
+    subject?: Partial<
+        Pick<
+            Subject,
+            | "full_marks"
+            | "has_theory"
+            | "has_mcq"
+            | "has_practical"
+            | "theory_marks"
+            | "mcq_marks"
+            | "practical_marks"
+        >
+    > | null;
+    examConfig?: ExamSubjectConfigMarksSlice | null;
+    effectiveFullMarks?: number;
+}): EffectiveExamComponents {
+    const cfg = params.examConfig;
+    const sub = params.subject;
+
+    const hasExplicitConfigBreakdown =
+        cfg != null &&
+        (cfg.theory_marks != null ||
+            cfg.mcq_marks != null ||
+            cfg.practical_marks != null ||
+            cfg.has_theory != null ||
+            cfg.has_mcq != null ||
+            cfg.has_practical != null);
+
+    const targetFull = roundToTwoDecimals(
+        params.effectiveFullMarks && params.effectiveFullMarks > 0
+            ? params.effectiveFullMarks
+            : cfg && Number(cfg.full_marks) > 0
+              ? Number(cfg.full_marks)
+              : sub && Number(sub.full_marks) > 0
+                ? Number(sub.full_marks)
+                : 100
+    );
+
+    if (hasExplicitConfigBreakdown && cfg) {
+        const cfgTheory = roundToTwoDecimals(Math.max(0, Number(cfg.theory_marks ?? 0)));
+        const cfgMcq = roundToTwoDecimals(Math.max(0, Number(cfg.mcq_marks ?? 0)));
+        const cfgPractical = roundToTwoDecimals(Math.max(0, Number(cfg.practical_marks ?? 0)));
+        const hasTheory = cfg.has_theory ?? cfgTheory > 0;
+        const hasMcq = cfg.has_mcq ?? cfgMcq > 0;
+        const hasPractical = cfg.has_practical ?? cfgPractical > 0;
+        const cfgSum = roundToTwoDecimals(
+            (hasTheory ? cfgTheory : 0) +
+                (hasMcq ? cfgMcq : 0) +
+                (hasPractical ? cfgPractical : 0)
+        );
+
+        if (cfgSum > 0 && Math.abs(cfgSum - targetFull) < 0.01) {
+            return {
+                hasTheory: Boolean(hasTheory && cfgTheory > 0),
+                hasMcq: Boolean(hasMcq && cfgMcq > 0),
+                hasPractical: Boolean(hasPractical && cfgPractical > 0),
+                theoryMarks: hasTheory ? cfgTheory : 0,
+                mcqMarks: hasMcq ? cfgMcq : 0,
+                practicalMarks: hasPractical ? cfgPractical : 0,
+            };
+        }
+
+        if (cfgSum > 0) {
+            return scaleComponentsToFullMarks(targetFull, {
+                hasTheory: Boolean(hasTheory),
+                hasMcq: Boolean(hasMcq),
+                hasPractical: Boolean(hasPractical),
+                theoryMarks: cfgTheory,
+                mcqMarks: cfgMcq,
+                practicalMarks: cfgPractical,
+            });
+        }
+    }
+
+    if (sub) {
+        const subTheory = roundToTwoDecimals(Math.max(0, Number(sub.theory_marks ?? 0)));
+        const subMcq = roundToTwoDecimals(Math.max(0, Number(sub.mcq_marks ?? 0)));
+        const subPractical = roundToTwoDecimals(Math.max(0, Number(sub.practical_marks ?? 0)));
+        const hasTheory = sub.has_theory ?? subTheory > 0;
+        const hasMcq = sub.has_mcq ?? subMcq > 0;
+        const hasPractical = sub.has_practical ?? subPractical > 0;
+        return scaleComponentsToFullMarks(targetFull, {
+            hasTheory: Boolean(hasTheory),
+            hasMcq: Boolean(hasMcq),
+            hasPractical: Boolean(hasPractical),
+            theoryMarks: subTheory,
+            mcqMarks: subMcq,
+            practicalMarks: subPractical,
+        });
+    }
+
+    return {
+        hasTheory: targetFull > 0,
+        hasMcq: false,
+        hasPractical: false,
+        theoryMarks: targetFull,
+        mcqMarks: 0,
+        practicalMarks: 0,
+    };
+}
+
+export const DEFAULT_PASS_MARKS_RATIO = 0.33;
+
+/**
+ * Computes the weighted full marks contribution for a single exam and the
+ * combined term total when paired with its sibling exam (MCT + Semester).
+ */
+export function computeCombinedWeightedMarks(params: {
+    ownFullMarks: number;
+    ownWeightPercent: number;
+    pairedFullMarks?: number | null;
+    pairedWeightPercent?: number | null;
+}): {
+    ownWeighted: number;
+    pairedWeighted: number;
+    combinedWeighted: number;
+    autoPassMarks: number;
+} {
+    const ownWeighted =
+        Number.isFinite(params.ownFullMarks) &&
+        params.ownFullMarks > 0 &&
+        Number.isFinite(params.ownWeightPercent) &&
+        params.ownWeightPercent > 0
+            ? roundToTwoDecimals((params.ownFullMarks * params.ownWeightPercent) / 100)
+            : 0;
+    const pairedWeighted =
+        params.pairedFullMarks != null &&
+        Number.isFinite(params.pairedFullMarks) &&
+        params.pairedFullMarks > 0 &&
+        params.pairedWeightPercent != null &&
+        Number.isFinite(params.pairedWeightPercent) &&
+        params.pairedWeightPercent > 0
+            ? roundToTwoDecimals((params.pairedFullMarks * params.pairedWeightPercent) / 100)
+            : 0;
+    const combinedWeighted = roundToTwoDecimals(ownWeighted + pairedWeighted);
+    const autoPassMarks = roundToTwoDecimals(combinedWeighted * DEFAULT_PASS_MARKS_RATIO);
+    return { ownWeighted, pairedWeighted, combinedWeighted, autoPassMarks };
+}
+
 /**
  * Resolves the true full_marks and pass_marks for a subject in a specific exam,
- * respecting per-exam overrides in `exam_subject_config` (e.g., 10 or 20 for MCTs)
- * instead of blindly assuming the base subject's 100/50 full_marks.
+ * respecting per-exam overrides in `exam_subject_config`.
+ *
+ * When a Semester exam is paired with an MCT exam in the same term
+ * (`isCombinedWithMct === true`), `fullMarks` is the combined weighted sum
+ * (`mct_full * mct_weight% + sem_full * sem_weight%`), and the Semester row's
+ * `pass_marks` represents the combined term passing threshold directly
+ * (defaulting to 33% of the combined weighted total).
  */
 export function resolveEffectiveExamSubjectMarks(params: {
     subject: Pick<Subject, "full_marks" | "pass_marks">;
     exam?: Pick<Exam, "exam_type"> | null;
-    examConfig?: Pick<ExamSubjectConfig, "full_marks" | "weight_percent"> | null;
-    pairedMctConfig?: Pick<ExamSubjectConfig, "full_marks" | "weight_percent"> | null;
+    examConfig?: ExamSubjectConfigMarksSlice | null;
+    pairedMctConfig?: ExamSubjectConfigMarksSlice | null;
     isCombinedWithMct?: boolean;
     /**
-     * When `false`, returns the raw exam paper full/pass marks without multiplying
+     * When `false`, returns the raw exam paper full marks without multiplying
      * by `weight_percent` (used for marks entry and raw paper display so marks
      * aren't double-weighted during later result aggregation). Defaults to `true`.
      */
     applyWeight?: boolean;
 }): EffectiveExamMarksConfig {
-    const baseFull = Number(params.subject.full_marks) > 0 ? Number(params.subject.full_marks) : 100;
-    const basePass = Number(params.subject.pass_marks) > 0 ? Number(params.subject.pass_marks) : Math.round(baseFull * 0.33 * 100) / 100;
-    const passRatio = baseFull > 0 ? Math.min(1, Math.max(0, basePass / baseFull)) : 0.33;
+    const baseFull = Number(params.subject.full_marks) > 0 ? roundToTwoDecimals(Number(params.subject.full_marks)) : 100;
+    const basePass =
+        Number(params.subject.pass_marks) > 0
+            ? roundToTwoDecimals(Number(params.subject.pass_marks))
+            : roundToTwoDecimals(baseFull * DEFAULT_PASS_MARKS_RATIO);
+    const basePassRatio = baseFull > 0 ? Math.min(1, Math.max(0, basePass / baseFull)) : DEFAULT_PASS_MARKS_RATIO;
+
+    const hasExplicitExamPass =
+        params.examConfig?.pass_marks != null &&
+        Number.isFinite(Number(params.examConfig.pass_marks)) &&
+        Number(params.examConfig.pass_marks) >= 0;
 
     if (params.isCombinedWithMct) {
         const mctW = params.pairedMctConfig?.weight_percent ?? 100;
@@ -64,39 +332,54 @@ export function resolveEffectiveExamSubjectMarks(params: {
             params.examConfig &&
             Number(params.examConfig.full_marks) > 0;
         const computedCombinedFull = hasBothFull
-            ? Math.round(
-                  (Number(params.pairedMctConfig!.full_marks) * (mctW / 100) +
-                      Number(params.examConfig!.full_marks) * (semW / 100)) *
-                      100
-              ) / 100
+            ? roundToTwoDecimals(
+                  Number(params.pairedMctConfig!.full_marks) * (mctW / 100) +
+                      Number(params.examConfig!.full_marks) * (semW / 100)
+              )
             : baseFull;
         const fullMarks = computedCombinedFull > 0 ? computedCombinedFull : baseFull;
-        const passMarks =
-            Math.abs(fullMarks - baseFull) < 0.01
-                ? basePass
-                : Math.round(fullMarks * passRatio * 100) / 100;
-        return { fullMarks, passMarks, weightPercent: semW };
+
+        // Semester examConfig.pass_marks stores the combined term pass threshold directly
+        // (auto-calculated at 33% of combined weighted full marks, optionally customized).
+        const passMarks = hasExplicitExamPass
+            ? roundToTwoDecimals(Math.min(fullMarks, Math.max(0, Number(params.examConfig!.pass_marks))))
+            : Math.abs(fullMarks - baseFull) < 0.01
+              ? basePass
+              : roundToTwoDecimals(fullMarks * basePassRatio);
+
+        return { fullMarks, passMarks, weightPercent: roundToTwoDecimals(semW) };
     }
 
     const semW = params.examConfig?.weight_percent ?? 100;
     const configuredFull =
         params.examConfig && Number(params.examConfig.full_marks) > 0
-            ? Number(params.examConfig.full_marks)
+            ? roundToTwoDecimals(Number(params.examConfig.full_marks))
             : baseFull;
 
     // For standalone MCT exams or raw exam paper entry/display (`applyWeight: false`),
     // evaluate against configured full_marks directly without scaling by weight_percent.
-    const shouldScale = params.applyWeight !== false && params.exam?.exam_type !== "mct";
-    const effectiveWeight = shouldScale ? semW : 100;
+    const isMct = params.exam?.exam_type === "mct";
+    const shouldScale = params.applyWeight !== false && !isMct;
+    const effectiveWeight = shouldScale ? roundToTwoDecimals(semW) : 100;
     const scaledFull =
         effectiveWeight !== 100
-            ? Math.round(configuredFull * (effectiveWeight / 100) * 100) / 100
+            ? roundToTwoDecimals(configuredFull * (effectiveWeight / 100))
             : configuredFull;
     const fullMarks = scaledFull > 0 ? scaledFull : baseFull;
-    const passMarks =
-        Math.abs(fullMarks - baseFull) < 0.01
-            ? basePass
-            : Math.round(fullMarks * passRatio * 100) / 100;
+
+    let passMarks: number;
+    if (isMct) {
+        // MCT exams do not have a separate manual pass threshold; standalone MCT evaluation uses 33%.
+        passMarks = roundToTwoDecimals(fullMarks * DEFAULT_PASS_MARKS_RATIO);
+    } else if (hasExplicitExamPass) {
+        // On Semester/Standalone exams, pass_marks is already stored on the weighted scale.
+        passMarks = roundToTwoDecimals(Math.min(fullMarks, Math.max(0, Number(params.examConfig!.pass_marks))));
+    } else {
+        passMarks =
+            Math.abs(fullMarks - baseFull) < 0.01
+                ? basePass
+                : roundToTwoDecimals(fullMarks * basePassRatio);
+    }
 
     return { fullMarks, passMarks, weightPercent: effectiveWeight };
 }
@@ -174,6 +457,7 @@ export interface StudentSubjectCalculation {
     grade: string;
     gradePoint: number;
     effectiveFullMarks: number;
+    effectivePassMarks?: number;
     weightedObtained: number;
     weightedFull: number;
     mctObtained?: number;
@@ -583,9 +867,10 @@ export function calculateStudentFinalSummary(
         const w = weights[term] ?? (term === 3 ? 0.5 : 0.25);
         const sr = semesterResultsMap[term];
         if (sr) {
-            const wm = Math.round(sr.totalMarks * w * 100 + 0.0001) / 100;
-            const wg = Math.round(sr.gpa * w * 100 + 0.0001) / 100;
-            const wbg = Math.round(sr.baseGpa * w * 100 + 0.0001) / 100;
+            const termDisplayGpa = sr.grade === "F" ? 0.0 : sr.displayGpa;
+            const wm = roundToTwoDecimals(sr.totalMarks * w);
+            const wg = roundToTwoDecimals(termDisplayGpa * w);
+            const wbg = roundToTwoDecimals((sr.grade === "F" ? 0.0 : sr.baseGpa) * w);
 
             finalTotalMarks += wm;
             weightedGpaSum += wg;
@@ -599,7 +884,7 @@ export function calculateStudentFinalSummary(
                 percentage: sr.percentage,
                 baseGpa: sr.baseGpa,
                 gpa: sr.gpa,
-                displayGpa: sr.displayGpa,
+                displayGpa: termDisplayGpa,
                 grade: sr.grade,
                 weight: Math.round(w * 100),
             });
@@ -608,32 +893,33 @@ export function calculateStudentFinalSummary(
 
     finalTotalMarks =
         actualWeightSum > 0
-            ? Math.round((finalTotalMarks / actualWeightSum) * 100 + 0.0001) / 100
-            : Math.round(finalTotalMarks * 100 + 0.0001) / 100;
+            ? roundToTwoDecimals(finalTotalMarks / actualWeightSum)
+            : roundToTwoDecimals(finalTotalMarks);
     const weightedFullFromBreakdown =
         actualWeightSum > 0
-            ? Math.round(
-                  (breakdown.reduce((sum, b) => sum + b.totalFullMarks * (b.weight / 100), 0) / actualWeightSum) * 100 +
-                      0.0001
-              ) / 100
+            ? roundToTwoDecimals(
+                  breakdown.reduce((sum, b) => sum + b.totalFullMarks * (b.weight / 100), 0) / actualWeightSum
+              )
             : 0;
     const finalTotalFull =
         weightedFullFromBreakdown > 0
             ? weightedFullFromBreakdown
             : applicableSubjects.reduce((sum, s) => sum + s.full_marks, 0);
     const finalPercentage = finalTotalFull > 0
-        ? Math.round((finalTotalMarks / finalTotalFull) * 10000 + 0.0001) / 100
+        ? roundToTwoDecimals((finalTotalMarks / finalTotalFull) * 100)
         : 0;
 
     const normalizedGpa = actualWeightSum > 0
-        ? Math.round((weightedGpaSum / actualWeightSum) * 100 + 0.0001) / 100
+        ? Math.min(5.0, roundToTwoDecimals(weightedGpaSum / actualWeightSum))
         : 0;
     const normalizedBaseGpa = actualWeightSum > 0
-        ? Math.round((weightedBaseGpaSum / actualWeightSum) * 100 + 0.0001) / 100
+        ? Math.min(5.0, roundToTwoDecimals(weightedBaseGpaSum / actualWeightSum))
         : 0;
 
-    const hasAnyFailedSemester = breakdown.some((b) => b.grade === "F");
-    const finalGrade = hasAnyFailedSemester ? "F" : (normalizedGpa > 0 ? getGradeFromGpa(normalizedGpa) : "F");
+    // Final grade & pass status follow the combined weighted GPA across terms
+    // (Term1 × 25% + Term2 × 25% + Term3 × 50%): pass when Final GPA >= 1.00 (D or above).
+    const finalGrade = normalizedGpa >= 1.0 ? getGradeFromGpa(normalizedGpa) : "F";
+    const isFinalPass = finalGrade !== "F";
 
     return {
         student,
@@ -643,10 +929,10 @@ export function calculateStudentFinalSummary(
         percentage: finalPercentage,
         baseGpa: normalizedBaseGpa,
         gpa: normalizedGpa,
-        displayGpa: hasAnyFailedSemester ? 0.0 : normalizedGpa,
+        displayGpa: isFinalPass ? normalizedGpa : 0.0,
         grade: finalGrade,
         semesterBreakdown: breakdown,
-        failedSubjectCount: hasAnyFailedSemester ? breakdown.filter((b) => b.grade === "F").length : 0,
+        failedSubjectCount: isFinalPass ? 0 : breakdown.filter((b) => b.grade === "F").length,
     };
 }
 
