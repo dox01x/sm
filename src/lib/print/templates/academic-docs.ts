@@ -1978,6 +1978,7 @@ export function renderSingleMarksheetBodyHtml(
     .map(
       (sem, idx) => {
         const failColorStyle = !data.isPassed ? ' style="color: var(--p-danger);"' : "";
+        const isTermFailed = sem.grade?.toUpperCase() === "F";
         return `
         <tr>
           <td class="pd-text-center pd-num" style="color: var(--p-ink-3); width: 7.5mm;">${formatSerialNo(idx + 1)}</td>
@@ -1985,7 +1986,7 @@ export function renderSingleMarksheetBodyHtml(
           <td class="pd-text-center pd-num">${sem.weightPercentage}%</td>
           <td class="pd-text-center pd-num">${formatPrintNum(sem.fullMarks, 0)}</td>
           <td class="pd-text-center pd-num" data-emphasis="true">${formatPrintNum(sem.obtainedMarks)}</td>
-          <td class="pd-text-center pd-num" data-emphasis="true">${formatFixed(sem.gpa)}</td>
+          <td class="pd-text-center pd-num${isTermFailed ? " pd-ms-fail-cell" : ""}" data-emphasis="true" style="white-space: nowrap;">${formatFixed(sem.gpa)}${isTermFailed ? " (F)" : ""}</td>
           <td class="pd-text-center pd-num">${sem.weightedScore !== undefined ? formatFixed(sem.weightedScore) : "—"}</td>
           ${isFinalBreakdownOnly && idx === 0
           ? `<td rowspan="${data.semesterBreakdown!.length}" class="pd-ms-gpa-cell">

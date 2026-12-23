@@ -263,14 +263,14 @@ export function runComprehensiveTests() {
   );
   assert(finalSummary.displayGpa === 4.5, `Expected weighted displayGpa 4.50, got ${finalSummary.displayGpa}`);
 
-  // 0.00 (25%) + 0.00 (25%) + 5.00 (50%) = 2.50 -> Grade C (even when 1st & 2nd semester failed)
+  // 0.00 (25%) + 0.00 (25%) + 5.00 (50%) = 2.50 -> Grade C (when 1st & 2nd semester had 0 earned GPA)
   const finalPartialTerms = calculateStudentFinalSummary(
     mockStudent("std-partial", "Mujahidul Islam", "40"),
     [s1, s2, s3],
     {
-      1: { ...summaryFail, gpa: 3.33, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
-      2: { ...summaryFail, gpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
-      3: { ...summary1, gpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 590.4, totalFullMarks: 600 },
+      1: { ...summaryFail, gpa: 0.0, baseGpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+      2: { ...summaryFail, gpa: 0.0, baseGpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+      3: { ...summary1, gpa: 5.0, baseGpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 590.4, totalFullMarks: 600 },
     },
     { 1: 0.25, 2: 0.25, 3: 0.5 }
   );
@@ -281,14 +281,76 @@ export function runComprehensiveTests() {
     `Expected weighted Final GPA 2.50 / Grade C / 295.20 marks, got GPA=${finalPartialTerms.displayGpa} grade=${finalPartialTerms.grade} marks=${finalPartialTerms.totalMarks}`
   );
 
+  // Failed previous term with earned GPA 0.80 (Grade F) MUST still contribute 25% (0.20) to Final GPA:
+  // 0.80 (25% = 0.20) + 0.80 (25% = 0.20) + 4.00 (50% = 2.00) = 2.40 -> Grade C
+  const finalWithFailedEarnedGpa = calculateStudentFinalSummary(
+    mockStudent("std-failed-earned", "Student Failed Earned", "42"),
+    [s1, s2, s3],
+    {
+      1: { ...summaryFail, gpa: 0.8, baseGpa: 0.8, displayGpa: 0.0, grade: "F", totalMarks: 180, totalFullMarks: 600 },
+      2: { ...summaryFail, gpa: 0.8, baseGpa: 0.8, displayGpa: 0.0, grade: "F", totalMarks: 180, totalFullMarks: 600 },
+      3: { ...summary1, gpa: 4.0, baseGpa: 4.0, displayGpa: 4.0, grade: "A", totalMarks: 420, totalFullMarks: 600 },
+    },
+    { 1: 0.25, 2: 0.25, 3: 0.5 }
+  );
+  assert(
+    finalWithFailedEarnedGpa.gpa === 2.4 &&
+      finalWithFailedEarnedGpa.displayGpa === 2.4 &&
+      finalWithFailedEarnedGpa.grade === "C",
+    `Expected failed terms' 0.80 earned GPAs to add 0.20 + 0.20 + 2.00 = 2.40 / C, got GPA=${finalWithFailedEarnedGpa.gpa} displayGpa=${finalWithFailedEarnedGpa.displayGpa} grade=${finalWithFailedEarnedGpa.grade}`
+  );
+  assert(
+    finalWithFailedEarnedGpa.semesterBreakdown?.[0]?.gpa === 0.8 &&
+      finalWithFailedEarnedGpa.semesterBreakdown?.[0]?.grade === "F" &&
+      finalWithFailedEarnedGpa.semesterBreakdown?.[0]?.displayGpa === 0.0,
+    "Breakdown must retain earned gpa (0.80), grade (F), and displayGpa (0.00) for failed terms"
+  );
+
+  // Failed term with higher earned GPA (e.g. failed 1 of 3 subjects -> 3.33 earned GPA):
+  // 3.33 (25% = 0.8325) + 0.00 (25%) + 5.00 (50% = 2.50) = 3.3325 -> 3.33 / Grade B
+  const finalWithHighFailedTerm = calculateStudentFinalSummary(
+    mockStudent("std-high-fail", "Student High Fail", "43"),
+    [s1, s2, s3],
+    {
+      1: { ...summaryFail, gpa: 3.33, baseGpa: 3.33, displayGpa: 0.0, grade: "F", totalMarks: 190, totalFullMarks: 300 },
+      2: { ...summaryFail, gpa: 0.0, baseGpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 300 },
+      3: { ...summary1, gpa: 5.0, baseGpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 280, totalFullMarks: 300 },
+    },
+    { 1: 0.25, 2: 0.25, 3: 0.5 }
+  );
+  assert(
+    finalWithHighFailedTerm.gpa === 3.33 &&
+      finalWithHighFailedTerm.displayGpa === 3.33 &&
+      finalWithHighFailedTerm.grade === "B",
+    `Expected 3.33*0.25 + 0 + 5.00*0.50 = 3.33 / B, got GPA=${finalWithHighFailedTerm.displayGpa} grade=${finalWithHighFailedTerm.grade}`
+  );
+
+  // All 3 terms failed with 0.80 -> weighted GPA = 0.80 (< 1.00) -> Grade F / displayGpa 0.00, raw gpa 0.80 preserved
+  const finalAllThreeFailedLow = calculateStudentFinalSummary(
+    mockStudent("std-all-fail-low", "Student All Fail Low", "44"),
+    [s1, s2, s3],
+    {
+      1: { ...summaryFail, gpa: 0.8, baseGpa: 0.8, displayGpa: 0.0, grade: "F", totalMarks: 150, totalFullMarks: 600 },
+      2: { ...summaryFail, gpa: 0.8, baseGpa: 0.8, displayGpa: 0.0, grade: "F", totalMarks: 150, totalFullMarks: 600 },
+      3: { ...summaryFail, gpa: 0.8, baseGpa: 0.8, displayGpa: 0.0, grade: "F", totalMarks: 150, totalFullMarks: 600 },
+    },
+    { 1: 0.25, 2: 0.25, 3: 0.5 }
+  );
+  assert(
+    finalAllThreeFailedLow.gpa === 0.8 &&
+      finalAllThreeFailedLow.displayGpa === 0.0 &&
+      finalAllThreeFailedLow.grade === "F",
+    `Expected all-0.80 failed terms to yield raw gpa=0.80, displayGpa=0.00, grade=F, got gpa=${finalAllThreeFailedLow.gpa} displayGpa=${finalAllThreeFailedLow.displayGpa} grade=${finalAllThreeFailedLow.grade}`
+  );
+
   // Weighted GPA < 1.00 (e.g. 3.00 * 25% = 0.75) -> Grade F / displayGpa 0.00
   const finalBelowPass = calculateStudentFinalSummary(
     mockStudent("std-low", "Student Low", "41"),
     [s1, s2, s3],
     {
-      1: { ...summary1, gpa: 3.0, displayGpa: 3.0, grade: "B", totalMarks: 300, totalFullMarks: 600 },
-      2: { ...summaryFail, gpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
-      3: { ...summaryFail, gpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+      1: { ...summary1, gpa: 3.0, baseGpa: 3.0, displayGpa: 3.0, grade: "B", totalMarks: 300, totalFullMarks: 600 },
+      2: { ...summaryFail, gpa: 0.0, baseGpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+      3: { ...summaryFail, gpa: 0.0, baseGpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
     },
     { 1: 0.25, 2: 0.25, 3: 0.5 }
   );
@@ -315,6 +377,24 @@ export function runComprehensiveTests() {
   assert(ranked[2].student.id === "s2" && ranked[2].position === 3, "Rank 3 must be s2 (GPA 4.5, 450 marks, roll 01)");
   assert(ranked[3].student.id === "s1" && ranked[3].position === 3, "Rank 3 (tied) must be s1 (GPA 4.5, 450 marks, roll 03)");
   assert(ranked[4].student.id === "s4", "Failed student must be placed last");
+
+  // Final exam failed students with identical raw GPA, totalMarks & attendance must tie on rank
+  // regardless of how many individual terms they failed
+  const finalFailedTie = sortAndRankStudentResults(
+    [
+      { ...finalAllThreeFailedLow, student: mockStudent("f1", "Fail Three Terms", "01"), gpa: 0.8, displayGpa: 0.0, totalMarks: 150, grade: "F", failedSubjectCount: 3 },
+      { ...finalAllThreeFailedLow, student: mockStudent("f2", "Fail Two Terms", "02"), gpa: 0.8, displayGpa: 0.0, totalMarks: 150, grade: "F", failedSubjectCount: 2 },
+      { ...finalAllThreeFailedLow, student: mockStudent("f3", "Fail Lower Gpa", "03"), gpa: 0.5, displayGpa: 0.0, totalMarks: 150, grade: "F", failedSubjectCount: 1 },
+    ],
+    true
+  );
+  assert(
+    finalFailedTie[0].position === 1 &&
+      finalFailedTie[1].position === 1 &&
+      finalFailedTie[2].position === 3 &&
+      finalFailedTie[2].student.id === "f3",
+    `Final exam failed tie-rank mismatch: ${JSON.stringify(finalFailedTie.map((r) => ({ id: r.student.id, gpa: r.gpa, pos: r.position })))}`
+  );
   console.log("✓ sortAndRankStudentResults 4-tier tie-breaking passed.");
 
   console.log("\n==========================================");

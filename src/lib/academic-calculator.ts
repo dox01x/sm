@@ -867,14 +867,19 @@ export function calculateStudentFinalSummary(
         const w = weights[term] ?? (term === 3 ? 0.5 : 0.25);
         const sr = semesterResultsMap[term];
         if (sr) {
+            // Use the student's earned term GPA (sr.gpa) even when they failed the term
+            // (e.g. 0.80 / Grade F), so its weighted share (25% / 25% / 50%) contributes
+            // to the combined Final GPA instead of being discarded as 0.00.
+            const termEarnedGpa = Math.min(5.0, Math.max(0, Number.isFinite(sr.gpa) ? sr.gpa : 0));
+            const termEarnedBaseGpa = Math.min(
+                5.0,
+                Math.max(0, Number.isFinite(sr.baseGpa) ? sr.baseGpa : termEarnedGpa)
+            );
             const termDisplayGpa = sr.grade === "F" ? 0.0 : sr.displayGpa;
-            const wm = roundToTwoDecimals(sr.totalMarks * w);
-            const wg = roundToTwoDecimals(termDisplayGpa * w);
-            const wbg = roundToTwoDecimals((sr.grade === "F" ? 0.0 : sr.baseGpa) * w);
 
-            finalTotalMarks += wm;
-            weightedGpaSum += wg;
-            weightedBaseGpaSum += wbg;
+            finalTotalMarks += sr.totalMarks * w;
+            weightedGpaSum += termEarnedGpa * w;
+            weightedBaseGpaSum += termEarnedBaseGpa * w;
             actualWeightSum += w;
 
             breakdown.push({
@@ -882,8 +887,8 @@ export function calculateStudentFinalSummary(
                 totalMarks: sr.totalMarks,
                 totalFullMarks: sr.totalFullMarks,
                 percentage: sr.percentage,
-                baseGpa: sr.baseGpa,
-                gpa: sr.gpa,
+                baseGpa: termEarnedBaseGpa,
+                gpa: termEarnedGpa,
                 displayGpa: termDisplayGpa,
                 grade: sr.grade,
                 weight: Math.round(w * 100),
@@ -1015,7 +1020,7 @@ export function sortAndRankStudentResults(
                 const rRaw = getRawInternalGpa(r);
                 const pRaw = getRawInternalGpa(prev);
                 isSameRank =
-                    (r.failedSubjectCount || 0) === (prev.failedSubjectCount || 0) &&
+                    (isFinalExam || (r.failedSubjectCount || 0) === (prev.failedSubjectCount || 0)) &&
                     rRaw === pRaw &&
                     r.totalMarks === prev.totalMarks &&
                     (r.attendanceCount || 0) === (prev.attendanceCount || 0);

@@ -56,6 +56,7 @@ import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import {
     calculateSubjectGrade,
     resolveEffectiveExamSubjectMarks,
+    roundToTwoDecimals,
     calculateStudentSemesterSummary,
     calculateBoardStandardSemesterSummary,
     DEFAULT_BOARD_SUBJECT_PAIRS,
@@ -887,7 +888,7 @@ export default function ResultsPage() {
                             marks_obtained: b.totalMarks,
                             full_marks: b.totalFullMarks,
                             percentage: b.percentage,
-                            gpa: b.displayGpa,
+                            gpa: b.gpa,
                             grade: b.grade,
                         }));
                     });
@@ -1022,21 +1023,49 @@ export default function ResultsPage() {
                         true
                     );
                     if (ranked.length > 0) {
-                        const { error: batchFrErr } = await supabase.from("final_results").upsert(
-                            ranked.map((r) => ({
-                                student_id: r.student.id,
-                                class_id: cls.id,
-                                academic_year: activeAcademicYear,
-                                total_marks: r.totalMarks,
-                                total_full_marks: r.totalFullMarks,
-                                percentage: r.percentage,
-                                gpa: r.displayGpa,
-                                grade: r.grade,
-                                position: r.position ?? null,
-                            })),
-                            { onConflict: "student_id,class_id,academic_year" }
-                        );
+                        const { data: batchFrRows, error: batchFrErr } = await supabase
+                            .from("final_results")
+                            .upsert(
+                                ranked.map((r) => ({
+                                    student_id: r.student.id,
+                                    class_id: cls.id,
+                                    academic_year: activeAcademicYear,
+                                    total_marks: r.totalMarks,
+                                    total_full_marks: r.totalFullMarks,
+                                    percentage: r.percentage,
+                                    gpa: r.displayGpa,
+                                    grade: r.grade,
+                                    position: r.position ?? null,
+                                })),
+                                { onConflict: "student_id,class_id,academic_year" }
+                            )
+                            .select("id, student_id");
                         if (batchFrErr) throw batchFrErr;
+
+                        if (batchFrRows && batchFrRows.length > 0) {
+                            const batchFrMap = new Map(batchFrRows.map((fr) => [fr.student_id, fr.id]));
+                            const batchDetails = ranked.flatMap((r) => {
+                                const frId = batchFrMap.get(r.student.id);
+                                if (!frId || !r.semesterBreakdown) return [];
+                                return r.semesterBreakdown.map((b) => ({
+                                    final_result_id: frId,
+                                    term: b.term,
+                                    weight_percent: b.weight,
+                                    marks_obtained: b.totalMarks,
+                                    full_marks: b.totalFullMarks,
+                                    percentage: b.percentage,
+                                    gpa: b.gpa,
+                                    grade: b.grade,
+                                }));
+                            });
+                            if (batchDetails.length > 0) {
+                                const { error: batchDetailsErr } = await supabase
+                                    .from("final_result_details")
+                                    .upsert(batchDetails, { onConflict: "final_result_id,term" });
+                                if (batchDetailsErr) throw batchDetailsErr;
+                            }
+                        }
+
                         computedClasses++;
                         computedStudents += ranked.length;
                     }
@@ -1196,8 +1225,9 @@ export default function ResultsPage() {
                 weightPercentage: b.weight,
                 obtainedMarks: b.totalMarks,
                 fullMarks: b.totalFullMarks,
-                gpa: b.displayGpa,
-                weightedScore: Math.round(b.totalMarks * (b.weight / 100) * 100 + 0.0001) / 100,
+                gpa: b.gpa,
+                grade: b.grade,
+                weightedScore: roundToTwoDecimals(b.totalMarks * (b.weight / 100)),
             }))
             : undefined;
 

@@ -385,4 +385,29 @@ const pairedFailHtml = generateMarksheetHtml(school, {
 const pairedFailBody = pairedFailHtml.slice(pairedFailHtml.indexOf("<body"));
 assert.equal(pairedFailBody.includes("pd-ms-fail-cell"), true, "Combined-fail paired papers must render pd-ms-fail-cell");
 
+// Regression 4: Final transcript breakdown must display failed term's earned GPA with (F) indicator
+const finalWithFailedTermHtml = generateMarksheetHtml(school, {
+  studentName: "Earned Fail Term",
+  rollNumber: "6",
+  className: "Six",
+  examName: "Final Result",
+  isFinal: true,
+  totalObtained: 300,
+  totalFullMarks: 600,
+  percentage: 50,
+  gpa: 2.4,
+  overallGrade: "C",
+  isPassed: true,
+  subjects: [],
+  semesterBreakdown: [
+    { examName: "1st Semester", weightPercentage: 25, obtainedMarks: 180, fullMarks: 600, gpa: 0.8, grade: "F", weightedScore: 45 },
+    { examName: "2nd Semester", weightPercentage: 25, obtainedMarks: 180, fullMarks: 600, gpa: 0.8, grade: "F", weightedScore: 45 },
+    { examName: "3rd Semester", weightPercentage: 50, obtainedMarks: 420, fullMarks: 600, gpa: 4.0, grade: "A", weightedScore: 210 },
+  ],
+});
+const finalWithFailedTermBody = finalWithFailedTermHtml.slice(finalWithFailedTermHtml.indexOf("<body"));
+assert.equal(finalWithFailedTermBody.includes("0.80 (F)"), true, "Failed term breakdown must show earned GPA with (F)");
+assert.equal(finalWithFailedTermBody.includes("pd-ms-fail-cell"), true, "Failed term breakdown cell must use pd-ms-fail-cell");
+assert.equal(finalWithFailedTermBody.includes("2.40"), true, "Final GPA must display combined weighted GPA 2.40");
+
 console.log("SEMESTER ATTENDANCE & MARKSHEET ASSERTIONS PASSED");
