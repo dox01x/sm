@@ -94,7 +94,11 @@ export async function POST(req: NextRequest) {
     const teacherMap = new Map((teachers || []).map((t) => [t.id, t]));
     const todayBD = getBangladeshLocalDateString();
 
-    const dedupeTag = `exam_duty:${examId}:${examDate}`;
+    const shiftKey = (shiftName || `${startTime}-${endTime}` || "default")
+      .toLowerCase()
+      .replace(/\s+/g, "_")
+      .slice(0, 60);
+    const dedupeTag = `exam_duty:${examId}:${examDate}:${shiftKey}`;
     const alreadySentPhones = new Set<string>();
     try {
       const { data: logs } = await (supabase as unknown as {
@@ -123,7 +127,10 @@ export async function POST(req: NextRequest) {
     const smsLogRows: Array<Record<string, unknown>> = [];
 
     for (const a of assignments) {
-      if (seenTeachers.has(a.teacherId)) continue;
+      if (seenTeachers.has(a.teacherId)) {
+        skippedCount++;
+        continue;
+      }
       seenTeachers.add(a.teacherId);
 
       const teacher = teacherMap.get(a.teacherId);

@@ -12,6 +12,7 @@ import {
   Check,
   ChevronRight,
   ExternalLink,
+  FileText,
   LayoutGrid,
   Mail,
   MapPin,
@@ -41,6 +42,7 @@ import {
   sanitizeLogoUrl,
 } from "@/lib/utils";
 import { formatDhakaDate } from "@/lib/date-utils";
+import type { AdmissionProgramme } from "@/lib/admission";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 import type { PublicNoticeItem } from "@/lib/supabase/public-notices";
 import type { PublicGradeScaleRow } from "@/lib/supabase/public-homepage";
@@ -65,7 +67,10 @@ interface InstitutionalGatewayProps {
   gradingScale?: PublicGradeScaleRow[];
   workingDays?: string[];
   isStaffSignedIn: boolean;
+  currentYear?: string;
 }
+
+const MAX_SERIAL_LENGTH = 128;
 
 const NAV_LINKS = [
   { href: "#notices", id: "notices", label: "Notices" },
@@ -74,7 +79,7 @@ const NAV_LINKS = [
   { href: "#contact", id: "contact", label: "Contact" },
 ] as const;
 
-const PROGRAMMES = [
+const PROGRAMMES: ReadonlyArray<{ name: AdmissionProgramme; text: string }> = [
   {
     name: "Noorani",
     text: "Early reading, writing, maths, and Quran reading for young children.",
@@ -91,7 +96,7 @@ const PROGRAMMES = [
     name: "Hifz ul-Quran",
     text: "Full Quran memorisation with daily Sabaq, Sabqi, Manzil, and Tajweed.",
   },
-] as const;
+];
 
 const CAMPUS_SERVICES = [
   {
@@ -157,9 +162,9 @@ function noticeDateParts(raw: string): { day: string; month: string; year: strin
   if (Number.isNaN(d.getTime())) return { day: "—", month: "Notice", year: "" };
   const opts = { timeZone: "Asia/Dhaka" } as const;
   return {
-    day: d.toLocaleDateString("en-GB", { ...opts, day: "2-digit" }),
-    month: d.toLocaleDateString("en-GB", { ...opts, month: "short" }),
-    year: d.toLocaleDateString("en-GB", { ...opts, year: "numeric" }),
+    day: d.toLocaleDateString("en-US", { ...opts, day: "2-digit" }),
+    month: d.toLocaleDateString("en-US", { ...opts, month: "short" }),
+    year: d.toLocaleDateString("en-US", { ...opts, year: "numeric" }),
   };
 }
 
@@ -174,9 +179,12 @@ export function InstitutionalGateway({
   gradingScale = [],
   workingDays = [],
   isStaffSignedIn,
+  currentYear: serverCurrentYear,
 }: InstitutionalGatewayProps) {
   const router = useRouter();
   const serialInputRef = useRef<HTMLInputElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const pendingSectionRef = useRef<string | null>(null);
   const [serial, setSerial] = useState("");
   const [serialError, setSerialError] = useState<string | null>(null);
   const [isVerifying, startVerifyTransition] = useTransition();
@@ -186,7 +194,7 @@ export function InstitutionalGateway({
 
   const about = branding.homepage_content;
   const schoolName = formatInstitutionName(branding.name, "");
-  const currentYear = getDhakaYear();
+  const currentYear = serverCurrentYear || getDhakaYear();
   const academicYear = branding.current_academic_year?.trim() || currentYear;
   const establishedYear =
     branding.established_year?.trim().replace(/^est\.?\s*/i, "").trim() || "";
@@ -234,6 +242,11 @@ export function InstitutionalGateway({
     const cleaned = serial.trim();
     if (!cleaned) {
       setSerialError("Enter the serial number printed on the document.");
+      serialInputRef.current?.focus();
+      return;
+    }
+    if (cleaned.length > MAX_SERIAL_LENGTH) {
+      setSerialError(`Serial number must be ${MAX_SERIAL_LENGTH} characters or fewer.`);
       serialInputRef.current?.focus();
       return;
     }
@@ -294,41 +307,74 @@ export function InstitutionalGateway({
 
   const closeMenu = () => setMenuOpen(false);
 
-  useGatewayDrawer(menuOpen, setMenuOpen);
+  const handleMobileHashClick = (
+    e: React.MouseEvent<HTMLAnchorElement>,
+    sectionId: string
+  ) => {
+    e.preventDefault();
+    pendingSectionRef.current = sectionId;
+    setActiveSection(sectionId);
+    setMenuOpen(false);
+  };
+
+  useGatewayDrawer(menuOpen, setMenuOpen, menuButtonRef);
 
   useEffect(() => {
-    const onScroll = () => {
-      if (window.scrollY < 160) setActiveSection("");
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-
-    if (typeof IntersectionObserver === "undefined") {
-      return () => window.removeEventListener("scroll", onScroll);
+    if (menuOpen || !pendingSectionRef.current) return;
+    const sectionId = pendingSectionRef.current;
+    pendingSectionRef.current = null;
+    const target = document.getElementById(sectionId);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "instant", block: "start" });
+    if (window.location.hash !== `#${sectionId}`) {
+      window.history.replaceState(null, "", `#${sectionId}`);
     }
-    const sectionIds = ["notices", "services", "programmes", "contact"];
-    const elements = sectionIds
-      .map((id) => document.getElementById(id))
-      .filter((el): el is HTMLElement => el !== null);
-    if (elements.length === 0) {
-      return () => window.removeEventListener("scroll", onScroll);
-    }
+  }, [menuOpen]);
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (window.scrollY < 160) return;
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActiveSection(entry.target.id);
-          }
+  useEffect(() => {
+    const navIds = NAV_LINKS.map((link) => link.id);
+    let rafId = 0;
+
+    const updateActiveSection = () => {
+      rafId = 0;
+      const scrollY = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight;
+      const viewportHeight = window.innerHeight;
+
+      if (scrollY > 120 && scrollY + viewportHeight >= docHeight - 24) {
+        setActiveSection(navIds[navIds.length - 1]);
+        return;
+      }
+
+      const threshold = 140;
+      const firstEl = document.getElementById(navIds[0]);
+      if (!firstEl || firstEl.getBoundingClientRect().top > threshold) {
+        setActiveSection("");
+        return;
+      }
+
+      let current = "";
+      for (const id of navIds) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= threshold) {
+          current = id;
         }
-      },
-      { rootMargin: "-25% 0px -60% 0px" }
-    );
+      }
+      setActiveSection(current);
+    };
 
-    for (const el of elements) observer.observe(el);
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(updateActiveSection);
+    };
+
+    updateActiveSection();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      observer.disconnect();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
     };
   }, []);
 
@@ -366,14 +412,19 @@ export function InstitutionalGateway({
   const gradingMarksHeader =
     gradingCategory === 100 ? "Marks (%)" : `Marks (/${gradingCategory})`;
 
+  const hasContactDetails = Boolean(
+    address || officeDaysLabel || safePhone || email || admissionUrl
+  );
+
   return (
     <div
       className={cn(
         landingDisplay.variable,
-        "gw flex min-h-dvh flex-col scroll-smooth bg-background text-foreground"
+        "gw flex min-h-dvh flex-col bg-background text-foreground"
       )}
     >
       {/* ───────── Header ───────── */}
+      {menuOpen && <div aria-hidden="true" className="h-[69px] shrink-0 lg:hidden" />}
       <header
         className={cn(
           menuOpen ? "fixed inset-x-0 top-0 z-50" : "sticky top-0 z-30",
@@ -432,6 +483,7 @@ export function InstitutionalGateway({
               Apply online
             </Link>
             <button
+              ref={menuButtonRef}
               type="button"
               onClick={() => setMenuOpen((o) => !o)}
               aria-expanded={menuOpen}
@@ -455,16 +507,23 @@ export function InstitutionalGateway({
             className="fixed inset-x-0 top-[69px] bottom-0 z-40 overflow-y-auto overscroll-contain bg-background lg:hidden"
           >
             <div className={cn(GW_WRAP, "flex flex-col py-4")}>
-              {NAV_LINKS.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={closeMenu}
-                  className="flex min-h-12 items-center border-b border-border text-[16px] font-medium"
-                >
-                  {item.label}
-                </a>
-              ))}
+              {NAV_LINKS.map((item) => {
+                const isActive = activeSection === item.id;
+                return (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    aria-current={isActive ? "location" : undefined}
+                    onClick={(e) => handleMobileHashClick(e, item.id)}
+                    className={cn(
+                      "flex min-h-12 items-center border-b border-border text-[16px] font-medium",
+                      isActive && "text-[var(--gw-link)]"
+                    )}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
               <Link
                 href="/portal/login"
                 onClick={closeMenu}
@@ -559,7 +618,7 @@ export function InstitutionalGateway({
                     </>
                   );
                   const cls =
-                    "group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:px-6";
+                    "group flex items-center gap-4 px-5 py-4 transition-colors hover:bg-[var(--gw-tint)] focus-visible:outline-offset-[-3px] motion-reduce:transition-none sm:px-6";
                   return (
                     <li key={item.title}>
                       {isHash ? (
@@ -579,20 +638,21 @@ export function InstitutionalGateway({
           </div>
 
           {facts.length > 0 && (
-            <dl
-              className={cn(
-                GW_WRAP,
-                "relative grid gap-x-6 gap-y-4 border-t border-border py-5",
-                factsColsClass
-              )}
-            >
-              {facts.map((fact) => (
-                <div key={fact.label}>
-                  <dt className="text-[13px] font-medium text-text-secondary">{fact.label}</dt>
-                  <dd className="mt-1 text-[16px] font-semibold tabular-nums">{fact.value}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className={cn(GW_WRAP, "relative")}>
+              <dl
+                className={cn(
+                  "grid gap-x-6 gap-y-4 border-t border-border py-5",
+                  factsColsClass
+                )}
+              >
+                {facts.map((fact) => (
+                  <div key={fact.label}>
+                    <dt className="text-[13px] font-medium text-text-secondary">{fact.label}</dt>
+                    <dd className="mt-1 text-[16px] font-semibold tabular-nums">{fact.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           )}
         </section>
 
@@ -600,10 +660,7 @@ export function InstitutionalGateway({
         <section
           id="notices"
           aria-labelledby="notices-heading"
-          className={cn(
-            "scroll-mt-20 bg-card",
-            publicNotices.length > 0 ? "py-16 sm:py-20" : "py-14 sm:py-16"
-          )}
+          className="scroll-mt-20 bg-card py-16 sm:py-20"
         >
           <div className={cn(GW_WRAP, "grid gap-10 lg:grid-cols-12 lg:gap-14")}>
             <div className="lg:col-span-4">
@@ -611,9 +668,8 @@ export function InstitutionalGateway({
                 <h2 id="notices-heading" className={GW_H2}>
                   Notice board
                 </h2>
-                <p className="mt-4 max-w-[34ch] text-[16px] leading-[1.6] text-text-secondary">
-                  Circulars, examination dates, and holiday announcements, posted by the
-                  administration office.
+                <p className="mt-4 max-w-[34ch] text-pretty text-[16px] leading-[1.6] text-text-secondary">
+                  Circulars, exam schedules, and holiday announcements from the office.
                 </p>
                 <Link
                   href="/notices"
@@ -638,11 +694,11 @@ export function InstitutionalGateway({
                         <button
                           type="button"
                           onClick={() => setActiveNotice(notice)}
-                          className="group grid w-full cursor-pointer grid-cols-[64px_1fr_auto] items-start gap-4 px-2 py-5 text-left transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:grid-cols-[84px_1fr_auto] sm:gap-6 sm:px-4"
+                          className="group grid w-full cursor-pointer grid-cols-[72px_1fr_auto] items-start gap-4 px-2 py-5 text-left transition-colors hover:bg-[var(--gw-tint)] focus-visible:outline-offset-[-2px] motion-reduce:transition-none sm:grid-cols-[88px_1fr_auto] sm:gap-6 sm:px-4"
                         >
                           <span className="flex flex-col items-start leading-none tabular-nums">
-                            <span className="gw-display text-[32px] sm:text-[38px]">{parts.day}</span>
-                            <span className="mt-1.5 text-[13px] font-semibold uppercase tracking-[0.04em] text-text-secondary">
+                            <span className="gw-display text-[28px] sm:text-[31px]">{parts.day}</span>
+                            <span className="mt-1.5 whitespace-nowrap text-[13px] font-medium text-text-secondary">
                               {parts.month} {parts.year}
                             </span>
                           </span>
@@ -658,7 +714,7 @@ export function InstitutionalGateway({
                                 {notice.title}
                               </span>
                               {isHigh && (
-                                <span className="rounded-md bg-[var(--danger-bg,#fde8e8)] px-2 py-0.5 text-[13px] font-semibold text-[var(--danger-text)]">
+                                <span className="rounded-md bg-[var(--danger-bg)] px-2 py-0.5 text-[13px] font-semibold text-[var(--danger-text)]">
                                   {notice.priority === "urgent" ? "Urgent" : "Important"}
                                 </span>
                               )}
@@ -684,10 +740,10 @@ export function InstitutionalGateway({
                 </ul>
               ) : (
                 <div className="rounded-2xl border border-border bg-background p-6 sm:p-8">
-                  <p className="gw-display text-[22px] leading-snug">
+                  <p className="text-[19px] font-semibold leading-snug">
                     No public notices at the moment
                   </p>
-                  <p className="mt-2.5 max-w-[52ch] text-[15.5px] leading-[1.6] text-text-secondary">
+                  <p className="mt-2.5 max-w-[52ch] text-pretty text-[15.5px] leading-[1.6] text-text-secondary">
                     Exam schedules, holiday announcements, and circulars
                     {schoolName ? ` from ${schoolName}` : ""} appear here as soon as the
                     office publishes them.
@@ -737,12 +793,12 @@ export function InstitutionalGateway({
               </Link>
             </div>
 
-            <div className="mt-10 grid items-start gap-5 lg:grid-cols-12">
-              <article className={cn(GW_CARD, "p-6 sm:p-8 lg:col-span-7")}>
+            <div className="mt-10 grid gap-5 lg:grid-cols-12">
+              <article className={cn(GW_CARD, "flex flex-col p-6 sm:p-8 lg:col-span-7")}>
                 <h3 className="text-[19px] font-semibold leading-snug">
                   Exams and marksheets
                 </h3>
-                <p className="mt-2.5 max-w-[56ch] text-[15.5px] leading-[1.65] text-text-secondary">
+                <p className="mt-2.5 max-w-[56ch] text-pretty text-[15.5px] leading-[1.65] text-text-secondary">
                   {maxGpa !== null
                     ? `Grades follow the GPA ${maxGpa.toFixed(2)} scale. `
                     : ""}
@@ -792,19 +848,21 @@ export function InstitutionalGateway({
                     Grading rules will appear here once configured in Examinations.
                   </p>
                 )}
-                <p className="mt-6 border-t border-border pt-4 text-[14.5px] text-text-secondary">
-                  <span className="font-semibold text-foreground">Includes: </span>
-                  Admit cards, result sheets, and marksheets.
-                </p>
+                <div className="mt-auto pt-6">
+                  <p className="border-t border-border pt-4 text-[14.5px] text-text-secondary">
+                    <span className="font-semibold text-foreground">Includes: </span>
+                    Admit cards, result sheets, and marksheets.
+                  </p>
+                </div>
               </article>
 
-              <div className="grid gap-5 lg:col-span-5">
+              <div className="flex flex-col gap-5 lg:col-span-5">
                 <article className={cn(GW_CARD, "p-6 sm:p-8")}>
                   <h3 className="text-[19px] font-semibold leading-snug">
                     Daily attendance and routine
                   </h3>
-                  <p className="mt-2.5 text-[15.5px] leading-[1.65] text-text-secondary">
-                    Daily morning roll call. View monthly totals and class routine.
+                  <p className="mt-2.5 text-pretty text-[15.5px] leading-[1.65] text-text-secondary">
+                    Morning roll call with monthly attendance totals and class routines.
                   </p>
                   {workingDays.length > 0 && (
                     <ul
@@ -828,7 +886,7 @@ export function InstitutionalGateway({
                   )}
                 </article>
 
-                <article className={cn(GW_CARD, "p-6 sm:p-8")}>
+                <article className={cn(GW_CARD, "flex flex-1 flex-col p-6 sm:p-8")}>
                   <h3 className="text-[19px] font-semibold leading-snug">
                     Tuition and receipts
                   </h3>
@@ -850,7 +908,7 @@ export function InstitutionalGateway({
               {CAMPUS_SERVICES.map((service) => (
                 <div key={service.title}>
                   <h3 className="text-[19px] font-semibold leading-snug">{service.title}</h3>
-                  <p className="mt-2 text-[15.5px] leading-[1.65] text-text-secondary">
+                  <p className="mt-2 text-pretty text-[15.5px] leading-[1.65] text-text-secondary">
                     {service.text}
                   </p>
                 </div>
@@ -879,7 +937,7 @@ export function InstitutionalGateway({
                   {about.about_paragraphs.length > 0 && (
                     <div
                       className={cn(
-                        "space-y-4 text-[16px] leading-[1.7] text-text-secondary sm:text-[17px]",
+                        "space-y-4 text-pretty text-[16px] leading-[1.7] text-text-secondary sm:text-[17px]",
                         about.about_heading ? "lg:col-span-7" : "lg:col-span-12"
                       )}
                     >
@@ -907,7 +965,7 @@ export function InstitutionalGateway({
                         <h3 className="text-[19px] font-semibold leading-snug">{p.title}</h3>
                       )}
                       {p.text && (
-                        <p className="mt-2 text-[15.5px] leading-[1.65] text-text-secondary">
+                        <p className="mt-2 text-pretty text-[15.5px] leading-[1.65] text-text-secondary">
                           {p.text}
                         </p>
                       )}
@@ -959,7 +1017,7 @@ export function InstitutionalGateway({
                   <h2 id="programmes-heading" className={GW_H2}>
                     Programmes
                   </h2>
-                  <p className="mt-4 max-w-[34ch] text-[16px] leading-[1.6] text-text-secondary">
+                  <p className="mt-4 max-w-[34ch] text-pretty text-[16px] leading-[1.6] text-text-secondary">
                     Four divisions of study, from foundational Noorani classes through
                     Ebtedayee, Dakhil, and full Hifz ul-Quran.
                   </p>
@@ -977,13 +1035,13 @@ export function InstitutionalGateway({
                   <li key={p.name}>
                     <Link
                       href={`/admission?programme=${encodeURIComponent(p.name)}`}
-                      className="group flex items-start justify-between gap-4 px-2 py-6 transition-colors hover:bg-[var(--gw-tint)] motion-reduce:transition-none sm:px-4"
+                      className="group flex items-start justify-between gap-4 px-2 py-6 transition-colors hover:bg-[var(--gw-tint)] focus-visible:outline-offset-[-2px] motion-reduce:transition-none sm:px-4"
                     >
                       <div>
-                        <h3 className="gw-display text-[25px] leading-tight transition-colors group-hover:text-[var(--gw-link)] motion-reduce:transition-none sm:text-[28px]">
+                        <h3 className="gw-display text-[28px] leading-tight transition-colors group-hover:text-[var(--gw-link)] motion-reduce:transition-none">
                           {p.name}
                         </h3>
-                        <p className="mt-2 max-w-[60ch] text-[15.5px] leading-[1.65] text-text-secondary">
+                        <p className="mt-2 max-w-[60ch] text-pretty text-[15.5px] leading-[1.65] text-text-secondary">
                           {p.text}
                         </p>
                       </div>
@@ -1036,16 +1094,16 @@ export function InstitutionalGateway({
             <ol className="mt-10 grid gap-x-8 gap-y-8 border-t border-border pt-8 sm:grid-cols-2 lg:grid-cols-4">
               {ADMISSION_STEPS.map((step, i) => (
                 <li key={step.title}>
-                  <span className="gw-display text-[36px] leading-none text-text-muted tabular-nums">
+                  <span className="gw-display text-[31px] leading-none text-text-muted tabular-nums">
                     {i + 1}
                   </span>
                   <h3 className="mt-3 text-[19px] font-semibold leading-snug">{step.title}</h3>
-                  <p className="mt-2 text-[15.5px] leading-[1.65] text-text-secondary">{step.text}</p>
+                  <p className="mt-2 text-pretty text-[15.5px] leading-[1.65] text-text-secondary">{step.text}</p>
                 </li>
               ))}
             </ol>
 
-            <p className="mt-8 border-t border-border pt-5 text-[15.5px] leading-[1.6] text-text-secondary">
+            <p className="mt-8 border-t border-border pt-5 text-pretty text-[15.5px] leading-[1.6] text-text-secondary">
               <span className="font-semibold text-foreground">Keep ready: </span>
               student photo, birth certificate or parent NID, and transfer certificate
               (if transferring).
@@ -1057,15 +1115,15 @@ export function InstitutionalGateway({
         <section
           id="verify"
           aria-labelledby="verify-heading"
-          className="scroll-mt-20 bg-[var(--gw-tint)]/60 py-14 sm:py-18"
+          className="scroll-mt-20 bg-[var(--gw-tint)]/60 py-16 sm:py-20"
         >
           <div className={cn(GW_WRAP, "grid items-center gap-8 lg:grid-cols-12 lg:gap-14")}>
             <div className="lg:col-span-6">
               <h2 id="verify-heading" className={GW_H2}>
                 Check a document
               </h2>
-              <p className="mt-4 max-w-[48ch] text-[16px] leading-[1.6] text-text-secondary">
-                Enter a serial number from a certificate, marksheet, receipt, or payslip.
+              <p className="mt-4 max-w-[48ch] text-pretty text-[16px] leading-[1.6] text-text-secondary">
+                Enter the serial from any certificate, marksheet, receipt, or payslip.
               </p>
             </div>
             <form
@@ -1080,6 +1138,7 @@ export function InstitutionalGateway({
                 ref={serialInputRef}
                 id="gateway-serial-input"
                 type="text"
+                maxLength={MAX_SERIAL_LENGTH}
                 value={serial}
                 disabled={isVerifying}
                 onChange={(e) => {
@@ -1090,7 +1149,7 @@ export function InstitutionalGateway({
                 aria-describedby={serialError ? "gateway-serial-error" : undefined}
                 autoComplete="off"
                 spellCheck={false}
-                placeholder="Enter document serial number"
+                placeholder="Enter serial number"
                 className="mt-2 h-12 w-full rounded-lg border border-border-strong bg-background px-3.5 font-mono text-[16px] text-foreground placeholder:text-text-muted focus-visible:border-[var(--gw-link)] aria-[invalid=true]:border-[var(--danger-text)] disabled:opacity-60"
               />
               {serialError && (
@@ -1115,7 +1174,7 @@ export function InstitutionalGateway({
                 </button>
                 <Link
                   href="/verify"
-                  className="taste-link min-h-11 text-[14.5px] font-medium text-[var(--gw-link)]"
+                  className="taste-link self-start min-h-11 text-[14.5px] font-medium text-[var(--gw-link)] sm:self-auto"
                 >
                   <span>Open the full lookup page</span>
                   <ArrowRight className="size-4" aria-hidden="true" />
@@ -1136,103 +1195,116 @@ export function InstitutionalGateway({
               <h2 id="contact-heading" className={GW_H2}>
                 Visit the campus office
               </h2>
-              <p className="mt-4 max-w-[44ch] text-[16px] leading-[1.6] text-text-secondary">
+              <p className="mt-4 max-w-[44ch] text-pretty text-[16px] leading-[1.6] text-text-secondary">
                 Come in for admissions, transfer certificates, or to update a guardian’s
                 record.
               </p>
             </div>
 
-            <dl className="divide-y divide-border self-start border-y border-border lg:col-span-7">
-              {address && (
-                <div className="flex items-start gap-4 py-4">
-                  <MapPin
-                    className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <dt className="text-[13px] font-semibold text-text-secondary">
-                      Campus address
-                    </dt>
-                    <dd className="mt-1 text-[16px] leading-[1.5]">{address}</dd>
+            {hasContactDetails ? (
+              <dl className="divide-y divide-border self-start border-y border-border lg:col-span-7">
+                {address && (
+                  <div className="flex items-start gap-4 py-4">
+                    <MapPin
+                      className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <dt className="text-[13px] font-semibold text-text-secondary">
+                        Campus address
+                      </dt>
+                      <dd className="mt-1 text-[16px] leading-[1.5]">{address}</dd>
+                    </div>
                   </div>
-                </div>
-              )}
-              {officeDaysLabel && (
-                <div className="flex items-start gap-4 py-4">
-                  <Calendar
-                    className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <dt className="text-[13px] font-semibold text-text-secondary">
-                      Office days
-                    </dt>
-                    <dd className="mt-1 text-[16px] leading-[1.5]">{officeDaysLabel}</dd>
+                )}
+                {officeDaysLabel && (
+                  <div className="flex items-start gap-4 py-4">
+                    <Calendar
+                      className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <dt className="text-[13px] font-semibold text-text-secondary">
+                        Office days
+                      </dt>
+                      <dd className="mt-1 text-[16px] leading-[1.5]">{officeDaysLabel}</dd>
+                    </div>
                   </div>
-                </div>
-              )}
-              {safePhone && (
-                <div className="flex items-start gap-4 py-4">
-                  <Phone
-                    className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <dt className="text-[13px] font-semibold text-text-secondary">
-                      Office telephone
-                    </dt>
-                    <dd className="mt-1 text-[16px] tabular-nums">
-                      <a
-                        href={`tel:${safePhone}`}
-                        className="taste-link -my-2.5 min-h-11 items-center hover:text-[var(--gw-link)]"
-                      >
-                        {safePhone}
-                      </a>
-                    </dd>
+                )}
+                {safePhone && (
+                  <div className="flex items-start gap-4 py-4">
+                    <Phone
+                      className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <dt className="text-[13px] font-semibold text-text-secondary">
+                        Office telephone
+                      </dt>
+                      <dd className="mt-1 text-[16px] tabular-nums">
+                        <a
+                          href={`tel:${safePhone}`}
+                          className="taste-link -my-2.5 min-h-11 items-center hover:text-[var(--gw-link)]"
+                        >
+                          {safePhone}
+                        </a>
+                      </dd>
+                    </div>
                   </div>
-                </div>
-              )}
-              {email && (
-                <div className="flex items-start gap-4 py-4">
-                  <Mail
-                    className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <dt className="text-[13px] font-semibold text-text-secondary">
-                      Official email
-                    </dt>
-                    <dd className="mt-1 break-all text-[16px]">
-                      <a
-                        href={`mailto:${email}`}
-                        className="taste-link -my-2.5 min-h-11 items-center hover:text-[var(--gw-link)]"
-                      >
-                        {email}
-                      </a>
-                    </dd>
+                )}
+                {email && (
+                  <div className="flex items-start gap-4 py-4">
+                    <Mail
+                      className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <dt className="text-[13px] font-semibold text-text-secondary">
+                        Official email
+                      </dt>
+                      <dd className="mt-1 break-all text-[16px]">
+                        <a
+                          href={`mailto:${email}`}
+                          className="taste-link -my-2.5 min-h-11 items-center hover:text-[var(--gw-link)]"
+                        >
+                          {email}
+                        </a>
+                      </dd>
+                    </div>
                   </div>
-                </div>
-              )}
-              {admissionUrl && (
-                <div className="flex items-center justify-between gap-4 py-4">
-                  <div>
-                    <dt className="text-[13px] font-semibold text-text-secondary">
-                      Admissions
-                    </dt>
-                    <dd className="mt-1 text-[16px]">Prospectus and online enquiries</dd>
+                )}
+                {admissionUrl && (
+                  <div className="flex flex-wrap items-center justify-between gap-4 py-4">
+                    <div className="flex items-start gap-4">
+                      <FileText
+                        className="mt-1 size-5 shrink-0 text-[var(--gw-link)]"
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <dt className="text-[13px] font-semibold text-text-secondary">
+                          Admissions
+                        </dt>
+                        <dd className="mt-1 text-[16px]">Prospectus and online enquiries</dd>
+                      </div>
+                    </div>
+                    <a
+                      href={admissionUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="taste-link min-h-11 shrink-0 text-[15px] font-semibold text-[var(--gw-link)]"
+                    >
+                      <span>Open admissions</span>
+                      <ExternalLink className="size-4" aria-hidden="true" />
+                    </a>
                   </div>
-                  <a
-                    href={admissionUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="taste-link min-h-11 shrink-0 text-[15px] font-semibold text-[var(--gw-link)]"
-                  >
-                    <span>Open admissions</span>
-                    <ExternalLink className="size-4" aria-hidden="true" />
-                  </a>
-                </div>
-              )}
-            </dl>
+                )}
+              </dl>
+            ) : (
+              <div className="rounded-2xl border border-border bg-background p-6 text-[15.5px] leading-[1.6] text-text-secondary lg:col-span-7">
+                Campus office address, schedule, and contact details will appear here once
+                configured in Settings.
+              </div>
+            )}
           </div>
         </section>
       </main>
@@ -1252,37 +1324,53 @@ export function InstitutionalGateway({
           if (!open) setActiveNotice(null);
         }}
       >
-        <DialogContent className={cn(landingDisplay.variable, "max-w-xl")}>
-          {activeNotice && (
-            <>
-              <DialogHeader className="pr-8">
-                <p className="text-[13px] tabular-nums text-text-muted">
-                  {formatNoticeDate(activeNotice.created_at)}
-                </p>
-                <DialogTitle
-                  lang={hasBengaliScript(activeNotice.title) ? "bn" : undefined}
+        <DialogContent className={cn(landingDisplay.variable, "sm:max-w-xl")}>
+          {activeNotice && (() => {
+            const noticeDateLabel = formatNoticeDate(activeNotice.created_at);
+            const isHighPriority =
+              activeNotice.priority === "urgent" || activeNotice.priority === "high";
+            return (
+              <>
+                <DialogHeader className="pr-8">
+                  {(noticeDateLabel || isHighPriority) && (
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      {noticeDateLabel && (
+                        <p className="text-[13px] tabular-nums text-text-muted">
+                          {noticeDateLabel}
+                        </p>
+                      )}
+                      {isHighPriority && (
+                        <span className="rounded-md bg-[var(--danger-bg)] px-2 py-0.5 text-[13px] font-semibold text-[var(--danger-text)]">
+                          {activeNotice.priority === "urgent" ? "Urgent" : "Important"}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <DialogTitle
+                    lang={hasBengaliScript(activeNotice.title) ? "bn" : undefined}
+                    className={cn(
+                      "gw-display text-[28px] leading-snug",
+                      hasBengaliScript(activeNotice.title) && "font-bengali"
+                    )}
+                  >
+                    {activeNotice.title}
+                  </DialogTitle>
+                  <DialogDescription className="sr-only">
+                    Full text of the selected institutional notice.
+                  </DialogDescription>
+                </DialogHeader>
+                <div
+                  lang={hasBengaliScript(activeNotice.content) ? "bn" : undefined}
                   className={cn(
-                    "gw-display text-[24px] leading-snug",
-                    hasBengaliScript(activeNotice.title) && "font-bengali"
+                    "max-h-[60vh] overflow-y-auto whitespace-pre-line py-2 text-[16px] leading-[1.65] text-text-secondary",
+                    hasBengaliScript(activeNotice.content) && "font-bengali"
                   )}
                 >
-                  {activeNotice.title}
-                </DialogTitle>
-                <DialogDescription className="sr-only">
-                  Full text of the selected institutional notice.
-                </DialogDescription>
-              </DialogHeader>
-              <div
-                lang={hasBengaliScript(activeNotice.content) ? "bn" : undefined}
-                className={cn(
-                  "max-h-[60vh] overflow-y-auto whitespace-pre-line py-2 text-[16px] leading-[1.65] text-text-secondary",
-                  hasBengaliScript(activeNotice.content) && "font-bengali"
-                )}
-              >
-                {activeNotice.content}
-              </div>
-            </>
-          )}
+                  {activeNotice.content}
+                </div>
+              </>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

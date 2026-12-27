@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 
 export default function GlobalError({
@@ -233,15 +234,14 @@ export default function GlobalError({
               Try again
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                if (typeof window !== "undefined") {
-                  window.location.assign("/");
-                }
-              }}
+            <Link
+              href="/"
               className="ge-btn-secondary"
               style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                textDecoration: "none",
                 padding: "0.625rem 1.125rem",
                 fontSize: "0.875rem",
                 fontWeight: 500,
@@ -250,7 +250,7 @@ export default function GlobalError({
               }}
             >
               Go home
-            </button>
+            </Link>
           </div>
         </div>
       </body>

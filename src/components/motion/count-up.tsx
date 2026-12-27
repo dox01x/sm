@@ -1,14 +1,8 @@
 "use client";
 
 import * as React from "react";
-import {
-  animate,
-  useInView,
-  useMotionValue,
-  useReducedMotion,
-} from "framer-motion";
+import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import { cn } from "@/lib/utils";
-import { EASE_SOFT } from "./tokens";
 
 export type DigitEffect = "none" | "fade" | "blur" | "slide";
 
@@ -46,10 +40,14 @@ function getDecimalPlaces(num: number): number {
   return 0;
 }
 
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
+}
+
 /**
- * Lightweight animated counter that renders its formatted target value immediately
- * on SSR (zero blank flash), then smoothly animates client-side transitions
- * via direct textContent updates without per-frame React re-renders.
+ * Lightweight zero-dependency animated counter that renders its formatted target value
+ * immediately on SSR (zero blank flash), then smoothly animates client-side transitions
+ * via requestAnimationFrame and direct textContent updates without per-frame React re-renders.
  */
 export function CountUp({
   to,
@@ -72,13 +70,11 @@ export function CountUp({
 
   const spanRef = React.useRef<HTMLSpanElement>(null);
   const prefersReducedMotion = useReducedMotion();
-  const isInView = useInView(spanRef, { once: true, amount: "some" });
+  const [isInView, setIsInView] = React.useState(false);
   const hasAnimatedInitial = React.useRef(false);
 
   const targetValue = direction === "down" ? from : to;
   const previousTargetRef = React.useRef<number>(targetValue);
-
-  const motionValue = useMotionValue(targetValue);
 
   const onStartRef = React.useRef(onStart);
   const onEndRef = React.useRef(onEnd);
@@ -87,6 +83,25 @@ export function CountUp({
     onStartRef.current = onStart;
     onEndRef.current = onEnd;
   }, [onStart, onEnd]);
+
+  React.useEffect(() => {
+    const el = spanRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setIsInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setIsInView(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.01 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const resolvedDecimals =
     decimals !== undefined
@@ -116,20 +131,11 @@ export function CountUp({
     [formatter, prefix, resolvedDecimals, separator, suffix]
   );
 
-  // Sync motionValue updates directly to textContent without re-renders.
+  const formatValueRef = React.useRef(formatValue);
   React.useEffect(() => {
-    const updateText = (latest: number) => {
-      if (spanRef.current) {
-        spanRef.current.textContent = formatValue(latest);
-      }
-    };
+    formatValueRef.current = formatValue;
+  }, [formatValue]);
 
-    const unsubscribe = motionValue.on("change", updateText);
-    return () => unsubscribe();
-  }, [motionValue, formatValue]);
-
-  // Animate smoothly on initial view entry (from a gentle near-target floor or explicit `from`)
-  // and on subsequent target value changes, while ensuring SSR always displays the real number.
   React.useEffect(() => {
     if (!startWhen) return;
 
@@ -137,9 +143,8 @@ export function CountUp({
     previousTargetRef.current = targetValue;
 
     if (prefersReducedMotion || duration <= 0) {
-      motionValue.jump(targetValue);
       if (spanRef.current) {
-        spanRef.current.textContent = formatValue(targetValue);
+        spanRef.current.textContent = formatValueRef.current(targetValue);
       }
       if (isInView) {
         onStartRef.current?.();
@@ -159,58 +164,80 @@ export function CountUp({
     hasAnimatedInitial.current = true;
 
     if (startPoint === targetValue) {
-      motionValue.jump(targetValue);
       if (spanRef.current) {
-        spanRef.current.textContent = formatValue(targetValue);
+        spanRef.current.textContent = formatValueRef.current(targetValue);
       }
       return;
     }
 
-    // Start smoothly from `startPoint` once hydrated & in view.
-    motionValue.jump(startPoint);
-    let started = false;
-    const controls = animate(motionValue, targetValue, {
-      duration,
-      delay,
-      ease: EASE_SOFT,
-      onPlay: () => {
-        if (!started) {
-          started = true;
-          onStartRef.current?.();
-        }
-      },
-      onComplete: () => {
+    let rafId = 0;
+    let delayTimer: number | null = null;
+    let cancelled = false;
+    const durationMs = Math.max(16, duration * 1000);
+    const delayMs = Math.max(0, delay * 1000);
+
+    const runAnimation = () => {
+      if (cancelled) return;
+      if (spanRef.current) {
+        spanRef.current.textContent = formatValueRef.current(startPoint);
+      }
+      onStartRef.current?.();
+      const startTime = performance.now();
+
+      const step = (now: number) => {
+        if (cancelled) return;
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / durationMs);
+        const eased = easeOutCubic(progress);
+        const current = startPoint + (targetValue - startPoint) * eased;
+
         if (spanRef.current) {
-          spanRef.current.textContent = formatValue(targetValue);
+          spanRef.current.textContent = formatValueRef.current(
+            progress >= 1 ? targetValue : current
+          );
         }
-        onEndRef.current?.();
-      },
-    });
+
+        if (progress < 1) {
+          rafId = window.requestAnimationFrame(step);
+        } else {
+          onEndRef.current?.();
+        }
+      };
+
+      rafId = window.requestAnimationFrame(step);
+    };
+
+    if (delayMs > 0) {
+      delayTimer = window.setTimeout(runAnimation, delayMs);
+    } else {
+      runAnimation();
+    }
 
     return () => {
-      controls.stop();
+      cancelled = true;
+      if (delayTimer !== null) window.clearTimeout(delayTimer);
+      if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [
     delay,
     direction,
     duration,
-    formatValue,
     from,
     isInView,
-    motionValue,
     prefersReducedMotion,
     startWhen,
     targetValue,
     to,
   ]);
 
-  const initialDisplay = formatValue(targetValue);
+  const [initialDisplay] = React.useState(() => formatValue(targetValue));
+  const ariaDisplay = formatValue(targetValue);
 
   return (
     <span
       ref={spanRef}
       suppressHydrationWarning
-      aria-label={initialDisplay}
+      aria-label={ariaDisplay}
       className={cn("tabular-nums", className)}
       style={{ fontVariantNumeric: "tabular-nums", verticalAlign: "baseline" }}
     >

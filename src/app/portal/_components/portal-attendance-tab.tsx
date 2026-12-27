@@ -4,10 +4,22 @@ import { useMemo, useState } from "react";
 import { Calendar, CheckCircle2, Clock, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
-import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  AttendanceCalendar,
+  type AcademicCalendarEventItem,
+} from "@/components/attendance/attendance-calendar";
 import { formatDhakaDate } from "@/lib/date-utils";
 import type {
   PortalAttendanceRecord,
+  PortalCalendarEvent,
+  PortalExamScheduleItem,
   PortalMonthlyAttendance,
 } from "@/lib/portal/types";
 
@@ -21,51 +33,60 @@ interface PortalAttendanceTabProps {
   };
   monthly: PortalMonthlyAttendance[];
   records: PortalAttendanceRecord[];
+  calendarEvents?: PortalCalendarEvent[];
+  examSchedules?: PortalExamScheduleItem[];
 }
 
 /**
- * Attendance verification tab featuring a 4-cell metric grid, 16-week
- * 2D HeatCalendar intensity map, and filterable daily verification log.
+ * Attendance verification tab featuring a 4-cell metric grid, monthly
+ * AttendanceCalendar with academic events & scheduled exams, and a filterable daily log.
  */
 export function PortalAttendanceTab({
   summary,
-  monthly,
   records,
+  calendarEvents = [],
+  examSchedules = [],
 }: PortalAttendanceTabProps) {
   const [filter, setFilter] = useState<"all" | "present" | "late" | "absent">(
     "all"
   );
 
-  const heatmapData: HeatCalendarDatum[] = useMemo(() => {
-    return records.map((rec) => {
-      const s = (rec.status || "").toLowerCase().trim();
-      const iso = (rec.att_date || "").slice(0, 10);
-      const formattedDate = iso ? formatDhakaDate(iso) : rec.att_date;
-
-      if (s === "p" || s === "present") {
-        return {
-          date: iso,
-          value: 100,
-          status: "present",
-          label: `Present · ${formattedDate}`,
-        };
-      }
-      if (s === "l" || s === "late") {
-        return {
-          date: iso,
-          value: 60,
-          status: "late",
-          label: `Late · ${formattedDate}`,
-        };
-      }
-      return {
-        date: iso,
-        value: 10,
-        status: "absent",
-        label: `Absent · ${formattedDate}`,
-      };
-    });
-  }, [records]);
+  const mergedCalendarEvents: AcademicCalendarEventItem[] = useMemo(() => {
+    const base: AcademicCalendarEventItem[] = calendarEvents.filter((ev) =>
+      Boolean(ev?.start_date)
+    );
+    const seen = new Set(
+      base.map(
+        (ev) => `${ev.start_date.slice(0, 10)}:${ev.title.trim().toLowerCase()}`
+      )
+    );
+    const examItems: AcademicCalendarEventItem[] = [];
+    for (const sched of examSchedules) {
+      const date = (sched.exam_date || "").slice(0, 10);
+      if (!date) continue;
+      const title =
+        [sched.subjects?.name, sched.exams?.name].filter(Boolean).join(" · ") ||
+        "Scheduled examination";
+      const key = `${date}:${title.trim().toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      examItems.push({
+        id: `portal-exam-${sched.id}`,
+        title,
+        category: "Exam",
+        start_date: date,
+        end_date: date,
+        is_all_day: !sched.start_time,
+        start_time: sched.start_time || null,
+        end_time: sched.end_time || null,
+        color: "#3B49DF",
+        description: sched.rooms?.name
+          ? `Room: ${sched.rooms.name}`
+          : sched.exams?.name || null,
+      });
+    }
+    return [...base, ...examItems];
+  }, [calendarEvents, examSchedules]);
 
   const filteredRecords = useMemo(() => {
     if (filter === "all") return records;
@@ -116,18 +137,14 @@ export function PortalAttendanceTab({
         </div>
       </div>
 
-      {/* 16-Week 2D Attendance Heatmap */}
-      <HeatCalendar
-        data={heatmapData}
-        weeks={16}
-        mode="status"
-        title="Last 16 weeks"
-        subtitle={
-          monthly.length > 0
-            ? `${monthly[0].monthName} ${monthly[0].year}: ${monthly[0].rate}% present`
-            : "Tap a day to see status."
-        }
-      />
+      {/* Monthly Attendance & Academic Calendar */}
+      <div className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] p-4 sm:p-6">
+        <AttendanceCalendar
+          records={records}
+          events={mergedCalendarEvents}
+          title="Attendance & academic calendar"
+        />
+      </div>
 
       {/* Filterable Daily Log */}
       <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
@@ -138,22 +155,25 @@ export function PortalAttendanceTab({
             </h2>
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {(["all", "present", "late", "absent"] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={`h-10 px-3.5 rounded-lg text-xs font-medium capitalize transition-colors cursor-pointer shrink-0 ${
-                  filter === f
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-card text-text-secondary hover:bg-surface-hover border border-border-strong/70"
-                }`}
-              >
-                {f}
-              </button>
-            ))}
-          </div>
+          <Select
+            value={filter}
+            onValueChange={(v) =>
+              setFilter(v as "all" | "present" | "late" | "absent")
+            }
+          >
+            <SelectTrigger
+              aria-label="Filter daily attendance"
+              className="w-full sm:w-[164px] h-11 sm:h-10"
+            >
+              <SelectValue placeholder="All records" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              <SelectItem value="all">All records</SelectItem>
+              <SelectItem value="present">Present</SelectItem>
+              <SelectItem value="late">Late</SelectItem>
+              <SelectItem value="absent">Absent</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {filteredRecords.length === 0 ? (
@@ -171,6 +191,7 @@ export function PortalAttendanceTab({
               const s = (rec.status || "").toLowerCase().trim();
               const isPres = s === "p" || s === "present";
               const isLat = s === "l" || s === "late";
+              const isLeave = s === "lv" || s === "leave";
               return (
                 <div
                   key={rec.id}
@@ -186,7 +207,7 @@ export function PortalAttendanceTab({
                       })}
                     </span>
                     <span className="text-[13px] text-text-muted capitalize">
-                      {rec.source || "Daily Roster"}
+                      {rec.source || "Daily roster"}
                     </span>
                   </div>
                   <div className="shrink-0">
@@ -203,6 +224,10 @@ export function PortalAttendanceTab({
                         className="text-[13px] font-mono gap-1"
                       >
                         <Clock className="size-3" /> Late
+                      </Badge>
+                    ) : isLeave ? (
+                      <Badge variant="info" className="text-[13px] font-mono gap-1">
+                        Leave
                       </Badge>
                     ) : (
                       <Badge

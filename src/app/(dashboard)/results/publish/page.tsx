@@ -32,17 +32,22 @@ import type { Exam } from "@/types/exam";
 export default function PublishResultsPage() {
   const [exams, setExams] = useState<Exam[]>([]);
   const [resultCounts, setResultCounts] = useState<Record<string, number>>({});
+  const [currentAcademicYear, setCurrentAcademicYear] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toggling, setToggling] = useState<string | null>(null);
   const [confirmExam, setConfirmExam] = useState<Exam | null>(null);
+  const [focusedExamId, setFocusedExamId] = useState<string>("");
   const [autoPostNoticeByExam, setAutoPostNoticeByExam] = useState<Record<string, boolean>>({});
-  const [sendResultSmsByExam, setSendResultSmsByExam] = useState<Record<string, boolean>>({});
 
   const isAutoPostEnabled = (examId: string) => autoPostNoticeByExam[examId] ?? true;
-  const isSmsEnabled = (examId: string) => sendResultSmsByExam[examId] ?? false;
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const id = sp.get("examId");
+      if (id) setFocusedExamId(id);
+    }
     loadExams();
   }, []);
 
@@ -51,14 +56,25 @@ export default function PublishResultsPage() {
       setLoading(true);
       setLoadError(null);
       const supabase = createClient();
-      const examRes = await supabase
-        .from("exams")
-        .select(EXAM_COLUMNS)
-        .order("created_at", { ascending: false });
+      const [examRes, schoolRes] = await Promise.all([
+        supabase
+          .from("exams")
+          .select(EXAM_COLUMNS)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("school_info")
+          .select("current_academic_year")
+          .limit(1)
+          .maybeSingle(),
+      ]);
       if (examRes.error) {
         throw new Error(examRes.error.message || "Failed to load exams.");
       }
       const loadedExams = (examRes.data as unknown as Exam[]) || [];
+      const activeYear =
+        (schoolRes.data as { current_academic_year?: string | null } | null)
+          ?.current_academic_year?.trim() || "";
+      setCurrentAcademicYear(activeYear);
       setExams(loadedExams);
 
       const examIds = loadedExams.map((exam) => exam.id);
@@ -67,18 +83,21 @@ export default function PublishResultsPage() {
         return;
       }
 
-      // Single batched query across all loaded exams (paginated safely for >1,000 rows)
+      // Single batched query across all loaded exams scoped to active academic year (paginated for >1,000 rows)
       const { data: resultRows, error: countErr } = await fetchAllPages<{ exam_id: string }>(
-        (from, to) =>
-          supabase
+        (from, to) => {
+          let q = supabase
             .from("results")
             .select("exam_id")
             .in("exam_id", examIds)
             .order("id", { ascending: true })
-            .range(from, to) as unknown as PromiseLike<{
+            .range(from, to);
+          if (activeYear) q = q.eq("academic_year", activeYear);
+          return q as unknown as PromiseLike<{
             data: { exam_id: string }[] | null;
             error: PostgrestError | null;
-          }>
+          }>;
+        }
       );
       if (countErr) {
         throw new Error(countErr.message || "Failed to load exam result counts.");
@@ -121,9 +140,10 @@ export default function PublishResultsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           exam_id: exam.id,
+          academic_year: currentAcademicYear || undefined,
           is_published: nextStatus,
           autoPostNotice: nextStatus ? isAutoPostEnabled(exam.id) : false,
-          sendResultSms: nextStatus ? isSmsEnabled(exam.id) : false,
+          sendResultSms: false,
         }),
       });
       if (!res.ok) {
@@ -147,7 +167,7 @@ export default function PublishResultsPage() {
           json.noticeCreated ? "Notice posted" : "",
           json.smsQueued ? "Guardian SMS queued" : "",
         ].filter(Boolean).join(" & ");
-        toast.success(`Published results for ${exam.name}!${extras ? ` (${extras})` : ""}`);
+        toast.success(`Published results for ${exam.name}${extras ? ` (${extras})` : ""}`);
       } else {
         toast.success(`Unpublished ${exam.name}`);
       }
@@ -169,8 +189,8 @@ export default function PublishResultsPage() {
         title={ROUTE_TERMINOLOGY["/results/publish"].title}
         actions={
           <Button asChild variant="outline" size="sm">
-            <Link href="/results">
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to Results
+            <Link href={focusedExamId ? `/results?examId=${encodeURIComponent(focusedExamId)}` : "/results"}>
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Back to results
             </Link>
           </Button>
         }
@@ -179,7 +199,7 @@ export default function PublishResultsPage() {
       {loadError && (
         <div
           role="alert"
-          className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
         >
           <div className="flex items-start sm:items-center gap-2.5 text-sm text-destructive">
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 sm:mt-0" />
@@ -215,11 +235,11 @@ export default function PublishResultsPage() {
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs text-muted-foreground tabular-nums">
                       {resultCounts[exam.id] ? `${resultCounts[exam.id]} computed ${resultCounts[exam.id] === 1 ? "result" : "results"}` : "No computed results yet"}
                     </span>
-                    <Badge variant={exam.is_published ?"default" :"secondary"}>
-                      {exam.is_published ? "Live & Published" : "Draft"}
+                    <Badge variant={exam.is_published ? "default" : "secondary"}>
+                      {exam.is_published ? "Live & published" : "Draft"}
                     </Badge>
                   </div>
                 </div>
@@ -252,38 +272,39 @@ export default function PublishResultsPage() {
                           />
                           <span>Auto-post announcement notice</span>
                         </label>
-                        <label
-                          className={`inline-flex items-center gap-2 ${
-                            isPublishDisabled ? "cursor-not-allowed" : "cursor-pointer"
-                          }`}
-                        >
-                          <Checkbox
-                            disabled={isPublishDisabled}
-                            checked={isSmsEnabled(exam.id)}
-                            onCheckedChange={(checked) =>
-                              setSendResultSmsByExam((prev) => ({
-                                ...prev,
-                                [exam.id]: Boolean(checked),
-                              }))
-                            }
-                          />
-                          <span>Send Guardian SMS alert</span>
-                        </label>
                       </div>
                     );
                   })()
                 ) : (
-                  <span className="text-xs text-muted-foreground">Visible in Student Portal</span>
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                    <span>Visible in Guardian Portal</span>
+                    <Link
+                      href="/administration/messages?tab=alerts&section=results"
+                      className="font-medium text-primary hover:underline underline-offset-4"
+                    >
+                      Send result SMS in Messages
+                    </Link>
+                  </div>
                 )}
-                <Button
-                  size="sm"
-                  variant={exam.is_published ? "outline" : "default"}
-                  onClick={() => setConfirmExam(exam)}
-                  disabled={toggling === exam.id || (!exam.is_published && !(resultCounts[exam.id] > 0))}
-                  title={!exam.is_published && !(resultCounts[exam.id] > 0) ? "Compute or enter exam results before publishing" : undefined}
-                >
-                  {exam.is_published ? "Unpublish" : "Publish Live"}
-                </Button>
+                <div className="flex items-center gap-2">
+                  {!exam.is_published && !(resultCounts[exam.id] > 0) && (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={`/results?examId=${encodeURIComponent(exam.id)}`}>
+                        Finalize results
+                      </Link>
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={exam.is_published ? "outline" : "default"}
+                    onClick={() => setConfirmExam(exam)}
+                    disabled={toggling === exam.id || (!exam.is_published && !(resultCounts[exam.id] > 0))}
+                    title={!exam.is_published && !(resultCounts[exam.id] > 0) ? "Save & finalize exam results before publishing" : undefined}
+                  >
+                    {exam.is_published ? "Unpublish" : "Publish live"}
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))
@@ -303,7 +324,7 @@ export default function PublishResultsPage() {
             <AlertDialogTitle>
               {confirmExam?.is_published
                 ? `Unpublish "${confirmExam?.name}"?`
-                : `Publish "${confirmExam?.name}" Live?`}
+                : `Publish "${confirmExam?.name}" live?`}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmExam?.is_published
@@ -315,31 +336,21 @@ export default function PublishResultsPage() {
           {confirmExam && (
             <div className="rounded-lg bg-surface-sunken p-3.5 space-y-2 text-xs">
               <div className="flex items-start sm:items-center justify-between gap-3">
-                <span className="text-muted-foreground font-medium">Computed Results</span>
+                <span className="text-muted-foreground font-medium">Computed results</span>
                 <Badge variant="outline" className="font-mono font-semibold tabular-nums shrink-0">
                   {resultCounts[confirmExam.id] ?? 0}{" "}
                   {(resultCounts[confirmExam.id] ?? 0) === 1 ? "result" : "results"}
                 </Badge>
               </div>
               {!confirmExam.is_published && (
-                <>
-                  <div className="flex items-start sm:items-center justify-between gap-3 pt-1.5 border-t border-border">
-                    <span className="text-muted-foreground font-medium">
-                      Auto-post announcement notice
-                    </span>
-                    <Badge variant={isAutoPostEnabled(confirmExam.id) ? "success" : "secondary"} className="shrink-0">
-                      {isAutoPostEnabled(confirmExam.id) ? "Enabled" : "Off"}
-                    </Badge>
-                  </div>
-                  <div className="flex items-start sm:items-center justify-between gap-3 pt-1.5 border-t border-border">
-                    <span className="text-muted-foreground font-medium">
-                      Send Guardian SMS alert (Paid SMS)
-                    </span>
-                    <Badge variant={isSmsEnabled(confirmExam.id) ? "warning" : "secondary"} className="shrink-0">
-                      {isSmsEnabled(confirmExam.id) ? "Enabled (Charges apply)" : "Off"}
-                    </Badge>
-                  </div>
-                </>
+                <div className="flex items-start sm:items-center justify-between gap-3 pt-1.5 border-t border-border">
+                  <span className="text-muted-foreground font-medium">
+                    Auto-post announcement notice
+                  </span>
+                  <Badge variant={isAutoPostEnabled(confirmExam.id) ? "success" : "secondary"} className="shrink-0">
+                    {isAutoPostEnabled(confirmExam.id) ? "Enabled" : "Off"}
+                  </Badge>
+                </div>
               )}
             </div>
           )}
@@ -368,7 +379,7 @@ export default function PublishResultsPage() {
               ) : confirmExam?.is_published ? (
                 "Unpublish"
               ) : (
-                "Publish Live"
+                "Publish live"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

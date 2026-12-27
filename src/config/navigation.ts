@@ -1,32 +1,37 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  LayoutGrid,
-  GraduationCap,
-  Users,
-  BookOpen,
-  ClipboardList,
-  PenLine,
-  BarChart2,
-  CalendarDays,
-  CalendarCheck,
-  CalendarPlus,
+  AlertCircle,
   ArrowUpCircle,
-  Wallet,
-  Receipt,
-  Coins,
+  Award,
   Banknote,
-  TrendingUp,
-  Sun,
-  CircleDollarSign,
-  SlidersHorizontal,
-  FileText,
-  Shield,
+  BarChart2,
+  BookMarked,
+  BookOpen,
   Briefcase,
-  Settings,
-  UserCog,
-  CheckSquare,
+  Building2,
+  Calculator,
+  CalendarCheck,
+  CalendarDays,
+  CircleDollarSign,
+  ClipboardList,
+  Coins,
+  FileText,
+  GraduationCap,
+  History,
+  LayoutGrid,
   Megaphone,
+  MessageSquare,
+  PenLine,
+  Receipt,
   School,
+  Send,
+  Settings,
+  Shield,
+  SlidersHorizontal,
+  TrendingUp,
+  UserCog,
+  Users,
+  Wallet,
 } from "lucide-react";
 import { NAV_GROUP_LABELS, ROUTE_TERMINOLOGY } from "@/config/terminology";
 
@@ -35,7 +40,6 @@ export type NavItem = {
   icon: LucideIcon;
   href: string;
   exact?: boolean;
-  badge?: string;
   activePrefixes?: string[];
 };
 
@@ -43,7 +47,6 @@ export type NavGroup = {
   id: string;
   label: string;
   icon?: LucideIcon;
-  collapsible?: boolean;
   items: NavItem[];
 };
 
@@ -52,59 +55,66 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "main",
     label: NAV_GROUP_LABELS.main,
     items: [
-      { title: ROUTE_TERMINOLOGY["/dashboard"].title, icon: LayoutGrid, href: "/dashboard", exact: true },
+      {
+        title: ROUTE_TERMINOLOGY["/dashboard"].title,
+        icon: LayoutGrid,
+        href: "/dashboard",
+        exact: true,
+      },
     ],
   },
   {
     id: "academic",
     label: NAV_GROUP_LABELS.academic,
     icon: GraduationCap,
-    collapsible: true,
     items: [
       { title: ROUTE_TERMINOLOGY["/students"].title, icon: GraduationCap, href: "/students" },
       { title: ROUTE_TERMINOLOGY["/attendance"].title, icon: CalendarCheck, href: "/attendance" },
       { title: ROUTE_TERMINOLOGY["/classes"].title, icon: School, href: "/classes" },
       { title: ROUTE_TERMINOLOGY["/subjects"].title, icon: BookOpen, href: "/subjects" },
       {
-        title: ROUTE_TERMINOLOGY["/teachers"]?.title ?? ROUTE_TERMINOLOGY["/administration/teachers-rooms"].title,
+        title: ROUTE_TERMINOLOGY["/teachers"].title,
         icon: Users,
         href: "/teachers",
         activePrefixes: ["/teachers", "/administration/teachers-rooms"],
       },
       { title: ROUTE_TERMINOLOGY["/administration/routine"].title, icon: CalendarDays, href: "/administration/routine" },
+      { title: ROUTE_TERMINOLOGY["/courses"].title, icon: BookMarked, href: "/courses" },
     ],
   },
   {
     id: "examination",
     label: NAV_GROUP_LABELS.examination,
     icon: ClipboardList,
-    collapsible: true,
     items: [
-      { title: ROUTE_TERMINOLOGY["/exams"].title, icon: ClipboardList, href: "/exams" },
+      {
+        title: ROUTE_TERMINOLOGY["/exams"].title,
+        icon: ClipboardList,
+        href: "/exams",
+        activePrefixes: ["/exams", "/administration/exam-schedule"],
+      },
       { title: ROUTE_TERMINOLOGY["/marks"].title, icon: PenLine, href: "/marks" },
-      { title: ROUTE_TERMINOLOGY["/results"].title, icon: BarChart2, href: "/results", exact: true },
-      { title: ROUTE_TERMINOLOGY["/results/publish"].title, icon: Megaphone, href: "/results/publish" },
-      { title: ROUTE_TERMINOLOGY["/administration/exam-schedule"].title, icon: CalendarPlus, href: "/administration/exam-schedule" },
+      { title: ROUTE_TERMINOLOGY["/results"].title, icon: BarChart2, href: "/results" },
+      { title: ROUTE_TERMINOLOGY["/results/publish"].title, icon: Send, href: "/results/publish" },
     ],
   },
   {
     id: "finance",
     label: NAV_GROUP_LABELS.finance,
     icon: Wallet,
-    collapsible: true,
     items: [
       { title: ROUTE_TERMINOLOGY["/finance"].title, icon: Wallet, href: "/finance", exact: true },
       { title: ROUTE_TERMINOLOGY["/finance/fee-structure"].title, icon: CircleDollarSign, href: "/finance/fee-structure" },
       { title: ROUTE_TERMINOLOGY["/finance/tuition/collect"].title, icon: Receipt, href: "/finance/tuition/collect" },
       { title: ROUTE_TERMINOLOGY["/finance/payments"].title, icon: Banknote, href: "/finance/payments" },
-      { title: ROUTE_TERMINOLOGY["/finance/tuition/overdue"].title, icon: CheckSquare, href: "/finance/tuition/overdue" },
+      { title: ROUTE_TERMINOLOGY["/finance/tuition/overdue"].title, icon: AlertCircle, href: "/finance/tuition/overdue" },
       { title: ROUTE_TERMINOLOGY["/finance/payroll"].title, icon: Coins, href: "/finance/payroll" },
       { title: ROUTE_TERMINOLOGY["/finance/ledger"].title, icon: TrendingUp, href: "/finance/ledger" },
-      { title: ROUTE_TERMINOLOGY["/finance/daily-closing"].title, icon: Sun, href: "/finance/daily-closing" },
+      { title: ROUTE_TERMINOLOGY["/finance/daily-closing"].title, icon: Calculator, href: "/finance/daily-closing" },
       {
-        title: ROUTE_TERMINOLOGY["/finance/report/monthly"].title,
+        title: ROUTE_TERMINOLOGY["/finance/report"].title,
         icon: FileText,
-        href: "/finance/report/monthly",
+        href: "/finance/report",
         activePrefixes: ["/finance/report"],
       },
     ],
@@ -113,7 +123,6 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "reports",
     label: NAV_GROUP_LABELS.reports,
     icon: FileText,
-    collapsible: true,
     items: [
       { title: ROUTE_TERMINOLOGY["/reports/results"].title, icon: BarChart2, href: "/reports/results" },
       { title: ROUTE_TERMINOLOGY["/reports/students"].title, icon: GraduationCap, href: "/reports/students" },
@@ -122,24 +131,26 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     id: "administration",
     label: NAV_GROUP_LABELS.administration,
-    icon: Shield,
-    collapsible: true,
+    icon: Building2,
     items: [
       { title: ROUTE_TERMINOLOGY["/administration/staff"].title, icon: Briefcase, href: "/administration/staff" },
-      { title: ROUTE_TERMINOLOGY["/administration/notice"].title, icon: Megaphone, href: "/administration/notice" },
       { title: ROUTE_TERMINOLOGY["/administration/teacher-shift"].title, icon: UserCog, href: "/administration/teacher-shift" },
+      { title: ROUTE_TERMINOLOGY["/certificates"].title, icon: Award, href: "/certificates" },
       { title: ROUTE_TERMINOLOGY["/promotion"].title, icon: ArrowUpCircle, href: "/promotion" },
+      { title: ROUTE_TERMINOLOGY["/administration/calendar"].title, icon: CalendarDays, href: "/administration/calendar" },
+      { title: ROUTE_TERMINOLOGY["/administration/notice"].title, icon: Megaphone, href: "/administration/notice" },
+      { title: ROUTE_TERMINOLOGY["/administration/messages"].title, icon: MessageSquare, href: "/administration/messages" },
     ],
   },
   {
     id: "settings",
     label: NAV_GROUP_LABELS.settings,
     icon: Settings,
-    collapsible: true,
     items: [
       { title: ROUTE_TERMINOLOGY["/settings"].title, icon: Settings, href: "/settings", exact: true },
       { title: ROUTE_TERMINOLOGY["/settings/users"].title, icon: Shield, href: "/settings/users" },
       { title: ROUTE_TERMINOLOGY["/settings/permissions"].title, icon: SlidersHorizontal, href: "/settings/permissions" },
+      { title: ROUTE_TERMINOLOGY["/settings/activity-log"].title, icon: History, href: "/settings/activity-log" },
     ],
   },
 ];

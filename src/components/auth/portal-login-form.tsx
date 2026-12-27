@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { ArrowLeft, Loader2, MailCheck, RefreshCw } from "lucide-react";
 import {
@@ -17,7 +16,6 @@ import {
   GatewayAuthLayout,
   type InstitutionBrandingProps,
 } from "@/components/auth/auth-shell";
-import { EASE_CALM } from "@/components/auth/password-strength";
 import { GW_BTN_PRIMARY } from "@/components/landing/gateway-chrome";
 import {
   TurnstileWidget,
@@ -86,7 +84,6 @@ export function PortalLoginForm({
   establishedYear,
 }: PortalLoginFormProps) {
   const router = useRouter();
-  const prefersReduced = useReducedMotion();
   const turnstileEnabled = isTurnstileClientEnabled();
 
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -105,7 +102,7 @@ export function PortalLoginForm({
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [resendingOtp, setResendingOtp] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
-  const lastOtpPayloadRef = useRef<PortalOtpRequestValues | null>(null);
+  const [lastOtpPayload, setLastOtpPayload] = useState<PortalOtpRequestValues | null>(null);
 
   const form = useForm<PortalOtpRequestValues>({
     resolver: zodResolver(portalOtpRequestFormSchema),
@@ -232,7 +229,7 @@ export function PortalLoginForm({
       return false;
     }
 
-    lastOtpPayloadRef.current = values;
+    setLastOtpPayload(values);
     setOtpChallengeId(payload.challenge_id);
     setOtpMaskedEmail(payload.masked_email || "");
     setOtpCode("");
@@ -257,21 +254,26 @@ export function PortalLoginForm({
 
     try {
       await requestPortalOtp(values, turnstileToken);
+      setTurnstileToken(null);
+      setTurnstileReset((n) => n + 1);
     } catch {
       toast.error("An unexpected error occurred. Please try again.");
+      setTurnstileToken(null);
       setTurnstileReset((n) => n + 1);
     }
   });
 
   async function handleResendOtp() {
-    if (resendingOtp || resendCooldown > 0 || !lastOtpPayloadRef.current) return;
+    if (resendingOtp || resendCooldown > 0 || !lastOtpPayload) return;
     if (turnstileEnabled && !turnstileToken) {
       toast.error("Please complete the security verification check to resend.");
       return;
     }
     setResendingOtp(true);
     try {
-      await requestPortalOtp(lastOtpPayloadRef.current, turnstileToken);
+      await requestPortalOtp(lastOtpPayload, turnstileToken);
+      setTurnstileToken(null);
+      setTurnstileReset((n) => n + 1);
     } finally {
       setResendingOtp(false);
     }
@@ -310,7 +312,7 @@ export function PortalLoginForm({
         return;
       }
 
-      toast.success(`Welcome, ${payload.student?.name || "Student"}!`);
+      toast.success(`Signed in as ${payload.student?.name || "Student"}`);
       router.push("/portal");
       router.refresh();
     } catch {
@@ -321,13 +323,6 @@ export function PortalLoginForm({
   }
 
   const busy = form.formState.isSubmitting || verifyingOtp || resendingOtp;
-
-  const panelInitial = prefersReduced ? { opacity: 1 } : { opacity: 0, y: 6 };
-  const panelAnimate = { opacity: 1, y: 0 };
-  const panelExit = prefersReduced ? { opacity: 1 } : { opacity: 0, y: -4 };
-  const panelTransition = prefersReduced
-    ? { duration: 0 }
-    : { duration: 0.2, ease: EASE_CALM };
 
   const classSelectPlaceholder = fetchingClasses
     ? "Loading..."
@@ -348,15 +343,8 @@ export function PortalLoginForm({
       institutionLogoUrl={institutionLogoUrl}
       establishedYear={establishedYear}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        {otpChallengeId ? (
-          <m.div
-            key="portal-otp-verify"
-            initial={panelInitial}
-            animate={panelAnimate}
-            exit={panelExit}
-            transition={panelTransition}
-          >
+      {otpChallengeId ? (
+        <div key="portal-otp-verify">
             <div className="mb-6">
               <p className="text-[13px] font-semibold text-[var(--gw-link)] tabular-nums">
                 Step 2 of 2
@@ -436,6 +424,12 @@ export function PortalLoginForm({
                 </button>
               </div>
 
+              <TurnstileWidget
+                action="portal_otp_request"
+                onTokenChange={setTurnstileToken}
+                resetSignal={turnstileReset}
+              />
+
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
                 <button
                   type="button"
@@ -443,6 +437,7 @@ export function PortalLoginForm({
                     setOtpChallengeId(null);
                     setOtpCode("");
                     setOtpError(null);
+                    setTurnstileToken(null);
                     setTurnstileReset((n) => n + 1);
                   }}
                   className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-[14px] font-medium text-text-secondary transition-colors hover:text-foreground"
@@ -469,15 +464,9 @@ export function PortalLoginForm({
                 </button>
               </div>
             </form>
-          </m.div>
+          </div>
         ) : (
-          <m.div
-            key="portal-otp-request"
-            initial={panelInitial}
-            animate={panelAnimate}
-            exit={panelExit}
-            transition={panelTransition}
-          >
+          <div key="portal-otp-request">
             <div className="mb-6">
               <p className="text-[13px] font-semibold text-[var(--gw-link)] tabular-nums">
                 Step 1 of 2
@@ -668,9 +657,8 @@ export function PortalLoginForm({
                 </button>
               </div>
             </form>
-          </m.div>
+          </div>
         )}
-      </AnimatePresence>
     </GatewayAuthLayout>
   );
 }

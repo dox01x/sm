@@ -8,10 +8,8 @@ import React, {
   useCallback,
 } from "react";
 import { Input } from "@/components/ui/input";
-import { m, AnimatePresence, useReducedMotion } from "framer-motion";
 import { Search, Loader2, X, CornerDownLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { DURATIONS, EASE_SOFT } from "@/components/motion/tokens";
 
 function useDebounce<T>(value: T, delay: number = 200): T {
   const [debouncedValue, setDebouncedValue] = useState<T>(value);
@@ -81,7 +79,6 @@ function ActionSearchBar({
   groupByCategory = true,
   disableClientFilter = false,
 }: ActionSearchBarProps) {
-  const prefersReducedMotion = useReducedMotion();
   const reactId = React.useId();
   const isControlled = controlledQuery !== undefined;
   const [internalQuery, setInternalQuery] = useState("");
@@ -210,20 +207,6 @@ function ActionSearchBar({
       }
     }
   };
-
-  const containerMotion = prefersReducedMotion
-    ? {
-        initial: false as const,
-        animate: { opacity: 1 },
-        exit: { opacity: 0 },
-        transition: { duration: 0 },
-      }
-    : {
-        initial: { opacity: 0, y: 3 },
-        animate: { opacity: 1, y: 0 },
-        exit: { opacity: 0, y: -3 },
-        transition: { duration: DURATIONS.micro, ease: EASE_SOFT },
-      };
 
   let flatIndexCounter = -1;
 
@@ -446,12 +429,8 @@ function ActionSearchBar({
         </div>
 
         <div className="w-full max-w-sm">
-          <AnimatePresence>
-            {isFocused && !selectedAction && (
-              <m.div
-                className="w-full border border-border rounded-xl shadow-[var(--shadow-menu)] overflow-hidden bg-card text-card-foreground mt-1.5 z-20"
-                {...containerMotion}
-              >
+          {isFocused && !selectedAction && (
+            <div className="w-full border border-border rounded-xl shadow-[var(--shadow-menu)] overflow-hidden bg-card text-card-foreground mt-1.5 z-20 animate-in fade-in duration-100">
                 {filteredActions.length > 0 ? (
                   <ul
                     id={listboxId}
@@ -510,9 +489,8 @@ function ActionSearchBar({
                     {emptyMessage}
                   </div>
                 )}
-              </m.div>
-            )}
-          </AnimatePresence>
+            </div>
+          )}
 
           {selectedAction && (
             <div className="mt-3 p-3 rounded-lg border border-primary/20 bg-[var(--primary-tint)] flex items-center justify-between text-xs text-primary">

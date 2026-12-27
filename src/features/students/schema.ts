@@ -7,6 +7,7 @@ import {
   ADMISSION_RELIGIONS,
   ADMISSION_SHIFTS,
 } from "@/lib/admission";
+import { STUDENT_STATUSES, type StudentStatus } from "@/lib/students/status";
 
 export const ACADEMIC_GROUPS = [
   "Science",
@@ -22,15 +23,19 @@ const uuidField = (label: string) => z.uuid(`${label} selection is required`);
 const trimmed = (schema: z.ZodString) =>
   z.string().transform((v) => v.trim()).pipe(schema);
 
-/** Optional text that collapses empty/whitespace-only values to undefined (maps to nullable DB columns). */
+/**
+ * Optional text that preserves the distinction between omitted (`undefined`)
+ * and explicitly cleared (`""`) so edit forms can clear existing values in DB
+ * without partial updates accidentally wiping untouched columns.
+ */
 const optionalText = (max: number, label?: string) =>
   z
     .string()
     .max(max, `${label || "Value"} is too long`)
     .optional()
     .transform((v) => {
-      const t = v?.trim();
-      return t && t.length > 0 ? t : undefined;
+      if (v === undefined) return undefined;
+      return v.trim();
     });
 
 function optionalEnum<T extends readonly [string, ...string[]]>(
@@ -41,11 +46,11 @@ function optionalEnum<T extends readonly [string, ...string[]]>(
     .string()
     .optional()
     .transform((v) => {
-      const t = v?.trim();
-      return t && t.length > 0 ? t : undefined;
+      if (v === undefined) return undefined;
+      return v.trim();
     })
     .refine(
-      (v) => v === undefined || (values as readonly string[]).includes(v),
+      (v) => !v || (values as readonly string[]).includes(v),
       message
     );
 }
@@ -53,16 +58,20 @@ function optionalEnum<T extends readonly [string, ...string[]]>(
 const genderField = z
   .string()
   .optional()
-  .transform((v) => (v === "Male" || v === "Female" ? v : ""));
+  .transform((v) => {
+    if (v === undefined) return undefined;
+    return v === "Male" || v === "Female" ? v : "";
+  });
 
 const groupField = z
   .string()
   .optional()
-  .transform((v) =>
-    v && (ACADEMIC_GROUPS as readonly string[]).includes(v)
+  .transform((v) => {
+    if (v === undefined) return undefined;
+    return v && (ACADEMIC_GROUPS as readonly string[]).includes(v)
       ? (v as AcademicGroup)
-      : null
-  );
+      : null;
+  });
 
 export const BLOOD_GROUPS = [
   "A+",
@@ -80,12 +89,13 @@ const bloodGroupField = z
   .string()
   .optional()
   .transform((v) => {
-    const t = v?.trim();
-    if (!t) return undefined;
+    if (v === undefined) return undefined;
+    const t = v.trim();
+    if (!t) return "";
     return t.toLowerCase() === "unknown" ? "Unknown" : t.toUpperCase();
   })
   .refine(
-    (v) => v === undefined || (BLOOD_GROUPS as readonly string[]).includes(v),
+    (v) => !v || (BLOOD_GROUPS as readonly string[]).includes(v),
     "Select a valid blood group"
   );
 
@@ -129,45 +139,50 @@ export const saveStudentSchema = z
     gender: genderField,
     date_of_birth: optionalText(10, "Date of birth"),
     birth_certificate_no: optionalText(30, "Birth registration number").refine(
-      (v) => v === undefined || /^[A-Za-z0-9-]+$/.test(v),
+      (v) => !v || /^[A-Za-z0-9-]+$/.test(v),
       "Enter letters, digits, or hyphens only"
     ),
     religion: optionalEnum(ADMISSION_RELIGIONS, "Select a valid religion"),
     nationality: optionalText(60, "Nationality"),
     father_name: optionalText(120, "Father's name"),
     father_nid: optionalText(30, "Father's NID or Passport number").refine(
-      (v) => v === undefined || v.length >= 6,
+      (v) => !v || v.length >= 6,
       "Father's NID or Passport number must be at least 6 characters"
     ),
     mother_name: optionalText(120, "Mother's name"),
     mother_nid: optionalText(30, "Mother's NID or Passport number").refine(
-      (v) => v === undefined || v.length >= 6,
+      (v) => !v || v.length >= 6,
       "Mother's NID or Passport number must be at least 6 characters"
     ),
     phone: z
       .string()
       .max(24)
       .optional()
-      .transform((v) => (v ? normalizeBengaliDigits(v.trim()) : undefined)),
+      .transform((v) =>
+        v === undefined ? undefined : normalizeBengaliDigits(v.trim())
+      ),
     guardian_email: z
-      .union([z.email("Invalid guardian email address"), z.literal("")])
+      .string()
       .optional()
-      .transform((v) => {
-        const t = v?.trim().toLowerCase();
-        return t && t.length > 0 ? t : undefined;
-      }),
+      .transform((v) =>
+        v === undefined ? undefined : v.trim().toLowerCase()
+      )
+      .refine(
+        (v) => !v || z.email().safeParse(v).success,
+        "Invalid guardian email address"
+      ),
     address: optionalText(500, "Present address"),
     permanent_address: optionalText(500, "Permanent address"),
     blood_group: bloodGroupField,
     group_name: groupField,
     academic_year: optionalText(4, "Academic session").refine(
-      (v) => v === undefined || /^\d{4}$/.test(v),
+      (v) => !v || /^\d{4}$/.test(v),
       "Academic session must be a 4-digit year"
     ),
     programme: optionalEnum(ADMISSION_PROGRAMMES, "Select a valid programme"),
     shift: optionalEnum(ADMISSION_SHIFTS, "Select a valid shift"),
     admission_date: optionalText(10, "Admission date").refine(
-      (v) => v === undefined || ISO_DATE_REGEX.test(v),
+      (v) => !v || ISO_DATE_REGEX.test(v),
       "Enter a valid admission date"
     ),
     previous_institution: optionalText(160, "Previous institution"),
@@ -177,11 +192,9 @@ export const saveStudentSchema = z
       .string()
       .max(24)
       .optional()
-      .transform((v) => {
-        if (!v) return undefined;
-        const cleaned = normalizeBengaliDigits(v.trim());
-        return cleaned.length > 0 ? cleaned : undefined;
-      }),
+      .transform((v) =>
+        v === undefined ? undefined : normalizeBengaliDigits(v.trim())
+      ),
     quotas: z.array(z.enum(ADMISSION_QUOTAS)).optional().default([]),
     other_quota_name: optionalText(100, "Other quota name"),
     photo_url: optionalText(500, "Photo URL").refine(
@@ -191,6 +204,26 @@ export const saveStudentSchema = z
     birth_certificate_path: optionalText(300, "Birth certificate path"),
     other_document_path: optionalText(300, "Other document path"),
     notes: optionalText(600, "Notes"),
+    status: z
+      .string()
+      .optional()
+      .transform((v) => {
+        const val = (v ?? "").trim().toLowerCase();
+        if ((STUDENT_STATUSES as readonly string[]).includes(val)) {
+          return val as StudentStatus;
+        }
+        return "active" as StudentStatus;
+      }),
+    fees_start_month: z
+      .union([z.number(), z.string()])
+      .optional()
+      .transform((v) => {
+        if (v === undefined || v === "") return undefined;
+        const parsed =
+          typeof v === "number" ? v : Number.parseInt(String(v).trim(), 10);
+        if (!Number.isFinite(parsed) || parsed < 1 || parsed > 12) return undefined;
+        return parsed;
+      }),
     residence_type: z
       .string()
       .optional()
@@ -276,13 +309,38 @@ export const transferStudentSchema = z.object({
 
 export type TransferStudentInput = z.infer<typeof transferStudentSchema>;
 
+/** Single student enrollment status update (active, inactive, transferred, graduated). */
+export const updateStudentStatusSchema = z.object({
+  student_id: z.uuid("Invalid student reference"),
+  status: z.enum(STUDENT_STATUSES, {
+    message: "Select a valid enrollment status",
+  }),
+});
+
+export type UpdateStudentStatusInput = z.infer<typeof updateStudentStatusSchema>;
+
+/** Bulk student enrollment status update. */
+export const bulkUpdateStudentStatusSchema = z.object({
+  student_ids: z
+    .array(z.uuid("Invalid student reference"))
+    .min(1, "Select at least one student")
+    .max(200, "Too many students selected at once"),
+  status: z.enum(STUDENT_STATUSES, {
+    message: "Select a valid enrollment status",
+  }),
+});
+
+export type BulkUpdateStudentStatusInput = z.infer<
+  typeof bulkUpdateStudentStatusSchema
+>;
+
 /** A single importable row (CSV or Google Sheets), scoped to one class/section by the action.
  *  Individual empty rows are tolerated here; they are stripped by `filterImportedRows`. */
 export const importedRowSchema = z.object({
   roll: z
     .string()
     .max(20)
-    .transform((v) => v.trim()),
+    .transform((v) => normalizeBengaliDigits(v.trim())),
   name: z
     .string()
     .max(120)
@@ -296,6 +354,43 @@ export const importedRowSchema = z.object({
         ? (v as AcademicGroup)
         : null
     ),
+  gender: z
+    .string()
+    .optional()
+    .nullable()
+    .transform((v) => {
+      const t = (v ?? "").trim().toLowerCase();
+      if (t === "male" || t === "boy" || t === "m") return "Male";
+      if (t === "female" || t === "girl" || t === "f") return "Female";
+      return undefined;
+    }),
+  phone: z
+    .string()
+    .max(24)
+    .optional()
+    .nullable()
+    .transform((v) => {
+      const t = v ? normalizeBengaliDigits(v.trim()) : "";
+      return t || undefined;
+    }),
+  father_name: z
+    .string()
+    .max(120)
+    .optional()
+    .nullable()
+    .transform((v) => {
+      const t = (v ?? "").trim();
+      return t || undefined;
+    }),
+  mother_name: z
+    .string()
+    .max(120)
+    .optional()
+    .nullable()
+    .transform((v) => {
+      const t = (v ?? "").trim();
+      return t || undefined;
+    }),
 });
 
 export type ImportedRow = z.infer<typeof importedRowSchema>;

@@ -9,12 +9,17 @@ import {
   SECTION_COLUMNS,
   STUDENT_COLUMNS,
   STUDENT_EXTENDED_COLUMNS,
+  STUDENT_WITH_STATUS_COLUMNS,
 } from "@/lib/supabase/select-columns";
 import {
   compareStudentRoll,
   filterDisplayClasses,
 } from "@/lib/class-normalization";
-import { buildLikePattern, cleanSearchQuery } from "@/lib/search-utils";
+import { cleanSearchQuery } from "@/lib/search-utils";
+import {
+  normalizeStudentStatus,
+  normalizeStudentStatusFilter,
+} from "@/lib/students/status";
 import { isUuid } from "@/lib/validation";
 import type { Class, Section, Student } from "@/lib/database.types";
 import { StudentsView } from "./_components/students-view";
@@ -24,6 +29,7 @@ import type {
   StudentSchoolMeta,
   StudentSchoolStats,
   StudentScopeStats,
+  StudentStatusCounts,
 } from "./_components/types";
 
 export const metadata: Metadata = {
@@ -38,6 +44,7 @@ interface StudentsPageProps {
   searchParams: Promise<{
     classId?: string;
     sectionId?: string;
+    status?: string;
     page?: string;
     q?: string;
     search?: string;
@@ -50,13 +57,14 @@ interface StudentsPageProps {
 interface StudentCountRow {
   class_id: string;
   section_id: string | null;
+  roll: string | null;
   gender: string | null;
   residence_type: string | null;
   uses_transport: boolean | null;
   phone: string | null;
+  status?: string | null;
 }
 
-/** Escapes user input before embedding into PostgREST `or(...)` filters. */
 function sanitizeSearchTerm(raw: string): string {
   return cleanSearchQuery(raw);
 }
@@ -91,7 +99,9 @@ function isMissingColumnError(err: PostgrestError | null): boolean {
   );
 }
 
-function normalizeGenderCategory(raw?: string | null): "male" | "female" | "other" {
+function normalizeGenderCategory(
+  raw?: string | null
+): "male" | "female" | "other" {
   const val = (raw ?? "").trim().toLowerCase();
   if (val === "male" || val === "boy" || val === "boys") return "male";
   if (val === "female" || val === "girl" || val === "girls") return "female";
@@ -105,45 +115,118 @@ function normalizeResidenceCategory(
   return "non_residential";
 }
 
+function formatNextRoll(maxRoll: number): string {
+  return String(maxRoll + 1).padStart(2, "0");
+}
+
 /**
  * Server-first student directory.
- * Supports "All sections" mode, deduplicates empty seeded classes against populated
- * real classes, computes school & class/section metrics, sorts rolls numerically across
- * page boundaries, and surfaces query errors cleanly.
+ * Supports Active / Inactive / Transferred / Graduated / All enrollment status views,
+ * deduplicates empty seeded classes against populated real classes, computes school &
+ * class/section metrics, suggests collision-free roll numbers across all pages, sorts
+ * rolls numerically across page boundaries, and surfaces query errors cleanly.
  */
-export default async function StudentsPage({ searchParams }: StudentsPageProps) {
+export default async function StudentsPage({
+  searchParams,
+}: StudentsPageProps) {
   const sp = await searchParams;
   const supabase = await createServerSupabaseClient();
 
   const searchTerm = sanitizeSearchTerm(sp.q ?? sp.search ?? "");
+  const statusFilter = normalizeStudentStatusFilter(sp.status, "active");
   const genderFilter = normalizeGenderFilter(sp.gender);
   const residenceFilter = normalizeResidenceFilter(sp.residence);
   const parsedPage = Number.parseInt(sp.page ?? "1", 10);
-  const requestedPage = Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
+  const requestedPage =
+    Number.isFinite(parsedPage) && parsedPage >= 1 ? parsedPage : 1;
 
-  const [classesRes, sectionsRes, countsRes, schoolBranding, profileRes] =
-    await Promise.all([
-      supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
-      supabase.from("sections").select(SECTION_COLUMNS).order("name"),
-      fetchAllPages<StudentCountRow>((from, to) =>
-        supabase
+  const fetchCounts = (cols: string) =>
+    fetchAllPages<StudentCountRow>((from, to) =>
+      supabase
+        .from("students")
+        .select(cols)
+        .order("id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{
+        data: StudentCountRow[] | null;
+        error: PostgrestError | null;
+      }>
+    );
+
+  const runStudentQueryForClass = (
+    targetClassId: string,
+    targetSectionId: string,
+    selectCols: string
+  ) =>
+    fetchAllPages<Student>((from, to) => {
+      let q = supabase
+        .from("students")
+        .select(selectCols)
+        .eq("class_id", targetClassId);
+
+      if (targetSectionId !== "all") {
+        q = q.eq("section_id", targetSectionId);
+      }
+
+      if (residenceFilter === "transport") {
+        q = q.eq("uses_transport", true);
+      } else if (residenceFilter === "residential") {
+        q = q.eq("residence_type", "residential");
+      } else if (residenceFilter === "day_care") {
+        q = q.eq("residence_type", "day_care");
+      } else if (residenceFilter === "non_residential") {
+        q = q.or("residence_type.eq.non_residential,residence_type.is.null");
+      }
+
+      return q
+        .order("id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{
+        data: Student[] | null;
+        error: PostgrestError | null;
+      }>;
+    });
+
+  const prefetchedClassId = sp.classId && isUuid(sp.classId) ? sp.classId : null;
+  const prefetchedSectionId =
+    sp.sectionId && sp.sectionId !== "all" && isUuid(sp.sectionId)
+      ? sp.sectionId
+      : "all";
+
+  const [
+    classesRes,
+    sectionsRes,
+    initialCountsRes,
+    schoolBranding,
+    profileRes,
+    prefetchedStudentsRes,
+  ] = await Promise.all([
+    supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
+    supabase.from("sections").select(SECTION_COLUMNS).order("name"),
+    fetchCounts(
+      "class_id, section_id, roll, gender, residence_type, uses_transport, phone, status"
+    ),
+    getPublicSchoolBranding(),
+    sp.studentId && isUuid(sp.studentId)
+      ? supabase
           .from("students")
-          .select("class_id, section_id, gender, residence_type, uses_transport, phone")
-          .order("id", { ascending: true })
-          .range(from, to) as unknown as PromiseLike<{
-          data: StudentCountRow[] | null;
-          error: PostgrestError | null;
-        }>
-      ),
-      getPublicSchoolBranding(),
-      sp.studentId && isUuid(sp.studentId)
-        ? supabase
-            .from("students")
-            .select(STUDENT_COLUMNS)
-            .eq("id", sp.studentId)
-            .maybeSingle()
-        : Promise.resolve({ data: null, error: null }),
-    ]);
+          .select(STUDENT_COLUMNS)
+          .eq("id", sp.studentId)
+          .maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    prefetchedClassId
+      ? runStudentQueryForClass(
+          prefetchedClassId,
+          prefetchedSectionId,
+          STUDENT_EXTENDED_COLUMNS
+        )
+      : Promise.resolve(null),
+  ]);
+
+  let countsRes = initialCountsRes;
+  if (countsRes.error && isMissingColumnError(countsRes.error)) {
+    countsRes = await fetchCounts(
+      "class_id, section_id, roll, gender, residence_type, uses_transport, phone"
+    );
+  }
 
   const errors: string[] = [];
   if (classesRes.error) errors.push(`Classes: ${classesRes.error.message}`);
@@ -151,37 +234,72 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
   if (countsRes.error) errors.push(`Roster counts: ${countsRes.error.message}`);
 
   const allStudentRows = countsRes.data ?? [];
-  const classCountMap = new Map<string, number>();
-  const sectionCountMap = new Map<string, number>();
-
-  let totalBoys = 0;
-  let totalGirls = 0;
-  let totalUnspecified = 0;
+  const allClassCountMap = new Map<string, number>();
+  const filteredClassCountMap = new Map<string, number>();
+  const filteredSectionCountMap = new Map<string, number>();
+  const activeClassIds = new Set<string>();
   const activeSectionIds = new Set<string>();
 
+  let activeStudents = 0;
+  let inactiveStudents = 0;
+  let transferredStudents = 0;
+  let graduatedStudents = 0;
+  let activeBoys = 0;
+  let activeGirls = 0;
+  let activeUnspecified = 0;
+
   for (const row of allStudentRows) {
+    const status = normalizeStudentStatus(row.status);
+    if (status === "active") activeStudents += 1;
+    else if (status === "inactive") inactiveStudents += 1;
+    else if (status === "transferred") transferredStudents += 1;
+    else if (status === "graduated") graduatedStudents += 1;
+
     if (row.class_id) {
-      classCountMap.set(row.class_id, (classCountMap.get(row.class_id) ?? 0) + 1);
-    }
-    if (row.section_id) {
-      sectionCountMap.set(
-        row.section_id,
-        (sectionCountMap.get(row.section_id) ?? 0) + 1
+      allClassCountMap.set(
+        row.class_id,
+        (allClassCountMap.get(row.class_id) ?? 0) + 1
       );
-      activeSectionIds.add(row.section_id);
+      if (status === "active") {
+        activeClassIds.add(row.class_id);
+      }
     }
-    const g = normalizeGenderCategory(row.gender);
-    if (g === "male") totalBoys += 1;
-    else if (g === "female") totalGirls += 1;
-    else totalUnspecified += 1;
+
+    if (status === "active") {
+      if (row.section_id) {
+        activeSectionIds.add(row.section_id);
+      }
+      const g = normalizeGenderCategory(row.gender);
+      if (g === "male") activeBoys += 1;
+      else if (g === "female") activeGirls += 1;
+      else activeUnspecified += 1;
+    }
+
+    if (statusFilter === "all" || status === statusFilter) {
+      if (row.class_id) {
+        filteredClassCountMap.set(
+          row.class_id,
+          (filteredClassCountMap.get(row.class_id) ?? 0) + 1
+        );
+      }
+      if (row.section_id) {
+        filteredSectionCountMap.set(
+          row.section_id,
+          (filteredSectionCountMap.get(row.section_id) ?? 0) + 1
+        );
+      }
+    }
   }
 
   const rawClasses = (classesRes.data ?? []) as Class[];
-  const classes = filterDisplayClasses(rawClasses, classCountMap);
+  const classes = filterDisplayClasses(rawClasses, allClassCountMap);
   const allSections = (sectionsRes.data ?? []) as Section[];
 
   const defaultClass =
-    classes.find((c) => (classCountMap.get(c.id) ?? 0) > 0) ?? classes[0] ?? null;
+    classes.find((c) => (filteredClassCountMap.get(c.id) ?? 0) > 0) ??
+    classes.find((c) => (allClassCountMap.get(c.id) ?? 0) > 0) ??
+    classes[0] ??
+    null;
 
   const selectedClass = sp.classId
     ? classes.find((c) => c.id === sp.classId) ??
@@ -195,28 +313,74 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
         .sort((a, b) => a.name.localeCompare(b.name))
     : [];
 
-  // Default to "all" sections so classes with single or split sections always show students immediately
   const selectedSectionId =
-    sp.sectionId && sp.sectionId !== "all" && sections.some((s) => s.id === sp.sectionId)
+    sp.sectionId &&
+    sp.sectionId !== "all" &&
+    sections.some((s) => s.id === sp.sectionId)
       ? sp.sectionId
       : "all";
 
   const schoolStats: StudentSchoolStats = {
     totalStudents: allStudentRows.length,
-    boys: totalBoys,
-    girls: totalGirls,
-    unspecifiedGender: totalUnspecified,
-    activeClassCount: classes.filter((c) => (classCountMap.get(c.id) ?? 0) > 0).length || classes.length,
+    activeStudents,
+    inactiveStudents,
+    transferredStudents,
+    graduatedStudents,
+    boys: activeBoys,
+    girls: activeGirls,
+    unspecifiedGender: activeUnspecified,
+    activeClassCount: activeClassIds.size || classes.length,
     activeSectionCount: activeSectionIds.size || allSections.length,
   };
 
-  const scopeRows = selectedClass
-    ? allStudentRows.filter(
-        (row) =>
-          row.class_id === selectedClass.id &&
-          (selectedSectionId === "all" || row.section_id === selectedSectionId)
-      )
+  // Compute collision-free next roll per section in the selected class (across all statuses & pages)
+  const maxRollBySection = new Map<string, number>();
+  let maxClassRoll = 0;
+  const classAllStatusRows = selectedClass
+    ? allStudentRows.filter((row) => row.class_id === selectedClass.id)
     : [];
+
+  for (const row of classAllStatusRows) {
+    const num = Number.parseInt(String(row.roll ?? ""), 10);
+    if (Number.isFinite(num) && num > 0) {
+      if (num > maxClassRoll) maxClassRoll = num;
+      if (row.section_id) {
+        const prev = maxRollBySection.get(row.section_id) ?? 0;
+        if (num > prev) maxRollBySection.set(row.section_id, num);
+      }
+    }
+  }
+
+  const nextRollBySection: Record<string, string> = {
+    all: formatNextRoll(maxClassRoll),
+  };
+  for (const sec of sections) {
+    nextRollBySection[sec.id] = formatNextRoll(
+      maxRollBySection.get(sec.id) ?? 0
+    );
+  }
+
+  const scopeAllStatusRows = classAllStatusRows.filter(
+    (row) => selectedSectionId === "all" || row.section_id === selectedSectionId
+  );
+
+  const statusCounts: StudentStatusCounts = {
+    all: scopeAllStatusRows.length,
+    active: 0,
+    inactive: 0,
+    transferred: 0,
+    graduated: 0,
+  };
+
+  for (const row of scopeAllStatusRows) {
+    const st = normalizeStudentStatus(row.status);
+    statusCounts[st] += 1;
+  }
+
+  const scopeRows = scopeAllStatusRows.filter(
+    (row) =>
+      statusFilter === "all" || normalizeStudentStatus(row.status) === statusFilter
+  );
 
   const scopeStats: StudentScopeStats = {
     total: scopeRows.length,
@@ -249,56 +413,65 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
 
   if (selectedClass) {
     const runStudentQuery = (selectCols: string) =>
-      fetchAllPages<Student>((from, to) => {
-        let q = supabase
-          .from("students")
-          .select(selectCols)
-          .eq("class_id", selectedClass.id);
+      runStudentQueryForClass(selectedClass.id, selectedSectionId, selectCols);
 
-        if (selectedSectionId !== "all") {
-          q = q.eq("section_id", selectedSectionId);
-        }
+    const canReusePrefetch =
+      prefetchedStudentsRes !== null &&
+      prefetchedClassId === selectedClass.id &&
+      prefetchedSectionId === selectedSectionId;
 
-        if (genderFilter === "male") {
-          q = q.ilike("gender", "Male");
-        } else if (genderFilter === "female") {
-          q = q.ilike("gender", "Female");
-        }
-
-        if (residenceFilter === "transport") {
-          q = q.eq("uses_transport", true);
-        } else if (residenceFilter === "residential") {
-          q = q.eq("residence_type", "residential");
-        } else if (residenceFilter === "day_care") {
-          q = q.eq("residence_type", "day_care");
-        } else if (residenceFilter === "non_residential") {
-          q = q.or("residence_type.eq.non_residential,residence_type.is.null");
-        }
-
-        if (searchTerm) {
-          const pat = buildLikePattern(searchTerm);
-          q = q.or(
-            `name.ilike.${pat},roll.ilike.${pat},student_id.ilike.${pat},phone.ilike.${pat}`
-          );
-        }
-
-        return q.order("id", { ascending: true }).range(from, to) as unknown as PromiseLike<{
-          data: Student[] | null;
-          error: PostgrestError | null;
-        }>;
-      });
-
-    let buildStudentsRes = await runStudentQuery(STUDENT_EXTENDED_COLUMNS);
-    if (buildStudentsRes.error && isMissingColumnError(buildStudentsRes.error)) {
+    let buildStudentsRes = canReusePrefetch
+      ? prefetchedStudentsRes
+      : await runStudentQuery(STUDENT_EXTENDED_COLUMNS);
+    if (
+      buildStudentsRes.error &&
+      isMissingColumnError(buildStudentsRes.error)
+    ) {
+      buildStudentsRes = await runStudentQuery(STUDENT_WITH_STATUS_COLUMNS);
+    }
+    if (
+      buildStudentsRes.error &&
+      isMissingColumnError(buildStudentsRes.error)
+    ) {
       buildStudentsRes = await runStudentQuery(STUDENT_COLUMNS);
     }
 
     if (buildStudentsRes.error) {
       errors.push(`Students: ${buildStudentsRes.error.message}`);
     } else {
-      const sorted = (buildStudentsRes.data ?? []).sort((a, b) =>
-        compareStudentRoll(a.roll, b.roll)
-      );
+      const loweredSearch = searchTerm.trim().toLowerCase();
+      const filtered = (buildStudentsRes.data ?? []).filter((stu) => {
+        if (
+          statusFilter !== "all" &&
+          normalizeStudentStatus(stu.status) !== statusFilter
+        ) {
+          return false;
+        }
+        if (genderFilter !== "all") {
+          if (normalizeGenderCategory(stu.gender) !== genderFilter) {
+            return false;
+          }
+        }
+        if (loweredSearch) {
+          const haystacks = [
+            stu.name,
+            stu.roll,
+            stu.student_id,
+            stu.phone,
+            stu.father_name,
+            stu.mother_name,
+          ];
+          const matched = haystacks.some((val) =>
+            String(val ?? "")
+              .toLowerCase()
+              .includes(loweredSearch)
+          );
+          if (!matched) return false;
+        }
+        return true;
+      });
+
+      const sorted = filtered.sort((a, b) => compareStudentRoll(a.roll, b.roll));
       totalCount = sorted.length;
       const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
       if (currentPage > totalPages) {
@@ -310,12 +483,12 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
   }
 
   const classCounts: Record<string, number> = {};
-  classCountMap.forEach((v, k) => {
+  filteredClassCountMap.forEach((v, k) => {
     classCounts[k] = v;
   });
 
   const sectionCounts: Record<string, number> = {};
-  sectionCountMap.forEach((v, k) => {
+  filteredSectionCountMap.forEach((v, k) => {
     sectionCounts[k] = v;
   });
 
@@ -335,8 +508,11 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
       allSections={allSections}
       classCounts={classCounts}
       sectionCounts={sectionCounts}
+      statusCounts={statusCounts}
+      nextRollBySection={nextRollBySection}
       selectedClassId={selectedClass?.id ?? ""}
       selectedSectionId={selectedSectionId}
+      statusFilter={statusFilter}
       searchQuery={searchTerm}
       genderFilter={genderFilter}
       residenceFilter={residenceFilter}
@@ -350,7 +526,7 @@ export default async function StudentsPage({ searchParams }: StudentsPageProps) 
       initialProfileStudentId={
         sp.studentId && profileRes.data ? sp.studentId : null
       }
-      loadError={errors.length > 0 ? errors.join(" • ") : null}
+      loadError={errors.length > 0 ? errors.join(" · ") : null}
     />
   );
 }

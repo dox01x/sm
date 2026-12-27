@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState, useMemo, useCallback, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import type { UserRole } from "@/lib/rbac";
 
@@ -47,6 +48,7 @@ export function RoleProvider({ children, initialRole, initialUserId, initialEmai
   initialFullName?: string | null;
   initialAssignments?: ClassTeacherAssignment[];
 }) {
+  const router = useRouter();
   const [role, setRole] = useState<UserRole | null>(initialRole ?? null);
   const [userId, setUserId] = useState<string | null>(initialUserId ?? null);
   const [email, setEmail] = useState<string | null>(initialEmail ?? null);
@@ -135,7 +137,7 @@ export function RoleProvider({ children, initialRole, initialUserId, initialEmai
           !window.location.pathname.startsWith("/verify") &&
           window.location.pathname !== "/"
         ) {
-          window.location.assign("/login?reason=session_expired");
+          router.replace("/login?reason=session_expired");
         }
       } else if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
         void fetchRoleData();
@@ -145,7 +147,7 @@ export function RoleProvider({ children, initialRole, initialUserId, initialEmai
     return () => {
       subscription.unsubscribe();
     };
-  }, [supabase, fetchRoleData]);
+  }, [supabase, fetchRoleData, router]);
 
   const hasClassAccess = useCallback((classId: string, sectionId?: string) => {
     if (role === "super_admin" || role === "admin") return true;

@@ -1,9 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
+import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
-import { DURATIONS, EASE_SOFT } from "./tokens";
 
 export type SlideDrawerSide = "left" | "right" | "bottom";
 
@@ -21,25 +20,39 @@ export interface SlideDrawerProps {
 }
 
 const SIDE_POSITION_CLASSES: Record<SlideDrawerSide, string> = {
-  left: "inset-y-0 left-0 h-full w-full max-w-sm border-r",
-  right: "inset-y-0 right-0 h-full w-full max-w-sm border-l",
-  bottom: "inset-x-0 bottom-0 w-full max-h-[85dvh] border-t rounded-t-xl pb-[env(safe-area-inset-bottom)]",
+  left: "inset-y-0 left-0 h-full w-full max-w-sm border-r animate-in slide-in-from-left duration-200",
+  right: "inset-y-0 right-0 h-full w-full max-w-sm border-l animate-in slide-in-from-right duration-200",
+  bottom:
+    "inset-x-0 bottom-0 w-full max-h-[85dvh] border-t rounded-t-xl pb-[env(safe-area-inset-bottom)] animate-in slide-in-from-bottom duration-200",
 };
 
-function getInitialOffset(side: SlideDrawerSide) {
-  switch (side) {
-    case "left":
-      return { x: "-100%", y: 0, opacity: 0 };
-    case "right":
-      return { x: "100%", y: 0, opacity: 0 };
-    case "bottom":
-      return { x: 0, y: "100%", opacity: 0 };
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+let activeScrollLocks = 0;
+let savedBodyOverflow = "";
+
+function acquireBodyScrollLock() {
+  if (typeof document === "undefined") return;
+  if (activeScrollLocks === 0) {
+    savedBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  activeScrollLocks += 1;
+}
+
+function releaseBodyScrollLock() {
+  if (typeof document === "undefined") return;
+  activeScrollLocks = Math.max(0, activeScrollLocks - 1);
+  if (activeScrollLocks === 0) {
+    document.body.style.overflow = savedBodyOverflow;
   }
 }
 
 /**
- * GPU-composited slide drawer using transform (x/y) + opacity only.
- * Respects user reduced-motion preferences and closes cleanly on Escape or backdrop click.
+ * Zero-dependency accessible slide drawer using GPU-composited CSS animations.
+ * Portaled to document.body with focus trap/restore, nested Escape protection,
+ * and ref-counted body scroll lock.
  */
 export function SlideDrawer({
   open,
@@ -53,7 +66,13 @@ export function SlideDrawer({
   closeOnBackdropClick = true,
   closeOnEscape = true,
 }: SlideDrawerProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const drawerRef = React.useRef<HTMLElement>(null);
+  const previousFocusRef = React.useRef<HTMLElement | null>(null);
+  const [mounted, setMounted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleClose = React.useCallback(() => {
     onClose?.();
@@ -61,10 +80,62 @@ export function SlideDrawer({
   }, [onClose, onOpenChange]);
 
   React.useEffect(() => {
-    if (!open || !closeOnEscape) return;
+    if (!open || typeof document === "undefined") return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const container = drawerRef.current;
+      if (!container) return;
+      const firstFocusable = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      if (firstFocusable) {
+        firstFocusable.focus();
+      } else {
+        container.focus();
+      }
+    });
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      const prev = previousFocusRef.current;
+      if (prev && typeof prev.focus === "function" && document.contains(prev)) {
+        prev.focus();
+      }
+    };
+  }, [open]);
+
+  React.useEffect(() => {
+    if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (!closeOnEscape || event.defaultPrevented) return;
+        event.preventDefault();
         handleClose();
+        return;
+      }
+
+      if (event.key === "Tab" && drawerRef.current) {
+        const focusables = Array.from(
+          drawerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        ).filter((el) => el.offsetParent !== null);
+        if (focusables.length === 0) {
+          event.preventDefault();
+          drawerRef.current.focus();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey) {
+          if (
+            document.activeElement === first ||
+            document.activeElement === drawerRef.current
+          ) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -72,60 +143,40 @@ export function SlideDrawer({
   }, [open, closeOnEscape, handleClose]);
 
   React.useEffect(() => {
-    if (!open || typeof document === "undefined") return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (!open) return;
+    acquireBodyScrollLock();
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseBodyScrollLock();
     };
   }, [open]);
 
-  const panelTransition = prefersReducedMotion
-    ? { duration: 0 }
-    : { duration: DURATIONS.panel, ease: EASE_SOFT };
+  if (!open || !mounted || typeof document === "undefined") return null;
 
-  const backdropTransition = prefersReducedMotion
-    ? { duration: 0 }
-    : { duration: DURATIONS.micro, ease: EASE_SOFT };
-
-  const offset = getInitialOffset(side);
-
-  return (
-    <AnimatePresence>
-      {open && (
-        <div className="fixed inset-0 z-50">
-          <m.div
-            key="slide-drawer-backdrop"
-            aria-hidden="true"
-            initial={false}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={backdropTransition}
-            onClick={closeOnBackdropClick ? handleClose : undefined}
-            className={cn(
-              "fixed inset-0 bg-black/60",
-              backdropClassName
-            )}
-          />
-          <m.aside
-            key="slide-drawer-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-label={ariaLabel}
-            initial={prefersReducedMotion ? false : offset}
-            animate={{ x: 0, y: 0, opacity: 1 }}
-            exit={prefersReducedMotion ? { opacity: 0 } : offset}
-            transition={panelTransition}
-            className={cn(
-              "fixed z-10 bg-card text-card-foreground border-border shadow-[var(--shadow-modal)] outline-none overflow-y-auto",
-              SIDE_POSITION_CLASSES[side],
-              className
-            )}
-          >
-            {children}
-          </m.aside>
-        </div>
-      )}
-    </AnimatePresence>
+  return createPortal(
+    <div className="fixed inset-0 z-50">
+      <div
+        aria-hidden="true"
+        onClick={closeOnBackdropClick ? handleClose : undefined}
+        className={cn(
+          "fixed inset-0 bg-black/60 animate-in fade-in duration-150",
+          backdropClassName
+        )}
+      />
+      <aside
+        ref={drawerRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel}
+        className={cn(
+          "fixed z-10 bg-card text-card-foreground border-border shadow-[var(--shadow-modal)] outline-none overflow-y-auto",
+          SIDE_POSITION_CLASSES[side],
+          className
+        )}
+      >
+        {children}
+      </aside>
+    </div>,
+    document.body
   );
 }

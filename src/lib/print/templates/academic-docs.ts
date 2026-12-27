@@ -1562,6 +1562,10 @@ export interface MarksheetSubjectRow {
   fullMarks: number | null;
   passMarks: number | null;
   obtainedMarks: number;
+  theory?: number | null;
+  mcq?: number | null;
+  practical?: number | null;
+  failedComponents?: string[];
   mctObtained?: number | null;
   mctFullMarks?: number | null;
   semesterObtained?: number | null;
@@ -1619,6 +1623,7 @@ export interface MarksheetPrintData {
   examType?: string | null;
   isFinal?: boolean;
   hasMct?: boolean;
+  showDetailedMarks?: boolean;
   mctLabel?: string | null;
   semesterLabel?: string | null;
   totalObtained: number;
@@ -1695,6 +1700,17 @@ export function renderSingleMarksheetBodyHtml(
   const optionalSubjects = data.subjects.filter((s) => Boolean(s.isOptional));
   const hasSubjects = data.subjects.length > 0;
   const hasMct = Boolean(data.hasMct);
+  const showDetailedMarks =
+    Boolean(data.showDetailedMarks) &&
+    data.subjects.some(
+      (s) =>
+        (s.theory !== null && s.theory !== undefined) ||
+        (s.mcq !== null && s.mcq !== undefined) ||
+        (s.practical !== null && s.practical !== undefined)
+    );
+  const showDetailedPractical =
+    showDetailedMarks &&
+    data.subjects.some((s) => s.practical !== null && s.practical !== undefined);
   const hasHighest = data.subjects.some(
     (s) => s.highestMarks !== null && s.highestMarks !== undefined
   );
@@ -1747,7 +1763,11 @@ export function renderSingleMarksheetBodyHtml(
       : "—";
 
   const totalCols =
-    8 + (hasMct ? 2 : 0) + (hasHighest ? 1 : 0) + (hasAnyPaired ? 1 : 0);
+    7 +
+    (hasMct ? 2 : 0) +
+    (showDetailedMarks ? (showDetailedPractical ? 3 : 2) : 0) +
+    (hasHighest ? 1 : 0) +
+    (hasAnyPaired ? 1 : 0);
 
   const formatSerialNo = (n: number) => String(n).padStart(2, "0");
 
@@ -1768,6 +1788,14 @@ export function renderSingleMarksheetBodyHtml(
         `
       : "";
 
+    const detailedCells = showDetailedMarks
+      ? `
+          <td class="pd-text-center pd-num">${sub.theory !== null && sub.theory !== undefined ? formatPrintNum(sub.theory) : "—"}</td>
+          <td class="pd-text-center pd-num">${sub.mcq !== null && sub.mcq !== undefined ? formatPrintNum(sub.mcq) : "—"}</td>
+          ${showDetailedPractical ? `<td class="pd-text-center pd-num">${sub.practical !== null && sub.practical !== undefined ? formatPrintNum(sub.practical) : "—"}</td>` : ""}
+        `
+      : "";
+
     const highestCell = hasHighest
       ? `<td class="pd-text-center pd-num" style="color: var(--p-ink-2);">${formatPrintNum(sub.highestMarks)}</td>`
       : "";
@@ -1777,6 +1805,11 @@ export function renderSingleMarksheetBodyHtml(
         ? Math.min(sub.pairedRowSpan, Math.max(1, options.maxPairedSpan ?? sub.pairedRowSpan))
         : 0;
 
+    const failedCompNote =
+      sub.failedComponents && sub.failedComponents.length > 0
+        ? `<div style="font-size: 6pt; font-weight: 500; line-height: 1.1; margin-top: 0.25mm;">(${escapeHtml(sub.failedComponents.join("+"))})</div>`
+        : "";
+
     const pairedCellHtml =
       effectivePairedSpan > 0
         ? `
@@ -1784,7 +1817,7 @@ export function renderSingleMarksheetBodyHtml(
               ${formatPrintNum(sub.pairedCombinedObtained)}
             </td>
             <td rowspan="${effectivePairedSpan}" class="pd-text-center pd-num${sub.pairedCombinedPassed === false ? " pd-ms-fail-cell" : ""}" data-emphasis="true" style="vertical-align: middle;">
-              ${escapeHtml(sub.pairedCombinedGrade || sub.grade)}
+              ${escapeHtml(sub.pairedCombinedGrade || sub.grade)}${sub.pairedCombinedPassed === false ? failedCompNote : ""}
             </td>
             <td rowspan="${effectivePairedSpan}" class="pd-text-center pd-num" style="vertical-align: middle;">
               ${formatFixed(sub.pairedCombinedGradePoint ?? sub.gradePoint)}
@@ -1794,7 +1827,7 @@ export function renderSingleMarksheetBodyHtml(
           ? ""
           : `
             <td class="pd-text-center pd-num${!sub.isPassed ? " pd-ms-fail-cell" : ""}" data-emphasis="true">
-              ${escapeHtml(sub.grade)}
+              ${escapeHtml(sub.grade)}${!sub.isPassed ? failedCompNote : ""}
             </td>
             <td class="pd-text-center pd-num">
               ${formatFixed(sub.gradePoint)}
@@ -1808,14 +1841,27 @@ export function renderSingleMarksheetBodyHtml(
 
     let gpaColHtml = "";
     if (options.isOptionalSection) {
-      const gpNum = Number(sub.gradePoint);
-      const bonus = sub.isPassed && Number.isFinite(gpNum) && gpNum > 2 ? gpNum - 2 : 0;
-      gpaColHtml = `
-        <td class="pd-ms-bonus-cell pd-num">
-          <span data-emphasis="true">${bonus > 0 ? `+${bonus.toFixed(2)}` : "0.00"}</span>
-          <span class="pd-ms-bonus-sub" data-regular="true">Above 2</span>
-        </td>
-      `;
+      if (sub.isPaired && effectivePairedSpan === 0) {
+        gpaColHtml = "";
+      } else {
+        const gpNum = Number(
+          sub.isPaired && sub.pairedCombinedGradePoint != null
+            ? sub.pairedCombinedGradePoint
+            : sub.gradePoint
+        );
+        const optPassed =
+          sub.isPaired && sub.pairedCombinedPassed !== undefined
+            ? Boolean(sub.pairedCombinedPassed)
+            : sub.isPassed;
+        const bonus = optPassed && Number.isFinite(gpNum) && gpNum > 2 ? gpNum - 2 : 0;
+        const spanAttr = effectivePairedSpan > 1 ? ` rowspan="${effectivePairedSpan}"` : "";
+        gpaColHtml = `
+          <td${spanAttr} class="pd-ms-bonus-cell pd-num">
+            <span data-emphasis="true">${bonus > 0 ? `+${bonus.toFixed(2)}` : "0.00"}</span>
+            <span class="pd-ms-bonus-sub" data-regular="true">Above 2</span>
+          </td>
+        `;
+      }
     } else if (options.isFirstCompulsory && (options.compulsoryRowSpan ?? 0) > 0) {
       const failColorStyle = !data.isPassed ? ' style="color: var(--p-danger);"' : "";
       gpaColHtml = `
@@ -1836,9 +1882,9 @@ export function renderSingleMarksheetBodyHtml(
         <td>
           <span data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(sub.subjectName)}</span>${sub.subjectCode ? ` <span class="pd-mono" data-regular="true" style="font-size: ${subjectCodeFontSize}; color: var(--p-ink-3);">(${escapeHtml(sub.subjectCode)})</span>` : ""}
         </td>
-        <td class="pd-text-center pd-num">${formatPrintNum(sub.fullMarks, 0)}</td>
-        <td class="pd-text-center pd-num" style="color: var(--p-ink-3);">${formatPrintNum(sub.passMarks, 0)}</td>
+        <td class="pd-text-center pd-num">${formatPrintNum(sub.fullMarks)}</td>
         ${mctCells}
+        ${detailedCells}
         <td class="pd-text-center pd-num${isObtainedFail ? " pd-ms-fail-cell" : ""}" data-emphasis="true">
           ${formatPrintNum(sub.obtainedMarks)}
         </td>
@@ -2026,11 +2072,17 @@ export function renderSingleMarksheetBodyHtml(
             <th class="pd-text-center" style="width: 7.5mm;">Sl.</th>
             <th style="text-align: left;">Name of Subjects</th>
             <th class="pd-text-center">Full</th>
-            <th class="pd-text-center">Pass</th>
             ${hasMct
       ? `
               <th class="pd-text-center">${escapeHtml(data.mctLabel || "MCT")}</th>
               <th class="pd-text-center">${escapeHtml(data.semesterLabel || "Semester")}</th>
+            `
+      : ""}
+            ${showDetailedMarks
+      ? `
+              <th class="pd-text-center">CQ</th>
+              <th class="pd-text-center">MCQ</th>
+              ${showDetailedPractical ? `<th class="pd-text-center">Prac</th>` : ""}
             `
       : ""}
             <th class="pd-text-center">Obtained</th>
@@ -2172,7 +2224,7 @@ export function renderSingleMarksheetBodyHtml(
               <tr>
                 <td>
                   <div class="pd-ms-summary-label">Total Marks</div>
-                  <div class="pd-ms-summary-val pd-num" data-emphasis="true">${formatPrintNum(data.totalObtained)} / ${formatPrintNum(data.totalFullMarks, 0)}</div>
+                  <div class="pd-ms-summary-val pd-num" data-emphasis="true">${formatPrintNum(data.totalObtained)} / ${formatPrintNum(data.totalFullMarks)}</div>
                 </td>
                 <td>
                   <div class="pd-ms-summary-label">GPA</div>

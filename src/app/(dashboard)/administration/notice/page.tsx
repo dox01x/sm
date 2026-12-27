@@ -2,9 +2,6 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { printHtml } from "@/lib/print-utils";
-import {
-    generateOfficialNoticeHtml,
-} from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { formatDhakaDate, getDhakaDateString } from "@/lib/date-utils";
 import { generateDocumentCode } from "@/lib/document-codes";
@@ -12,6 +9,7 @@ import type { Notice } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -183,28 +181,35 @@ export default function NoticeBoardPage() {
 
     const handlePrintNotice = (n: Notice) => {
         void (async () => {
-            const school = await getCachedSchoolInfo();
+            try {
+                const [school, { generateOfficialNoticeHtml }] = await Promise.all([
+                    getCachedSchoolInfo(),
+                    import("@/lib/print-document-builder"),
+                ]);
 
-            const noticeDate = new Date(n.created_at);
-            const dateStr = !isNaN(noticeDate.getTime())
-                ? noticeDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "Asia/Dhaka" })
-                : formatDhakaDate(new Date());
+                const noticeDate = new Date(n.created_at);
+                const dateStr = !isNaN(noticeDate.getTime())
+                    ? noticeDate.toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric", timeZone: "Asia/Dhaka" })
+                    : formatDhakaDate(new Date());
 
-            const refNo = generateDocumentCode("NOT");
-            const audienceText = n.audience === "all"
-                ? "All Students, Parents & Staff"
-                : `All ${n.audience.charAt(0).toUpperCase() + n.audience.slice(1)}`;
+                const refNo = generateDocumentCode("NOT");
+                const audienceText = n.audience === "all"
+                    ? "All Students, Parents & Staff"
+                    : `All ${n.audience.charAt(0).toUpperCase() + n.audience.slice(1)}`;
 
-            const fullHtml = generateOfficialNoticeHtml(school, {
-                title: n.title,
-                content: n.content,
-                memoNo: refNo,
-                referenceId: n.id,
-                priority: n.priority !== "normal" ? `${n.priority.toUpperCase()} PRIORITY` : null,
-                targetAudience: audienceText,
-                publishedDate: dateStr,
-            });
-            printHtml(fullHtml);
+                const fullHtml = generateOfficialNoticeHtml(school, {
+                    title: n.title,
+                    content: n.content,
+                    memoNo: refNo,
+                    referenceId: n.id,
+                    priority: n.priority !== "normal" ? `${n.priority.toUpperCase()} PRIORITY` : null,
+                    targetAudience: audienceText,
+                    publishedDate: dateStr,
+                });
+                printHtml(fullHtml);
+            } catch {
+                toast.error("Failed to prepare notice for printing. Please try again.");
+            }
         })();
     };
 
@@ -294,13 +299,12 @@ export default function NoticeBoardPage() {
                     </div>
                     <div className="lg:col-span-2 space-y-1.5">
                         <label htmlFor="admin-notice-date" className="block text-[13px] text-text-muted font-medium">Date</label>
-                        <Input
+                        <DatePicker
                             id="admin-notice-date"
-                            type="date"
                             value={filterDate}
-                            onChange={(e) => setFilterDate(e.target.value)}
+                            onChange={setFilterDate}
                             aria-label="Filter notices by date"
-                            
+                            placeholder="Filter date"
                         />
                     </div>
                     <div className="lg:col-span-1 flex justify-end">
@@ -368,7 +372,7 @@ export default function NoticeBoardPage() {
             ) : (
                 <div className="space-y-3">
                     {filteredNotices.map((n) => (
-                        <Card key={n.id} className="border border-border bg-card hover:border-primary/40 transition-all">
+                        <Card key={n.id} className="border border-border bg-card hover:border-primary/40 transition-colors">
                             <CardHeader className="pb-2">
                                 <div className="flex items-start justify-between gap-3 flex-wrap">
                                     <div className="min-w-0 flex-1">

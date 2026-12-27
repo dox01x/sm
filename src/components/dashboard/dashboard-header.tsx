@@ -63,6 +63,12 @@ const RANGE_LABELS: Record<DateRangePreset, string> = {
   custom: "Custom range",
 };
 
+const UPDATED_TIME_FMT = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Dhaka",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 export interface DashboardPrimaryAction {
   label: string;
   href: string;
@@ -128,6 +134,7 @@ export function DashboardHeader({
   selectedClassId,
   classes,
   isRefreshing,
+  lastUpdated,
   onRangeChange,
   onClassChange,
   onRefresh,
@@ -140,6 +147,11 @@ export function DashboardHeader({
     INSTITUTION_DEFAULTS.name
   );
   const todayLabel = formatDhakaDate(new Date());
+  const updatedLabel =
+    lastUpdated && lastUpdated.getTime() > 0
+      ? UPDATED_TIME_FMT.format(lastUpdated)
+      : null;
+
   const validRole = isValidRole(role) ? role : null;
   const canExportFinance = Boolean(
     validRole && isNavItemVisible(validRole, "/finance")
@@ -168,7 +180,8 @@ export function DashboardHeader({
   ];
 
   const primaryAction = getDashboardPrimaryAction(role);
-  const showClassFilter = role !== "class_teacher" && classes && classes.length > 0;
+  const showClassFilter =
+    role !== "class_teacher" && classes && classes.length > 0;
   const showExport = role !== "class_teacher";
   const selectedClassName = selectedClassId
     ? classes.find((c) => c.id === selectedClassId)?.name
@@ -176,37 +189,48 @@ export function DashboardHeader({
 
   return (
     <PageHeader
-      className="mb-0"
+      className="mb-0 pb-4"
       title={getMastheadTitle(role)}
       meta={
         <>
-          <span className="w-full sm:w-auto font-medium text-foreground/85">
+          <span className="font-medium text-foreground/90">
             {displaySchoolName}
           </span>
-          <span aria-hidden="true" className="hidden sm:inline text-text-disabled">
+          <span aria-hidden="true" className="text-text-disabled">
             ·
           </span>
-          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-            <span>Session {sessionYear}</span>
-            <span aria-hidden="true" className="text-text-disabled">·</span>
-            <span>{todayLabel}</span>
+          <span className="whitespace-nowrap">Session {sessionYear}</span>
+          <span aria-hidden="true" className="text-text-disabled">
+            ·
           </span>
+          <span className="whitespace-nowrap">{todayLabel}</span>
+          {updatedLabel && (
+            <span
+              className="hidden md:inline-flex items-center gap-1.5 text-text-muted whitespace-nowrap"
+              title="Last refreshed time"
+            >
+              <span aria-hidden="true" className="text-text-disabled">
+                ·
+              </span>
+              <span>Updated {updatedLabel}</span>
+            </span>
+          )}
           {selectedClassName && (
-            <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[13px] font-medium text-[var(--accent-foreground)]">
+            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent)] px-2 py-0.5 text-[13px] font-medium text-[var(--accent-foreground)]">
               <span>{selectedClassName}</span>
               <button
                 type="button"
                 onClick={() => onClassChange(undefined)}
                 aria-label={`Clear ${selectedClassName} filter`}
-                className="inline-flex size-4 items-center justify-center rounded-sm hover:bg-background/40 transition-colors cursor-pointer"
+                className="relative inline-flex size-6 items-center justify-center rounded-sm hover:bg-background/40 transition-colors cursor-pointer after:content-[''] after:absolute after:-inset-2 sm:after:inset-0"
               >
-                <X className="size-3" strokeWidth={2} />
+                <X className="size-3.5" strokeWidth={2} />
               </button>
             </span>
           )}
         </>
       }
-      actionsClassName="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5 w-full xl:w-auto shrink-0"
+      actionsClassName="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full xl:w-auto shrink-0"
       actions={
         showExport ? (
           <>
@@ -221,7 +245,10 @@ export function DashboardHeader({
                 <SelectTrigger
                   size="sm"
                   aria-label="Filter by class"
-                  className={cn(SURFACE_MASTHEAD_SELECT, "min-w-0 w-full sm:w-[152px]")}
+                  className={cn(
+                    SURFACE_MASTHEAD_SELECT,
+                    "min-w-0 w-full sm:w-[144px]"
+                  )}
                 >
                   <SelectValue placeholder="All classes" />
                 </SelectTrigger>
@@ -246,7 +273,7 @@ export function DashboardHeader({
                 aria-label="Select date range"
                 className={cn(
                   SURFACE_MASTHEAD_SELECT,
-                  "min-w-0 w-full sm:w-[152px]",
+                  "min-w-0 w-full sm:w-[144px]",
                   !showClassFilter && "col-span-2 sm:col-span-1"
                 )}
               >
@@ -268,10 +295,15 @@ export function DashboardHeader({
               <DropdownMenu
                 align="end"
                 buttonSize="sm"
-                className={cn(primaryAction ? "shrink-0" : "flex-1 min-w-0", "sm:flex-initial")}
+                className={cn(
+                  primaryAction ? "shrink-0" : "flex-1 min-w-0",
+                  "sm:flex-initial"
+                )}
                 triggerClassName={cn(
                   SURFACE_MASTHEAD_OUTLINE,
-                  primaryAction ? "px-3 sm:px-3.5" : "w-full justify-between px-3",
+                  primaryAction
+                    ? "px-3 sm:px-3.5"
+                    : "w-full justify-between px-3",
                   "sm:w-auto sm:justify-center"
                 )}
                 options={exportOptions}
@@ -330,7 +362,7 @@ export function DashboardHeader({
                   aria-label="Select date range"
                   className={cn(
                     SURFACE_MASTHEAD_SELECT,
-                    "flex-1 min-w-0 sm:flex-initial sm:w-[152px]"
+                    "flex-1 min-w-0 sm:flex-initial sm:w-[144px]"
                   )}
                 >
                   <SelectValue>{RANGE_LABELS[range]}</SelectValue>

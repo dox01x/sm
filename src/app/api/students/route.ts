@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
-import { STUDENT_COLUMNS } from "@/lib/supabase/select-columns";
+import {
+  STUDENT_COLUMNS,
+  STUDENT_WITH_STATUS_COLUMNS,
+} from "@/lib/supabase/select-columns";
+import {
+  normalizeStudentStatus,
+  STUDENT_STATUSES,
+} from "@/lib/students/status";
 import { formatZodError, paginationQuerySchema } from "@/lib/schemas/api";
 import { isUuid } from "@/lib/validation";
 
@@ -10,7 +17,19 @@ export const dynamic = "force-dynamic";
 
 interface StudentListRow {
   roll?: string | number | null;
+  status?: string | null;
   [key: string]: unknown;
+}
+
+function isMissingColumnError(err: PostgrestError | null): boolean {
+  if (!err) return false;
+  return (
+    err.code === "42703" ||
+    err.code === "PGRST204" ||
+    /column .* does not exist/i.test(err.message) ||
+    /could not find the .* column/i.test(err.message) ||
+    /schema cache/i.test(err.message)
+  );
 }
 
 function sortByRoll<T extends { roll?: string | number | null }>(rows: T[]): T[] {
@@ -33,6 +52,7 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const rawClassId = searchParams.get("class_id");
     const rawSectionId = searchParams.get("section_id");
+    const rawStatus = searchParams.get("status");
     const pageParam = searchParams.get("page");
     const limitParam = searchParams.get("limit");
 
@@ -41,6 +61,18 @@ export async function GET(request: Request) {
       rawClassId && rawClassId !== "_all" && rawClassId !== "all" ? rawClassId : null;
     const sectionId =
       rawSectionId && rawSectionId !== "_all" && rawSectionId !== "all" ? rawSectionId : null;
+    const normalizedStatus = rawStatus ? rawStatus.trim().toLowerCase() : null;
+    const statusFilter =
+      normalizedStatus && normalizedStatus !== "all" && normalizedStatus !== "_all"
+        ? normalizedStatus
+        : null;
+
+    if (
+      statusFilter &&
+      !(STUDENT_STATUSES as readonly string[]).includes(statusFilter)
+    ) {
+      return NextResponse.json({ error: "Invalid status filter" }, { status: 400 });
+    }
 
     if (classId && !isUuid(classId)) {
       return NextResponse.json({ error: "Invalid class_id" }, { status: 400 });
@@ -106,27 +138,33 @@ export async function GET(request: Request) {
       assignedSectionIds = Array.from(new Set(relevant.map((a) => a.section_id)));
     }
 
-    const studentSelect = `${STUDENT_COLUMNS}, classes(id, name), sections(id, name)`;
+    const runFetch = (cols: string) =>
+      fetchAllPages<StudentListRow>((from, to) => {
+        let query = supabase
+          .from("students")
+          .select(`${cols}, classes(id, name), sections(id, name)`)
+          .order("id", { ascending: true })
+          .range(from, to);
+
+        if (assignedClassIds) query = query.in("class_id", assignedClassIds);
+        if (assignedSectionIds) query = query.in("section_id", assignedSectionIds);
+        if (classId) query = query.eq("class_id", classId);
+        if (sectionId) query = query.eq("section_id", sectionId);
+
+        return query as unknown as PromiseLike<{
+          data: StudentListRow[] | null;
+          error: PostgrestError | null;
+        }>;
+      });
 
     // Fetch matching students with deterministic PK ordering to prevent silent 1,000-row
     // truncation and ensure true numeric roll sorting (1, 2, 3 ... 10) across page boundaries.
-    const { data, error } = await fetchAllPages<StudentListRow>((from, to) => {
-      let query = supabase
-        .from("students")
-        .select(studentSelect)
-        .order("id", { ascending: true })
-        .range(from, to);
-
-      if (assignedClassIds) query = query.in("class_id", assignedClassIds);
-      if (assignedSectionIds) query = query.in("section_id", assignedSectionIds);
-      if (classId) query = query.eq("class_id", classId);
-      if (sectionId) query = query.eq("section_id", sectionId);
-
-      return query as unknown as PromiseLike<{
-        data: StudentListRow[] | null;
-        error: PostgrestError | null;
-      }>;
-    });
+    let { data, error } = await runFetch(STUDENT_WITH_STATUS_COLUMNS);
+    if (error && isMissingColumnError(error)) {
+      const retry = await runFetch(STUDENT_COLUMNS);
+      data = retry.data;
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json(
@@ -136,9 +174,18 @@ export async function GET(request: Request) {
     }
 
     const rawRows = data || [];
-    const scopedRows = assignedPairSet
-      ? rawRows.filter((r) => assignedPairSet.has(`${String(r.class_id ?? "")}:${String(r.section_id ?? "")}`))
-      : rawRows;
+    const scopedRows = rawRows.filter((r) => {
+      if (
+        assignedPairSet &&
+        !assignedPairSet.has(`${String(r.class_id ?? "")}:${String(r.section_id ?? "")}`)
+      ) {
+        return false;
+      }
+      if (statusFilter && normalizeStudentStatus(r.status) !== statusFilter) {
+        return false;
+      }
+      return true;
+    });
     const sortedData = sortByRoll(scopedRows);
 
     if (usePagination) {

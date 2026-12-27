@@ -2,6 +2,11 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import {
+  deleteEdgeCache,
+  readEdgeCache,
+  writeEdgeCache,
+} from "@/lib/cache/edge-cache";
 import { filterDisplayClasses } from "@/lib/class-normalization";
 
 export interface PortalClassOption {
@@ -22,10 +27,13 @@ interface StudentClassRow {
 }
 
 const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const EDGE_CACHE_KEY = "portal_classes_v1";
+const EDGE_CACHE_TTL_SECONDS = 300;
 let cachedClasses: { data: PortalClassOption[]; expiresAt: number } | null = null;
 
 export function invalidatePortalClassesCache(): void {
   cachedClasses = null;
+  deleteEdgeCache(EDGE_CACHE_KEY);
 }
 
 /**
@@ -37,6 +45,14 @@ export async function getPortalClasses(options?: {
 }): Promise<PortalClassOption[]> {
   if (!options?.bypassCache && cachedClasses && Date.now() < cachedClasses.expiresAt) {
     return cachedClasses.data;
+  }
+
+  if (!options?.bypassCache) {
+    const edgeHit = await readEdgeCache<PortalClassOption[]>(EDGE_CACHE_KEY);
+    if (Array.isArray(edgeHit) && edgeHit.length > 0) {
+      cachedClasses = { data: edgeHit, expiresAt: Date.now() + CACHE_TTL_MS };
+      return edgeHit;
+    }
   }
 
   let client;
@@ -82,6 +98,7 @@ export async function getPortalClasses(options?: {
         client
           .from("students")
           .select("class_id")
+          .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
             data: StudentClassRow[] | null;
             error: PostgrestError | null;
@@ -106,5 +123,6 @@ export async function getPortalClasses(options?: {
   const result = activeOnly.length > 0 ? activeOnly : classes;
 
   cachedClasses = { data: result, expiresAt: Date.now() + CACHE_TTL_MS };
+  writeEdgeCache(EDGE_CACHE_KEY, result, EDGE_CACHE_TTL_SECONDS);
   return result;
 }

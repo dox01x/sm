@@ -79,7 +79,7 @@ const ALL_ACTIONS: ActionItem[] = [
   {
     id: "action-exam-schedule",
     label: "Exam schedule",
-    href: "/administration/exam-schedule",
+    href: "/exams?tab=schedule",
     roles: ["exam_controller"],
     Icon: CalendarPlus,
   },
@@ -154,28 +154,33 @@ export function QuickActionsWidget({
   return (
     <nav
       aria-label="Quick actions"
-      className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center"
+      className="flex flex-wrap items-center gap-2"
     >
-      {visibleActions.map((action) => {
-        const Icon = action.Icon;
-        return (
-          <Link
-            key={action.id}
-            href={action.href}
-            className={cn(
-              "group inline-flex min-w-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3 py-2 sm:px-3.5 sm:py-0 min-h-11 sm:min-h-10 text-[13px] sm:text-[13.5px] font-medium leading-snug text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-              visibleActions.length === 3 && "last:col-span-2 sm:last:col-span-1"
-            )}
-          >
-            <Icon
-              className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span className="leading-snug sm:whitespace-nowrap">{action.label}</span>
-          </Link>
-        );
-      })}
+      <span className="hidden sm:inline text-[12.5px] font-medium text-text-muted mr-1">
+        Shortcuts
+      </span>
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
+        {visibleActions.map((action) => {
+          const Icon = action.Icon;
+          return (
+            <Link
+              key={action.id}
+              href={action.href}
+              className={cn(
+                "group inline-flex min-w-0 items-center gap-2 rounded-lg border border-border bg-card px-3 min-h-11 sm:min-h-9 text-[13px] font-medium text-text-secondary hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                visibleActions.length === 3 && "last:col-span-2 sm:last:col-span-1"
+              )}
+            >
+              <Icon
+                className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
+                strokeWidth={1.65}
+                aria-hidden="true"
+              />
+              <span className="truncate">{action.label}</span>
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

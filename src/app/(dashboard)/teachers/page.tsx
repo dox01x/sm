@@ -23,16 +23,20 @@ import {
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Users, Plus, Search, Pencil, Trash2, Printer, AlertCircle, RotateCcw } from "lucide-react";
-import { AddressPicker } from "@/components/common/address-picker";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
-import { prefetchTeacherProfile } from "@/components/teachers/teacher-profile-sheet";
+import { prefetchTeacherProfile } from "@/lib/teachers/prefetch-profile";
 import { printHtml } from "@/lib/print-utils";
-import { generateBulkStaffIdCardsHtml } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { sortByEnglishName } from "@/lib/utils";
+
+const AddressPicker = dynamic(
+  () =>
+    import("@/components/common/address-picker").then((m) => m.AddressPicker),
+  { ssr: false }
+);
 
 const TeacherProfileSheet = dynamic(
   () =>
@@ -250,21 +254,28 @@ export default function TeachersPage() {
               disabled={filteredTeachers.length === 0}
               onClick={() => {
                 void (async () => {
-                  const school = await getCachedSchoolInfo();
-                  const html = generateBulkStaffIdCardsHtml(
-                    filteredTeachers.map((t) => ({
-                      id: t.id,
-                      name: t.name,
-                      roleType: "teacher",
-                      designation: t.designation || "Assistant Teacher",
-                      subjectSpecialty: t.subject_specialty || undefined,
-                      phone: t.phone || undefined,
-                      email: t.email || undefined,
-                      address: t.address || undefined,
-                    })),
-                    school
-                  );
-                  if (html) printHtml(html);
+                  try {
+                    const [school, { generateBulkStaffIdCardsHtml }] = await Promise.all([
+                      getCachedSchoolInfo(),
+                      import("@/lib/print-document-builder"),
+                    ]);
+                    const html = generateBulkStaffIdCardsHtml(
+                      filteredTeachers.map((t) => ({
+                        id: t.id,
+                        name: t.name,
+                        roleType: "teacher",
+                        designation: t.designation || "Assistant Teacher",
+                        subjectSpecialty: t.subject_specialty || undefined,
+                        phone: t.phone || undefined,
+                        email: t.email || undefined,
+                        address: t.address || undefined,
+                      })),
+                      school
+                    );
+                    if (html) printHtml(html);
+                  } catch {
+                    toast.error("Failed to prepare ID cards for printing. Please try again.");
+                  }
                 })();
               }}
             >

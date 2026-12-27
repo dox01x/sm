@@ -18,14 +18,26 @@ import { cn, formatInstitutionName } from "@/lib/utils";
 import { csvRow } from "@/lib/csv";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { createClient } from "@/lib/supabase/client";
-import { prefetchStudentProfile } from "@/lib/students/prefetch-profile";
 import {
+  prefetchStudentProfile,
+  studentProfileCache,
+} from "@/lib/students/prefetch-profile";
+import {
+  getStudentStatusMeta,
+  normalizeStudentStatus,
+  STUDENT_STATUS_META,
+  type StudentStatus,
+  type StudentStatusFilter,
+} from "@/lib/students/status";
+import {
+  bulkUpdateStudentStatusAction,
   deleteStudentAction,
   importStudentsFromCsvAction,
   importStudentsFromSheetsAction,
   quickAddStudentAction,
   saveStudentAction,
   transferStudentAction,
+  updateStudentStatusAction,
 } from "@/features/students/actions";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -59,7 +71,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import {
   AlertCircle,
   ChevronLeft,
@@ -82,6 +93,8 @@ import {
   Search,
   Trash2,
   Upload,
+  UserCheck,
+  UserMinus,
   Users,
   X,
 } from "lucide-react";
@@ -92,23 +105,41 @@ import {
 } from "@/lib/admission";
 import { StudentKpiStrip } from "./student-kpi-strip";
 import {
-  StudentFormDialog,
   createEmptyStudentForm,
   inferGenderFromSectionName,
   inferProgrammeFromClassName,
   type StudentFormValues,
-} from "./student-form-dialog";
-import {
-  BulkAdmitCardDialog,
-  ImportStudentsDialog,
-  TransferStudentDialog,
-} from "./student-dialogs";
+} from "./student-form-helpers";
 import type {
   StudentGenderFilter,
   StudentResidenceFilter,
   StudentsViewProps,
   UrlParamKey,
 } from "./types";
+
+const StudentFormDialog = dynamic(
+  () => import("./student-form-dialog").then((m) => m.StudentFormDialog),
+  { ssr: false }
+);
+const TransferStudentDialog = dynamic(
+  () => import("./student-dialogs").then((m) => m.TransferStudentDialog),
+  { ssr: false }
+);
+const ImportStudentsDialog = dynamic(
+  () => import("./student-dialogs").then((m) => m.ImportStudentsDialog),
+  { ssr: false }
+);
+const BulkAdmitCardDialog = dynamic(
+  () => import("./student-dialogs").then((m) => m.BulkAdmitCardDialog),
+  { ssr: false }
+);
+const PrintPreviewModal = dynamic(
+  () =>
+    import("@/components/print/print-preview-modal").then(
+      (m) => m.PrintPreviewModal
+    ),
+  { ssr: false }
+);
 
 const StudentProfileSheet = dynamic(
   () =>
@@ -121,9 +152,11 @@ const StudentProfileSheet = dynamic(
 function StudentAvatar({
   name,
   photoUrl,
+  inactive = false,
 }: {
   name: string;
   photoUrl?: string | null;
+  inactive?: boolean;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const initial = (name.trim().charAt(0) || "S").toUpperCase();
@@ -135,7 +168,10 @@ function StudentAvatar({
         src={photoUrl}
         alt={name}
         onError={() => setImgFailed(true)}
-        className="size-9 rounded-lg object-cover border border-border shrink-0 bg-card"
+        className={cn(
+          "size-9 rounded-lg object-cover border border-border shrink-0 bg-card",
+          inactive && "opacity-75 grayscale-[30%]"
+        )}
       />
     );
   }
@@ -143,18 +179,29 @@ function StudentAvatar({
   return (
     <span
       aria-hidden="true"
-      className="size-9 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] border border-primary/20 group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary flex items-center justify-center font-semibold text-[13.5px] shrink-0 transition-colors duration-150"
+      className={cn(
+        "size-9 rounded-lg border flex items-center justify-center font-semibold text-[13.5px] shrink-0 transition-colors duration-150",
+        inactive
+          ? "bg-secondary text-text-secondary border-border group-hover:border-border-strong"
+          : "bg-[var(--accent)] text-[var(--accent-foreground)] border-primary/20 group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary"
+      )}
     >
       {initial}
     </span>
   );
 }
 
-function getResidenceShortLabel(student: Student): string | null {
-  if (student.residence_type === "residential") return "Residential";
-  if (student.residence_type === "day_care") return "Day care";
-  if (student.uses_transport) return "Transport";
-  return null;
+function getResidenceTags(student: Student): string[] {
+  const tags: string[] = [];
+  if (student.residence_type === "residential") {
+    tags.push("Residential");
+  } else if (student.residence_type === "day_care") {
+    tags.push("Day care");
+  }
+  if (student.uses_transport && student.residence_type !== "residential") {
+    tags.push("Transport");
+  }
+  return tags;
 }
 
 export function StudentsView({
@@ -163,8 +210,11 @@ export function StudentsView({
   allSections,
   classCounts,
   sectionCounts,
+  statusCounts,
+  nextRollBySection,
   selectedClassId,
   selectedSectionId,
+  statusFilter,
   searchQuery,
   genderFilter,
   residenceFilter,
@@ -190,6 +240,14 @@ export function StudentsView({
     title: "",
     html: "",
     landscape: false,
+  });
+  const [mountedModals, setMountedModals] = useState({
+    form: false,
+    profile: false,
+    transfer: false,
+    import: false,
+    admit: false,
+    print: false,
   });
 
   const selectedClass = useMemo(
@@ -222,12 +280,13 @@ export function StudentsView({
         sections[0]?.id ??
         "";
 
-  // ── URL-driven navigation ────────────────────────────────────────────────
+  // â”€â”€ URL-driven navigation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const navigate = useCallback(
     (overrides: Partial<Record<UrlParamKey, string | null>>) => {
       const current: Record<UrlParamKey, string | null> = {
         classId: selectedClassId || null,
         sectionId: selectedSectionId !== "all" ? selectedSectionId : null,
+        status: statusFilter !== "active" ? statusFilter : null,
         page: page > 1 ? String(page) : null,
         q: searchQuery || null,
         gender: genderFilter !== "all" ? genderFilter : null,
@@ -238,7 +297,12 @@ export function StudentsView({
       for (const key of Object.keys(current) as UrlParamKey[]) {
         const value =
           overrides[key] !== undefined ? overrides[key] : current[key];
-        if (value && value !== "all") {
+        if (!value) continue;
+        if (key === "status") {
+          if (value !== "active") next.set(key, value);
+          continue;
+        }
+        if (value !== "all") {
           next.set(key, value);
         }
       }
@@ -251,6 +315,7 @@ export function StudentsView({
       router,
       selectedClassId,
       selectedSectionId,
+      statusFilter,
       page,
       searchQuery,
       genderFilter,
@@ -258,7 +323,7 @@ export function StudentsView({
     ]
   );
 
-  // ── Profile sheet & Selection ────────────────────────────────────────────
+  // â”€â”€ Profile sheet & Selection â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [profileStudentId, setProfileStudentId] = useState<string | null>(
     initialProfileStudentId
   );
@@ -275,6 +340,11 @@ export function StudentsView({
     Array<{ id: string; name: string; scheduleCount: number }>
   >([]);
   const [selectedAdmitExamId, setSelectedAdmitExamId] = useState<string>("");
+  const [admitTargetStudents, setAdmitTargetStudents] = useState<
+    Student[] | null
+  >(null);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+  const [profileRefreshKey, setProfileRefreshKey] = useState(0);
 
   useEffect(() => {
     setSelectedIds(new Set());
@@ -282,6 +352,12 @@ export function StudentsView({
 
   const getNextSuggestedRoll = useCallback(
     (sectionId: string): string => {
+      if (sectionId && nextRollBySection[sectionId]) {
+        return nextRollBySection[sectionId];
+      }
+      if (nextRollBySection.all) {
+        return nextRollBySection.all;
+      }
       const scope =
         sectionId && sectionId !== "all"
           ? students.filter((s) => s.section_id === sectionId)
@@ -292,10 +368,10 @@ export function StudentsView({
       const nextNum = nums.length > 0 ? Math.max(...nums) + 1 : 1;
       return String(nextNum).padStart(2, "0");
     },
-    [students]
+    [nextRollBySection, students]
   );
 
-  // ── Display metadata ─────────────────────────────────────────────────────
+  // â”€â”€ Display metadata â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const displaySchoolName = formatInstitutionName(
     schoolInfo.name,
     INSTITUTION_DEFAULTS.name
@@ -304,9 +380,10 @@ export function StudentsView({
     schoolInfo.current_academic_year?.trim() ||
     String(new Date().getFullYear());
 
-  // ── Add / Edit dialog ────────────────────────────────────────────────────
+  // â”€â”€ Add / Edit dialog â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const editingStudentIdRef = useRef<string | null>(null);
   const [formClassId, setFormClassId] = useState<string>(selectedClassId);
   const [formSectionId, setFormSectionId] = useState<string>(
     defaultWriteSectionId
@@ -331,9 +408,17 @@ export function StudentsView({
   }, []);
 
   useEffect(() => {
+    editingStudentIdRef.current = editingStudent?.id ?? null;
+  }, [editingStudent]);
+
+  useEffect(() => {
     if (!formState) return;
     if (formState.success) {
       toast.success(formState.message ?? "Saved");
+      if (editingStudentIdRef.current) {
+        studentProfileCache.delete(editingStudentIdRef.current);
+        setProfileRefreshKey((k) => k + 1);
+      }
       setForm(createEmptyStudentForm(sessionYear));
       setStudentPhoto(null);
       setBirthCertFile(null);
@@ -386,7 +471,10 @@ export function StudentsView({
     const sp = new URLSearchParams(window.location.search);
     let changed = false;
     if (sp.has("studentId")) {
-      setProfileDialogOpen(true);
+      if (initialProfileStudentId) {
+        setProfileStudentId(initialProfileStudentId);
+        setProfileDialogOpen(true);
+      }
       sp.delete("studentId");
       changed = true;
     }
@@ -422,12 +510,14 @@ export function StudentsView({
         name: student.name,
         student_name_bangla: student.student_name_bangla || "",
         student_id: student.student_id || "",
+        status: normalizeStudentStatus(student.status),
+        fees_start_month: Number(student.fees_start_month) || 1,
         gender: student.gender || "",
         date_of_birth: student.date_of_birth || "",
         birth_certificate_no: student.birth_certificate_no || "",
         religion: student.religion || "",
         blood_group: student.blood_group || "",
-        nationality: student.nationality || "Bangladeshi",
+        nationality: student.nationality || "",
         father_name: student.father_name || "",
         father_nid: student.father_nid || "",
         mother_name: student.mother_name || "",
@@ -441,7 +531,7 @@ export function StudentsView({
           student.programme || inferProgrammeFromClassName(stuClass?.name),
         shift: student.shift || "",
         group_name: student.group_name || "None",
-        admission_date: student.admission_date || getTodayDhakaIso(),
+        admission_date: student.admission_date || "",
         previous_institution: student.previous_institution || "",
         secondary_guardian_name: student.secondary_guardian_name || "",
         secondary_guardian_relation: student.secondary_guardian_relation || "",
@@ -461,7 +551,7 @@ export function StudentsView({
     [classes, defaultWriteSectionId, selectedClassId, sessionYear]
   );
 
-  // ── Quick-add row ────────────────────────────────────────────────────────
+  // â”€â”€ Quick-add row â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const quickAddRollRef = useRef<HTMLInputElement>(null);
   const quickAddFormRef = useRef<HTMLFormElement>(null);
   const [quickAdd, setQuickAdd] = useState({ roll: "", name: "" });
@@ -492,7 +582,7 @@ export function StudentsView({
     }
   }, [qaState]);
 
-  // ── Transfer dialog ──────────────────────────────────────────────────────
+  // â”€â”€ Transfer dialog â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [transferDialogOpen, setTransferDialogOpen] = useState(false);
   const [transferStudentRow, setTransferStudentRow] = useState<Student | null>(
     null
@@ -546,6 +636,8 @@ export function StudentsView({
         new_roll: transferRoll.trim(),
       });
       if (res.success) {
+        studentProfileCache.delete(transferStudentRow.id);
+        setProfileRefreshKey((k) => k + 1);
         toast.success(res.message ?? "Student transferred successfully");
         setTransferDialogOpen(false);
       } else {
@@ -556,61 +648,200 @@ export function StudentsView({
     }
   };
 
-  // ── Delete ───────────────────────────────────────────────────────────────
+  // â”€â”€ Confirm Dialog (Delete & Status Changes) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
     title: string;
     description: string;
-    onConfirm: () => void;
+    confirmLabel: string;
+    variant: "default" | "destructive";
+    onConfirm: () => void | Promise<void>;
   }>({
     open: false,
     title: "",
     description: "",
+    confirmLabel: "Confirm",
+    variant: "destructive",
     onConfirm: () => {
       /* noop */
     },
   });
 
-  const handleDelete = useCallback((student: Student) => {
-    setConfirmState({
-      open: true,
-      title: `Delete "${student.name}"?`,
-      description: `Roll: ${student.roll}. This student and all associated marks will be permanently removed.`,
-      onConfirm: async () => {
-        const res = await deleteStudentAction(student.id);
-        if (res.success) {
-          toast.success("Student record deleted");
-        } else {
-          toast.error(res.message ?? "Failed to delete");
-        }
-        setConfirmState((prev) => ({ ...prev, open: false }));
-      },
-    });
-  }, []);
+  const handleDelete = useCallback(
+    (student: Student) => {
+      setConfirmState({
+        open: true,
+        title: `Delete "${student.name}"?`,
+        description: `Roll: ${student.roll}. This student and all associated marks will be permanently removed. If the student has left the madrasah, consider marking them Inactive or Transferred instead to keep historical records.`,
+        confirmLabel: "Delete permanently",
+        variant: "destructive",
+        onConfirm: async () => {
+          const res = await deleteStudentAction(student.id);
+          if (res.success) {
+            studentProfileCache.delete(student.id);
+            if (profileStudentId === student.id) {
+              setProfileDialogOpen(false);
+              setProfileStudentId(null);
+            }
+            toast.success("Student record deleted");
+          } else {
+            toast.error(res.message ?? "Failed to delete");
+          }
+          setConfirmState((prev) => ({ ...prev, open: false }));
+        },
+      });
+    },
+    [profileStudentId]
+  );
 
-  // ── CSV & Google Sheets import ───────────────────────────────────────────
+  const executeStatusChange = useCallback(
+    async (student: Student, nextStatus: StudentStatus) => {
+      setStatusUpdating(true);
+      try {
+        const res = await updateStudentStatusAction({
+          student_id: student.id,
+          status: nextStatus,
+        });
+        if (res.success) {
+          studentProfileCache.delete(student.id);
+          setProfileRefreshKey((k) => k + 1);
+          toast.success(
+            res.message ??
+              `${student.name} marked as ${STUDENT_STATUS_META[nextStatus].label}`
+          );
+          startNavigation(() => router.refresh());
+        } else {
+          toast.error(res.message ?? "Failed to update student status");
+        }
+      } finally {
+        setStatusUpdating(false);
+      }
+    },
+    [router]
+  );
+
+  const handleRequestStatusChange = useCallback(
+    (student: Student, nextStatus: StudentStatus) => {
+      const current = normalizeStudentStatus(student.status);
+      if (current === nextStatus) return;
+
+      if (nextStatus === "active") {
+        void executeStatusChange(student, "active");
+        return;
+      }
+
+      const meta = STUDENT_STATUS_META[nextStatus];
+      setConfirmState({
+        open: true,
+        title: `Mark "${student.name}" as ${meta.label}?`,
+        description: `Roll ${student.roll}. ${meta.description} You can reactivate this student at any time.`,
+        confirmLabel: `Mark ${meta.label.toLowerCase()}`,
+        variant: nextStatus === "inactive" ? "destructive" : "default",
+        onConfirm: async () => {
+          await executeStatusChange(student, nextStatus);
+          setConfirmState((prev) => ({ ...prev, open: false }));
+        },
+      });
+    },
+    [executeStatusChange]
+  );
+
+  const handleBulkStatusChange = useCallback(
+    (ids: string[], nextStatus: StudentStatus) => {
+      if (ids.length === 0) return;
+      const meta = STUDENT_STATUS_META[nextStatus];
+
+      const runBulk = async () => {
+        setStatusUpdating(true);
+        try {
+          const res = await bulkUpdateStudentStatusAction({
+            student_ids: ids,
+            status: nextStatus,
+          });
+          if (res.success) {
+            for (const id of ids) {
+              studentProfileCache.delete(id);
+            }
+            setSelectedIds(new Set());
+            toast.success(
+              res.message ??
+                `${ids.length} student${ids.length === 1 ? "" : "s"} marked as ${meta.label}`
+            );
+            startNavigation(() => router.refresh());
+          } else {
+            toast.error(res.message ?? "Failed to update student statuses");
+          }
+        } finally {
+          setStatusUpdating(false);
+        }
+      };
+
+      if (nextStatus === "active") {
+        void runBulk();
+        return;
+      }
+
+      setConfirmState({
+        open: true,
+        title: `Mark ${ids.length} student${ids.length === 1 ? "" : "s"} as ${meta.label}?`,
+        description: `${meta.description} You can reactivate them individually or in bulk anytime.`,
+        confirmLabel: `Mark ${meta.label.toLowerCase()}`,
+        variant: nextStatus === "inactive" ? "destructive" : "default",
+        onConfirm: async () => {
+          await runBulk();
+          setConfirmState((prev) => ({ ...prev, open: false }));
+        },
+      });
+    },
+    [router]
+  );
+
+  // â”€â”€ CSV & Google Sheets import â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const [importTargetSectionId, setImportTargetSectionId] = useState<string>(
+    defaultWriteSectionId
+  );
+  useEffect(() => {
+    setImportTargetSectionId(defaultWriteSectionId);
+  }, [defaultWriteSectionId]);
+
+  const effectiveImportSectionId =
+    sections.some((s) => s.id === importTargetSectionId)
+      ? importTargetSectionId
+      : defaultWriteSectionId;
+
   const handleCSVImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
-    if (!file || !selectedClassId || !defaultWriteSectionId) return;
+    if (!file || !selectedClassId || !effectiveImportSectionId) return;
     const Papa = (await import("papaparse")).default;
     Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: true,
       complete: async (results) => {
-        const rows = results.data.map((r) => ({
-          roll: String(r.roll ?? r.Roll ?? "").trim(),
-          name: String(r.name ?? r.Name ?? "").trim(),
-          group_name: ["Science", "Arts", "Commerce"].includes(
-            String(r.group ?? r.Group ?? "").trim()
-          )
-            ? String(r.group ?? r.Group).trim()
-            : null,
-        }));
+        const rows = results.data.map((r) => {
+          const rawGroup = String(r.group ?? r.Group ?? r.group_name ?? "").trim();
+          return {
+            roll: String(r.roll ?? r.Roll ?? "").trim(),
+            name: String(r.name ?? r.Name ?? "").trim(),
+            group_name: ["Science", "Arts", "Commerce", "Muzabbid"].includes(
+              rawGroup
+            )
+              ? rawGroup
+              : null,
+            gender: String(r.gender ?? r.Gender ?? "").trim() || null,
+            phone: String(r.phone ?? r.Phone ?? r.mobile ?? "").trim() || null,
+            father_name:
+              String(r.father_name ?? r.Father ?? r["Father Name"] ?? "").trim() ||
+              null,
+            mother_name:
+              String(r.mother_name ?? r.Mother ?? r["Mother Name"] ?? "").trim() ||
+              null,
+          };
+        });
 
         const res = await importStudentsFromCsvAction({
           class_id: selectedClassId,
-          section_id: defaultWriteSectionId,
+          section_id: effectiveImportSectionId,
           rows,
         });
 
@@ -668,7 +899,7 @@ export function StudentsView({
 
       const actionRes = await importStudentsFromSheetsAction({
         class_id: selectedClassId,
-        section_id: defaultWriteSectionId,
+        section_id: effectiveImportSectionId,
         sheet_id: sheetId,
         sheet_range: range,
         rows: parsedRows,
@@ -678,7 +909,7 @@ export function StudentsView({
         throw new Error(actionRes.message ?? "Database upsert failed");
       return actionRes.imported ?? 0;
     },
-    [selectedClassId, defaultWriteSectionId]
+    [selectedClassId, effectiveImportSectionId]
   );
 
   const [importDialogOpen, setImportDialogOpen] = useState(false);
@@ -690,7 +921,7 @@ export function StudentsView({
       toast.error("Sheet ID and range are required");
       return;
     }
-    if (!selectedClassId || !defaultWriteSectionId) {
+    if (!selectedClassId || !effectiveImportSectionId) {
       toast.error("Select a class and section first");
       return;
     }
@@ -779,13 +1010,19 @@ export function StudentsView({
     runSheetImport,
   ]);
 
-  // ── Debounced server-side search ─────────────────────────────────────────
+  // â”€â”€ Debounced server-side search â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const [searchInput, setSearchInput] = useState(searchQuery);
+  const suppressSearchSyncRef = useRef(false);
+
   useEffect(() => {
     setSearchInput(searchQuery);
   }, [searchQuery]);
 
   useEffect(() => {
+    if (suppressSearchSyncRef.current) {
+      suppressSearchSyncRef.current = false;
+      return;
+    }
     if (searchInput === searchQuery) return;
     const trimmed = searchInput.trim();
     if (!trimmed && searchQuery) {
@@ -819,15 +1056,37 @@ export function StudentsView({
 
   const hasActiveFilters = Boolean(
     searchQuery ||
+      statusFilter !== "active" ||
       genderFilter !== "all" ||
       residenceFilter !== "all" ||
       selectedSectionId !== "all"
   );
 
+  const selectedStudentsList = useMemo(
+    () => sortedStudents.filter((s) => selectedIds.has(s.id)),
+    [sortedStudents, selectedIds]
+  );
+
+  const selectedActiveIds = useMemo(
+    () =>
+      selectedStudentsList
+        .filter((s) => normalizeStudentStatus(s.status) === "active")
+        .map((s) => s.id),
+    [selectedStudentsList]
+  );
+
+  const selectedNonActiveIds = useMemo(
+    () =>
+      selectedStudentsList
+        .filter((s) => normalizeStudentStatus(s.status) !== "active")
+        .map((s) => s.id),
+    [selectedStudentsList]
+  );
+
   const showSectionColumn =
     selectedSectionId === "all" && sections.length > 1;
 
-  // ── Print & Export handlers ──────────────────────────────────────────────
+  // â”€â”€ Print & Export handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const handlePrintRoster = async () => {
     if (!students || students.length === 0) {
       toast.error("No students to print in current view");
@@ -876,7 +1135,7 @@ export function StudentsView({
     });
     setPrintPreview({
       open: true,
-      title: `Class Roster — ${selectedClass?.name || "Students"}`,
+      title: `Class Roster â€” ${selectedClass?.name || "Students"}`,
       html,
       landscape: false,
     });
@@ -910,8 +1169,8 @@ export function StudentsView({
         name: s.name,
         roll: s.roll,
         studentId: s.student_id || undefined,
-        className: stuClass?.name || "—",
-        sectionName: stuSection?.name || "—",
+        className: stuClass?.name || "â€”",
+        sectionName: stuSection?.name || "â€”",
         bloodGroup: s.blood_group || undefined,
         photoUrl: s.photo_url || undefined,
         guardianName: s.father_name || s.mother_name || undefined,
@@ -926,7 +1185,7 @@ export function StudentsView({
       open: true,
       title:
         cardsData.length === 1
-          ? `Student ID Card — ${cardsData[0].name}`
+          ? `Student ID Card â€” ${cardsData[0].name}`
           : `Bulk Student ID Cards (${cardsData.length})`,
       html,
       landscape: false,
@@ -947,6 +1206,7 @@ export function StudentsView({
         "Roll",
         "Student ID",
         "Name",
+        "Status",
         "Class",
         "Section",
         "Gender",
@@ -954,9 +1214,11 @@ export function StudentsView({
         "Mother Name",
         "DOB",
         "Phone",
+        "Guardian Email",
         "Blood Group",
         "Group",
         "Residence",
+        "Transport",
         "Address",
       ]),
     ];
@@ -967,11 +1229,13 @@ export function StudentsView({
         allSections.find((sec) => sec.id === s.section_id) ||
         sections.find((sec) => sec.id === s.section_id) ||
         selectedSection;
+      const statusLabel = getStudentStatusMeta(s.status).label;
       lines.push(
         csvRow([
           s.roll,
           s.student_id || "",
           s.name,
+          statusLabel,
           stuClass?.name || "",
           stuSection?.name || "",
           s.gender || "",
@@ -979,9 +1243,11 @@ export function StudentsView({
           s.mother_name || "",
           s.date_of_birth || "",
           s.phone || "",
+          s.guardian_email || "",
           s.blood_group || "",
           s.group_name && s.group_name !== "None" ? s.group_name : "General",
-          s.residence_type || "",
+          s.residence_type || "non_residential",
+          s.uses_transport ? s.transport_route || "Yes" : "No",
           s.address || "",
         ])
       );
@@ -1035,17 +1301,24 @@ export function StudentsView({
     });
   };
 
-  const openBulkAdmitDialog = async () => {
-    if (!students || students.length === 0) {
+  const openBulkAdmitDialog = async (targetStudents?: Student[]) => {
+    const list =
+      targetStudents && targetStudents.length > 0
+        ? targetStudents
+        : sortedStudents;
+    if (!list || list.length === 0) {
       toast.error("No students to print in current view");
       return;
     }
+    setAdmitTargetStudents(
+      targetStudents && targetStudents.length > 0 ? targetStudents : null
+    );
     setAdmitExamDialogOpen(true);
     setAdmitExamsLoading(true);
     try {
       const supabase = createClient();
       const classIds = Array.from(
-        new Set(sortedStudents.map((s) => s.class_id).filter(Boolean))
+        new Set(list.map((s) => s.class_id).filter(Boolean))
       );
       const [{ data: examsData }, { data: schedData }] = await Promise.all([
         supabase
@@ -1080,11 +1353,18 @@ export function StudentsView({
     }
   };
 
-  const handlePrintBulkAdmitCards = async (chosenExam?: {
-    id: string;
-    name: string;
-  }) => {
-    if (!students || students.length === 0) {
+  const handlePrintBulkAdmitCards = async (
+    chosenExam?: {
+      id: string;
+      name: string;
+    },
+    targetStudents?: Student[] | null
+  ) => {
+    const list =
+      targetStudents && targetStudents.length > 0
+        ? targetStudents
+        : sortedStudents;
+    if (!list || list.length === 0) {
       toast.error("No students to print in current view");
       return;
     }
@@ -1104,7 +1384,7 @@ export function StudentsView({
       ]);
     const targetExam = chosenExam || fallbackExam;
     const classIds = Array.from(
-      new Set(sortedStudents.map((s) => s.class_id).filter(Boolean))
+      new Set(list.map((s) => s.class_id).filter(Boolean))
     );
 
     const scheduleByClass = new Map<
@@ -1159,7 +1439,7 @@ export function StudentsView({
     const academicYear =
       school?.current_academic_year || String(new Date().getFullYear());
 
-    const cardsData = sortedStudents.map((s) => {
+    const cardsData = list.map((s) => {
       const stuClass =
         classes.find((c) => c.id === s.class_id) || selectedClass;
       const stuSec =
@@ -1171,7 +1451,7 @@ export function StudentsView({
         academicYear,
         studentName: s.name,
         fatherName: s.father_name || undefined,
-        className: stuClass?.name || "—",
+        className: stuClass?.name || "â€”",
         sectionName: stuSec?.name || undefined,
         roll: s.roll,
         studentId: s.student_id || undefined,
@@ -1189,7 +1469,7 @@ export function StudentsView({
     });
   };
 
-  // ── Form validation ──────────────────────────────────────────────────────
+  // â”€â”€ Form validation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const clearFieldError = (key: string) => {
     setClientErrors((prev) => {
       if (!prev[key]) return prev;
@@ -1325,7 +1605,7 @@ export function StudentsView({
       nextErrors.other_quota_name = "Enter the other quota name.";
     }
 
-    const photoErr = validateAdmissionFile(studentPhoto, "photo", isCreate);
+    const photoErr = validateAdmissionFile(studentPhoto, "photo", false);
     if (photoErr) nextErrors.student_photo = photoErr;
 
     const birthErr = validateAdmissionFile(birthCertFile, "document", false);
@@ -1373,6 +1653,17 @@ export function StudentsView({
     }
   };
 
+  const handleToggleInactiveFilter = useCallback(() => {
+    const nextStatus: StudentStatusFilter =
+      statusFilter === "inactive" ? "active" : "inactive";
+    navigate({
+      classId: nextStatus === "inactive" ? null : selectedClassId || null,
+      sectionId: "all",
+      status: nextStatus,
+      page: null,
+    });
+  }, [navigate, statusFilter, selectedClassId]);
+
   const handleToggleResidenceFilter = useCallback(
     (target: "residential" | "transport") => {
       const nextValue = residenceFilter === target ? "all" : target;
@@ -1381,16 +1672,131 @@ export function StudentsView({
     [navigate, residenceFilter]
   );
 
+  const handleClearSearch = useCallback(() => {
+    suppressSearchSyncRef.current = true;
+    setSearchInput("");
+    navigate({ q: null, page: null });
+  }, [navigate]);
+
   const handleClearFilters = useCallback(() => {
+    suppressSearchSyncRef.current = true;
     setSearchInput("");
     navigate({
       sectionId: "all",
+      status: "active",
       q: null,
       gender: null,
       residence: null,
       page: null,
     });
   }, [navigate]);
+
+  const statusOptions = useMemo<
+    Array<{ value: StudentStatusFilter; label: string; count: number }>
+  >(
+    () => [
+      { value: "active", label: "Active", count: statusCounts.active },
+      { value: "inactive", label: "Inactive", count: statusCounts.inactive },
+      {
+        value: "transferred",
+        label: "Transferred",
+        count: statusCounts.transferred,
+      },
+      {
+        value: "graduated",
+        label: "Graduated",
+        count: statusCounts.graduated,
+      },
+      { value: "all", label: "All statuses", count: statusCounts.all },
+    ],
+    [statusCounts]
+  );
+
+  const handleClearFilterChip = useCallback(
+    (key: "section" | "search" | "gender" | "residence") => {
+      if (key === "section") {
+        navigate({ sectionId: "all", page: null });
+      } else if (key === "search") {
+        handleClearSearch();
+      } else if (key === "gender") {
+        navigate({ gender: "all", page: null });
+      } else if (key === "residence") {
+        navigate({ residence: "all", page: null });
+      }
+    },
+    [navigate, handleClearSearch]
+  );
+
+  const activeFilterChips = useMemo(() => {
+    const chips: Array<{
+      key: "section" | "search" | "gender" | "residence";
+      label: string;
+    }> = [];
+    if (selectedSection) {
+      chips.push({
+        key: "section",
+        label: `Section: ${selectedSection.name}`,
+      });
+    }
+    if (searchQuery) {
+      chips.push({
+        key: "search",
+        label: `Search: "${searchQuery}"`,
+      });
+    }
+    if (genderFilter !== "all") {
+      chips.push({
+        key: "gender",
+        label: `Gender: ${genderFilter === "male" ? "Male" : "Female"}`,
+      });
+    }
+    if (residenceFilter !== "all") {
+      const residenceLabels: Record<
+        Exclude<StudentResidenceFilter, "all">,
+        string
+      > = {
+        non_residential: "Non-residential",
+        residential: "Residential",
+        day_care: "Day care",
+        transport: "Uses transport",
+      };
+      chips.push({
+        key: "residence",
+        label: `Residence: ${residenceLabels[residenceFilter]}`,
+      });
+    }
+    return chips;
+  }, [selectedSection, searchQuery, genderFilter, residenceFilter]);
+
+  useEffect(() => {
+    if (
+      (dialogOpen && !mountedModals.form) ||
+      (profileDialogOpen && !mountedModals.profile) ||
+      (transferDialogOpen && !mountedModals.transfer) ||
+      (importDialogOpen && !mountedModals.import) ||
+      (admitExamDialogOpen && !mountedModals.admit) ||
+      (printPreview.open && !mountedModals.print)
+    ) {
+      setMountedModals((prev) => ({
+        form: prev.form || dialogOpen,
+        profile: prev.profile || profileDialogOpen,
+        transfer: prev.transfer || transferDialogOpen,
+        import: prev.import || importDialogOpen,
+        admit: prev.admit || admitExamDialogOpen,
+        print: prev.print || printPreview.open,
+      }));
+    }
+  }, [
+    dialogOpen,
+    profileDialogOpen,
+    transferDialogOpen,
+    importDialogOpen,
+    admitExamDialogOpen,
+    printPreview.open,
+    mountedModals,
+  ]);
+
+  const showStatusBadgeInRows = statusFilter !== "active";
 
   return (
     <>
@@ -1402,13 +1808,8 @@ export function StudentsView({
           meta={
             <>
               <span>
-                {displaySchoolName} · Session {sessionYear}
+                {displaySchoolName} Â· Session {sessionYear}
               </span>
-              {selectedClass && (
-                <Badge variant="neutral" className="tabular-nums">
-                  {selectedClass.name} · {selectedSectionLabel}
-                </Badge>
-              )}
               {bgSyncing && (
                 <Badge variant="info" dot>
                   Syncing sheet
@@ -1563,10 +1964,10 @@ export function StudentsView({
               <span className="size-2 rounded-full bg-primary shrink-0" />
               <p className="text-[13.5px] font-medium tabular-nums">
                 Auto-sync active (every {syncIntervalSec}s)
-                {syncStatus === "syncing" && " — syncing…"}
+                {syncStatus === "syncing" && " â€” syncingâ€¦"}
                 {lastSyncTime &&
                   syncStatus === "idle" &&
-                  ` — last sync ${lastSyncTime.toLocaleTimeString()}`}
+                  ` â€” last sync ${lastSyncTime.toLocaleTimeString()}`}
               </p>
             </div>
             <Button
@@ -1588,7 +1989,9 @@ export function StudentsView({
           selectedClassName={selectedClass?.name ?? "Class roster"}
           selectedSectionLabel={selectedSectionLabel}
           sectionsCount={sections.length}
+          statusFilter={statusFilter}
           residenceFilter={residenceFilter}
+          onToggleInactiveFilter={handleToggleInactiveFilter}
           onToggleResidenceFilter={handleToggleResidenceFilter}
         />
 
@@ -1610,23 +2013,32 @@ export function StudentsView({
             id={`students-class-panel-${selectedClassId}`}
             className={cn(
               DASH_CARD,
-              "overflow-hidden transition-opacity duration-150",
-              isNavigating && "opacity-75"
+              "relative overflow-hidden transition-opacity duration-150",
+              isNavigating && "opacity-80"
             )}
           >
+            {isNavigating && (
+              <div
+                aria-hidden="true"
+                className="absolute inset-x-0 top-0 h-0.5 bg-primary/80 z-10"
+              />
+            )}
+
             {/* Filter & Control Toolbar */}
-            <div className="px-5 sm:px-6 py-4 border-b border-border space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2.5">
+            <div className="px-5 sm:px-6 py-4 border-b border-border space-y-3">
+              {/* Row 1: Roster Title + Utilities */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
                   <h2 className={DASH_SECTION_TITLE}>
                     {selectedClass?.name || "Class"} roster
                   </h2>
-                  <Badge variant="neutral" className="tabular-nums">
-                    {totalCount} {totalCount === 1 ? "student" : "students"}
-                  </Badge>
+                  <span className="text-[13px] font-medium text-text-muted tabular-nums">
+                    Â· {totalCount.toLocaleString()}{" "}
+                    {totalCount === 1 ? "student" : "students"}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   {hasActiveFilters && (
                     <Button
                       type="button"
@@ -1635,7 +2047,7 @@ export function StudentsView({
                       onClick={handleClearFilters}
                       className="h-9 px-2.5 text-[13px] text-[var(--link)] hover:text-primary"
                     >
-                      Clear filters
+                      Reset view
                     </Button>
                   )}
                   <Button
@@ -1652,9 +2064,35 @@ export function StudentsView({
                 </div>
               </div>
 
-              <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-                {/* Class & Section Dropdowns */}
-                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 shrink-0">
+              {/* Row 2: Status, Class, Section, Search, Gender, Residence */}
+              <div className="flex flex-col xl:flex-row xl:items-center gap-2.5">
+                {/* Status, Class & Section Dropdowns */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 xl:flex xl:items-center gap-2.5 shrink-0">
+                  <Select
+                    value={statusFilter}
+                    onValueChange={(nextStatus) =>
+                      navigate({
+                        status: nextStatus as StudentStatusFilter,
+                        page: null,
+                      })
+                    }
+                  >
+                    <SelectTrigger
+                      id="students-filter-status"
+                      aria-label="Filter by enrollment status"
+                      className="w-full xl:w-[154px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
+                    >
+                      <SelectValue placeholder="Active" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {statusOptions.map((opt) => (
+                        <SelectItem key={opt.value} value={opt.value}>
+                          {opt.label} ({opt.count})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
                   <Select
                     value={selectedClassId}
                     onValueChange={(nextClassId) =>
@@ -1668,7 +2106,7 @@ export function StudentsView({
                     <SelectTrigger
                       id="students-filter-class"
                       aria-label="Filter by class"
-                      className="w-full sm:w-[175px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
+                      className="w-full xl:w-[168px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
                     >
                       <SelectValue placeholder="Select class" />
                     </SelectTrigger>
@@ -1691,7 +2129,7 @@ export function StudentsView({
                     <SelectTrigger
                       id="students-filter-section"
                       aria-label="Filter by section"
-                      className="w-full sm:w-[165px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
+                      className="w-full xl:w-[158px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
                     >
                       <SelectValue placeholder="All sections" />
                     </SelectTrigger>
@@ -1717,7 +2155,7 @@ export function StudentsView({
                       id="students-search-input"
                       type="search"
                       aria-label="Search students"
-                      placeholder="Search name, roll, ID, or phone..."
+                      placeholder="Search name, roll, ID, father, or phone"
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
                       className="pl-9 pr-9 h-11 sm:h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
@@ -1727,7 +2165,7 @@ export function StudentsView({
                         type="button"
                         onClick={() => setSearchInput("")}
                         aria-label="Clear search"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 size-7 rounded-md flex items-center justify-center text-text-muted hover:text-foreground hover:bg-surface-hover cursor-pointer"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 size-8 rounded-md flex items-center justify-center text-text-muted hover:text-foreground hover:bg-surface-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
                       >
                         <X className="size-3.5" />
                       </button>
@@ -1789,6 +2227,23 @@ export function StudentsView({
                   </div>
                 </div>
               </div>
+
+              {/* Active Filter Chips */}
+              {activeFilterChips.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  {activeFilterChips.map((chip) => (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() => handleClearFilterChip(chip.key)}
+                      className="inline-flex items-center gap-1.5 h-8 sm:h-7 px-2.5 rounded-md border border-border-strong bg-background text-[13px] font-medium text-foreground hover:border-primary hover:text-[var(--link)] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      <span>{chip.label}</span>
+                      <X className="size-3 text-text-muted" aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
               {/* Contextual Bulk Selection Bar */}
@@ -1804,18 +2259,46 @@ export function StudentsView({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    {selectedActiveIds.length > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={statusUpdating}
+                        className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
+                        onClick={() =>
+                          handleBulkStatusChange(selectedActiveIds, "inactive")
+                        }
+                      >
+                        <UserMinus className="size-3.5" strokeWidth={1.75} />
+                        <span>Mark inactive</span>
+                      </Button>
+                    )}
+                    {selectedNonActiveIds.length > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={statusUpdating}
+                        className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
+                        onClick={() =>
+                          handleBulkStatusChange(selectedNonActiveIds, "active")
+                        }
+                      >
+                        <UserCheck className="size-3.5" strokeWidth={1.75} />
+                        <span>Reactivate</span>
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       size="sm"
                       className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg font-semibold"
                       onClick={() =>
-                        void handlePrintBulkIdCards(
-                          sortedStudents.filter((s) => selectedIds.has(s.id))
-                        )
+                        void handlePrintBulkIdCards(selectedStudentsList)
                       }
                     >
                       <CreditCard className="size-3.5" strokeWidth={1.75} />
-                      <span>Print selected ID cards</span>
+                      <span>Print ID cards</span>
                     </Button>
                     <Button
                       type="button"
@@ -1823,13 +2306,21 @@ export function StudentsView({
                       variant="outline"
                       className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
                       onClick={() =>
-                        handleExportCsv(
-                          sortedStudents.filter((s) => selectedIds.has(s.id))
-                        )
+                        void openBulkAdmitDialog(selectedStudentsList)
                       }
                     >
+                      <GraduationCap className="size-3.5" strokeWidth={1.75} />
+                      <span>Print admit cards</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
+                      onClick={() => handleExportCsv(selectedStudentsList)}
+                    >
                       <Download className="size-3.5" strokeWidth={1.75} />
-                      <span>Export selected CSV</span>
+                      <span>Export CSV</span>
                     </Button>
                     <Button
                       type="button"
@@ -1850,42 +2341,74 @@ export function StudentsView({
                 <EmptyState
                   icon={hasActiveFilters ? Search : Users}
                   title={
-                    hasActiveFilters
-                      ? "No students match your current filters"
-                      : `No students enrolled in ${selectedClass?.name || "this class"}`
+                    statusFilter !== "active" &&
+                    statusFilter !== "all" &&
+                    !searchQuery &&
+                    genderFilter === "all" &&
+                    residenceFilter === "all"
+                      ? `No ${STUDENT_STATUS_META[statusFilter].label.toLowerCase()} students in ${selectedClass?.name || "this class"}`
+                      : hasActiveFilters
+                        ? "No students match your current filters"
+                        : `No active students in ${selectedClass?.name || "this class"}`
                   }
                   description={
-                    hasActiveFilters
-                      ? "Try adjusting your search query, section, gender, or residence filter."
-                      : "Register the first student using the quick-add bar below, the Add student button, or CSV/Sheets import."
+                    statusFilter === "active" &&
+                    !hasActiveFilters &&
+                    statusCounts.inactive > 0
+                      ? `There ${statusCounts.inactive === 1 ? "is" : "are"} ${statusCounts.inactive} inactive student${statusCounts.inactive === 1 ? "" : "s"} in this roster.`
+                      : statusFilter !== "active" &&
+                          statusFilter !== "all" &&
+                          !searchQuery &&
+                          genderFilter === "all" &&
+                          residenceFilter === "all"
+                        ? "Students marked with this status will appear here while keeping their full academic and fee history."
+                        : hasActiveFilters
+                          ? "Try adjusting your search query, status, section, gender, or residence filter."
+                          : "Register the first student using the quick-add bar below, Add student, or CSV/Sheets import."
                   }
                   action={
-                    hasActiveFilters
+                    statusFilter === "active" &&
+                    !hasActiveFilters &&
+                    statusCounts.inactive > 0
                       ? {
-                          label: "Clear filters",
-                          onClick: handleClearFilters,
+                          label: `View inactive students (${statusCounts.inactive})`,
+                          onClick: () =>
+                            navigate({ status: "inactive", page: null }),
                           variant: "outline",
                         }
-                      : defaultWriteSectionId
+                      : hasActiveFilters
                         ? {
-                            label: "Add first student",
-                            icon: Plus,
-                            onClick: openCreateDialog,
-                            variant: "default",
-                          }
-                        : {
-                            label: "Configure sections",
-                            href: "/classes",
+                            label: "Reset to active students",
+                            onClick: handleClearFilters,
                             variant: "outline",
                           }
+                        : defaultWriteSectionId
+                          ? {
+                              label: "Add first student",
+                              icon: Plus,
+                              onClick: openCreateDialog,
+                              variant: "default",
+                            }
+                          : {
+                              label: "Configure sections",
+                              href: "/classes",
+                              variant: "outline",
+                            }
                   }
                   secondaryAction={
                     !hasActiveFilters && defaultWriteSectionId
                       ? {
-                          label: "Import CSV",
-                          icon: Upload,
-                          onClick: () => setImportDialogOpen(true),
-                          variant: "outline",
+                          label:
+                            statusCounts.inactive > 0
+                              ? "Add student"
+                              : "Import CSV",
+                          icon: statusCounts.inactive > 0 ? Plus : Upload,
+                          onClick:
+                            statusCounts.inactive > 0
+                              ? openCreateDialog
+                              : () => setImportDialogOpen(true),
+                          variant:
+                            statusCounts.inactive > 0 ? "default" : "outline",
                         }
                       : undefined
                   }
@@ -1897,7 +2420,10 @@ export function StudentsView({
                   <div className="md:hidden divide-y divide-border">
                     {sortedStudents.map((student) => {
                       const secName = sectionNameById.get(student.section_id);
-                      const statusTag = getResidenceShortLabel(student);
+                      const status = normalizeStudentStatus(student.status);
+                      const statusMeta = getStudentStatusMeta(status);
+                      const isInactive = status !== "active";
+                      const residenceTags = getResidenceTags(student);
                       const groupLabel =
                         student.group_name && student.group_name !== "None"
                           ? student.group_name
@@ -1927,23 +2453,37 @@ export function StudentsView({
                             <StudentAvatar
                               name={student.name}
                               photoUrl={student.photo_url}
+                              inactive={isInactive}
                             />
-                            <div className="flex-1 min-w-0 space-y-0.5">
-                              <p className="font-semibold text-[15px] text-foreground group-hover:text-[var(--link)] transition-colors truncate">
-                                {student.name}
-                              </p>
+                            <div className="flex-1 min-w-0 space-y-1">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <p className="font-semibold text-[15px] text-foreground group-hover:text-[var(--link)] transition-colors truncate">
+                                  {student.name}
+                                </p>
+                                {(showStatusBadgeInRows || isInactive) && (
+                                  <Badge
+                                    variant={statusMeta.badgeVariant}
+                                    dot
+                                    className="h-5 px-2 text-[13px] shrink-0"
+                                  >
+                                    {statusMeta.label}
+                                  </Badge>
+                                )}
+                              </div>
                               <p className="text-[13px] text-text-secondary tabular-nums truncate">
                                 Roll {student.roll}
-                                {secName ? ` · ${secName}` : ""}
+                                {secName ? ` Â· ${secName}` : ""}
                                 {student.student_id
-                                  ? ` · ${student.student_id}`
+                                  ? ` Â· ${student.student_id}`
                                   : ""}
                               </p>
-                              {(student.phone || statusTag || groupLabel) && (
+                              {(student.phone ||
+                                residenceTags.length > 0 ||
+                                groupLabel) && (
                                 <p className="text-[13px] text-text-muted tabular-nums truncate">
-                                  {[student.phone, groupLabel, statusTag]
+                                  {[student.phone, groupLabel, ...residenceTags]
                                     .filter(Boolean)
-                                    .join(" · ")}
+                                    .join(" Â· ")}
                                 </p>
                               )}
                             </div>
@@ -1961,7 +2501,7 @@ export function StudentsView({
                                 <MoreHorizontal className="size-4" />
                               </Button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-48">
+                            <DropdownMenuContent align="end" className="w-52">
                               <DropdownMenuItem
                                 onSelect={() => openStudentProfile(student.id)}
                               >
@@ -1995,12 +2535,65 @@ export function StudentsView({
                                 <span>Transfer class</span>
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
+                              {status !== "active" ? (
+                                <DropdownMenuItem
+                                  disabled={statusUpdating}
+                                  onSelect={() =>
+                                    handleRequestStatusChange(student, "active")
+                                  }
+                                >
+                                  <UserCheck className="size-4" />
+                                  <span>Reactivate student</span>
+                                </DropdownMenuItem>
+                              ) : (
+                                <DropdownMenuItem
+                                  disabled={statusUpdating}
+                                  onSelect={() =>
+                                    handleRequestStatusChange(
+                                      student,
+                                      "inactive"
+                                    )
+                                  }
+                                >
+                                  <UserMinus className="size-4" />
+                                  <span>Mark inactive</span>
+                                </DropdownMenuItem>
+                              )}
+                              {status !== "transferred" && (
+                                <DropdownMenuItem
+                                  disabled={statusUpdating}
+                                  onSelect={() =>
+                                    handleRequestStatusChange(
+                                      student,
+                                      "transferred"
+                                    )
+                                  }
+                                >
+                                  <MoveRight className="size-4" />
+                                  <span>Mark transferred (TC)</span>
+                                </DropdownMenuItem>
+                              )}
+                              {status !== "graduated" && (
+                                <DropdownMenuItem
+                                  disabled={statusUpdating}
+                                  onSelect={() =>
+                                    handleRequestStatusChange(
+                                      student,
+                                      "graduated"
+                                    )
+                                  }
+                                >
+                                  <GraduationCap className="size-4" />
+                                  <span>Mark graduated</span>
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 variant="destructive"
                                 onSelect={() => handleDelete(student)}
                               >
                                 <Trash2 className="size-4" />
-                                <span>Delete student</span>
+                                <span>Delete permanently</span>
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -2045,9 +2638,9 @@ export function StudentsView({
                             Contact
                           </th>
                           <th className="px-4 text-[13px] font-semibold text-text-muted">
-                            Group &amp; status
+                            {showStatusBadgeInRows ? "Status & group" : "Group & residence"}
                           </th>
-                          <th className="pl-4 pr-5 text-right text-[13px] font-semibold text-text-muted whitespace-nowrap">
+                          <th className="pl-3 pr-5 text-right text-[13px] font-semibold text-text-muted whitespace-nowrap">
                             Actions
                           </th>
                         </tr>
@@ -2057,7 +2650,10 @@ export function StudentsView({
                           const secName = sectionNameById.get(
                             student.section_id
                           );
-                          const statusTag = getResidenceShortLabel(student);
+                          const status = normalizeStudentStatus(student.status);
+                          const statusMeta = getStudentStatusMeta(status);
+                          const isInactive = status !== "active";
+                          const residenceTags = getResidenceTags(student);
                           const groupLabel =
                             student.group_name && student.group_name !== "None"
                               ? student.group_name
@@ -2071,7 +2667,7 @@ export function StudentsView({
                                 prefetchStudentProfile(student.id)
                               }
                               className={cn(
-                                "group h-[58px] transition-colors duration-150 hover:bg-[var(--primary-pale)]/60 dark:hover:bg-[var(--accent)]/40",
+                                "group h-14 transition-colors duration-150 hover:bg-[var(--primary-pale)]/60 dark:hover:bg-[var(--accent)]/40",
                                 isChecked && "bg-[var(--accent)]/35"
                               )}
                             >
@@ -2098,6 +2694,7 @@ export function StudentsView({
                                   <StudentAvatar
                                     name={student.name}
                                     photoUrl={student.photo_url}
+                                    inactive={isInactive}
                                   />
                                   <div className="min-w-0">
                                     <p className="font-semibold text-[14.5px] text-foreground truncate group-hover:text-[var(--link)] transition-colors">
@@ -2113,17 +2710,17 @@ export function StudentsView({
                               </td>
 
                               <td className="px-4 text-[13.5px] text-text-secondary tabular-nums whitespace-nowrap">
-                                {student.student_id || "—"}
+                                {student.student_id || "â€”"}
                               </td>
 
                               {showSectionColumn && (
                                 <td className="px-4 text-[13.5px] text-text-secondary whitespace-nowrap">
-                                  {secName || "—"}
+                                  {secName || "â€”"}
                                 </td>
                               )}
 
                               <td className="px-4 text-[13.5px] text-text-secondary whitespace-nowrap">
-                                {student.gender || "—"}
+                                {student.gender || "â€”"}
                               </td>
 
                               <td className="px-4 text-[13.5px] text-text-secondary tabular-nums whitespace-nowrap">
@@ -2136,69 +2733,74 @@ export function StudentsView({
                                     <span>{student.phone}</span>
                                   </span>
                                 ) : (
-                                  "—"
+                                  "â€”"
                                 )}
                               </td>
 
                               <td className="px-4 whitespace-nowrap">
                                 <div className="inline-flex items-center gap-2">
+                                  {(showStatusBadgeInRows || isInactive) && (
+                                    <Badge
+                                      variant={statusMeta.badgeVariant}
+                                      dot
+                                      className="h-6 px-2"
+                                    >
+                                      {statusMeta.label}
+                                    </Badge>
+                                  )}
                                   <span className="text-[13.5px] text-text-secondary">
                                     {groupLabel}
                                   </span>
-                                  {statusTag && (
-                                    <Badge
-                                      variant={
-                                        statusTag === "Residential"
-                                          ? "default"
-                                          : "neutral"
-                                      }
-                                      className="h-6 px-2"
-                                    >
-                                      {statusTag}
-                                    </Badge>
+                                  {residenceTags.length > 0 && (
+                                    <span className="text-[12.5px] text-text-muted">
+                                      Â· {residenceTags.join(" Â· ")}
+                                    </span>
                                   )}
                                 </div>
                               </td>
 
-                              <td className="pl-4 pr-5 text-right whitespace-nowrap">
-                                <div className="inline-flex items-center justify-end gap-1">
+                              <td className="pl-3 pr-5 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center justify-end gap-0.5">
                                   <Button
                                     type="button"
                                     variant="ghost"
-                                    size="xs"
+                                    size="icon-sm"
                                     onClick={() =>
                                       openStudentProfile(student.id)
                                     }
-                                    className="gap-1 text-text-secondary hover:text-foreground"
+                                    aria-label={`View profile for ${student.name}`}
+                                    title="Quick profile"
+                                    className="size-8 text-text-secondary hover:text-foreground"
                                   >
-                                    <Eye className="size-3.5" />
-                                    <span>View</span>
+                                    <Eye className="size-4" strokeWidth={1.75} />
                                   </Button>
                                   <Button
                                     type="button"
                                     variant="ghost"
-                                    size="xs"
+                                    size="icon-sm"
                                     onClick={() => openEditDialog(student)}
-                                    className="gap-1 text-text-secondary hover:text-foreground"
+                                    aria-label={`Edit ${student.name}`}
+                                    title="Edit record"
+                                    className="size-8 text-text-secondary hover:text-foreground"
                                   >
-                                    <Pencil className="size-3.5" />
-                                    <span>Edit</span>
+                                    <Pencil className="size-3.5" strokeWidth={1.75} />
                                   </Button>
                                   <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                       <Button
                                         type="button"
                                         variant="ghost"
-                                        size="icon-xs"
+                                        size="icon-sm"
                                         aria-label={`More actions for ${student.name}`}
-                                        className="text-text-secondary hover:text-foreground"
+                                        title="More actions"
+                                        className="size-8 text-text-secondary hover:text-foreground"
                                       >
-                                        <MoreHorizontal className="size-4" />
+                                        <MoreHorizontal className="size-4" strokeWidth={1.75} />
                                       </Button>
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent
                                       align="end"
-                                      className="w-48"
+                                      className="w-52"
                                     >
                                       <DropdownMenuItem asChild>
                                         <Link href={`/students/${student.id}`}>
@@ -2223,12 +2825,68 @@ export function StudentsView({
                                         <span>Transfer class</span>
                                       </DropdownMenuItem>
                                       <DropdownMenuSeparator />
+                                      {status !== "active" ? (
+                                        <DropdownMenuItem
+                                          disabled={statusUpdating}
+                                          onSelect={() =>
+                                            handleRequestStatusChange(
+                                              student,
+                                              "active"
+                                            )
+                                          }
+                                        >
+                                          <UserCheck className="size-4" />
+                                          <span>Reactivate student</span>
+                                        </DropdownMenuItem>
+                                      ) : (
+                                        <DropdownMenuItem
+                                          disabled={statusUpdating}
+                                          onSelect={() =>
+                                            handleRequestStatusChange(
+                                              student,
+                                              "inactive"
+                                            )
+                                          }
+                                        >
+                                          <UserMinus className="size-4" />
+                                          <span>Mark inactive</span>
+                                        </DropdownMenuItem>
+                                      )}
+                                      {status !== "transferred" && (
+                                        <DropdownMenuItem
+                                          disabled={statusUpdating}
+                                          onSelect={() =>
+                                            handleRequestStatusChange(
+                                              student,
+                                              "transferred"
+                                            )
+                                          }
+                                        >
+                                          <MoveRight className="size-4" />
+                                          <span>Mark transferred (TC)</span>
+                                        </DropdownMenuItem>
+                                      )}
+                                      {status !== "graduated" && (
+                                        <DropdownMenuItem
+                                          disabled={statusUpdating}
+                                          onSelect={() =>
+                                            handleRequestStatusChange(
+                                              student,
+                                              "graduated"
+                                            )
+                                          }
+                                        >
+                                          <GraduationCap className="size-4" />
+                                          <span>Mark graduated</span>
+                                        </DropdownMenuItem>
+                                      )}
+                                      <DropdownMenuSeparator />
                                       <DropdownMenuItem
                                         variant="destructive"
                                         onSelect={() => handleDelete(student)}
                                       >
                                         <Trash2 className="size-4" />
-                                        <span>Delete student</span>
+                                        <span>Delete permanently</span>
                                       </DropdownMenuItem>
                                     </DropdownMenuContent>
                                   </DropdownMenu>
@@ -2243,8 +2901,9 @@ export function StudentsView({
                 </>
               )}
 
-              {/* Integrated Quick-Add Footer */}
-              {effectiveQuickAddSectionId && (
+              {/* Integrated Quick-Add Footer (active/all roster views only) */}
+              {effectiveQuickAddSectionId &&
+                (statusFilter === "active" || statusFilter === "all") && (
                 <form
                   ref={quickAddFormRef}
                   action={qaAction}
@@ -2299,7 +2958,9 @@ export function StudentsView({
                     id="quick-add-roll"
                     name="roll"
                     aria-label="Roll number"
-                    placeholder="Roll"
+                    placeholder={
+                      getNextSuggestedRoll(effectiveQuickAddSectionId) || "Roll"
+                    }
                     value={quickAdd.roll}
                     onChange={(e) =>
                       setQuickAdd((prev) => ({ ...prev, roll: e.target.value }))
@@ -2353,10 +3014,10 @@ export function StudentsView({
               {totalCount > 0 && (
                 <div className="px-5 sm:px-6 py-3.5 border-t border-border flex flex-wrap items-center justify-between gap-3 text-[13.5px]">
                   <p className="text-text-muted tabular-nums">
-                    Showing {rangeStart}–{rangeEnd} of{" "}
+                    Showing {rangeStart}â€“{rangeEnd} of{" "}
                     {totalCount.toLocaleString()}{" "}
                     {totalCount === 1 ? "student" : "students"}
-                    {totalPages > 1 ? ` · Page ${page} of ${totalPages}` : ""}
+                    {totalPages > 1 ? ` Â· Page ${page} of ${totalPages}` : ""}
                   </p>
 
                   {totalPages > 1 && (
@@ -2391,129 +3052,151 @@ export function StudentsView({
         )}
       </div>
 
-      {/* Add / Edit Student Dialog */}
-      <StudentFormDialog
-        open={dialogOpen}
-        onOpenChange={(open) => {
-          setDialogOpen(open);
-          if (!open) {
-            setEditingStudent(null);
-            setStudentPhoto(null);
-            setBirthCertFile(null);
-            setOtherDocFile(null);
-            setClientErrors({});
-          }
-          if (open) setTimeout(() => rollInputRef.current?.focus(), 100);
-        }}
-        editingStudent={editingStudent}
-        classes={classes}
-        allSections={allSections}
-        selectedClassId={selectedClassId}
-        academicYear={sessionYear}
-        formClassId={formClassId}
-        setFormClassId={setFormClassId}
-        formSectionId={formSectionId}
-        setFormSectionId={setFormSectionId}
-        form={form}
-        setForm={setForm}
-        studentPhoto={studentPhoto}
-        setStudentPhoto={setStudentPhoto}
-        birthCertFile={birthCertFile}
-        setBirthCertFile={setBirthCertFile}
-        otherDocFile={otherDocFile}
-        setOtherDocFile={setOtherDocFile}
-        clientErrors={clientErrors}
-        clearFieldError={clearFieldError}
-        rollInputRef={rollInputRef}
-        rollManualEditRef={rollManualEditRef}
-        getNextSuggestedRoll={getNextSuggestedRoll}
-        formAction={formAction}
-        onSubmit={handleStudentFormSubmit}
-        savePending={savePending}
-      />
+      {/* Add / Edit Student Dialog (lazy-mounted on first open, kept mounted for Radix close cleanup) */}
+      {mountedModals.form && (
+        <StudentFormDialog
+          open={dialogOpen}
+          onOpenChange={(open) => {
+            if (!open && savePending) return;
+            setDialogOpen(open);
+            if (!open) {
+              setEditingStudent(null);
+              setStudentPhoto(null);
+              setBirthCertFile(null);
+              setOtherDocFile(null);
+              setClientErrors({});
+            }
+          }}
+          editingStudent={editingStudent}
+          classes={classes}
+          allSections={allSections}
+          selectedClassId={selectedClassId}
+          academicYear={sessionYear}
+          formClassId={formClassId}
+          setFormClassId={setFormClassId}
+          formSectionId={formSectionId}
+          setFormSectionId={setFormSectionId}
+          form={form}
+          setForm={setForm}
+          studentPhoto={studentPhoto}
+          setStudentPhoto={setStudentPhoto}
+          birthCertFile={birthCertFile}
+          setBirthCertFile={setBirthCertFile}
+          otherDocFile={otherDocFile}
+          setOtherDocFile={setOtherDocFile}
+          clientErrors={clientErrors}
+          clearFieldError={clearFieldError}
+          rollInputRef={rollInputRef}
+          rollManualEditRef={rollManualEditRef}
+          getNextSuggestedRoll={getNextSuggestedRoll}
+          formAction={formAction}
+          onSubmit={handleStudentFormSubmit}
+          savePending={savePending}
+        />
+      )}
 
       {/* Student Profile Drawer */}
-      <StudentProfileSheet
-        open={profileDialogOpen}
-        onOpenChange={setProfileDialogOpen}
-        studentId={profileStudentId}
-        onStudentUpdated={() => router.refresh()}
-        onRequestEdit={openEditDialog}
-        onRequestTransfer={openTransferDialog}
-        onRequestDelete={handleDelete}
-      />
+      {mountedModals.profile && (
+        <StudentProfileSheet
+          open={profileDialogOpen}
+          onOpenChange={setProfileDialogOpen}
+          studentId={profileStudentId}
+          refreshKey={profileRefreshKey}
+          onStudentUpdated={() => router.refresh()}
+          onRequestEdit={openEditDialog}
+          onRequestTransfer={openTransferDialog}
+          onRequestStatusChange={handleRequestStatusChange}
+          onRequestDelete={handleDelete}
+        />
+      )}
 
       {/* Transfer Dialog */}
-      <TransferStudentDialog
-        open={transferDialogOpen}
-        onOpenChange={setTransferDialogOpen}
-        student={transferStudentRow}
-        classes={classes}
-        targetClassId={transferTargetClass}
-        onTargetClassChange={setTransferTargetClass}
-        targetSectionId={transferTargetSection}
-        onTargetSectionChange={setTransferTargetSection}
-        targetSections={transferTargetSections}
-        roll={transferRoll}
-        onRollChange={setTransferRoll}
-        transferring={transferring}
-        onConfirm={() => void handleTransfer()}
-      />
+      {mountedModals.transfer && (
+        <TransferStudentDialog
+          open={transferDialogOpen}
+          onOpenChange={setTransferDialogOpen}
+          student={transferStudentRow}
+          classes={classes}
+          targetClassId={transferTargetClass}
+          onTargetClassChange={setTransferTargetClass}
+          targetSectionId={transferTargetSection}
+          onTargetSectionChange={setTransferTargetSection}
+          targetSections={transferTargetSections}
+          roll={transferRoll}
+          onRollChange={setTransferRoll}
+          transferring={transferring}
+          onConfirm={() => void handleTransfer()}
+        />
+      )}
 
       {/* Import Dialog */}
-      <ImportStudentsDialog
-        open={importDialogOpen}
-        onOpenChange={setImportDialogOpen}
-        targetClassName={selectedClass?.name ?? ""}
-        targetSectionName={
-          sections.find((s) => s.id === defaultWriteSectionId)?.name ?? ""
-        }
-        onCsvImport={handleCSVImport}
-        sheetsForm={sheetsForm}
-        setSheetsForm={setSheetsForm}
-        sheetsLoading={sheetsLoading}
-        onGoogleSheetsFetch={() => void handleGoogleSheetsFetch()}
-      />
+      {mountedModals.import && (
+        <ImportStudentsDialog
+          open={importDialogOpen}
+          onOpenChange={setImportDialogOpen}
+          targetClassName={selectedClass?.name ?? ""}
+          targetSectionId={effectiveImportSectionId}
+          onTargetSectionChange={setImportTargetSectionId}
+          sections={sections}
+          onCsvImport={handleCSVImport}
+          sheetsForm={sheetsForm}
+          setSheetsForm={setSheetsForm}
+          sheetsLoading={sheetsLoading}
+          onGoogleSheetsFetch={() => void handleGoogleSheetsFetch()}
+        />
+      )}
 
       {/* Bulk Admit Card Dialog */}
-      <BulkAdmitCardDialog
-        open={admitExamDialogOpen}
-        onOpenChange={setAdmitExamDialogOpen}
-        loading={admitExamsLoading}
-        options={admitExamOptions}
-        selectedExamId={selectedAdmitExamId}
-        onSelectedExamChange={setSelectedAdmitExamId}
-        studentCount={sortedStudents.length}
-        onConfirm={() => {
-          const chosen = admitExamOptions.find(
-            (e) => e.id === selectedAdmitExamId
-          );
-          setAdmitExamDialogOpen(false);
-          void handlePrintBulkAdmitCards(
-            chosen ? { id: chosen.id, name: chosen.name } : undefined
-          );
-        }}
-      />
+      {mountedModals.admit && (
+        <BulkAdmitCardDialog
+          open={admitExamDialogOpen}
+          onOpenChange={(open) => {
+            setAdmitExamDialogOpen(open);
+            if (!open) setAdmitTargetStudents(null);
+          }}
+          loading={admitExamsLoading}
+          options={admitExamOptions}
+          selectedExamId={selectedAdmitExamId}
+          onSelectedExamChange={setSelectedAdmitExamId}
+          studentCount={
+            admitTargetStudents ? admitTargetStudents.length : sortedStudents.length
+          }
+          onConfirm={() => {
+            const chosen = admitExamOptions.find(
+              (e) => e.id === selectedAdmitExamId
+            );
+            const targets = admitTargetStudents;
+            setAdmitExamDialogOpen(false);
+            setAdmitTargetStudents(null);
+            void handlePrintBulkAdmitCards(
+              chosen ? { id: chosen.id, name: chosen.name } : undefined,
+              targets
+            );
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmState.open}
         onOpenChange={(open) => setConfirmState((prev) => ({ ...prev, open }))}
         title={confirmState.title}
         description={confirmState.description}
-        confirmLabel="Delete"
-        variant="destructive"
+        confirmLabel={confirmState.confirmLabel}
+        variant={confirmState.variant}
         onConfirm={confirmState.onConfirm}
       />
 
-      <PrintPreviewModal
-        open={printPreview.open}
-        onOpenChange={(open) =>
-          setPrintPreview((prev) => ({ ...prev, open }))
-        }
-        title={printPreview.title}
-        html={printPreview.html}
-        landscape={printPreview.landscape}
-      />
+      {mountedModals.print && (
+        <PrintPreviewModal
+          open={printPreview.open}
+          onOpenChange={(open) =>
+            setPrintPreview((prev) => ({ ...prev, open }))
+          }
+          title={printPreview.title}
+          html={printPreview.html}
+          landscape={printPreview.landscape}
+        />
+      )}
     </>
   );
 }

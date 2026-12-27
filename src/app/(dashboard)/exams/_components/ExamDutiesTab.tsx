@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { printHtml } from "@/lib/print-utils";
@@ -46,6 +47,14 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SaveChangesBar } from "@/components/ui/save-changes-bar";
@@ -62,17 +71,15 @@ import {
   Loader2,
   Search,
   X,
+  Wand2,
+  ChevronDown,
+  RotateCw,
 } from "lucide-react";
+import {
+  autoAssignShiftDuties,
+  rotateDutiesByOneRoom,
+} from "@/lib/exams/exam-automation";
 import Link from "next/link";
-import {
-  TeacherNotifyDialog,
-  type TeacherNotifyRecipient,
-} from "@/components/common/teacher-notify-dialog";
-import {
-  buildExamDutyMessage,
-  buildTeacherFullScheduleMessage,
-  type ExamDutySubjectDetail,
-} from "@/lib/teacher-notify";
 
 interface DutyLocal {
   room_id: string;
@@ -241,21 +248,7 @@ export function ExamDutiesTab({
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
 
   const [saving, setSaving] = useState(false);
-  const [notifying, setNotifying] = useState(false);
-  const [notifyDialogOpen, setNotifyDialogOpen] = useState(false);
-  const [notifyRecipients, setNotifyRecipients] = useState<
-    TeacherNotifyRecipient[]
-  >([]);
-  const [notifyDialogMeta, setNotifyDialogMeta] = useState<{
-    title: string;
-    description: string;
-    allowBulkGateway: boolean;
-  }>({
-    title: "Notify teachers on duty",
-    description:
-      "Choose Mobile SIM SMS or WhatsApp to send exam duty details to each teacher.",
-    allowBulkGateway: true,
-  });
+  const [autoAssigning, setAutoAssigning] = useState(false);
 
   const [examConfig, setExamConfig] = useState<{
     shifts?: Array<{
@@ -270,7 +263,7 @@ export function ExamDutiesTab({
     selectedShiftId?: string;
   } | null>(null);
 
-  const selectKeyRef = useRef(0);
+  const [selectKey, setSelectKey] = useState(0);
   const fetchRequestIdRef = useRef(0);
 
   const currentScopeKey = useMemo(
@@ -307,6 +300,8 @@ export function ExamDutiesTab({
   }, [hasChanges, onDirtyChange]);
 
   const supabase = useMemo(() => createClient(), []);
+  const queryClient = useQueryClient();
+  const [defaultGuestTeachers, setDefaultGuestTeachers] = useState<GuestInvigilatorEntry[]>([]);
 
   useEffect(() => {
     const fetchBase = async () => {
@@ -378,23 +373,23 @@ export function ExamDutiesTab({
           if (Array.isArray(cachedSchool.guest_invigilators)) {
             const guests =
               cachedSchool.guest_invigilators as GuestInvigilatorJson[];
-            setGuestTeachers(
-              sortByEnglishName(
-                guests
-                  .filter((g) => Boolean(g?.id && g?.name))
-                  .map((g) => ({
-                    id: String(g.id),
-                    name: String(g.name),
-                    designation: g.designation || "Guest Teacher",
-                    phone: g.phone || "",
-                    duties:
-                      typeof g.default_duties === "number"
-                        ? g.default_duties
-                        : Number.parseInt(String(g.default_duties ?? "1"), 10) ||
+            const parsedGuests = sortByEnglishName(
+              guests
+                .filter((g) => Boolean(g?.id && g?.name))
+                .map((g) => ({
+                  id: String(g.id),
+                  name: String(g.name),
+                  designation: g.designation || "Guest Teacher",
+                  phone: g.phone || "",
+                  duties:
+                    typeof g.default_duties === "number"
+                      ? g.default_duties
+                      : Number.parseInt(String(g.default_duties ?? "1"), 10) ||
                         1,
-                  }))
-              )
+                }))
             );
+            setDefaultGuestTeachers(parsedGuests);
+            setGuestTeachers(parsedGuests);
           }
         }
       } catch {
@@ -412,7 +407,6 @@ export function ExamDutiesTab({
     setExamSchedules([]);
     setExamConfig(null);
     setSelectedTeacherForModal(null);
-    setNotifyDialogOpen(false);
 
     if (!selectedExam) {
       return;
@@ -875,7 +869,42 @@ export function ExamDutiesTab({
       return;
     }
     setDuties((prev) => [...prev, { room_id: roomId, teacher_id: teacherId }]);
-    selectKeyRef.current += 1;
+    // Warn if the assigned teacher teaches one of the subjects being examined in this room
+    const roomClassIds = new Set(
+      seatPlans
+        .filter((sp) => sp.room_id === roomId && sp.allocated_students > 0)
+        .map((sp) => sp.class_id)
+    );
+    if (roomClassIds.size > 0 && selectedDate && selectedShift) {
+      const [sStart, sEnd] = selectedShift.split("||");
+      const normS = normalizeTime(sStart);
+      const normE = normalizeTime(sEnd);
+      const roomSchedules = examSchedules.filter(
+        (sc) =>
+          sc.exam_date === selectedDate &&
+          normalizeTime(sc.start_time) === normS &&
+          normalizeTime(sc.end_time) === normE &&
+          roomClassIds.has(sc.class_id)
+      );
+      const conflictSched = roomSchedules.find((sc) =>
+        routines.some(
+          (r) =>
+            r.teacher_id === teacherId &&
+            r.class_id === sc.class_id &&
+            r.subject_id === sc.subject_id
+        )
+      );
+      if (conflictSched) {
+        const teacherName = teachers.find((t) => t.id === teacherId)?.name || "This teacher";
+        const subjName =
+          subjects.find((s) => s.id === conflictSched.subject_id)?.name || "a scheduled subject";
+        const clsName =
+          classes.find((c) => c.id === conflictSched.class_id)?.name || "this class";
+        toast.warning(
+          `Subject conflict: ${teacherName} teaches ${subjName} (${clsName}) scheduled in this room.`
+        );
+      }
+    }
   };
 
   const handleRemoveTeacher = (roomId: string, teacherId: string) => {
@@ -886,8 +915,421 @@ export function ExamDutiesTab({
 
   const handleReset = useCallback(() => {
     setDuties(savedDuties);
-    selectKeyRef.current += 1;
+    setSelectKey((k) => k + 1);
   }, [savedDuties]);
+
+  const handleAutoAssignCurrentShift = useCallback(
+    (teachersPerRoom: 1 | 2) => {
+      if (!selectedExam || !selectedDate || !selectedShift) {
+        toast.warning("Select an exam date and shift first");
+        return;
+      }
+      if (teachers.length === 0) {
+        toast.error("No teachers found in faculty directory");
+        return;
+      }
+      const activeRooms = seatPlans.length > 0
+        ? rooms.filter((r) => seatPlans.some((sp) => sp.room_id === r.id && sp.allocated_students > 0))
+        : rooms;
+      if (activeRooms.length === 0) {
+        toast.warning("No active rooms available for this shift");
+        return;
+      }
+
+      const [sStart, sEnd] = selectedShift.split("||");
+      const normS = normalizeTime(sStart);
+      const normE = normalizeTime(sEnd);
+
+      // Build previous room per teacher (from most recent prior duty in this exam) for rotation variety
+      const previousRoomByTeacher: Record<string, string> = {};
+      const sortedPrior = [...allExamDuties]
+        .filter((d) => d.exam_date < selectedDate)
+        .sort((a, b) => b.exam_date.localeCompare(a.exam_date));
+      for (const d of sortedPrior) {
+        if (!previousRoomByTeacher[d.teacher_id]) {
+          previousRoomByTeacher[d.teacher_id] = d.room_id;
+        }
+      }
+
+      const roomInputs = activeRooms.map((room) => {
+        const roomClassIds = new Set(
+          seatPlans
+            .filter((sp) => sp.room_id === room.id && sp.allocated_students > 0)
+            .map((sp) => sp.class_id)
+        );
+        const roomScheds = examSchedules.filter(
+          (sc) =>
+            sc.exam_date === selectedDate &&
+            normalizeTime(sc.start_time) === normS &&
+            normalizeTime(sc.end_time) === normE &&
+            roomClassIds.has(sc.class_id)
+        );
+        return {
+          roomId: room.id,
+          examSubjects: roomScheds.map((sc) => ({
+            classId: sc.class_id,
+            subjectId: sc.subject_id,
+          })),
+        };
+      });
+
+      const result = autoAssignShiftDuties({
+        rooms: roomInputs,
+        teachers: teachers.map((t) => ({ id: t.id, name: t.name })),
+        routines: routines.map((r) => ({
+          teacherId: r.teacher_id,
+          classId: r.class_id,
+          subjectId: r.subject_id,
+        })),
+        existingShiftDuties: duties,
+        cumulativeCounts: liveDutyCounts,
+        previousRoomByTeacher,
+        teachersPerRoom,
+      });
+
+      const added = result.assignments.length - duties.length;
+      if (added <= 0) {
+        toast.info(
+          `All ${activeRooms.length} room(s) already have at least ${teachersPerRoom} invigilator${teachersPerRoom === 1 ? "" : "s"} assigned.`
+        );
+        return;
+      }
+
+      setDuties(result.assignments);
+      const notes: string[] = [];
+      if (result.subjectConflictFallbacks > 0) {
+        notes.push(`${result.subjectConflictFallbacks} subject-conflict fallback`);
+      }
+      if (result.unfilledSlots > 0) {
+        notes.push(`${result.unfilledSlots} unfilled due to faculty size`);
+      }
+      toast.success(
+        `Auto-assigned ${added} invigilator${added === 1 ? "" : "s"} fairly across ${activeRooms.length} room(s).` +
+          (notes.length > 0 ? ` (${notes.join(", ")})` : "") +
+          " Click Save duties to store."
+      );
+    },
+    [
+      selectedExam,
+      selectedDate,
+      selectedShift,
+      teachers,
+      seatPlans,
+      rooms,
+      allExamDuties,
+      examSchedules,
+      routines,
+      duties,
+      liveDutyCounts,
+    ]
+  );
+
+  const handleCopyPreviousDayRotated = useCallback(() => {
+    if (!selectedDate || !selectedShift) return;
+    const [sStart, sEnd] = selectedShift.split("||");
+    const normS = normalizeTime(sStart);
+    const normE = normalizeTime(sEnd);
+
+    const priorDates = Array.from(
+      new Set(
+        allExamDuties
+          .filter(
+            (d) =>
+              d.exam_date < selectedDate &&
+              normalizeTime(d.start_time) === normS &&
+              normalizeTime(d.end_time) === normE
+          )
+          .map((d) => d.exam_date)
+      )
+    ).sort((a, b) => b.localeCompare(a));
+
+    const prevDate = priorDates[0];
+    if (!prevDate) {
+      toast.info("No previous exam day duties found for this shift to rotate from.");
+      return;
+    }
+
+    const prevShiftDuties = allExamDuties
+      .filter(
+        (d) =>
+          d.exam_date === prevDate &&
+          normalizeTime(d.start_time) === normS &&
+          normalizeTime(d.end_time) === normE
+      )
+      .map((d) => ({ room_id: d.room_id, teacher_id: d.teacher_id }));
+
+    const activeRoomIds = (
+      seatPlans.length > 0
+        ? rooms.filter((r) => seatPlans.some((sp) => sp.room_id === r.id && sp.allocated_students > 0))
+        : rooms
+    ).map((r) => r.id);
+
+    const rotated = rotateDutiesByOneRoom(prevShiftDuties, activeRoomIds);
+    setDuties(rotated);
+
+    // Check rotated assignments for subject-teacher conflicts in today's rooms
+    let conflictCount = 0;
+    for (const a of rotated) {
+      const roomClassIds = new Set(
+        seatPlans
+          .filter((sp) => sp.room_id === a.room_id && sp.allocated_students > 0)
+          .map((sp) => sp.class_id)
+      );
+      const hasConflict = examSchedules.some(
+        (sc) =>
+          roomClassIds.has(sc.class_id) &&
+          routines.some(
+            (r) =>
+              r.teacher_id === a.teacher_id &&
+              r.class_id === sc.class_id &&
+              r.subject_id === sc.subject_id
+          )
+      );
+      if (hasConflict) conflictCount++;
+    }
+
+    if (conflictCount > 0) {
+      toast.warning(
+        `Copied ${rotated.length} assignment(s) rotated by +1 room (${conflictCount} subject-teacher conflict${conflictCount === 1 ? "" : "s"} detected — review before saving).`
+      );
+    } else {
+      toast.success(
+        `Copied ${rotated.length} assignment(s) from ${prevDate} rotated by +1 room. Click Save duties to store.`
+      );
+    }
+  }, [selectedDate, selectedShift, allExamDuties, seatPlans, rooms, examSchedules, routines]);
+
+  const handleAutoAssignEntireExam = useCallback(
+    async (teachersPerRoom: 1 | 2) => {
+      if (!selectedExam || teachers.length === 0) return;
+      if (rooms.length === 0) {
+        toast.warning("Add examination rooms in Exam setup before auto-assigning duties.");
+        return;
+      }
+      if (hasChanges) {
+        toast.warning("Save or discard your current shift's unsaved edits before running entire-exam auto-assign.");
+        return;
+      }
+      setAutoAssigning(true);
+      try {
+        // Fetch all seat plans & schedules for this exam once
+        const [allSeatsRes, allSchedsRes] = await Promise.all([
+          fetchAllPages<{
+            room_id: string;
+            class_id: string;
+            start_time: string;
+            end_time: string;
+            allocated_students: number;
+          }>((from, to) =>
+            supabase
+              .from("exam_seat_plans")
+              .select("room_id, class_id, start_time, end_time, allocated_students")
+              .eq("exam_id", selectedExam)
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
+          fetchAllPages<{
+            exam_date: string;
+            start_time: string;
+            end_time: string;
+            class_id: string;
+            subject_id: string;
+          }>((from, to) =>
+            supabase
+              .from("exam_schedules")
+              .select("exam_date, start_time, end_time, class_id, subject_id")
+              .eq("exam_id", selectedExam)
+              .order("exam_date", { ascending: true })
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
+        ]);
+        if (allSeatsRes.error) throw allSeatsRes.error;
+        if (allSchedsRes.error) throw allSchedsRes.error;
+
+        const allSeatRows = allSeatsRes.data || [];
+        const allSchedRows = allSchedsRes.data || [];
+
+        // Distinct (exam_date, start_time, end_time) slots sorted chronologically
+        const slotMap = new Map<string, { exam_date: string; start_time: string; end_time: string }>();
+        for (const sc of allSchedRows) {
+          const key = `${sc.exam_date}||${normalizeTime(sc.start_time)}||${normalizeTime(sc.end_time)}`;
+          if (!slotMap.has(key)) {
+            slotMap.set(key, {
+              exam_date: sc.exam_date,
+              start_time: sc.start_time,
+              end_time: sc.end_time,
+            });
+          }
+        }
+        const slots = Array.from(slotMap.values()).sort(
+          (a, b) =>
+            a.exam_date.localeCompare(b.exam_date) ||
+            normalizeTime(a.start_time).localeCompare(normalizeTime(b.start_time))
+        );
+
+        if (slots.length === 0) {
+          toast.warning("No exam schedule dates/shifts found for this exam");
+          return;
+        }
+
+        // Fetch duties across ALL exams for the target dates so cross-exam unique index (teacher_id, exam_date, start_time, end_time) never crashes with 23505
+        const targetDates = Array.from(new Set(slots.map((s) => s.exam_date)));
+        const crossExamBusyBySlot = new Map<string, Set<string>>();
+        if (targetDates.length > 0) {
+          const crossDutiesRes = await fetchAllPages<{
+            exam_id: string | null;
+            teacher_id: string;
+            exam_date: string;
+            start_time: string;
+            end_time: string;
+          }>((from, to) =>
+            supabase
+              .from("exam_duties")
+              .select("exam_id, teacher_id, exam_date, start_time, end_time")
+              .in("exam_date", targetDates)
+              .order("id", { ascending: true })
+              .range(from, to)
+          );
+          if (!crossDutiesRes.error && crossDutiesRes.data) {
+            for (const cd of crossDutiesRes.data) {
+              if (cd.exam_id === selectedExam) continue;
+              const k = `${cd.exam_date}||${normalizeTime(cd.start_time)}||${normalizeTime(cd.end_time)}`;
+              const set = crossExamBusyBySlot.get(k) ?? new Set<string>();
+              set.add(cd.teacher_id);
+              crossExamBusyBySlot.set(k, set);
+            }
+          }
+        }
+
+        const cumulativeCounts: Record<string, number> = {};
+        const previousRoomByTeacher: Record<string, string> = {};
+        const existingBySlot = new Map<string, DutyLocal[]>();
+        for (const d of allExamDuties) {
+          const k = `${d.exam_date}||${normalizeTime(d.start_time)}||${normalizeTime(d.end_time)}`;
+          const arr = existingBySlot.get(k) || [];
+          arr.push({ room_id: d.room_id, teacher_id: d.teacher_id });
+          existingBySlot.set(k, arr);
+          cumulativeCounts[d.teacher_id] = (cumulativeCounts[d.teacher_id] || 0) + 1;
+        }
+
+        const insertsToCreate: Array<{
+          exam_id: string;
+          room_id: string;
+          teacher_id: string;
+          exam_date: string;
+          start_time: string;
+          end_time: string;
+        }> = [];
+        let totalConflicts = 0;
+
+        for (const slot of slots) {
+          const normS = normalizeTime(slot.start_time);
+          const normE = normalizeTime(slot.end_time);
+          const slotKey = `${slot.exam_date}||${normS}||${normE}`;
+          const existingInSlot = existingBySlot.get(slotKey) || [];
+          const existingPairSet = new Set(
+            existingInSlot.map((d) => `${d.room_id}::${d.teacher_id}`)
+          );
+          const busyElsewhere = crossExamBusyBySlot.get(slotKey) ?? new Set<string>();
+
+          const shiftSeats = allSeatRows.filter(
+            (sp) =>
+              normalizeTime(sp.start_time) === normS &&
+              normalizeTime(sp.end_time) === normE &&
+              sp.allocated_students > 0
+          );
+          const activeRooms =
+            shiftSeats.length > 0
+              ? rooms.filter((r) => shiftSeats.some((sp) => sp.room_id === r.id))
+              : rooms;
+
+          const roomInputs = activeRooms.map((room) => {
+            const roomClassIds = new Set(
+              shiftSeats
+                .filter((sp) => sp.room_id === room.id)
+                .map((sp) => sp.class_id)
+            );
+            const roomScheds = allSchedRows.filter(
+              (sc) =>
+                sc.exam_date === slot.exam_date &&
+                normalizeTime(sc.start_time) === normS &&
+                normalizeTime(sc.end_time) === normE &&
+                roomClassIds.has(sc.class_id)
+            );
+            return {
+              roomId: room.id,
+              examSubjects: roomScheds.map((sc) => ({
+                classId: sc.class_id,
+                subjectId: sc.subject_id,
+              })),
+            };
+          });
+
+          const res = autoAssignShiftDuties({
+            rooms: roomInputs,
+            teachers: teachers
+              .filter((t) => !busyElsewhere.has(t.id))
+              .map((t) => ({ id: t.id, name: t.name })),
+            routines: routines.map((r) => ({
+              teacherId: r.teacher_id,
+              classId: r.class_id,
+              subjectId: r.subject_id,
+            })),
+            existingShiftDuties: existingInSlot,
+            cumulativeCounts,
+            previousRoomByTeacher,
+            teachersPerRoom,
+          });
+
+          totalConflicts += res.subjectConflictFallbacks;
+          Object.assign(cumulativeCounts, res.updatedCounts);
+
+          for (const a of res.assignments) {
+            previousRoomByTeacher[a.teacher_id] = a.room_id;
+            if (!existingPairSet.has(`${a.room_id}::${a.teacher_id}`)) {
+              insertsToCreate.push({
+                exam_id: selectedExam,
+                room_id: a.room_id,
+                teacher_id: a.teacher_id,
+                exam_date: slot.exam_date,
+                start_time: slot.start_time,
+                end_time: slot.end_time,
+              });
+            }
+          }
+        }
+
+        if (insertsToCreate.length === 0) {
+          toast.info("All shifts across this examination already meet the selected coverage.");
+          return;
+        }
+
+        for (let i = 0; i < insertsToCreate.length; i += 200) {
+          const { error } = await supabase
+            .from("exam_duties")
+            .insert(insertsToCreate.slice(i, i + 200));
+          if (error) throw error;
+        }
+
+        void queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] });
+
+        toast.success(
+          `Auto-assigned & saved ${insertsToCreate.length} duty slot(s) fairly across ${slots.length} exam shift(s)` +
+            (totalConflicts > 0 ? ` (${totalConflicts} subject-conflict fallbacks)` : "") +
+            "."
+        );
+        await fetchDuties();
+      } catch (err: unknown) {
+        toast.error(
+          err instanceof Error ? err.message : "Failed to auto-assign entire exam duties"
+        );
+      } finally {
+        setAutoAssigning(false);
+      }
+    },
+    [selectedExam, teachers, supabase, allExamDuties, rooms, routines, hasChanges, fetchDuties, queryClient]
+  );
 
   const formatTime = (t: string) => {
     try {
@@ -1047,313 +1489,6 @@ export function ExamDutiesTab({
     return result;
   }, [examSchedules, classes, subjects, routines, teachers]);
 
-  const buildShiftNotificationPayload = () => {
-    const [rawStart, rawEnd] = selectedShift.split("||");
-    const examName =
-      exams.find((e) => e.id === selectedExam)?.name || "Examination";
-    const shiftName = getShiftName(selectedShift);
-    const startTimeFormatted = formatTime(rawStart);
-    const endTimeFormatted = formatTime(rawEnd);
-    const formattedDate = formatDate(selectedDate);
-    const dateObj = new Date(selectedDate + "T00:00:00");
-    const dayName = !isNaN(dateObj.getTime())
-      ? dateObj.toLocaleDateString("en-GB", { weekday: "long" })
-      : "";
-
-    const fallbackSubjects: ExamDutySubjectDetail[] = shiftSubjectsSummary.map(
-      (s) => ({
-        className: s.class_name,
-        subjectName: s.subject_name,
-        teacherNames: s.teacher_names,
-      })
-    );
-
-    const seenTeachers = new Set<string>();
-    const items: Array<{
-      teacherId: string;
-      teacherName: string;
-      phone: string;
-      roomName: string;
-      studentCount?: number;
-      seatedSummary?: string;
-      subjects: ExamDutySubjectDetail[];
-      message: string;
-    }> = [];
-
-    for (const d of duties) {
-      if (seenTeachers.has(d.teacher_id)) continue;
-      seenTeachers.add(d.teacher_id);
-
-      const teacher = teachers.find((t) => t.id === d.teacher_id);
-      const roomDetail = roomDutyDetails.find((rd) => rd.room.id === d.room_id);
-      const roomName =
-        roomDetail?.room.name ||
-        rooms.find((r) => r.id === d.room_id)?.name ||
-        "Assigned Hall";
-
-      const seatedClasses = roomDetail?.seatedClasses || [];
-      const studentCount = seatedClasses.reduce(
-        (sum, sc) => sum + (sc.allocated_students || 0),
-        0
-      );
-      const seatedSummary =
-        seatedClasses.length > 0
-          ? seatedClasses
-            .map(
-              (sc) =>
-                `${sc.class_name}${sc.section_name ? ` (${sc.section_name})` : ""
-                }: ${sc.allocated_students}`
-            )
-            .join(", ")
-          : "";
-
-      const roomSubjects: ExamDutySubjectDetail[] =
-        roomDetail && roomDetail.examSubjects.length > 0
-          ? roomDetail.examSubjects.map((es) => ({
-            className: es.class_name,
-            subjectName: es.subject_name,
-            teacherNames: es.teacher_names,
-          }))
-          : fallbackSubjects;
-
-      const message = buildExamDutyMessage({
-        schoolName: schoolInfo?.name,
-        teacherName: teacher?.name || "Faculty",
-        examName,
-        examDate: selectedDate,
-        formattedDate,
-        dayName,
-        shiftName,
-        startTime: startTimeFormatted,
-        endTime: endTimeFormatted,
-        roomName,
-        studentCount: studentCount > 0 ? studentCount : undefined,
-        seatedSummary: seatedSummary || undefined,
-        subjects: roomSubjects,
-      });
-
-      items.push({
-        teacherId: d.teacher_id,
-        teacherName: teacher?.name || "Unknown Teacher",
-        phone: teacher?.phone || "",
-        roomName,
-        studentCount: studentCount > 0 ? studentCount : undefined,
-        seatedSummary: seatedSummary || undefined,
-        subjects: roomSubjects,
-        message,
-      });
-    }
-
-    items.sort((a, b) => compareEnglishNames(a.teacherName, b.teacherName));
-
-    return {
-      examName,
-      dayName,
-      shiftName,
-      formattedDate,
-      startTime: startTimeFormatted,
-      endTime: endTimeFormatted,
-      items,
-    };
-  };
-
-  const openShiftNotifyDialog = () => {
-    if (
-      !selectedExam ||
-      !selectedDate ||
-      !selectedShift ||
-      duties.length === 0
-    ) {
-      toast.error("Assign teachers before sending alerts");
-      return;
-    }
-    const payload = buildShiftNotificationPayload();
-    setNotifyRecipients(
-      payload.items.map((item) => ({
-        id: `${item.teacherId}:${item.roomName}`,
-        teacherId: item.teacherId,
-        teacherName: item.teacherName,
-        phone: item.phone,
-        subtitle: item.studentCount
-          ? `Hall ${item.roomName} · ${item.studentCount} students`
-          : `Hall ${item.roomName}`,
-        message: item.message,
-      }))
-    );
-    setNotifyDialogMeta({
-      title: `Notify shift teachers — ${payload.shiftName}`,
-      description: `${payload.examName} · ${payload.formattedDate}${payload.dayName ? ` (${payload.dayName})` : ""
-        } · ${payload.startTime}${payload.endTime ? ` – ${payload.endTime}` : ""
-        }. Choose Mobile SIM SMS or WhatsApp.`,
-      allowBulkGateway: true,
-    });
-    setNotifyDialogOpen(true);
-  };
-
-  const openTeacherScheduleNotifyDialog = (t: TeacherInfo) => {
-    if (!selectedExam) return;
-    const tDuties = getTeacherDuties(t.id);
-    if (tDuties.length === 0) {
-      toast.warning(`No duties found for ${t.name}`);
-      return;
-    }
-
-    const examName =
-      exams.find((e) => e.id === selectedExam)?.name || "Examination";
-    const [currStart, currEnd] = selectedShift
-      ? selectedShift.split("||")
-      : ["", ""];
-    const normCurrStart = normalizeTime(currStart);
-    const normCurrEnd = normalizeTime(currEnd);
-
-    const message =
-      tDuties.length === 1 &&
-        selectedDate &&
-        selectedShift &&
-        tDuties[0].date === selectedDate &&
-        normalizeTime(tDuties[0].startTime) === normCurrStart &&
-        normalizeTime(tDuties[0].endTime) === normCurrEnd
-        ? (() => {
-          const singlePayload = buildShiftNotificationPayload();
-          const match = singlePayload.items.find(
-            (item) => item.teacherId === t.id
-          );
-          if (match) return match.message;
-          return buildTeacherFullScheduleMessage({
-            schoolName: schoolInfo?.name,
-            teacherName: t.name,
-            examName,
-            duties: tDuties.map((d) => ({
-              examDate: d.date,
-              formattedDate: formatDate(d.date),
-              shiftName: getShiftName(`${d.startTime}||${d.endTime}`),
-              startTime: formatTime(d.startTime),
-              endTime: formatTime(d.endTime),
-              roomName: d.roomName,
-            })),
-          });
-        })()
-        : buildTeacherFullScheduleMessage({
-          schoolName: schoolInfo?.name,
-          teacherName: t.name,
-          examName,
-          duties: tDuties.map((d) => {
-            const isCurrShift =
-              Boolean(selectedDate && selectedShift) &&
-              d.date === selectedDate &&
-              normalizeTime(d.startTime) === normCurrStart &&
-              normalizeTime(d.endTime) === normCurrEnd;
-            const roomDetail = isCurrShift
-              ? roomDutyDetails.find((rd) => rd.room.id === d.roomId)
-              : undefined;
-            const seatedClasses = roomDetail?.seatedClasses || [];
-            const studentCount = seatedClasses.reduce(
-              (sum, sc) => sum + (sc.allocated_students || 0),
-              0
-            );
-            const seatedSummary =
-              seatedClasses.length > 0
-                ? seatedClasses
-                  .map(
-                    (sc) =>
-                      `${sc.class_name}${sc.section_name ? ` (${sc.section_name})` : ""
-                      }: ${sc.allocated_students}`
-                  )
-                  .join(", ")
-                : "";
-            return {
-              examDate: d.date,
-              formattedDate: formatDate(d.date),
-              shiftName: getShiftName(`${d.startTime}||${d.endTime}`),
-              startTime: formatTime(d.startTime),
-              endTime: formatTime(d.endTime),
-              roomName: d.roomName,
-              studentCount: studentCount > 0 ? studentCount : undefined,
-              seatedSummary: seatedSummary || undefined,
-              subjects: roomDetail?.examSubjects.map((es) => ({
-                className: es.class_name,
-                subjectName: es.subject_name,
-                teacherNames: es.teacher_names,
-              })),
-            };
-          }),
-        });
-
-    setNotifyRecipients([
-      {
-        id: t.id,
-        teacherId: t.id,
-        teacherName: t.name,
-        phone: t.phone || "",
-        subtitle: `${tDuties.length} ${tDuties.length === 1 ? "duty" : "duties"}`,
-        message,
-      },
-    ]);
-    setNotifyDialogMeta({
-      title: `Notify ${t.name}`,
-      description: `${examName} duty details. Choose Mobile SIM SMS or WhatsApp.`,
-      allowBulkGateway: false,
-    });
-    setNotifyDialogOpen(true);
-  };
-
-  const handleSendBulkGatewaySms = async () => {
-    if (
-      !selectedExam ||
-      !selectedDate ||
-      !selectedShift ||
-      duties.length === 0
-    ) {
-      toast.error("Assign teachers before sending SMS");
-      return;
-    }
-    setNotifying(true);
-    try {
-      const payload = buildShiftNotificationPayload();
-      const res = await fetch("/api/exams/duties/notify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          examId: selectedExam,
-          examName: payload.examName,
-          examDate: selectedDate,
-          dayName: payload.dayName,
-          shiftName: payload.shiftName,
-          startTime: payload.startTime,
-          endTime: payload.endTime,
-          assignments: payload.items.map((item) => ({
-            teacherId: item.teacherId,
-            roomName: item.roomName,
-            studentCount: item.studentCount,
-            seatedSummary: item.seatedSummary,
-            subjects: item.subjects,
-          })),
-        }),
-      });
-      const json = (await res.json()) as {
-        success?: boolean;
-        sentCount?: number;
-        skippedCount?: number;
-        error?: string;
-      };
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to send SMS notifications");
-      }
-      toast.success(
-        `Sent exam duty SMS to ${json.sentCount ?? 0} teacher(s)` +
-        (json.skippedCount
-          ? ` (${json.skippedCount} skipped: missing phone or recently notified)`
-          : "")
-      );
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to send SMS notifications"
-      );
-    } finally {
-      setNotifying(false);
-    }
-  };
-
   const handleSave = async () => {
     if (
       !selectedExam ||
@@ -1368,6 +1503,34 @@ export function ExamDutiesTab({
     const normSelectedEnd = normalizeTime(end_time);
 
     try {
+      // Pre-check cross-exam duty conflicts BEFORE deleting existing duties so a 23505 never wipes the shift
+      if (duties.length > 0) {
+        const teacherIds = Array.from(new Set(duties.map((d) => d.teacher_id)));
+        const { data: sameDateRows, error: conflictCheckErr } = await supabase
+          .from("exam_duties")
+          .select("exam_id, teacher_id, start_time, end_time")
+          .eq("exam_date", selectedDate)
+          .neq("exam_id", selectedExam)
+          .in("teacher_id", teacherIds);
+        if (conflictCheckErr) throw conflictCheckErr;
+        const overlappingTeacherIds = (sameDateRows || [])
+          .filter(
+            (r) =>
+              normalizeTime(r.start_time) === normSelectedStart &&
+              normalizeTime(r.end_time) === normSelectedEnd
+          )
+          .map((r) => r.teacher_id);
+        if (overlappingTeacherIds.length > 0) {
+          const names = overlappingTeacherIds
+            .map((tid) => teachers.find((t) => t.id === tid)?.name || "a teacher")
+            .join(", ");
+          toast.error(
+            `Cannot save: ${names} already has an invigilation duty in another exam during this exact shift.`
+          );
+          return;
+        }
+      }
+
       const { data: existingDuties, error: fetchError } = await fetchAllPages(
         (from, to) =>
           supabase
@@ -1412,21 +1575,75 @@ export function ExamDutiesTab({
       }
 
       setSavedDuties([...duties]);
+      // Persist per-exam guest invigilator duty overrides cleanly across reloads
+      try {
+        const guestMap: Record<string, number> = {};
+        guestTeachers.forEach((g) => {
+          guestMap[g.id] = g.duties;
+        });
+        localStorage.setItem(
+          `exam_guest_duties_${selectedExam}`,
+          JSON.stringify(guestMap)
+        );
+      } catch {
+        // Ignore storage errors
+      }
       toast.success("Duties saved");
+      void queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] });
       await fetchDuties();
     } catch {
       toast.error("Failed to save duties");
+      void fetchDuties();
     } finally {
       setSaving(false);
     }
   };
 
+  // Restore persisted per-exam guest invigilator duty counts when exam OR base guest list changes
+  // (explicitly resets to defaultGuestTeachers when an exam has no saved overrides so counts never leak across exams)
+  useEffect(() => {
+    if (!selectedExam || defaultGuestTeachers.length === 0) return;
+    try {
+      const raw = localStorage.getItem(`exam_guest_duties_${selectedExam}`);
+      if (!raw) {
+        setGuestTeachers(defaultGuestTeachers.map((g) => ({ ...g })));
+        return;
+      }
+      const savedMap = JSON.parse(raw) as Record<string, number>;
+      setGuestTeachers(
+        defaultGuestTeachers.map((g) =>
+          typeof savedMap[g.id] === "number"
+            ? { ...g, duties: Math.max(0, savedMap[g.id]) }
+            : { ...g }
+        )
+      );
+    } catch {
+      setGuestTeachers(defaultGuestTeachers.map((g) => ({ ...g })));
+    }
+  }, [selectedExam, defaultGuestTeachers]);
+
   const handleUpdateGuestDuties = (guestId: string, count: number) => {
-    setGuestTeachers((prev) =>
-      prev.map((g) =>
-        g.id === guestId ? { ...g, duties: Math.max(0, count) } : g
-      )
-    );
+    const safeCount = Math.max(0, count);
+    setGuestTeachers((prev) => {
+      const next = prev.map((g) =>
+        g.id === guestId ? { ...g, duties: safeCount } : g
+      );
+      if (selectedExam) {
+        try {
+          const guestMap: Record<string, number> = {};
+          next.forEach((g) => {
+            guestMap[g.id] = g.duties;
+          });
+          localStorage.setItem(
+            `exam_guest_duties_${selectedExam}`,
+            JSON.stringify(guestMap)
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      return next;
+    });
   };
 
   const selectedExamName =
@@ -1670,6 +1887,11 @@ export function ExamDutiesTab({
     if (!selectedExam) {
       toast.error("Please select an exam first");
       return;
+    }
+    if (hasChanges) {
+      toast.warning(
+        "Printing preview includes unsaved duty changes. Click Save duties to store them permanently."
+      );
     }
 
     const rate = Number(schoolInfo?.exam_duty_rate) || 0;
@@ -2154,20 +2376,79 @@ export function ExamDutiesTab({
           </div>
 
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto lg:justify-end shrink-0">
+            {selectedExam && teachers.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving || autoAssigning}
+                    className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-primary/40 bg-[var(--primary-tint)] text-[var(--accent-foreground)] hover:bg-[var(--primary-tint)]/80 gap-1.5 font-semibold"
+                  >
+                    {autoAssigning ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <Wand2 className="size-4" strokeWidth={1.75} />
+                    )}
+                    <span>{autoAssigning ? "Assigning..." : "Auto-assign"}</span>
+                    <ChevronDown className="size-3.5 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-72">
+                  <DropdownMenuLabel>Current shift (fair &amp; conflict-free)</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    disabled={!selectedShift}
+                    onClick={() => handleAutoAssignCurrentShift(1)}
+                  >
+                    <Wand2 className="text-primary" />
+                    <span>Fill shift — 1 invigilator / room</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!selectedShift}
+                    onClick={() => handleAutoAssignCurrentShift(2)}
+                  >
+                    <Wand2 className="text-primary" />
+                    <span>Fill shift — 2 invigilators / room</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={!selectedShift}
+                    onClick={handleCopyPreviousDayRotated}
+                  >
+                    <RotateCw className="text-text-secondary" />
+                    <span>Copy previous day (+1 room rotation)</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Entire examination (all dates &amp; shifts)</DropdownMenuLabel>
+                  <DropdownMenuItem
+                    onClick={() => void handleAutoAssignEntireExam(1)}
+                  >
+                    <Users className="text-primary" />
+                    <span>Auto-assign &amp; save all shifts (1 / room)</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => void handleAutoAssignEntireExam(2)}
+                  >
+                    <Users className="text-primary" />
+                    <span>Auto-assign &amp; save all shifts (2 / room)</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+
             {selectedShift && duties.length > 0 && (
               <Button
-                type="button"
+                asChild
                 variant="outline"
-                onClick={openShiftNotifyDialog}
-                disabled={notifying}
                 className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
               >
-                {notifying ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : (
+                <Link
+                  href={`/administration/messages?tab=alerts&section=exam_duties${
+                    selectedExam ? `&exam_id=${encodeURIComponent(selectedExam)}` : ""
+                  }`}
+                >
                   <MessageSquare className="size-4" strokeWidth={1.75} />
-                )}
-                <span>Notify</span>
+                  <span>Notify in Messages</span>
+                </Link>
               </Button>
             )}
 
@@ -2253,7 +2534,15 @@ export function ExamDutiesTab({
             size="xs"
             className="border-[var(--warning-border)] bg-card shrink-0"
           >
-            <Link href="/administration/exam-schedule">Open exam schedule</Link>
+            <Link
+              href={
+                selectedExam
+                  ? `/exams?tab=schedule&examId=${encodeURIComponent(selectedExam)}`
+                  : "/exams?tab=schedule"
+              }
+            >
+              Open exam schedule
+            </Link>
           </Button>
         </div>
       )}
@@ -2459,7 +2748,7 @@ export function ExamDutiesTab({
                                       teacher &&
                                       setSelectedTeacherForModal(teacher)
                                     }
-                                    className="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 text-[12px] font-semibold rounded bg-[var(--primary-tint)] text-[var(--accent-foreground)] tabular-nums cursor-pointer"
+                                    className="inline-flex items-center justify-center min-w-[36px] sm:min-w-[24px] h-9 sm:h-6 px-2 sm:px-1.5 text-xs font-semibold rounded bg-[var(--primary-tint)] text-[var(--accent-foreground)] tabular-nums cursor-pointer"
                                     title={`${count} total ${count === 1 ? "duty" : "duties"
                                       }`}
                                   >
@@ -2473,7 +2762,7 @@ export function ExamDutiesTab({
                                         d.teacher_id
                                       )
                                     }
-                                    className="inline-flex items-center justify-center size-6 rounded text-text-muted hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
+                                    className="inline-flex items-center justify-center size-9 sm:size-6 rounded text-text-muted hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
                                     aria-label={`Remove ${teacher?.name || "teacher"
                                       } from ${detail.room.name}`}
                                     title="Remove from room"
@@ -2492,7 +2781,7 @@ export function ExamDutiesTab({
                         </div>
 
                         <Select
-                          key={`${detail.room.id}-${selectKeyRef.current}`}
+                          key={`${detail.room.id}-${selectKey}`}
                           onValueChange={(val) =>
                             handleAssignTeacher(detail.room.id, val)
                           }
@@ -2887,15 +3176,19 @@ export function ExamDutiesTab({
                         <span>Print duty slip</span>
                       </Button>
                       <Button
-                        type="button"
+                        asChild
                         variant="outline"
                         size="sm"
-                        disabled={tDuties.length === 0}
-                        onClick={() => openTeacherScheduleNotifyDialog(t)}
                         className="w-full sm:w-auto min-w-0 h-11 sm:h-9.5 px-3 sm:px-4 gap-1.5 border-border-strong"
                       >
-                        <MessageSquare className="size-4" />
-                        <span>Notify</span>
+                        <Link
+                          href={`/administration/messages?tab=alerts&section=exam_duties${
+                            selectedExam ? `&exam_id=${encodeURIComponent(selectedExam)}` : ""
+                          }`}
+                        >
+                          <MessageSquare className="size-4" />
+                          <span>Notify in Messages</span>
+                        </Link>
                       </Button>
                     </div>
                     <Button
@@ -2914,22 +3207,8 @@ export function ExamDutiesTab({
         </DialogContent>
       </Dialog>
 
-      <TeacherNotifyDialog
-        open={notifyDialogOpen}
-        onOpenChange={setNotifyDialogOpen}
-        title={notifyDialogMeta.title}
-        description={notifyDialogMeta.description}
-        recipients={notifyRecipients}
-        onSendBulkGateway={
-          notifyDialogMeta.allowBulkGateway
-            ? handleSendBulkGatewaySms
-            : undefined
-        }
-        bulkGatewaySending={notifying}
-      />
-
       <SaveChangesBar
-        show={hasChanges && !selectedTeacherForModal && !notifyDialogOpen}
+        show={hasChanges && !selectedTeacherForModal}
         saving={saving}
         label="Unsaved duties"
         count={changedCount}

@@ -15,7 +15,7 @@ import {
   ShieldCheck,
   Sun,
 } from "lucide-react";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { useTheme } from "next-themes";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
@@ -31,6 +31,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -94,40 +101,7 @@ const THEME_OPTIONS = [
   { value: "system", label: "System", icon: Monitor },
 ] as const;
 
-/** Standalone button exported for public routes (`/`, `/portal`, `/login`, `/verify`). */
-export function ThemeToggleButton({ className }: { className?: string }) {
-  const { resolvedTheme, setTheme } = useTheme();
-
-  const handleToggle = useCallback(() => {
-    setTheme(resolvedTheme === "dark" ? "light" : "dark");
-  }, [resolvedTheme, setTheme]);
-
-  return (
-    <button
-      type="button"
-      onClick={handleToggle}
-      className={cn(
-        "relative size-9.5 flex items-center justify-center rounded-lg border border-border bg-card text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer shrink-0",
-        className
-      )}
-      aria-label="Toggle color theme"
-      title="Toggle light or dark mode"
-    >
-      <Sun
-        size={16}
-        strokeWidth={1.75}
-        className="dark:hidden"
-        aria-hidden="true"
-      />
-      <Moon
-        size={16}
-        strokeWidth={1.75}
-        className="hidden dark:block"
-        aria-hidden="true"
-      />
-    </button>
-  );
-}
+export { ThemeToggleButton } from "@/components/ui/theme-toggle";
 
 const READ_NOTICES_STORAGE_KEY = "erp_read_notice_ids";
 const MAX_STORED_READ_NOTICES = 50;
@@ -140,7 +114,7 @@ function HeaderThemeSwitch() {
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       aria-label="Switch between light and dark theme"
       title="Switch between light and dark theme"
-      className="inline-flex size-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[var(--accent)] hover:text-[var(--link)] cursor-pointer shrink-0 motion-reduce:transition-none"
+      className="inline-flex size-11 sm:size-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[var(--accent)] hover:text-[var(--link)] cursor-pointer shrink-0 motion-reduce:transition-none"
     >
       <Sun className="size-[17px] dark:hidden" strokeWidth={1.75} aria-hidden="true" />
       <Moon className="hidden size-[17px] dark:block" strokeWidth={1.75} aria-hidden="true" />
@@ -150,16 +124,20 @@ function HeaderThemeSwitch() {
 
 function NotificationPopover({
   initialNoticeCount,
+  initialNoticeIds,
 }: {
   initialNoticeCount?: number;
+  initialNoticeIds?: string[];
 }) {
   const supabase = useMemo(() => createClient(), []);
   const { role } = useUserRole();
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [noticeCount, setNoticeCount] = useState<number>(
-    initialNoticeCount ?? 0
+    initialNoticeCount ?? initialNoticeIds?.length ?? 0
   );
-  const [recentNoticeIds, setRecentNoticeIds] = useState<string[] | null>(null);
+  const [recentNoticeIds, setRecentNoticeIds] = useState<string[] | null>(
+    initialNoticeIds ?? null
+  );
   const [noticesList, setNoticesList] = useState<NoticeData[]>([]);
   const [noticesLoaded, setNoticesLoaded] = useState(false);
   const [noticesError, setNoticesError] = useState<string | null>(null);
@@ -198,8 +176,8 @@ function NotificationPopover({
       return Array.isArray(payload.alerts) ? payload.alerts : [];
     },
     enabled: Boolean(role) && (popoverOpen || alertsIdleReady),
-    staleTime: 2 * 60_000,
-    gcTime: 5 * 60_000,
+    staleTime: 5 * 60_000,
+    gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     retry: false,
   });
@@ -230,7 +208,21 @@ function NotificationPopover({
     }
   }, []);
 
+  const lastInitialIdsKeyRef = useRef<string | undefined>(
+    initialNoticeIds?.join(",")
+  );
+
   useEffect(() => {
+    if (initialNoticeIds !== undefined) {
+      const nextKey = initialNoticeIds.join(",");
+      setRecentNoticeIds(initialNoticeIds);
+      setNoticeCount(initialNoticeCount ?? initialNoticeIds.length);
+      if (lastInitialIdsKeyRef.current !== nextKey) {
+        lastInitialIdsKeyRef.current = nextKey;
+        setNoticesLoaded(false);
+      }
+      return;
+    }
     let cancelled = false;
     void (async () => {
       const noticeRes = await supabase
@@ -238,7 +230,7 @@ function NotificationPopover({
         .select("id")
         .eq("is_published", true)
         .order("created_at", { ascending: false })
-        .limit(12);
+        .limit(8);
       if (!cancelled) {
         if (noticeRes.error) {
           setNoticesError("Unable to load notices. Please try again.");
@@ -255,7 +247,7 @@ function NotificationPopover({
     return () => {
       cancelled = true;
     };
-  }, [supabase, initialNoticeCount]);
+  }, [supabase, initialNoticeCount, initialNoticeIds]);
 
   const fetchNoticesList = useCallback(async () => {
     setNoticesError(null);
@@ -340,7 +332,7 @@ function NotificationPopover({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="relative size-10 flex items-center justify-center rounded-lg text-foreground hover:bg-[var(--accent)] hover:text-[var(--link)] transition-colors cursor-pointer shrink-0 motion-reduce:transition-none"
+          className="relative size-11 sm:size-10 flex items-center justify-center rounded-lg text-foreground hover:bg-[var(--accent)] hover:text-[var(--link)] transition-colors cursor-pointer shrink-0 motion-reduce:transition-none"
           aria-label={
             unreadCount > 0
               ? `Notifications, ${unreadCount} unread`
@@ -350,7 +342,7 @@ function NotificationPopover({
           <Bell size={17} strokeWidth={1.75} aria-hidden="true" />
           {unreadCount > 0 && (
             <span
-              className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[12px] font-semibold leading-none tabular-nums ring-2 ring-background"
+              className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[13px] font-semibold leading-none tabular-nums ring-2 ring-background"
               aria-hidden="true"
             >
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -403,40 +395,24 @@ function NotificationPopover({
             </div>
           </div>
 
-          <div
-            role="tablist"
-            aria-label="Filter notifications"
-            className="inline-flex items-center gap-0.5 rounded-lg border border-border-strong bg-background p-0.5"
+          <Select
+            value={filterTab}
+            onValueChange={(v) => setFilterTab(v as "all" | "unread")}
           >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterTab === "all"}
-              onClick={() => setFilterTab("all")}
-              className={cn(
-                "px-2.5 py-1 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
-                filterTab === "all"
-                  ? "bg-card text-foreground font-semibold"
-                  : "text-text-secondary hover:text-foreground font-medium"
-              )}
+            <SelectTrigger
+              aria-label="Filter notifications"
+              size="sm"
+              className="w-[152px] h-9 sm:h-8"
             >
-              All ({(noticesLoaded ? noticesList.length : noticeCount) + actionAlerts.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={filterTab === "unread"}
-              onClick={() => setFilterTab("unread")}
-              className={cn(
-                "px-2.5 py-1 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
-                filterTab === "unread"
-                  ? "bg-card text-foreground font-semibold"
-                  : "text-text-secondary hover:text-foreground font-medium"
-              )}
-            >
-              Unread ({unreadCount})
-            </button>
-          </div>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="z-[70]">
+              <SelectItem value="all">
+                All ({(noticesLoaded ? noticesList.length : noticeCount) + actionAlerts.length})
+              </SelectItem>
+              <SelectItem value="unread">Unread ({unreadCount})</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="max-h-[340px] overflow-y-auto thin-scrollbar bg-card">
           {actionAlerts.length > 0 && (
@@ -463,7 +439,7 @@ function NotificationPopover({
                             alert.priority === "critical"
                               ? "bg-[var(--danger)]"
                               : alert.priority === "warning"
-                                ?"bg-[var(--warning)]"
+                                ? "bg-[var(--warning)]"
                                 : "bg-primary"
                           )}
                         />
@@ -601,7 +577,7 @@ const KEYBOARD_SHORTCUT_GROUPS = [
   {
     title: "Navigation & Search",
     items: [
-      { keys: ["⌘K", "Ctrl+K"], description: "Open Command Palette" },
+      { keys: ["âŒ˜K", "Ctrl+K"], description: "Open Command Palette" },
       { keys: ["/"], description: "Quick-open search" },
       { keys: ["?"], description: "Open Keyboard Shortcuts & Guide" },
       { keys: ["Esc"], description: "Close open dialogs or drawers" },
@@ -610,7 +586,7 @@ const KEYBOARD_SHORTCUT_GROUPS = [
   {
     title: "Daily Attendance Register",
     items: [
-      { keys: ["↑", "↓"], description: "Move between student rows" },
+      { keys: ["â†‘", "â†“"], description: "Move between student rows" },
       { keys: ["P"], description: "Mark selected student Present" },
       { keys: ["A"], description: "Mark selected student Absent" },
     ],
@@ -619,7 +595,7 @@ const KEYBOARD_SHORTCUT_GROUPS = [
     title: "Marks Tabulation",
     items: [
       {
-        keys: ["Ctrl+V", "⌘V"],
+        keys: ["Ctrl+V", "âŒ˜V"],
         description: "Paste marks directly from Excel or Google Sheets",
       },
       {
@@ -756,7 +732,7 @@ function UserDropdown({
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="h-10 px-2.5 rounded-lg bg-card border border-border-strong hover:border-[var(--link)] hover:bg-surface-hover flex items-center justify-center gap-2 text-[13.5px] font-medium text-foreground transition-colors cursor-pointer shrink-0"
+          className="h-11 sm:h-10 px-2.5 rounded-lg bg-card border border-border-strong hover:border-[var(--link)] hover:bg-surface-hover flex items-center justify-center gap-2 text-[13.5px] font-medium text-foreground transition-colors cursor-pointer shrink-0"
           aria-label="Account menu"
         >
           <span className="size-6 rounded-md bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center text-[13px] font-semibold shrink-0">
@@ -902,10 +878,15 @@ function UserDropdown({
 
 export interface HeaderProps {
   initialNoticeCount?: number;
+  initialNoticeIds?: string[];
   schoolInfo?: SidebarSchoolInfo;
 }
 
-export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
+export function Header({
+  initialNoticeCount,
+  initialNoticeIds,
+  schoolInfo,
+}: HeaderProps = {}) {
   const pathname = usePathname();
   const meta = getPageMeta(pathname);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
@@ -917,7 +898,7 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
   );
 
   useEffect(() => {
-    document.title = `${meta.title} — ${formattedSchoolName}`;
+    document.title = `${meta.title} â€” ${formattedSchoolName}`;
   }, [meta.title, formattedSchoolName]);
 
   const openMobileSidebar = useCallback(() => {
@@ -1004,7 +985,10 @@ export function Header({ initialNoticeCount, schoolInfo }: HeaderProps = {}) {
           <MobileSearchTrigger />
         </div>
         <HeaderThemeSwitch />
-        <NotificationPopover initialNoticeCount={initialNoticeCount} />
+        <NotificationPopover
+          initialNoticeCount={initialNoticeCount}
+          initialNoticeIds={initialNoticeIds}
+        />
         <UserDropdown onOpenShortcuts={() => setShortcutsOpen(true)} />
       </div>
       {shortcutsOpen && (

@@ -89,7 +89,7 @@ function seedRbacWorld(): void {
           has_practical: false,
         },
       ],
-      exams: [{ id: EXAM_ID, name: "Annual 2026", is_published: true }],
+      exams: [{ id: EXAM_ID, name: "Annual 2026", is_published: false }],
       exam_subject_config: [],
       marks: [
         {

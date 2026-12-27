@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { cn, escapeHtml } from "@/lib/utils";
@@ -38,6 +39,7 @@ import {
   Box,
   LayoutGrid,
   RotateCcw,
+  Wand2,
 } from "lucide-react";
 import {
   autoAllocateAntiCheating,
@@ -160,6 +162,7 @@ export function SeatPlanTab({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [allocatingAllShifts, setAllocatingAllShifts] = useState(false);
 
   const [seatingStrategy, setSeatingStrategy] =
     useState<SeatingStrategy>("interleave");
@@ -194,6 +197,7 @@ export function SeatPlanTab({
   const [customDemands, setCustomDemands] = useState<Record<string, number>>(
     {}
   );
+  const [confirmAllShiftsOpen, setConfirmAllShiftsOpen] = useState(false);
 
   useEffect(() => {
     onDirtyChange?.(hasUnsavedChanges);
@@ -348,6 +352,7 @@ export function SeatPlanTab({
   };
 
   const supabase = useMemo(() => createClient(), []);
+  const queryClient = useQueryClient();
 
   const fetchBaseData = useCallback(async () => {
     setLoading(true);
@@ -378,25 +383,7 @@ export function SeatPlanTab({
         setSchoolInfo(cachedSchool as unknown as SchoolInfo);
       }
 
-      let fetchedSections = sectionsRes.data || [];
-      const classesWithNoSections = (classesRes.data || []).filter(
-        (cls) => !fetchedSections.some((sec) => sec.class_id === cls.id)
-      );
-
-      if (classesWithNoSections.length > 0) {
-        const inserts = classesWithNoSections.map((cls) => ({
-          class_id: cls.id,
-          name: "A",
-        }));
-        const { data: newSecs, error: insertErr } = await supabase
-          .from("sections")
-          .insert(inserts)
-          .select("id, class_id, name");
-
-        if (!insertErr && newSecs) {
-          fetchedSections = [...fetchedSections, ...newSecs];
-        }
-      }
+      const fetchedSections = sectionsRes.data || [];
 
       setRooms(parsedRooms);
       setClasses(classesRes.data || []);
@@ -504,10 +491,18 @@ export function SeatPlanTab({
     };
   }, [selectedExam, supabase]);
 
+  const normalizeTime = useCallback((t: string) => (t || "").substring(0, 5), []);
+
   const availableShifts = useMemo(() => {
-    const shifts = schedules.map((s) => `${s.start_time}||${s.end_time}`);
-    return Array.from(new Set(shifts)).sort();
-  }, [schedules]);
+    const map = new Map<string, string>();
+    for (const s of schedules) {
+      const normKey = `${normalizeTime(s.start_time)}||${normalizeTime(s.end_time)}`;
+      if (!map.has(normKey)) {
+        map.set(normKey, normKey);
+      }
+    }
+    return Array.from(map.values()).sort();
+  }, [schedules, normalizeTime]);
 
   useEffect(() => {
     if (!isControlled && !internalExam && exams.length > 0) {
@@ -528,9 +523,11 @@ export function SeatPlanTab({
     if (!selectedShift) return [];
     const [start, end] = selectedShift.split("||");
     return schedules.filter(
-      (s) => s.start_time === start && s.end_time === end
+      (s) =>
+        normalizeTime(s.start_time) === normalizeTime(start) &&
+        normalizeTime(s.end_time) === normalizeTime(end)
     );
-  }, [schedules, selectedShift]);
+  }, [schedules, selectedShift, normalizeTime]);
 
   const fetchAllocations = useCallback(async () => {
     const reqId = ++fetchAllocationsReqIdRef.current;
@@ -540,21 +537,34 @@ export function SeatPlanTab({
       return;
     }
     const [start, end] = selectedShift.split("||");
+    const normStart = normalizeTime(start);
+    const normEnd = normalizeTime(end);
     try {
-      const { data, error } = await fetchAllPages((from, to) =>
+      const { data, error } = await fetchAllPages<{
+        id: string;
+        class_id: string;
+        section_id: string;
+        room_id: string;
+        allocated_students: number;
+        start_time: string;
+        end_time: string;
+      }>((from, to) =>
         supabase
           .from("exam_seat_plans")
-          .select("id, class_id, section_id, room_id, allocated_students")
+          .select("id, class_id, section_id, room_id, allocated_students, start_time, end_time")
           .eq("exam_id", selectedExam)
-          .eq("start_time", start)
-          .eq("end_time", end)
           .order("id", { ascending: true })
           .range(from, to)
       );
       if (reqId !== fetchAllocationsReqIdRef.current) return;
       if (error) throw error;
+      const shiftRows = (data || []).filter(
+        (d) =>
+          normalizeTime(d.start_time) === normStart &&
+          normalizeTime(d.end_time) === normEnd
+      );
       setAllocations(
-        (data || []).map((d) => ({
+        shiftRows.map((d) => ({
           room_id: d.room_id,
           class_id: d.class_id,
           section_id: d.section_id,
@@ -567,7 +577,7 @@ export function SeatPlanTab({
         toast.error("Failed to load existing seat allocations");
       }
     }
-  }, [selectedExam, selectedShift, supabase]);
+  }, [selectedExam, selectedShift, supabase, normalizeTime]);
 
   useEffect(() => {
     void fetchAllocations();
@@ -692,21 +702,45 @@ export function SeatPlanTab({
     if (!selectedExam || !selectedShift) return;
     setSaving(true);
     const [start_time, end_time] = selectedShift.split("||");
+    const normStart = normalizeTime(start_time);
+    const normEnd = normalizeTime(end_time);
     try {
-      const { error: deleteErr } = await supabase
-        .from("exam_seat_plans")
-        .delete()
-        .eq("exam_id", selectedExam)
-        .eq("start_time", start_time)
-        .eq("end_time", end_time);
-      if (deleteErr) throw deleteErr;
+      // Match existing rows by normalized HH:mm so "09:00" and "09:00:00" never duplicate
+      const { data: existingRows, error: fetchErr } = await fetchAllPages<{
+        id: string;
+        start_time: string;
+        end_time: string;
+      }>((from, to) =>
+        supabase
+          .from("exam_seat_plans")
+          .select("id, start_time, end_time")
+          .eq("exam_id", selectedExam)
+          .order("id", { ascending: true })
+          .range(from, to)
+      );
+      if (fetchErr) throw fetchErr;
+      const idsToDelete = (existingRows || [])
+        .filter(
+          (r) =>
+            normalizeTime(r.start_time) === normStart &&
+            normalizeTime(r.end_time) === normEnd
+        )
+        .map((r) => r.id);
+
+      if (idsToDelete.length > 0) {
+        const { error: deleteErr } = await supabase
+          .from("exam_seat_plans")
+          .delete()
+          .in("id", idsToDelete);
+        if (deleteErr) throw deleteErr;
+      }
 
       const inserts = allocations
         .filter((a) => a.allocated_students > 0)
         .map((a) => ({
           exam_id: selectedExam,
-          start_time,
-          end_time,
+          start_time: normStart,
+          end_time: normEnd,
           room_id: a.room_id,
           class_id: a.class_id,
           section_id: a.section_id,
@@ -721,14 +755,184 @@ export function SeatPlanTab({
       }
 
       setHasUnsavedChanges(false);
+      // Persist seating strategy per exam & shift so revisiting/printing always matches the saved allocation
+      try {
+        localStorage.setItem(
+          `seat_plan_strategy_${selectedExam}_${selectedShift}`,
+          seatingStrategy
+        );
+      } catch {
+        // Ignore storage errors
+      }
       toast.success("Seat plan saved");
+      void queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] });
       void fetchAllocations();
     } catch {
       toast.error("Failed to save seat plan");
+      void fetchAllocations();
     } finally {
       setSaving(false);
     }
-  }, [selectedExam, selectedShift, allocations, supabase, fetchAllocations]);
+  }, [selectedExam, selectedShift, allocations, seatingStrategy, supabase, normalizeTime, fetchAllocations, queryClient]);
+
+  const handleAutoAllocateAllShifts = useCallback(async () => {
+    if (!selectedExam || availableShifts.length === 0 || rooms.length === 0) return;
+    const activeRooms = rooms.filter((r) => r.capacity > 0);
+    if (activeRooms.length === 0) {
+      toast.error("No rooms have seats set yet.");
+      return;
+    }
+    setAllocatingAllShifts(true);
+    try {
+      let savedShiftsCount = 0;
+      let totalSeatsAllocated = 0;
+
+      const { data: existingAllRows, error: fetchErr } = await fetchAllPages<{
+        id: string;
+        start_time: string;
+        end_time: string;
+      }>((from, to) =>
+        supabase
+          .from("exam_seat_plans")
+          .select("id, start_time, end_time")
+          .eq("exam_id", selectedExam)
+          .order("id", { ascending: true })
+          .range(from, to)
+      );
+      if (fetchErr) throw fetchErr;
+
+      for (const shiftKey of availableShifts) {
+        const [start_time, end_time] = shiftKey.split("||");
+        const normStart = normalizeTime(start_time);
+        const normEnd = normalizeTime(end_time);
+
+        // Prioritize explicit shift config class_ids; fallback to scheduled classes for this shift
+        const allowedIds = new Set<string>();
+        const matchedShift = examConfig?.shifts?.find(
+          (s) =>
+            normalizeTime(s.start_time) === normStart &&
+            normalizeTime(s.end_time) === normEnd
+        );
+        if (matchedShift?.class_ids?.length) {
+          matchedShift.class_ids.forEach((cid) => allowedIds.add(cid));
+        } else {
+          schedules
+            .filter(
+              (sc) =>
+                normalizeTime(sc.start_time) === normStart &&
+                normalizeTime(sc.end_time) === normEnd
+            )
+            .forEach((sc) => allowedIds.add(sc.class_id));
+        }
+
+        const demands = classes
+          .filter((c) => allowedIds.size === 0 || allowedIds.has(c.id))
+          .sort((a, b) => (a.numeric_value ?? 999) - (b.numeric_value ?? 999))
+          .flatMap((c) => {
+            const clsSecs = sections
+              .filter((s) => s.class_id === c.id)
+              .sort((a, b) =>
+                a.name.localeCompare(b.name, undefined, { numeric: true })
+              );
+            return clsSecs.map((sec) => {
+              const count = students.filter(
+                (st) => st.class_id === c.id && st.section_id === sec.id
+              ).length;
+              return {
+                class_id: c.id,
+                section_id: sec.id,
+                student_count: count,
+              };
+            });
+          })
+          .filter((d) => d.student_count > 0);
+
+        if (demands.length === 0) continue;
+
+        const generated = autoAllocateAntiCheating(
+          demands,
+          activeRooms,
+          seatingStrategy
+        );
+
+        const idsToDelete = (existingAllRows || [])
+          .filter(
+            (r) =>
+              normalizeTime(r.start_time) === normStart &&
+              normalizeTime(r.end_time) === normEnd
+          )
+          .map((r) => r.id);
+
+        if (idsToDelete.length > 0) {
+          const { error: delErr } = await supabase
+            .from("exam_seat_plans")
+            .delete()
+            .in("id", idsToDelete);
+          if (delErr) throw delErr;
+        }
+
+        const inserts = generated
+          .filter((a) => a.allocated_students > 0)
+          .map((a) => ({
+            exam_id: selectedExam,
+            start_time: normStart,
+            end_time: normEnd,
+            room_id: a.room_id,
+            class_id: a.class_id,
+            section_id: a.section_id,
+            allocated_students: a.allocated_students,
+          }));
+        if (inserts.length > 0) {
+          const { error: insErr } = await supabase
+            .from("exam_seat_plans")
+            .insert(inserts);
+          if (insErr) throw insErr;
+          totalSeatsAllocated += inserts.reduce((s, r) => s + r.allocated_students, 0);
+        }
+
+        try {
+          localStorage.setItem(
+            `seat_plan_strategy_${selectedExam}_${shiftKey}`,
+            seatingStrategy
+          );
+        } catch {
+          // Ignore storage errors
+        }
+        savedShiftsCount++;
+      }
+
+      if (savedShiftsCount === 0) {
+        toast.warning("No enrolled students found in any shift to allocate.");
+      } else {
+        toast.success(
+          `Auto-allocated & saved ${totalSeatsAllocated} seat(s) across ${savedShiftsCount} shift${savedShiftsCount === 1 ? "" : "s"}.`
+        );
+        void queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] });
+      }
+      setHasUnsavedChanges(false);
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to auto-allocate all shifts"
+      );
+    } finally {
+      setAllocatingAllShifts(false);
+      void fetchAllocations();
+    }
+  }, [
+    selectedExam,
+    availableShifts,
+    rooms,
+    examConfig?.shifts,
+    schedules,
+    classes,
+    sections,
+    students,
+    seatingStrategy,
+    supabase,
+    normalizeTime,
+    fetchAllocations,
+    queryClient,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1002,6 +1206,21 @@ export function SeatPlanTab({
     .reduce((sum, a) => sum + a.allocated_students, 0);
   const roomRemainingCapacity = Math.max(0, roomCapacity - roomAllocated);
 
+  // Restore saved seatingStrategy when switching exam or shift
+  useEffect(() => {
+    if (!selectedExam || !selectedShift) return;
+    try {
+      const saved = localStorage.getItem(
+        `seat_plan_strategy_${selectedExam}_${selectedShift}`
+      );
+      if (saved === "interleave" || saved === "sequential") {
+        setSeatingStrategy(saved);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [selectedExam, selectedShift]);
+
   const calculateAllocatedRanges = useCallback(() => {
     const offsetMap = new Map<string, number>();
     const resultMap = new Map<
@@ -1009,7 +1228,19 @@ export function SeatPlanTab({
       { rollRange: string; count: number; startRoll: string; endRoll: string }
     >();
 
-    allocations.forEach((alloc) => {
+    // Sort allocations by room order_index so Door Notice Cards, Master Sheet,
+    // and Visual Seat Audit Sheet always assign the EXACT same roll ranges to each room.
+    const roomOrderIndex = new Map<string, number>();
+    rooms.forEach((r, idx) => {
+      roomOrderIndex.set(r.id, r.order_index ?? idx);
+    });
+    const orderedAllocations = [...allocations].sort((a, b) => {
+      const ordA = roomOrderIndex.get(a.room_id) ?? 9999;
+      const ordB = roomOrderIndex.get(b.room_id) ?? 9999;
+      return ordA - ordB;
+    });
+
+    orderedAllocations.forEach((alloc) => {
       if (alloc.allocated_students <= 0) return;
       const key = `${alloc.class_id}||${alloc.section_id}`;
       const secStudents = students
@@ -1060,7 +1291,7 @@ export function SeatPlanTab({
     });
 
     return resultMap;
-  }, [allocations, students]);
+  }, [allocations, rooms, students]);
 
   const getShiftLabel = useCallback(
     (shiftStr: string) => {
@@ -1186,6 +1417,7 @@ export function SeatPlanTab({
     }
 
     const cardsHtml = Array.from(roomsMap.values())
+      .sort((a, b) => (a.room.order_index ?? 999) - (b.room.order_index ?? 999))
       .map(({ room, items }, idx, arr) => {
         const totalInRoom = items.reduce((sum, i) => sum + i.count, 0);
         const headerHtml = renderCompactHeader(schoolInfo, {
@@ -1501,6 +1733,7 @@ export function SeatPlanTab({
     });
 
     const rowsHtml = Array.from(roomsMap.values())
+      .sort((a, b) => (a.room.order_index ?? 999) - (b.room.order_index ?? 999))
       .map(({ room, items }) => {
         const roomTotal = items.reduce((sum, i) => sum + i.count, 0);
         const classesSummary = items
@@ -1595,7 +1828,7 @@ export function SeatPlanTab({
       school: schoolInfo,
       body: bodyHtml,
     });
-    printHtml(fullHtml);
+    printHtml(fullHtml, { title: `Master Seat Plan — ${examName}`, landscape: true });
   };
 
   const visualRoomsAuditData = useMemo<VisualRoomAuditData[]>(() => {
@@ -2030,12 +2263,28 @@ export function SeatPlanTab({
               type="button"
               variant="outline"
               onClick={handleAutoAllocate}
-              disabled={!selectedShift || loading || rooms.length === 0}
+              disabled={!selectedShift || loading || rooms.length === 0 || allocatingAllShifts}
               className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-primary/40 bg-[var(--primary-tint)] text-[var(--accent-foreground)] hover:bg-[var(--primary-tint)]/80 gap-1.5 font-semibold"
             >
               <LayoutGrid className="size-4" strokeWidth={1.75} />
               <span>Auto-allocate</span>
             </Button>
+
+            {availableShifts.length > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setConfirmAllShiftsOpen(true)}
+                disabled={loading || rooms.length === 0 || allocatingAllShifts || saving}
+                className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
+                title="Auto-allocate and save seats across all shifts in this exam"
+              >
+                <Wand2 className="size-4 text-primary" strokeWidth={1.75} />
+                <span>
+                  {allocatingAllShifts ? "Allocating..." : `All shifts (${availableShifts.length})`}
+                </span>
+              </Button>
+            )}
 
             <div className="flex items-center gap-2 w-full sm:contents">
               <Button
@@ -2145,7 +2394,15 @@ export function SeatPlanTab({
             size="xs"
             className="border-[var(--warning-border)] bg-card shrink-0"
           >
-            <Link href="/administration/exam-schedule">Open exam schedule</Link>
+            <Link
+              href={
+                selectedExam
+                  ? `/exams?tab=schedule&examId=${encodeURIComponent(selectedExam)}`
+                  : "/exams?tab=schedule"
+              }
+            >
+              Open exam schedule
+            </Link>
           </Button>
         </div>
       )}
@@ -2158,7 +2415,7 @@ export function SeatPlanTab({
               {unconfiguredRooms.length} room(s) have no bench configuration:
             </span>{" "}
             {unconfiguredRooms.map((r) => r.name).join(", ")}. Set benches and
-            seats per bench in the Rooms tab.
+            seats per bench in Exam setup &gt; Rooms &amp; halls.
           </div>
         </div>
       )}
@@ -2432,7 +2689,7 @@ export function SeatPlanTab({
                             setManualRoomId(room.id);
                             setIsManualDialogOpen(true);
                           }}
-                          className="h-8 text-[13px] text-[var(--link)] hover:bg-[var(--accent)]/40 gap-1"
+                          className="h-10 sm:h-8 text-[13px] text-[var(--link)] hover:bg-[var(--accent)]/40 gap-1"
                         >
                           <Plus className="size-3.5" />
                           <span>Add class</span>
@@ -2447,7 +2704,7 @@ export function SeatPlanTab({
                               setPreviewRoomId(room.id);
                               setIsVisualPreviewOpen(true);
                             }}
-                            className="h-8 text-[13px] text-text-secondary hover:text-foreground gap-1"
+                            className="h-10 sm:h-8 text-[13px] text-text-secondary hover:text-foreground gap-1"
                           >
                             <Eye className="size-3.5" />
                             <span>Preview map</span>
@@ -2717,7 +2974,7 @@ export function SeatPlanTab({
 
       {/* Visual 2D/3D Floor Plan & Seat Audit Preview Dialog */}
       <Dialog open={isVisualPreviewOpen} onOpenChange={setIsVisualPreviewOpen}>
-        <DialogContent className="sm:max-w-5xl max-h-[92vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-5xl max-h-[92dvh] overflow-y-auto thin-scrollbar">
           <DialogHeader>
             <div className="flex items-center justify-between gap-3 flex-wrap pr-6">
               <div>
@@ -2773,23 +3030,25 @@ export function SeatPlanTab({
           ) : (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 bg-background border border-border p-3 rounded-xl">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {visualRoomsAuditData.map((r) => (
-                    <button
-                      key={r.roomId}
-                      type="button"
-                      onClick={() => setPreviewRoomId(r.roomId)}
-                      className={cn(
-                        "px-3 py-1.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer tabular-nums",
-                        previewRoomId === r.roomId
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-card border border-border-strong text-foreground hover:bg-surface-hover"
-                      )}
-                    >
-                      {r.roomName} ({r.totalSeated}/{r.capacity})
-                    </button>
-                  ))}
-                </div>
+                <Select
+                  value={previewRoomId || visualRoomsAuditData[0]?.roomId || ""}
+                  onValueChange={setPreviewRoomId}
+                >
+                  <SelectTrigger
+                    aria-label="Filter preview by room"
+                    size="sm"
+                    className="w-full sm:w-[240px] h-10 sm:h-9"
+                  >
+                    <SelectValue placeholder="Select room" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {visualRoomsAuditData.map((r) => (
+                      <SelectItem key={r.roomId} value={r.roomId}>
+                        {r.roomName} ({r.totalSeated}/{r.capacity})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
 
                 <label className="flex items-center gap-2 text-[13px] font-medium cursor-pointer select-none">
                   <Checkbox
@@ -3057,6 +3316,18 @@ export function SeatPlanTab({
           setConfirmShiftDialog({ open: false, pendingShift: "" });
           setHasUnsavedChanges(false);
           if (next) setSelectedShift(next);
+        }}
+      />
+      <ConfirmDialog
+        open={confirmAllShiftsOpen}
+        onOpenChange={setConfirmAllShiftsOpen}
+        title={`Auto-allocate & save all ${availableShifts.length} shifts?`}
+        description="This will recalculate and overwrite existing seat allocations in every shift of this examination using the selected seating strategy."
+        confirmLabel="Allocate all shifts"
+        loading={allocatingAllShifts}
+        onConfirm={() => {
+          setConfirmAllShiftsOpen(false);
+          void handleAutoAllocateAllShifts();
         }}
       />
     </div>

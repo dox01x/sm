@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { INSTITUTION_DEFAULTS } from '@/config/terminology';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { tryCreateAdminClient } from '@/lib/supabase/admin';
-import { getMonthName, isMissingRpcError } from '@/lib/finance-utils';
+import { getMonthName, isMissingRpcError, isPaymentVoid } from '@/lib/finance-utils';
 import { formatZodError, salarySlipSchema } from '@/lib/schemas/api';
 import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import type { Database } from '@/lib/database.types';
@@ -105,6 +105,9 @@ export async function POST(request: Request) {
         net_salary: teacherPayment.net_salary ?? 0,
         payment_method: teacherPayment.payment_method || 'cash',
         payment_date: teacherPayment.payment_date || '',
+        note: teacherPayment.note || null,
+        status: isPaymentVoid(teacherPayment) ? 'cancelled' : 'paid',
+        cancel_reason: teacherPayment.cancel_reason || null,
         is_computer_generated: true
       };
 
@@ -188,6 +191,9 @@ export async function POST(request: Request) {
         net_salary: staffPayment.net_salary ?? 0,
         payment_method: staffPayment.payment_method || 'cash',
         payment_date: staffPayment.payment_date || '',
+        note: staffPayment.note || null,
+        status: isPaymentVoid(staffPayment) ? 'cancelled' : 'paid',
+        cancel_reason: staffPayment.cancel_reason || null,
         is_computer_generated: true
       };
 

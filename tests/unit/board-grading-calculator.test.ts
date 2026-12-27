@@ -3,11 +3,16 @@
  */
 import {
   calculateBoardStandardSemesterSummary,
+  calculateComponentPassThreshold,
   calculateStudentSemesterSummary,
+  calculateSubjectGrade,
+  DEFAULT_BOARD_SUBJECT_PAIRS,
+  evaluateBoardComponentPass,
   matchesSubjectPattern,
   type StudentSubjectCalculation,
 } from "../../src/lib/academic-calculator";
-import type { Student, Subject } from "../../src/lib/database.types";
+import { computeRowResult } from "../../src/app/(dashboard)/marks/_components/marks-sheet-utils";
+import type { GradingRule, Student, Subject } from "../../src/lib/database.types";
 
 function assert(condition: boolean, message: string) {
   if (!condition) {
@@ -187,6 +192,291 @@ async function runTests() {
   assert(boardSummaryT6.baseGpa === 4.5, `Base GPA expected 4.50 but got ${boardSummaryT6.baseGpa}`);
   assert(boardSummaryT6.gpa === 5.0, `Final GPA capped expected 5.00 but got ${boardSummaryT6.gpa}`);
   assert(boardSummaryT6.grade === "A+", `Final Grade expected A+ but got ${boardSummaryT6.grade}`);
+  console.log("  Passed!");
+
+  // Test 7: Official Bangladesh Board component pass thresholds (33% rounded)
+  console.log("Test 7: Official Bangladesh Board CQ / MCQ / Practical pass thresholds");
+  assert(calculateComponentPassThreshold(70) === 23, "70 CQ pass should be 23");
+  assert(calculateComponentPassThreshold(30) === 10, "30 MCQ pass should be 10");
+  assert(calculateComponentPassThreshold(50) === 17, "50 CQ pass should be 17");
+  assert(calculateComponentPassThreshold(25) === 8, "25 MCQ/Practical pass should be 8");
+  assert(calculateComponentPassThreshold(140) === 46, "140 paired CQ pass should be 46");
+  assert(calculateComponentPassThreshold(60) === 20, "60 paired MCQ pass should be 20");
+  console.log("  Passed!");
+
+  // Test 8: Board Standard unpaired subject — separate CQ, MCQ, and Practical pass
+  console.log("Test 8: Unpaired Board subject fails when CQ, MCQ, or Practical is below 33%");
+  const cqMcqComp = {
+    hasTheory: true,
+    hasMcq: true,
+    hasPractical: false,
+    theoryMarks: 70,
+    mcqMarks: 30,
+    practicalMarks: 0,
+  };
+  const scienceComp = {
+    hasTheory: true,
+    hasMcq: true,
+    hasPractical: true,
+    theoryMarks: 50,
+    mcqMarks: 25,
+    practicalMarks: 25,
+  };
+  const subPhysics = mockSubject("sub-phy", "Physics", 100);
+
+  // Math: CQ=55, MCQ=8 (Total 63 >= 33, but MCQ 8 < 10 -> FAIL!)
+  const mathFailMcqRow: StudentSubjectCalculation = {
+    ...createSubjectResult(subMath, 63, "A-", 3.5),
+    mark: { ...createSubjectResult(subMath, 63, "A-", 3.5).mark!, theory: 55, mcq: 8, practical: null },
+    componentConfig: cqMcqComp,
+  };
+  const sumFailMcq = calculateBoardStandardSemesterSummary(
+    student,
+    [mathFailMcqRow],
+    [subMath],
+    DEFAULT_BOARD_SUBJECT_PAIRS,
+    undefined,
+    { enforceComponentPass: true }
+  );
+  assert(sumFailMcq.grade === "F" && sumFailMcq.displayGpa === 0, "MCQ=8/30 must fail under Board Standard");
+  assert(
+    sumFailMcq.subjects[0].failedComponents?.includes("MCQ") === true,
+    "Should report MCQ as failed component"
+  );
+
+  // Physics: CQ=35, MCQ=15, Practical=7 (Total 57 >= 33, but Practical 7 < 8 -> FAIL!)
+  const phyFailPracRow: StudentSubjectCalculation = {
+    ...createSubjectResult(subPhysics, 57, "B", 3.0),
+    mark: { ...createSubjectResult(subPhysics, 57, "B", 3.0).mark!, theory: 35, mcq: 15, practical: 7 },
+    componentConfig: scienceComp,
+  };
+  const sumFailPrac = calculateBoardStandardSemesterSummary(
+    student,
+    [phyFailPracRow],
+    [subPhysics],
+    DEFAULT_BOARD_SUBJECT_PAIRS,
+    undefined,
+    { enforceComponentPass: true }
+  );
+  assert(sumFailPrac.grade === "F" && sumFailPrac.displayGpa === 0, "Practical=7/25 must fail under Board Standard");
+  assert(
+    sumFailPrac.subjects[0].failedComponents?.includes("Practical") === true,
+    "Should report Practical as failed component"
+  );
+
+  // Physics exact boundary: CQ=17, MCQ=8, Practical=8 (Total 33 -> PASS D / 1.00)
+  const phyPassRow: StudentSubjectCalculation = {
+    ...createSubjectResult(subPhysics, 33, "D", 1.0),
+    mark: { ...createSubjectResult(subPhysics, 33, "D", 1.0).mark!, theory: 17, mcq: 8, practical: 8 },
+    componentConfig: scienceComp,
+  };
+  const sumPassPhy = calculateBoardStandardSemesterSummary(
+    student,
+    [phyPassRow],
+    [subPhysics],
+    DEFAULT_BOARD_SUBJECT_PAIRS,
+    undefined,
+    { enforceComponentPass: true }
+  );
+  assert(sumPassPhy.grade === "D" && sumPassPhy.displayGpa === 1.0, "17/50 + 8/25 + 8/25 must pass with D (1.00)");
+
+  // Simple Total mode (enforceComponentPass: false) must NOT fail when MCQ is null
+  const simpleModeRow: StudentSubjectCalculation = {
+    ...createSubjectResult(subMath, 63, "A-", 3.5),
+    mark: { ...createSubjectResult(subMath, 63, "A-", 3.5).mark!, theory: null, mcq: null, practical: null },
+    componentConfig: cqMcqComp,
+  };
+  const sumSimple = calculateBoardStandardSemesterSummary(
+    student,
+    [simpleModeRow],
+    [subMath],
+    DEFAULT_BOARD_SUBJECT_PAIRS,
+    undefined,
+    { enforceComponentPass: false }
+  );
+  assert(sumSimple.grade === "A-" && sumSimple.displayGpa === 3.5, "Simple mode must not falsely fail null MCQ");
+  console.log("  Passed!");
+
+  // Test 9: Board Standard paired subjects — combined CQ & combined MCQ separate pass
+  console.log("Test 9: Paired Board subjects pass combined CQ/MCQ and fail if combined MCQ < 20");
+  // Bangla 1st (CQ 20, MCQ 15) + Bangla 2nd (CQ 30, MCQ 10) -> Combined CQ=50>=46, MCQ=25>=20, Total=75>=66 -> PASS!
+  const pairPassRows: StudentSubjectCalculation[] = [
+    {
+      ...createSubjectResult(subB1, 35, "D", 1.0),
+      mark: { ...createSubjectResult(subB1, 35, "D", 1.0).mark!, theory: 20, mcq: 15, practical: null },
+      componentConfig: cqMcqComp,
+    },
+    {
+      ...createSubjectResult(subB2, 40, "C", 2.0),
+      mark: { ...createSubjectResult(subB2, 40, "C", 2.0).mark!, theory: 30, mcq: 10, practical: null },
+      componentConfig: cqMcqComp,
+    },
+  ];
+  const pairPassSum = calculateBoardStandardSemesterSummary(
+    student,
+    pairPassRows,
+    [subB1, subB2],
+    DEFAULT_BOARD_SUBJECT_PAIRS,
+    undefined,
+    { enforceComponentPass: true }
+  );
+  assert(pairPassSum.pairedSubjects![0].isPass === true, "Combined CQ 50/140 & MCQ 25/60 must pass");
+  assert(pairPassSum.grade === "D", `Expected D but got ${pairPassSum.grade}`);
+
+  // Bangla 1st (CQ 60, MCQ 8) + Bangla 2nd (CQ 60, MCQ 10) -> Total=138/200 (69%) BUT Combined MCQ=18 < 20 -> FAIL!
+  const pairFailMcqRows: StudentSubjectCalculation[] = [
+    {
+      ...createSubjectResult(subB1, 68, "A-", 3.5),
+      mark: { ...createSubjectResult(subB1, 68, "A-", 3.5).mark!, theory: 60, mcq: 8, practical: null },
+      componentConfig: cqMcqComp,
+    },
+    {
+      ...createSubjectResult(subB2, 70, "A", 4.0),
+      mark: { ...createSubjectResult(subB2, 70, "A", 4.0).mark!, theory: 60, mcq: 10, practical: null },
+      componentConfig: cqMcqComp,
+    },
+  ];
+  const pairFailMcqSum = calculateBoardStandardSemesterSummary(
+    student,
+    pairFailMcqRows,
+    [subB1, subB2],
+    DEFAULT_BOARD_SUBJECT_PAIRS,
+    undefined,
+    { enforceComponentPass: true }
+  );
+  assert(pairFailMcqSum.grade === "F" && pairFailMcqSum.displayGpa === 0, "Combined MCQ 18/60 must fail pair");
+  assert(
+    pairFailMcqSum.pairedSubjects![0].failedComponents?.includes("MCQ") === true,
+    "Paired group should record MCQ as failed component"
+  );
+  console.log("  Passed!");
+
+  // Test 10: Marks below 33% must NEVER pass under standard NCTB scale + custom GradingTab category (80)
+  console.log("Test 10: Below-33% fail guard & custom GradingTab category (80)");
+  const below33PairedRows: StudentSubjectCalculation[] = [
+    { ...createSubjectResult(subB1, 30, "F", 0.0), effectivePassMarks: 26 },
+    { ...createSubjectResult(subB2, 30, "F", 0.0), effectivePassMarks: 26 },
+  ];
+  const below33PairedSum = calculateBoardStandardSemesterSummary(
+    student,
+    below33PairedRows,
+    [subB1, subB2]
+  );
+  assert(
+    below33PairedSum.pairedSubjects![0].isPass === false && below33PairedSum.grade === "F",
+    "60/200 (30% < 33%) must FAIL under standard grading scale even with stale passMarks=26"
+  );
+
+  const custom80Rules: GradingRule[] = [
+    { id: "r1", marks_category: 80, min_marks: 64, max_marks: 80, grade: "A+", grade_point: 5.0, created_at: "" },
+    { id: "r2", marks_category: 80, min_marks: 26, max_marks: 63.99, grade: "D", grade_point: 1.0, created_at: "" },
+    { id: "r3", marks_category: 80, min_marks: 0, max_marks: 25.99, grade: "F", grade_point: 0.0, created_at: "" },
+  ];
+  const grade80 = calculateSubjectGrade(64, 80, custom80Rules);
+  assert(grade80.grade === "A+" && grade80.gradePoint === 5.0, "Custom 80-mark grading category must match raw score 64/80 as A+");
+  console.log("  Passed!");
+
+  // Test 11: Marks Entry live preview enforces Board Standard component pass
+  console.log("Test 11: Marks Entry live preview flags separate CQ/MCQ/Practical failure");
+  const liveRowFail = computeRowResult(
+    { student_id: "s1", mct: "", marks: "", theory: "55", mcq: "8", practical: "" },
+    {
+      isCombinedMode: false,
+      useDetailed: true,
+      showTheory: true,
+      showMcq: true,
+      showPractical: false,
+      mctMaxMarks: 0,
+      mctWeightPercent: 100,
+      primaryMaxMarks: 100,
+      primaryWeightPercent: 100,
+      maxTheory: 70,
+      maxMcq: 30,
+      maxPractical: 0,
+      evaluatedFullMarks: 100,
+      evaluatedPassMarks: 33,
+      gradingRules: [],
+      boardComponentPass: true,
+    }
+  );
+  assert(liveRowFail.totalObtained === 63, "Total obtained should be 63");
+  assert(liveRowFail.grade === "F" && liveRowFail.gradePoint === 0, "Live preview must show F when MCQ=8/30");
+  assert(liveRowFail.failedComponents?.includes("MCQ") === true, "Live preview should tag MCQ failure");
+  assert(evaluateBoardComponentPass({ components: cqMcqComp, theoryObtained: 23, mcqObtained: 10, practicalObtained: null }).passed === true, "23 CQ + 10 MCQ passes");
+  console.log("  Passed!");
+
+  // Test 12: Absent/Expelled in Paper 1 of a paired Board subject MUST fail even if Paper 2 >= 66
+  console.log("Test 12: Absent/Expelled in Paper 1 of Board pair fails pair");
+  const absentPairRows: StudentSubjectCalculation[] = [
+    {
+      ...createSubjectResult(subB1, 0, "F", 0.0),
+      mark: { ...createSubjectResult(subB1, 0, "F", 0.0).mark!, theory: null, mcq: null, practical: null },
+      componentConfig: cqMcqComp,
+      isAbsentOrExpelled: true,
+    },
+    {
+      ...createSubjectResult(subB2, 72, "A", 4.0),
+      mark: { ...createSubjectResult(subB2, 72, "A", 4.0).mark!, theory: 50, mcq: 22, practical: null },
+      componentConfig: cqMcqComp,
+      isAbsentOrExpelled: false,
+    },
+  ];
+  const absentPairSum = calculateBoardStandardSemesterSummary(
+    student,
+    absentPairRows,
+    [subB1, subB2],
+    DEFAULT_BOARD_SUBJECT_PAIRS,
+    undefined,
+    { enforceComponentPass: true }
+  );
+  assert(
+    absentPairSum.pairedSubjects![0].isPass === false && absentPairSum.grade === "F",
+    "Being absent/expelled in Paper 1 must FAIL the paired Board subject"
+  );
+  console.log("  Passed!");
+
+  // Test 13: Exact pass mark on fractional ratio pair (41/120 = 34.1666%) must PASS (no upward rounding drift)
+  console.log("Test 13: Exact fractional combined pass mark (41/120) passes without rounding drift");
+  const subFrac1 = mockSubject("sub-f1", "Bangla 1st Paper", 60);
+  const subFrac2 = mockSubject("sub-f2", "Bangla 2nd Paper", 60);
+  const fracRows: StudentSubjectCalculation[] = [
+    { ...createSubjectResult(subFrac1, 20, "D", 1.0), effectiveFullMarks: 60, weightedFull: 60, effectivePassMarks: 20.5 },
+    { ...createSubjectResult(subFrac2, 21, "D", 1.0), effectiveFullMarks: 60, weightedFull: 60, effectivePassMarks: 20.5 },
+  ];
+  const fracSum = calculateBoardStandardSemesterSummary(
+    student,
+    fracRows,
+    [subFrac1, subFrac2]
+  );
+  assert(
+    fracSum.pairedSubjects![0].isPass === true && fracSum.grade === "D",
+    `Exact 41/120 pass must pass as D, got ${fracSum.grade}`
+  );
+  console.log("  Passed!");
+
+  // Test 14: Legacy simple-mode row (all component fields null, total=85) does not falsely fail Board component pass
+  console.log("Test 14: Legacy simple-mode mark vs partial CQ-only mark under Board component pass");
+  const legacySimpleCheck = evaluateBoardComponentPass({
+    components: cqMcqComp,
+    theoryObtained: null,
+    mcqObtained: null,
+    practicalObtained: null,
+    totalObtained: 85,
+    enforce: true,
+  });
+  assert(legacySimpleCheck.passed === true && legacySimpleCheck.enforced === false, "Legacy simple-mode row with total=85 must not falsely fail");
+  const partialBlankMcqCheck = evaluateBoardComponentPass({
+    components: cqMcqComp,
+    theoryObtained: 55,
+    mcqObtained: null,
+    practicalObtained: null,
+    totalObtained: 55,
+    enforce: true,
+  });
+  assert(
+    partialBlankMcqCheck.passed === false && partialBlankMcqCheck.failedComponents.includes("MCQ"),
+    "Detailed entry with CQ=55 and blank MCQ must still fail MCQ"
+  );
   console.log("  Passed!");
 
   console.log("All Board Standard Evaluation Unit Tests passed successfully!");

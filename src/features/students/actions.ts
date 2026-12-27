@@ -12,6 +12,8 @@ import {
   saveStudentSchema,
   quickAddStudentSchema,
   transferStudentSchema,
+  updateStudentStatusSchema,
+  bulkUpdateStudentStatusSchema,
   bulkCsvImportSchema,
   sheetImportSchema,
   flattenIssues,
@@ -19,12 +21,15 @@ import {
 import {
   createStudent,
   updateStudent,
+  updateStudentStatus,
+  bulkUpdateStudentStatus,
   deleteStudent,
   transferStudent,
   bulkCreateStudents,
   importSheetStudents,
   quickAddStudent,
 } from "./mutations";
+import { STUDENT_STATUS_META } from "@/lib/students/status";
 
 const STUDENT_WRITE_ROLES = ["super_admin", "admin", "class_teacher"];
 const STUDENT_ADMIN_ROLES = ["super_admin", "admin"];
@@ -33,7 +38,9 @@ const uuidSchema = z.uuid("Invalid student ID");
 
 const SAFE_STUDENT_ACTION_MESSAGES = new Set([
   "Roll number already exists in target class and section",
+  "One or more roll numbers already exist in this section",
   "Student not found",
+  "Student status column is not available yet. Run the latest database migration first.",
   "Invalid image file content. Upload a valid JPG, PNG, or WebP image.",
   "Invalid document file content. Upload a valid JPG, PNG, WebP image, or PDF file.",
 ]);
@@ -214,6 +221,11 @@ export async function saveStudentAction(
       return { success: false, message: scopeCheck.message };
     }
 
+    // Prevent class teachers from modifying billing-sensitive fields
+    if (auth.role === "class_teacher") {
+      delete (data as Record<string, unknown>).fees_start_month;
+    }
+
     const folderKey =
       data.id ||
       globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12);
@@ -296,6 +308,7 @@ export async function saveStudentAction(
       const { id: _id, ...rest } = data;
       await updateStudent(data.id, rest);
       revalidatePath("/students");
+      revalidatePath(`/students/${data.id}`);
       return { success: true, message: "Student updated" };
     }
     const student = await createStudent(data);
@@ -428,9 +441,132 @@ export async function transferStudentAction(input: unknown): Promise<{
 
     await transferStudent(parsed.data);
     revalidatePath("/students");
+    revalidatePath(`/students/${parsed.data.student_id}`);
     return { success: true, message: "Student transferred successfully" };
   } catch (err) {
     return toSafeActionError(err, "Failed to transfer student");
+  }
+}
+
+/** Update a single student's enrollment status (active, inactive, transferred, graduated). */
+export async function updateStudentStatusAction(input: unknown): Promise<{
+  success: boolean;
+  message?: string;
+}> {
+  const auth = await requireRole(STUDENT_WRITE_ROLES);
+  if (auth instanceof NextResponse) {
+    return {
+      success: false,
+      message: "You are not authorized to update student status.",
+    };
+  }
+
+  const parsed = updateStudentStatusSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message: flattenIssues(parsed.error).status ?? "Invalid status update.",
+    };
+  }
+
+  try {
+    const { data: existing, error: lookupErr } = await auth.supabase
+      .from("students")
+      .select("id, name, class_id, section_id")
+      .eq("id", parsed.data.student_id)
+      .maybeSingle();
+
+    if (lookupErr) {
+      return toSafeActionError(lookupErr, "Failed to verify student");
+    }
+    if (!existing) {
+      return { success: false, message: "Student not found" };
+    }
+
+    const scopeCheck = await assertClassTeacherScope(
+      auth.supabase,
+      auth.user.id,
+      auth.role,
+      [{ class_id: existing.class_id, section_id: existing.section_id }]
+    );
+    if (!scopeCheck.allowed) {
+      return { success: false, message: scopeCheck.message };
+    }
+
+    await updateStudentStatus(parsed.data.student_id, parsed.data.status);
+    revalidatePath("/students");
+    revalidatePath(`/students/${parsed.data.student_id}`);
+    const meta = STUDENT_STATUS_META[parsed.data.status];
+    return {
+      success: true,
+      message: `${existing.name} marked as ${meta.label}`,
+    };
+  } catch (err) {
+    return toSafeActionError(err, "Failed to update student status");
+  }
+}
+
+/** Bulk update enrollment status for multiple selected students. */
+export async function bulkUpdateStudentStatusAction(input: unknown): Promise<{
+  success: boolean;
+  updated?: number;
+  message?: string;
+}> {
+  const auth = await requireRole(STUDENT_WRITE_ROLES);
+  if (auth instanceof NextResponse) {
+    return {
+      success: false,
+      message: "You are not authorized to update student status.",
+    };
+  }
+
+  const parsed = bulkUpdateStudentStatusSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      message:
+        flattenIssues(parsed.error).student_ids ??
+        flattenIssues(parsed.error).status ??
+        "Invalid bulk status update.",
+    };
+  }
+
+  try {
+    const uniqueIds = Array.from(new Set(parsed.data.student_ids));
+    if (auth.role === "class_teacher") {
+      const { data: rows, error: lookupErr } = await auth.supabase
+        .from("students")
+        .select("id, class_id, section_id")
+        .in("id", uniqueIds);
+
+      if (lookupErr) {
+        return toSafeActionError(lookupErr, "Failed to verify selected students");
+      }
+      if (!rows || rows.length !== uniqueIds.length) {
+        return { success: false, message: "One or more selected students were not found." };
+      }
+
+      const scopeCheck = await assertClassTeacherScope(
+        auth.supabase,
+        auth.user.id,
+        auth.role,
+        rows.map((r) => ({ class_id: r.class_id, section_id: r.section_id }))
+      );
+      if (!scopeCheck.allowed) {
+        return { success: false, message: scopeCheck.message };
+      }
+    }
+
+    const updated = await bulkUpdateStudentStatus(uniqueIds, parsed.data.status);
+    revalidatePath("/students");
+    const meta = STUDENT_STATUS_META[parsed.data.status];
+    return {
+      success: true,
+      updated,
+      message: `${updated} student${updated === 1 ? "" : "s"} marked as ${meta.label}`,
+    };
+  } catch (err) {
+    return toSafeActionError(err, "Failed to update student status");
   }
 }
 

@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
     key: `admission_apply:ip:${ip}`,
     maxAttempts: 5,
     windowSeconds: 600,
+    failClosed: true,
   });
   if (!limit.allowed) {
     return NextResponse.json(
@@ -67,6 +68,14 @@ export async function POST(request: NextRequest) {
 
   const contentType = (request.headers.get("content-type") || "").toLowerCase();
   const isMultipart = contentType.includes("multipart/form-data");
+  const maxBytes = isMultipart ? 15 * 1024 * 1024 : 256 * 1024;
+  const contentLength = Number(request.headers.get("content-length") || "0");
+  if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+    return NextResponse.json(
+      { error: "Uploaded application payload is too large." },
+      { status: 413 }
+    );
+  }
 
   let rawPayload: Record<string, unknown> = {};
   let studentPhoto: File | null = null;

@@ -24,6 +24,18 @@ export interface Student {
   photo_url?: string | null;
   group_name?: string | null;
   status?: string | null;
+  fees_start_month?: number | null;
+  enrolled_in_academic?: boolean | null;
+  biometric_user_id?: string | null;
+  guardian_email?: string | null;
+  permanent_address?: string | null;
+  academic_year?: string | null;
+  programme?: string | null;
+  shift?: string | null;
+  admission_date?: string | null;
+  religion?: string | null;
+  nationality?: string | null;
+  notes?: string | null;
   classes?: { id?: string; name: string; numeric_value?: number | null } | null;
   sections?: { id?: string; name: string; class_id?: string } | null;
   created_at?: string;

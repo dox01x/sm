@@ -122,7 +122,54 @@ export async function GET(request: Request) {
 
     const markSelect = `${MARK_COLUMNS}, students(id, name, roll)`;
 
+    const STUDENT_CHUNK_SIZE = 200;
+
     if (usePagination) {
+      if (scopedStudentIds && scopedStudentIds.length > STUDENT_CHUNK_SIZE) {
+        const allScopedRows: Record<string, unknown>[] = [];
+        for (let i = 0; i < scopedStudentIds.length; i += STUDENT_CHUNK_SIZE) {
+          const chunk = scopedStudentIds.slice(i, i + STUDENT_CHUNK_SIZE);
+          const { data: chunkRows, error: chunkErr } = await fetchAllPages<Record<string, unknown>>((from, to) => {
+            let query = supabase
+              .from("marks")
+              .select(markSelect)
+              .in("student_id", chunk)
+              .order("id", { ascending: true })
+              .range(from, to);
+
+            if (examId) query = query.eq("exam_id", examId);
+            if (subjectId) query = query.eq("subject_id", subjectId);
+            if (academicYear) query = query.eq("academic_year", academicYear);
+            if (studentId) query = query.eq("student_id", studentId);
+
+            return query as unknown as PromiseLike<{
+              data: Record<string, unknown>[] | null;
+              error: PostgrestError | null;
+            }>;
+          });
+          if (chunkErr) {
+            return NextResponse.json(
+              { error: sanitizeApiError(chunkErr, "Failed to load marks") },
+              { status: 500 }
+            );
+          }
+          if (chunkRows) allScopedRows.push(...chunkRows);
+        }
+
+        allScopedRows.sort((a, b) => String(a.id ?? "").localeCompare(String(b.id ?? "")));
+        const total = allScopedRows.length;
+        const start = (page - 1) * limit;
+        return NextResponse.json({
+          data: allScopedRows.slice(start, start + limit),
+          pagination: {
+            page,
+            limit,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / limit)),
+          },
+        });
+      }
+
       const from = (page - 1) * limit;
       const to = from + limit - 1;
 
@@ -156,6 +203,39 @@ export async function GET(request: Request) {
           totalPages: Math.max(1, Math.ceil(total / limit)),
         },
       });
+    }
+
+    if (scopedStudentIds && scopedStudentIds.length > STUDENT_CHUNK_SIZE) {
+      const allScopedRows: Record<string, unknown>[] = [];
+      for (let i = 0; i < scopedStudentIds.length; i += STUDENT_CHUNK_SIZE) {
+        const chunk = scopedStudentIds.slice(i, i + STUDENT_CHUNK_SIZE);
+        const { data: chunkRows, error: chunkErr } = await fetchAllPages<Record<string, unknown>>((from, to) => {
+          let query = supabase
+            .from("marks")
+            .select(markSelect)
+            .in("student_id", chunk)
+            .order("id", { ascending: true })
+            .range(from, to);
+
+          if (examId) query = query.eq("exam_id", examId);
+          if (subjectId) query = query.eq("subject_id", subjectId);
+          if (academicYear) query = query.eq("academic_year", academicYear);
+          if (studentId) query = query.eq("student_id", studentId);
+
+          return query as unknown as PromiseLike<{
+            data: Record<string, unknown>[] | null;
+            error: PostgrestError | null;
+          }>;
+        });
+        if (chunkErr) {
+          return NextResponse.json(
+            { error: sanitizeApiError(chunkErr, "Failed to load marks") },
+            { status: 500 }
+          );
+        }
+        if (chunkRows) allScopedRows.push(...chunkRows);
+      }
+      return NextResponse.json({ data: allScopedRows });
     }
 
     const { data, error } = await fetchAllPages<Record<string, unknown>>((from, to) => {

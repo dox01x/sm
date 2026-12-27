@@ -57,7 +57,7 @@ export async function GET() {
       fetchAllPages<LedgerAmountRow>((from, to) =>
         supabase
           .from("income_entries")
-          .select("amount")
+          .select("amount, reference_type")
           .range(from, to) as unknown as PromiseLike<{
             data: LedgerAmountRow[] | null;
             error: PostgrestError | null;
@@ -66,7 +66,7 @@ export async function GET() {
       fetchAllPages<LedgerAmountRow>((from, to) =>
         supabase
           .from("expense_entries")
-          .select("amount")
+          .select("amount, reference_type")
           .range(from, to) as unknown as PromiseLike<{
             data: LedgerAmountRow[] | null;
             error: PostgrestError | null;
@@ -97,16 +97,25 @@ export async function GET() {
     const totalTuition = roundCurrency(
       activeTuitions.reduce((acc, t) => acc + (Number(t.amount_paid) || 0), 0)
     );
-    const totalIncome = roundCurrency(
-      (incomeRes.data || []).reduce((acc, i) => acc + (Number(i.amount) || 0), 0)
+    const nonTuitionIncomes = (incomeRes.data || []).filter(
+      (i) =>
+        !["tuition_payment", "tuition", "salary_reversal", "staff_salary_reversal"].includes(
+          String((i as { reference_type?: string | null }).reference_type || "")
+        )
+    );
+    const totalOtherIncome = roundCurrency(
+      nonTuitionIncomes.reduce((acc, i) => acc + (Number(i.amount) || 0), 0)
     );
     const totalExpense = roundCurrency(
-      (expenseRes.data || []).reduce((acc, e) => acc + (Number(e.amount) || 0), 0)
+      (expenseRes.data || [])
+        .filter(
+          (e) =>
+            String((e as { reference_type?: string | null }).reference_type || "") !== "tuition_payment"
+        )
+        .reduce((acc, e) => acc + (Number(e.amount) || 0), 0)
     );
 
-    // Income entries is the authoritative single ledger for all income including synchronized tuition.
-    // If income ledger is empty but tuition exists, use totalTuition; otherwise totalIncome is the total revenue.
-    const totalRevenue = totalIncome > 0 ? totalIncome : totalTuition;
+    const totalRevenue = roundCurrency(totalTuition + totalOtherIncome);
     const netBalance = roundCurrency(totalRevenue - totalExpense);
 
     return NextResponse.json({
@@ -114,7 +123,7 @@ export async function GET() {
       data: {
         totalRevenue,
         totalTuition,
-        totalOtherIncome: roundCurrency(Math.max(0, totalRevenue - totalTuition)),
+        totalOtherIncome,
         totalExpense,
         netBalance,
       },

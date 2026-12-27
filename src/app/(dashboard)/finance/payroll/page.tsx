@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { PayrollPaymentWorkspace } from "@/components/finance/payroll-payment-workspace";
 import { PayrollConfigWorkspace } from "@/components/finance/payroll-config-workspace";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 
 type EmployeeType = "teacher" | "staff";
 type PayrollView = "pay" | "config";
@@ -25,8 +26,9 @@ function syncUrl(type: EmployeeType, view: PayrollView) {
 export default function UnifiedPayrollPage() {
   const [employeeType, setEmployeeType] = useState<EmployeeType>("teacher");
   const [view, setView] = useState<PayrollView>("pay");
+  const [preselectedStaffId, setPreselectedStaffId] = useState<string | undefined>(undefined);
 
-  useEffect(() => {
+  const readParamsFromUrl = useCallback(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const t = params.get("type");
@@ -35,9 +37,18 @@ export default function UnifiedPayrollPage() {
     if (v === "config" || v === "pay") setView(v);
   }, []);
 
+  useEffect(() => {
+    readParamsFromUrl();
+    window.addEventListener("popstate", readParamsFromUrl);
+    return () => {
+      window.removeEventListener("popstate", readParamsFromUrl);
+    };
+  }, [readParamsFromUrl]);
+
   const handleTypeChange = useCallback(
     (next: EmployeeType) => {
       setEmployeeType(next);
+      setPreselectedStaffId(undefined);
       syncUrl(next, view);
     },
     [view]
@@ -46,7 +57,19 @@ export default function UnifiedPayrollPage() {
   const handleViewChange = useCallback(
     (next: PayrollView) => {
       setView(next);
+      if (next === "pay") {
+        setPreselectedStaffId(undefined);
+      }
       syncUrl(employeeType, next);
+    },
+    [employeeType]
+  );
+
+  const handleConfigureSalary = useCallback(
+    (staffId?: string) => {
+      setPreselectedStaffId(staffId);
+      setView("config");
+      syncUrl(employeeType, "config");
     },
     [employeeType]
   );
@@ -55,7 +78,8 @@ export default function UnifiedPayrollPage() {
     <div className="space-y-6 pb-12">
       <PageHeader
         icon={Coins}
-        title="Payroll"
+        title={ROUTE_TERMINOLOGY["/finance/payroll"].title}
+        subtitle="Manage monthly salary structures and disburse salaries for teachers and office staff"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -67,12 +91,12 @@ export default function UnifiedPayrollPage() {
             {
               value: "teacher",
               label: "Teachers",
-              icon: <Users className="size-3.5" />,
+              icon: <Users className="size-4" />,
             },
             {
               value: "staff",
-              label: "Office Staff",
-              icon: <Briefcase className="size-3.5" />,
+              label: "Office staff",
+              icon: <Briefcase className="size-4" />,
             },
           ]}
         />
@@ -84,22 +108,30 @@ export default function UnifiedPayrollPage() {
           options={[
             {
               value: "pay",
-              label: "Disburse Salary",
-              icon: <Coins className="size-3.5" />,
+              label: "Disburse salary",
+              icon: <Coins className="size-4" />,
             },
             {
               value: "config",
-              label: "Salary Structure",
-              icon: <Settings2 className="size-3.5" />,
+              label: "Salary structure",
+              icon: <Settings2 className="size-4" />,
             },
           ]}
         />
       </div>
 
       {view === "pay" ? (
-        <PayrollPaymentWorkspace employeeType={employeeType} />
+        <PayrollPaymentWorkspace
+          key={`pay-${employeeType}`}
+          employeeType={employeeType}
+          onConfigureSalary={handleConfigureSalary}
+        />
       ) : (
-        <PayrollConfigWorkspace employeeType={employeeType} />
+        <PayrollConfigWorkspace
+          key={`config-${employeeType}`}
+          employeeType={employeeType}
+          initialStaffId={preselectedStaffId}
+        />
       )}
     </div>
   );

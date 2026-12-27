@@ -9,7 +9,7 @@ export interface PortalStudent {
   phone?: string | null;
   father_name?: string | null;
   mother_name?: string | null;
-  classes?: { id?: string; name?: string } | null;
+  classes?: { id?: string; name?: string; numeric_value?: number | null } | null;
   sections?: { id?: string; name?: string } | null;
   residence_type?: string | null;
   present_address?: string | null;
@@ -33,6 +33,12 @@ export interface PortalSchoolInfo {
   established_year?: string | number;
   principal_name?: string;
   current_academic_year?: string;
+  detailed_marks?: boolean | null;
+  board_evaluation_mode?: string | null;
+  board_evaluation_classes?: string[] | null;
+  board_evaluation_exam_scope?: string | null;
+  board_evaluation_exam_ids?: string[] | null;
+  board_subject_pairs?: unknown[] | null;
 }
 
 export interface PortalExam {
@@ -51,6 +57,7 @@ export interface PortalSubject {
   name?: string;
   full_marks?: number;
   pass_marks?: number;
+  is_optional?: boolean | null;
 }
 
 export interface PortalMark {
@@ -63,6 +70,14 @@ export interface PortalMark {
   total?: number | null;
   effective_full_marks?: number | null;
   effective_pass_marks?: number | null;
+  effective_components?: {
+    hasTheory: boolean;
+    hasMcq: boolean;
+    hasPractical: boolean;
+    theoryMarks: number;
+    mcqMarks: number;
+    practicalMarks: number;
+  } | null;
   subjects?: PortalSubject | null;
   exams?: PortalExam | null;
 }
@@ -201,6 +216,19 @@ export interface PortalNotice {
   audience?: string | null;
 }
 
+export interface PortalCalendarEvent {
+  id: string;
+  title: string;
+  category: string;
+  start_date: string;
+  end_date?: string | null;
+  is_all_day?: boolean | null;
+  start_time?: string | null;
+  end_time?: string | null;
+  color?: string | null;
+  description?: string | null;
+}
+
 export interface StudentPortalData {
   student: PortalStudent;
   schoolInfo: PortalSchoolInfo;
@@ -235,6 +263,7 @@ export interface StudentPortalData {
     subjectPerformance: PortalSubjectPerformance[];
   };
   notices: PortalNotice[];
+  calendarEvents?: PortalCalendarEvent[];
 }
 
 export type PortalTabId =
@@ -244,7 +273,8 @@ export type PortalTabId =
   | "attendance"
   | "class_routine"
   | "exam_routine"
-  | "notices";
+  | "notices"
+  | "messages";
 
 export const PORTAL_DAY_NAMES = [
   "Saturday",

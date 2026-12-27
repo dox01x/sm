@@ -4,15 +4,12 @@ import { useState, useMemo } from "react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import type { GradingRule } from "@/lib/database.types";
 import { ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
+import { generateGradingScaleTemplate } from "@/lib/exams/exam-automation";
 import { cn } from "@/lib/utils";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
 } from "@/components/dashboard/dashboard-chrome";
-import {
-  SegmentedControl,
-  type SegmentedOption,
-} from "@/components/ui/segmented-control";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -50,6 +47,7 @@ import {
   RotateCcw,
   AlertTriangle,
   Search,
+  Wand2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -129,6 +127,9 @@ export function GradingTab({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearch = useDebounce(searchQuery, 300);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [scaleDialogOpen, setScaleDialogOpen] = useState(false);
+  const [customScaleFullMarks, setCustomScaleFullMarks] = useState("40");
+  const [generatingScale, setGeneratingScale] = useState(false);
   const [editingGrade, setEditingGrade] = useState<GradingRule | null>(null);
   const [form, setForm] = useState({
     marks_category: 100,
@@ -170,16 +171,25 @@ export function GradingTab({
     return availableCategories.includes(num) ? categoryFilter : "all";
   }, [categoryFilter, availableCategories]);
 
-  const categoryOptions: SegmentedOption<string>[] = useMemo(
-    () => [
-      { value: "all", label: "All", badge: dedupedGradingRules.length },
+  const categoryOptions = useMemo(() => {
+    const counts = new Map<number, number>();
+    for (const rule of dedupedGradingRules) {
+      counts.set(
+        rule.marks_category,
+        (counts.get(rule.marks_category) ?? 0) + 1
+      );
+    }
+    return [
+      {
+        value: "all",
+        label: `All scales (${dedupedGradingRules.length})`,
+      },
       ...availableCategories.map((cat) => ({
         value: cat.toString(),
-        label: `${cat}M`,
+        label: `${cat} marks (${counts.get(cat) ?? 0})`,
       })),
-    ],
-    [availableCategories, dedupedGradingRules.length]
-  );
+    ];
+  }, [availableCategories, dedupedGradingRules]);
 
   const filteredRules = useMemo(() => {
     const q = debouncedSearch.trim().toLowerCase();
@@ -237,8 +247,17 @@ export function GradingTab({
       return false;
     }
 
+    const isSameEditingRow = (r: GradingRule) => {
+      if (!editingGrade) return false;
+      if (editingGrade.id) return r.id === editingGrade.id;
+      return (
+        r.marks_category === editingGrade.marks_category &&
+        r.grade.trim().toUpperCase() === editingGrade.grade.trim().toUpperCase()
+      );
+    };
+
     const duplicateGrade = dedupedGradingRules.find((r) => {
-      if (editingGrade?.id && r.id === editingGrade.id) return false;
+      if (isSameEditingRow(r)) return false;
       return (
         r.marks_category === form.marks_category &&
         r.grade.trim().toUpperCase() === trimmedGrade
@@ -253,7 +272,7 @@ export function GradingTab({
     }
 
     const conflictingRule = dedupedGradingRules.find((r) => {
-      if (editingGrade?.id && r.id === editingGrade.id) return false;
+      if (isSameEditingRow(r)) return false;
       if (r.marks_category !== form.marks_category) return false;
       return !(max < r.min_marks || min > r.max_marks);
     });
@@ -290,8 +309,24 @@ export function GradingTab({
         if (error) throw error;
         toast.success(`Grading rule "${payload.grade}" updated`);
       } else {
-        const { error } = await supabase.from("grading_rules").insert(payload);
-        if (error) throw error;
+        // Guard against editing/adding on un-persisted fallback defaults: seed sibling defaults first so they don't vanish!
+        const hasPersistedRules = dedupedGradingRules.some((r) => Boolean(r.id));
+        if (!hasPersistedRules) {
+          const seededRows = ALL_DEFAULT_GRADING.filter(
+            (d) =>
+              !(
+                d.marks_category === payload.marks_category &&
+                d.grade.toUpperCase() === payload.grade
+              )
+          );
+          const { error: seedErr } = await supabase
+            .from("grading_rules")
+            .insert([...seededRows, payload]);
+          if (seedErr) throw seedErr;
+        } else {
+          const { error } = await supabase.from("grading_rules").insert(payload);
+          if (error) throw error;
+        }
         toast.success(
           editingGrade
             ? `Grading rule "${payload.grade}" saved`
@@ -388,25 +423,37 @@ export function GradingTab({
       onConfirm: async () => {
         setConfirmLoading(true);
         try {
+          const defaultKeySet = new Set(
+            ALL_DEFAULT_GRADING.map(
+              (d) => `${d.marks_category}::${d.grade.trim().toUpperCase()}`
+            )
+          );
           const { data: existingRows, error: fetchErr } = await supabase
             .from("grading_rules")
-            .select("id");
+            .select("id, marks_category, grade");
           if (fetchErr) throw fetchErr;
 
-          const previousIds = (existingRows || [])
-            .map((r) => r.id)
-            .filter((id): id is string => Boolean(id));
+          const staleIds = (existingRows || [])
+            .filter(
+              (r) =>
+                Boolean(r.id) &&
+                !defaultKeySet.has(
+                  `${r.marks_category}::${String(r.grade ?? "").trim().toUpperCase()}`
+                )
+            )
+            .map((r) => r.id);
 
-          const { error: insertErr } = await supabase
+          // Upsert default rules cleanly on (marks_category, grade) unique constraint (never hits 23505)
+          const { error: upsertErr } = await supabase
             .from("grading_rules")
-            .insert(ALL_DEFAULT_GRADING);
-          if (insertErr) throw insertErr;
+            .upsert(ALL_DEFAULT_GRADING, { onConflict: "marks_category,grade" });
+          if (upsertErr) throw upsertErr;
 
-          if (previousIds.length > 0) {
+          if (staleIds.length > 0) {
             const { error: deleteErr } = await supabase
               .from("grading_rules")
               .delete()
-              .in("id", previousIds);
+              .in("id", staleIds);
             if (deleteErr) throw deleteErr;
           }
 
@@ -422,6 +469,70 @@ export function GradingTab({
         }
       },
     });
+  };
+
+  const handleGenerateCustomScale = async () => {
+    const full = Number.parseInt(customScaleFullMarks, 10);
+    if (!Number.isFinite(full) || full < 10 || full > 500) {
+      toast.error("Enter a valid full-marks scale between 10 and 500");
+      return;
+    }
+    const generated = generateGradingScaleTemplate(full);
+    if (generated.length === 0) {
+      toast.error("Could not generate grading bands for this scale");
+      return;
+    }
+    setGeneratingScale(true);
+    try {
+      const generatedGradeSet = new Set(
+        generated.map((g) => g.grade.trim().toUpperCase())
+      );
+
+      // If DB has no persisted rows yet, also seed non-overlapping NCTB defaults so 100/75/50/25 scales don't vanish
+      const hasPersistedRules = dedupedGradingRules.some((r) => Boolean(r.id));
+      const rowsToUpsert = hasPersistedRules
+        ? generated
+        : [
+            ...ALL_DEFAULT_GRADING.filter((d) => d.marks_category !== full),
+            ...generated,
+          ];
+
+      const { error: upsertErr } = await supabase
+        .from("grading_rules")
+        .upsert(rowsToUpsert, { onConflict: "marks_category,grade" });
+      if (upsertErr) throw upsertErr;
+
+      // Remove only obsolete grades in this marks_category not present in the generated scale
+      const { data: catRows } = await supabase
+        .from("grading_rules")
+        .select("id, grade")
+        .eq("marks_category", full);
+      const obsoleteIds = (catRows || [])
+        .filter(
+          (r) =>
+            Boolean(r.id) &&
+            !generatedGradeSet.has(String(r.grade ?? "").trim().toUpperCase())
+        )
+        .map((r) => r.id);
+      if (obsoleteIds.length > 0) {
+        const { error: cleanErr } = await supabase
+          .from("grading_rules")
+          .delete()
+          .in("id", obsoleteIds);
+        if (cleanErr) throw cleanErr;
+      }
+
+      toast.success(`Generated ${generated.length}-tier NCTB grading scale for ${full} marks`);
+      setScaleDialogOpen(false);
+      setCategoryFilter(String(full));
+      onRefresh();
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to generate custom grading scale"
+      );
+    } finally {
+      setGeneratingScale(false);
+    }
   };
 
   const openAdd = () => {
@@ -474,18 +585,28 @@ export function GradingTab({
           "p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
         )}
       >
-        <div className="flex items-center gap-3 flex-wrap flex-1 min-w-0">
-          <div className="overflow-x-auto no-scrollbar max-w-full">
-            <SegmentedControl
-              ariaLabel="Filter by full marks scale"
-              size="sm"
-              options={categoryOptions}
-              value={effectiveCategoryFilter}
-              onValueChange={setCategoryFilter}
-            />
-          </div>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 min-w-0">
+          <Select
+            value={effectiveCategoryFilter}
+            onValueChange={setCategoryFilter}
+          >
+            <SelectTrigger
+              id="grading-scale-filter"
+              aria-label="Filter by full marks scale"
+              className="w-full sm:w-[172px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums shrink-0"
+            >
+              <SelectValue placeholder="All scales" />
+            </SelectTrigger>
+            <SelectContent>
+              {categoryOptions.map((opt) => (
+                <SelectItem key={opt.value} value={opt.value}>
+                  {opt.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
-          <div className="relative w-full sm:w-52">
+          <div className="relative w-full sm:w-56">
             <Search
               className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
               strokeWidth={1.75}
@@ -504,6 +625,16 @@ export function GradingTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto sm:justify-end shrink-0">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setScaleDialogOpen(true)}
+            className="flex-auto sm:flex-none min-w-fit h-10 sm:h-10 px-3 rounded-lg border-border-strong bg-card gap-1.5"
+          >
+            <Wand2 className="size-4 shrink-0 text-primary" strokeWidth={1.75} />
+            <span>Generate scale</span>
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -951,6 +1082,63 @@ export function GradingTab({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Generate Custom Full-Marks Scale Dialog */}
+      <Dialog open={scaleDialogOpen} onOpenChange={setScaleDialogOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-[17px] font-semibold">
+              Generate custom grading scale
+            </DialogTitle>
+            <DialogDescription className="text-[13.5px]">
+              Auto-generate all 7 gap-free NCTB grade bands (A+ down to F) for any full-marks total.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="flex flex-wrap gap-1.5">
+              {["20", "30", "40", "60", "80"].map((preset) => (
+                <Button
+                  key={preset}
+                  type="button"
+                  size="xs"
+                  variant={customScaleFullMarks === preset ? "default" : "outline"}
+                  onClick={() => setCustomScaleFullMarks(preset)}
+                >
+                  {preset} marks
+                </Button>
+              ))}
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="custom-scale-full-marks" className="text-[13px] font-medium">
+                Full marks
+              </Label>
+              <Input
+                id="custom-scale-full-marks"
+                type="number"
+                min="10"
+                max="500"
+                value={customScaleFullMarks}
+                onChange={(e) => setCustomScaleFullMarks(e.target.value)}
+                className="tabular-nums"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <DialogClose asChild>
+              <Button type="button" variant="outline" className="border-border-strong">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              type="button"
+              disabled={generatingScale}
+              onClick={() => void handleGenerateCustomScale()}
+            >
+              {generatingScale ? "Generating..." : "Generate 7 bands"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

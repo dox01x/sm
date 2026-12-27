@@ -51,11 +51,22 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        const { subject_id, exam_id, academic_year, entries } = parsed.data;
+        const {
+            subject_id,
+            exam_id,
+            academic_year,
+            entries,
+            deleted_student_ids,
+            allow_published_override,
+        } = parsed.data;
 
         // Deduplicate entries by student_id (keep last entry)
         const entriesMap = new Map(entries.map((entry) => [entry.student_id, { ...entry }]));
         const uniqueEntries = Array.from(entriesMap.values());
+        // Never delete a student who is also being upserted in the same payload
+        const uniqueDeleteIds = Array.from(
+            new Set(deleted_student_ids.filter((id) => !entriesMap.has(id)))
+        );
 
         // ── 2 & 3. Fetch subject, exam type, exam-specific overrides, and school simple/detailed mode ──
         const [subjectRes, examConfigRes, examRes, schoolInfoRes] = await Promise.all([
@@ -81,7 +92,7 @@ export async function POST(req: NextRequest) {
             })(),
             supabase
                 .from("exams")
-                .select("exam_type")
+                .select("exam_type, is_published")
                 .eq("id", exam_id)
                 .maybeSingle(),
             supabase
@@ -94,10 +105,45 @@ export async function POST(req: NextRequest) {
         const rawSubject = subjectRes.data;
         const subjectErr = subjectRes.error;
         const examConfig = examConfigRes.data;
-        const isMctExam = (examRes.data as { exam_type?: string } | null)?.exam_type === "mct";
+        if (examRes.error) {
+            return NextResponse.json(
+                { error: sanitizeApiError(examRes.error, "Failed to verify examination lock status") },
+                { status: 500 }
+            );
+        }
+        const examRow = examRes.data as { exam_type?: string; is_published?: boolean } | null;
+        if (!examRow) {
+            return NextResponse.json(
+                { error: "Examination not found" },
+                { status: 404 }
+            );
+        }
+        const isMctExam = examRow.exam_type === "mct";
+        const isExamPublished = Boolean(examRow.is_published);
         const detailedMarksEnabled = Boolean(
             (schoolInfoRes.data as { detailed_marks?: boolean } | null)?.detailed_marks
         );
+
+        if (isExamPublished) {
+            if (role === "class_teacher") {
+                return NextResponse.json(
+                    {
+                        error: "This examination is published and locked for marks entry. Ask an administrator to unlock it for recheck.",
+                        code: "EXAM_PUBLISHED_LOCKED",
+                    },
+                    { status: 403 }
+                );
+            }
+            if (!allow_published_override) {
+                return NextResponse.json(
+                    {
+                        error: "This examination is published and locked. Unlock for recheck before saving changes.",
+                        code: "EXAM_PUBLISHED_LOCKED",
+                    },
+                    { status: 409 }
+                );
+            }
+        }
 
         if (subjectErr) {
             return NextResponse.json(
@@ -115,7 +161,9 @@ export async function POST(req: NextRequest) {
         const subject = rawSubject as unknown as SubjectRecord;
 
         // ── 3b. Verify student existence, subject class match, and class_teacher scope ──
-        const studentIds = uniqueEntries.map((e) => e.student_id);
+        const studentIds = Array.from(
+            new Set([...uniqueEntries.map((e) => e.student_id), ...uniqueDeleteIds])
+        );
         const studentMap = new Map<string, { class_id: string; section_id: string }>();
 
         for (let i = 0; i < studentIds.length; i += STUDENT_VERIFY_BATCH_SIZE) {
@@ -137,11 +185,11 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        for (const e of uniqueEntries) {
-            const stu = studentMap.get(e.student_id);
+        for (const sid of studentIds) {
+            const stu = studentMap.get(sid);
             if (!stu) {
                 return NextResponse.json(
-                    { error: `Student not found: ${e.student_id}` },
+                    { error: `Student not found: ${sid}` },
                     { status: 400 }
                 );
             }
@@ -172,8 +220,8 @@ export async function POST(req: NextRequest) {
                 );
             }
 
-            for (const e of uniqueEntries) {
-                const stu = studentMap.get(e.student_id)!;
+            for (const sid of studentIds) {
+                const stu = studentMap.get(sid)!;
                 if (!assignedSectionKeys.has(`${stu.class_id}:${stu.section_id}`)) {
                     return NextResponse.json(
                         { error: "Forbidden: You can only submit marks for your assigned class and section" },
@@ -183,8 +231,8 @@ export async function POST(req: NextRequest) {
             }
         }
 
-        for (const e of uniqueEntries) {
-            const stu = studentMap.get(e.student_id)!;
+        for (const sid of studentIds) {
+            const stu = studentMap.get(sid)!;
             if (stu.class_id !== subject.class_id) {
                 return NextResponse.json(
                     { error: "One or more students do not belong to the subject's class" },
@@ -203,6 +251,13 @@ export async function POST(req: NextRequest) {
             practical_marks?: number | null;
             weight_percent?: number;
         } | null;
+
+        if (isMctExam && !(examConfigRow?.full_marks && Number(examConfigRow.full_marks) > 0)) {
+            return NextResponse.json(
+                { error: "MCT full marks must be configured in Examinations > Subjects & marks before entering marks." },
+                { status: 400 }
+            );
+        }
 
         const effectiveFullMarks = roundToTwoDecimals(
             examConfigRow?.full_marks && Number(examConfigRow.full_marks) > 0
@@ -350,24 +405,83 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        // ── 5. Build upsert rows & execute ──
-        const { error: upsertErr } = await supabase
-            .from("marks")
-            .upsert(validatedUpsertRows, {
-                onConflict: "student_id,subject_id,exam_id,academic_year",
-            });
+        // ── 5. Execute upserts & explicit deletes (clear-to-blank) ──
+        if (validatedUpsertRows.length > 0) {
+            const { error: upsertErr } = await supabase
+                .from("marks")
+                .upsert(validatedUpsertRows, {
+                    onConflict: "student_id,subject_id,exam_id,academic_year",
+                });
 
-        if (upsertErr) {
-            return NextResponse.json(
-                { error: sanitizeApiError(upsertErr, "Failed to save marks") },
-                { status: 500 }
-            );
+            if (upsertErr) {
+                return NextResponse.json(
+                    { error: sanitizeApiError(upsertErr, "Failed to save marks") },
+                    { status: 500 }
+                );
+            }
+        }
+
+        const actuallyDeletedIds: string[] = [];
+        if (uniqueDeleteIds.length > 0) {
+            for (let i = 0; i < uniqueDeleteIds.length; i += STUDENT_VERIFY_BATCH_SIZE) {
+                const delChunk = uniqueDeleteIds.slice(i, i + STUDENT_VERIFY_BATCH_SIZE);
+                const { data: existingToDel, error: existingErr } = await supabase
+                    .from("marks")
+                    .select("student_id")
+                    .eq("subject_id", subject_id)
+                    .eq("exam_id", exam_id)
+                    .eq("academic_year", academic_year)
+                    .in("student_id", delChunk);
+
+                if (existingErr) {
+                    return NextResponse.json(
+                        { error: sanitizeApiError(existingErr, "Failed to verify marks to clear") },
+                        { status: 500 }
+                    );
+                }
+
+                const existingIds = new Set(
+                    (existingToDel ?? []).map((r: { student_id: string }) => r.student_id)
+                );
+
+                const { data: deletedRows, error: delErr } = await supabase
+                    .from("marks")
+                    .delete()
+                    .eq("subject_id", subject_id)
+                    .eq("exam_id", exam_id)
+                    .eq("academic_year", academic_year)
+                    .in("student_id", delChunk)
+                    .select("student_id");
+
+                if (delErr) {
+                    return NextResponse.json(
+                        { error: sanitizeApiError(delErr, "Failed to clear removed marks") },
+                        { status: 500 }
+                    );
+                }
+
+                const deletedSet = new Set(
+                    (deletedRows ?? []).map((r: { student_id: string }) => r.student_id)
+                );
+                // Detect silent RLS rejection when rows existed in DB but 0 were deleted
+                if (existingIds.size > 0 && deletedSet.size < existingIds.size) {
+                    return NextResponse.json(
+                        {
+                            error: "You do not have permission to clear existing marks for one or more students. Apply the latest RLS migration or ask an administrator.",
+                        },
+                        { status: 403 }
+                    );
+                }
+                deletedSet.forEach((sid) => actuallyDeletedIds.push(sid));
+            }
         }
 
         return NextResponse.json({
             success: true,
             count: validatedUpsertRows.length,
+            deletedCount: actuallyDeletedIds.length,
             savedStudentIds: validatedUpsertRows.map((r) => r.student_id),
+            deletedStudentIds: uniqueDeleteIds,
         });
     } catch (err: unknown) {
         return NextResponse.json(

@@ -49,6 +49,12 @@ async function runAll() {
     { name: "Deep Security Audit (2026-12) Regression Suite", path: "./unit/deep-security-audit-2026-12.test.ts" },
     { name: "Random Mixed-Alphanumeric Serial, Reference & QR Code Unit Tests", path: "./unit/random-document-codes.test.ts" },
     { name: "Database-Driven Homepage & Zero-Hardcode Unit Tests", path: "./unit/homepage-db-driven.test.ts" },
+    { name: "Combined MCT + Semester Excel Marks Sheet Unit Tests", path: "./unit/marks-sheet-utils.test.ts" },
+    { name: "Sidebar Navigation, Route Guards & Dead-Code Regression Tests", path: "./unit/sidebar-navigation.test.ts" },
+    { name: "Student Status & Real-World Bugfix Regression Tests", path: "./unit/student-status-and-bugs.test.ts" },
+    { name: "Payroll Audit & Validation Regression Tests", path: "./unit/payroll-audit.test.ts" },
+    { name: "Examinations Phase 1 Audit & Data-Integrity Regression Tests", path: "./unit/examinations-phase1-audit.test.ts" },
+    { name: "Examinations Automation Engine Unit Tests", path: "./unit/exam-automation.test.ts" },
   ];
 
   for (const suite of testSuites) {

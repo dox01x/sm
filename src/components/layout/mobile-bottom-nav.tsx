@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useMemo } from "react";
-import { LayoutGroup, m, useReducedMotion } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
 import {
   Banknote,
@@ -22,7 +21,6 @@ import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible } from "@/lib/rbac";
 import { isActive } from "@/config/navigation";
 import { NAV_GROUP_LABELS, ROUTE_TERMINOLOGY } from "@/config/terminology";
-import { SPRING_GENTLE } from "@/components/motion";
 
 interface MobileNavCandidate {
   label: string;
@@ -86,6 +84,7 @@ const SECONDARY_CANDIDATES: MobileNavCandidate[] = [
     fullTitle: ROUTE_TERMINOLOGY["/results"].title,
     icon: BarChart2,
     href: "/results",
+    matchPrefixes: ["/results"],
   },
   {
     label: "Collect",
@@ -110,7 +109,6 @@ const SECONDARY_CANDIDATES: MobileNavCandidate[] = [
 export function MobileBottomNav() {
   const pathname = usePathname();
   const { role, loading } = useUserRole();
-  const prefersReducedMotion = useReducedMotion();
 
   const navItems = useMemo(() => {
     if (loading || !role) return [];
@@ -154,59 +152,50 @@ export function MobileBottomNav() {
       aria-label="Mobile Navigation"
       className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card text-card-foreground border-t border-border pb-[env(safe-area-inset-bottom)]"
     >
-      <LayoutGroup id="mobile-bottom-nav">
-        <div className="grid grid-flow-col auto-cols-fr items-stretch h-[64px] px-1 gap-0.5 max-w-full">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={item.fullTitle ?? item.label}
-                aria-label={item.fullTitle ?? item.label}
-                aria-current={item.active ? "page" : undefined}
-                className={cn(
-                  "group relative flex flex-col items-center justify-center min-w-0 w-full h-full min-h-[48px] px-0.5 py-1.5 rounded-lg transition-colors select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:scale-[0.97]",
-                  item.active
-                    ? "text-[var(--link)] font-semibold"
-                    : "text-text-secondary hover:text-foreground font-medium"
-                )}
-              >
-                <span className="relative flex items-center justify-center w-12 h-7 rounded-lg mb-1">
-                  {item.active &&
-                    (prefersReducedMotion ? (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--primary-tint)]"
-                      />
-                    ) : (
-                      <m.span
-                        layoutId="mobile-bottom-nav-indicator"
-                        transition={SPRING_GENTLE}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--primary-tint)]"
-                      />
-                    ))}
-                  <Icon
-                    size={19}
-                    strokeWidth={item.active ? 2 : 1.75}
-                    className={cn(
-                      "relative z-10 transition-colors",
-                      item.active
-                        ? "text-[var(--accent-foreground)]"
-                        : "text-text-muted group-hover:text-foreground"
-                    )}
+      <div className="grid grid-flow-col auto-cols-fr items-stretch h-[64px] px-1 gap-0.5 max-w-full">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              prefetch={false}
+              title={item.fullTitle ?? item.label}
+              aria-label={item.fullTitle ?? item.label}
+              aria-current={item.active ? "page" : undefined}
+              className={cn(
+                "group relative flex flex-col items-center justify-center min-w-0 w-full h-full min-h-[48px] px-0.5 py-1.5 rounded-lg transition-colors select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:scale-[0.97]",
+                item.active
+                  ? "text-[var(--link)] font-semibold"
+                  : "text-text-secondary hover:text-foreground font-medium"
+              )}
+            >
+              <span className="relative flex items-center justify-center w-12 h-7 rounded-lg mb-1">
+                {item.active && (
+                  <span
                     aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--primary-tint)]"
                   />
-                </span>
-                <span className="w-full px-0.5 text-center truncate text-[11.5px] leading-none tracking-[-0.01em]">
-                  {item.label}
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </LayoutGroup>
+                )}
+                <Icon
+                  size={19}
+                  strokeWidth={item.active ? 2 : 1.75}
+                  className={cn(
+                    "relative z-10 transition-colors",
+                    item.active
+                      ? "text-[var(--accent-foreground)]"
+                      : "text-text-muted group-hover:text-foreground"
+                  )}
+                  aria-hidden="true"
+                />
+              </span>
+              <span className="w-full px-0.5 text-center truncate text-[13px] leading-none">
+                {item.label}
+              </span>
+            </Link>
+          );
+        })}
+      </div>
     </nav>
   );
 }

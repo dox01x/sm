@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -9,16 +10,21 @@ import {
   PaymentHistoryTable,
   type PaymentHistoryItem,
 } from "@/components/finance/PaymentHistoryTable";
-import PrintReceipt from "@/components/finance/PrintReceipt";
 import { createClient } from "@/lib/supabase/client";
+import {
+  getCachedAccountantName,
+  getCachedSchoolInfo,
+} from "@/lib/cache/master-data-cache";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import { formatTaka, getMonthName, roundCurrency } from "@/lib/finance-utils";
-import {
-  type ReceiptFormat,
-  generateTuitionReceiptHtml,
-} from "@/lib/finance-receipt-template";
+import type { ReceiptFormat } from "@/lib/finance-receipt-template";
 import { printHtmlDirectly } from "@/lib/print-utils";
+
+const PrintReceipt = dynamic(
+  () => import("@/components/finance/PrintReceipt"),
+  { ssr: false }
+);
 import type { FeeDetailItem, TuitionReceiptData } from "@/types/finance";
 import {
   Banknote,
@@ -76,6 +82,7 @@ interface SchoolHeaderInfo {
   logo_url?: string;
   website?: string;
   principal_name?: string;
+  accountant_name?: string;
 }
 
 interface UnsettledOrderRow {
@@ -109,6 +116,7 @@ interface RawTuitionPaymentRow {
     | {
         name?: string | null;
         roll?: string | null;
+        student_id?: string | null;
         classes?: { name?: string | null } | null;
         sections?: { name?: string | null } | null;
       }
@@ -225,46 +233,52 @@ export default function PaymentsPage() {
 
   // Reconciliation Scan State
   const [reconciling, setReconciling] = useState(false);
+  const allTimeStatsRef = useRef<PaymentStats | null>(null);
+  const schoolInfoLoadedRef = useRef(false);
 
   const loadData = useCallback(
-    async (targetPage: number) => {
+    async (targetPage: number, options?: { refreshStats?: boolean }) => {
       try {
         setLoading(true);
         setLoadError(null);
         const from = (targetPage - 1) * PAGE_SIZE;
         const to = from + PAGE_SIZE - 1;
+        const shouldFetchStats =
+          options?.refreshStats || allTimeStatsRef.current === null;
+        const shouldFetchSchool = !schoolInfoLoadedRef.current;
 
-        const [paymentsRes, ordersRes, schoolRes, allTimeStats] = await Promise.all([
-          supabase
-            .from("tuition_payments")
-            .select("*, students(name, roll, classes(name), sections(name))", {
-              count: "exact",
-            })
-            .order("payment_date", { ascending: false })
-            .range(from, to),
-          supabase
-            .from("payment_orders")
-            .select("id, status, created_at")
-            .in("status", [
-              "PENDING",
-              "PROCESSING",
-              "VERIFICATION_REQUIRED",
-              "INITIATED",
-            ])
-            .order("created_at", { ascending: false })
-            .limit(20),
-          supabase
-            .from("school_info")
-            .select("name, address, phone, email, established_year, logo_url, website, principal_name")
-            .limit(1)
-            .maybeSingle(),
-          fetchPaymentStats(supabase).catch(() => null),
-        ]);
+        const [paymentsRes, ordersRes, cachedSchool, allTimeStats, accountantName] =
+          await Promise.all([
+            supabase
+              .from("tuition_payments")
+              .select("*, students(name, roll, student_id, classes(name), sections(name))", {
+                count: "exact",
+              })
+              .order("payment_date", { ascending: false })
+              .range(from, to),
+            supabase
+              .from("payment_orders")
+              .select("id, status, created_at")
+              .in("status", [
+                "PENDING",
+                "PROCESSING",
+                "VERIFICATION_REQUIRED",
+                "INITIATED",
+              ])
+              .order("created_at", { ascending: false })
+              .limit(20),
+            shouldFetchSchool ? getCachedSchoolInfo() : Promise.resolve(null),
+            shouldFetchStats
+              ? fetchPaymentStats(supabase).catch(() => null)
+              : Promise.resolve(allTimeStatsRef.current),
+            shouldFetchSchool ? getCachedAccountantName() : Promise.resolve(null),
+          ]);
 
         if (paymentsRes.error) throw paymentsRes.error;
         if (ordersRes.error) throw ordersRes.error;
-        if (schoolRes.error) {
-          toast.error(schoolRes.error.message || "Failed to load institution metadata.");
+
+        if (allTimeStats) {
+          allTimeStatsRef.current = allTimeStats;
         }
 
         const rawPayments = (paymentsRes.data ?? []) as unknown as RawTuitionPaymentRow[];
@@ -275,6 +289,7 @@ export default function PaymentsPage() {
           class_name: p.class_name || p.students?.classes?.name || "N/A",
           section: p.section || p.students?.sections?.name || "",
           roll: p.roll || p.students?.roll || "",
+          student_code: p.students?.student_id || undefined,
           fee_type: p.fee_type || "tuition",
           fee_details: Array.isArray(p.fee_details) ? p.fee_details : undefined,
           month: p.month ?? undefined,
@@ -295,16 +310,18 @@ export default function PaymentsPage() {
         setTotalPaymentsCount(paymentsRes.count ?? formattedPayments.length);
         setUnsettledOrders((ordersRes.data ?? []) as UnsettledOrderRow[]);
 
-        if (schoolRes.data) {
+        if (shouldFetchSchool && cachedSchool) {
+          schoolInfoLoadedRef.current = true;
           setSchoolInfo({
-            name: schoolRes.data.name || INSTITUTION_DEFAULTS.name,
-            address: schoolRes.data.address || INSTITUTION_DEFAULTS.address,
-            phone: sanitizeInstitutionalPhone(schoolRes.data.phone),
-            email: schoolRes.data.email || undefined,
-            established_year: schoolRes.data.established_year || undefined,
-            logo_url: schoolRes.data.logo_url || undefined,
-            website: schoolRes.data.website || undefined,
-            principal_name: schoolRes.data.principal_name || undefined,
+            name: cachedSchool.name || INSTITUTION_DEFAULTS.name,
+            address: cachedSchool.address || INSTITUTION_DEFAULTS.address,
+            phone: sanitizeInstitutionalPhone(cachedSchool.phone),
+            email: cachedSchool.email || undefined,
+            established_year: cachedSchool.established_year || undefined,
+            logo_url: cachedSchool.logo_url || undefined,
+            website: cachedSchool.website || undefined,
+            principal_name: cachedSchool.principal_name || undefined,
+            accountant_name: accountantName || undefined,
           });
         }
 
@@ -362,6 +379,7 @@ export default function PaymentsPage() {
           class_name: p.class_name,
           section: p.section ?? "",
           roll: p.roll,
+          student_id: p.student_code,
         },
         fee_type: p.fee_type,
         fee_details: p.fee_details ?? undefined,
@@ -373,7 +391,7 @@ export default function PaymentsPage() {
         amount_paid: p.amount_paid,
         payment_method: p.payment_method || "cash",
         payment_date: p.payment_date || "",
-        collected_by: p.collected_by || "Office Counter",
+        collected_by: "Accounts Office",
         status: isVoid ? "void" : "completed",
         note: p.note ?? undefined,
         is_computer_generated: true,
@@ -403,10 +421,16 @@ export default function PaymentsPage() {
           console.warn("[Payments] Receipt print audit returned HTTP", auditRes.status);
         }
       }
+      const { generateTuitionReceiptHtml } = await import(
+        "@/lib/finance-receipt-template"
+      );
       const html = generateTuitionReceiptHtml(selectedReceipt, {
         format: receiptFormat,
       });
       printHtmlDirectly(html);
+    } catch (err) {
+      console.error("[Payments] Failed to prepare receipt for print:", err);
+      toast.error("Unable to prepare receipt for printing. Please try again.");
     } finally {
       setPrintingReceipt(false);
     }
@@ -446,7 +470,7 @@ export default function PaymentsPage() {
         toast.success("Payment voided successfully.");
         setVoidDialogOpen(false);
         setPaymentToVoid(null);
-        void loadData(page);
+        void loadData(page, { refreshStats: true });
       } else {
         toast.error(result.error || `Failed to void payment (${res.status}).`);
       }
@@ -483,7 +507,7 @@ export default function PaymentsPage() {
 
       if (res.ok && result.success) {
         toast.success(result.message || "Payment check done.");
-        void loadData(page);
+        void loadData(page, { refreshStats: true });
       } else {
         toast.error(result.error || `Payment check failed (${res.status}).`);
       }

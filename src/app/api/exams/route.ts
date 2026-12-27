@@ -62,9 +62,9 @@ export async function GET(request: Request) {
         .select(EXAM_COLUMNS)
         .order("created_at", { ascending: false })
         .range(from, to) as unknown as PromiseLike<{
-        data: Record<string, unknown>[] | null;
-        error: PostgrestError | null;
-      }>
+          data: Record<string, unknown>[] | null;
+          error: PostgrestError | null;
+        }>
     );
 
     if (error) {
@@ -147,9 +147,9 @@ export async function POST(request: Request) {
           .eq("exam_id", clone_from_exam_id)
           .order("subject_id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
-          data: ClonedConfigRow[] | null;
-          error: PostgrestError | null;
-        }>
+            data: ClonedConfigRow[] | null;
+            error: PostgrestError | null;
+          }>
       );
 
       if (!primaryCfg.error && primaryCfg.data && primaryCfg.data.length > 0) {
@@ -166,7 +166,20 @@ export async function POST(request: Request) {
           practical_marks: c.practical_marks ?? undefined,
           weight_percent: c.weight_percent,
         }));
-        await supabase.from("exam_subject_config").insert(clonedConfigs);
+        const { error: cloneErr } = await supabase
+          .from("exam_subject_config")
+          .insert(clonedConfigs);
+        if (cloneErr) {
+          // Roll back orphaned exam so clone is atomic and never returns false success
+          await supabase.from("exams").delete().eq("id", newExam.id);
+          return NextResponse.json(
+            {
+              success: false,
+              error: sanitizeApiError(cloneErr, "Failed to clone subject marks configuration"),
+            },
+            { status: 500 }
+          );
+        }
       } else if (primaryCfg.error) {
         const legacyCfg = await fetchAllPages<{
           subject_id: string;
@@ -179,18 +192,40 @@ export async function POST(request: Request) {
             .eq("exam_id", clone_from_exam_id)
             .order("subject_id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: { subject_id: string; full_marks: number; weight_percent: number }[] | null;
-            error: PostgrestError | null;
-          }>
+              data: { subject_id: string; full_marks: number; weight_percent: number }[] | null;
+              error: PostgrestError | null;
+            }>
         );
-        if (!legacyCfg.error && legacyCfg.data && legacyCfg.data.length > 0) {
+        if (legacyCfg.error) {
+          await supabase.from("exams").delete().eq("id", newExam.id);
+          return NextResponse.json(
+            {
+              success: false,
+              error: sanitizeApiError(legacyCfg.error, "Failed to read source subject marks configuration"),
+            },
+            { status: 500 }
+          );
+        }
+        if (legacyCfg.data && legacyCfg.data.length > 0) {
           const clonedConfigs = legacyCfg.data.map((c) => ({
             exam_id: newExam.id,
             subject_id: c.subject_id,
             full_marks: c.full_marks,
             weight_percent: c.weight_percent,
           }));
-          await supabase.from("exam_subject_config").insert(clonedConfigs);
+          const { error: legacyCloneErr } = await supabase
+            .from("exam_subject_config")
+            .insert(clonedConfigs);
+          if (legacyCloneErr) {
+            await supabase.from("exams").delete().eq("id", newExam.id);
+            return NextResponse.json(
+              {
+                success: false,
+                error: sanitizeApiError(legacyCloneErr, "Failed to clone subject marks configuration"),
+              },
+              { status: 500 }
+            );
+          }
         }
       }
     }
@@ -236,12 +271,45 @@ export async function PUT(request: Request) {
       term: isStandalone ? null : (term ?? 1),
     };
 
+    const { data: existingExam, error: existingErr } = await supabase
+      .from("exams")
+      .select("id, exam_type, term, is_published")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (existingErr) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(existingErr, "Failed to load exam") },
+        { status: 500 }
+      );
+    }
+    if (!existingExam) {
+      return NextResponse.json(
+        { success: false, error: "Exam not found" },
+        { status: 404 }
+      );
+    }
+    if (
+      existingExam.is_published &&
+      (existingExam.exam_type !== payload.exam_type ||
+        (existingExam.term ?? null) !== (payload.term ?? null))
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Cannot change exam type or term while results are published. Unpublish the exam first.",
+        },
+        { status: 409 }
+      );
+    }
+
     const { data, error } = await supabase
       .from("exams")
       .update(payload)
       .eq("id", id)
       .select(EXAM_COLUMNS)
-      .single();
+      .maybeSingle();
 
     if (error) {
       if (error.code === "23505") {
@@ -253,6 +321,12 @@ export async function PUT(request: Request) {
       return NextResponse.json(
         { success: false, error: sanitizeApiError(error, "Failed to update exam") },
         { status: 500 }
+      );
+    }
+    if (!data) {
+      return NextResponse.json(
+        { success: false, error: "Exam not found" },
+        { status: 404 }
       );
     }
 
@@ -275,6 +349,31 @@ export async function DELETE(request: Request) {
     const id = searchParams.get("id");
     if (!id || !isUuid(id)) {
       return NextResponse.json({ success: false, error: "Valid exam id is required" }, { status: 400 });
+    }
+
+    const { data: examRow, error: examFetchErr } = await supabase
+      .from("exams")
+      .select("id, is_published")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (examFetchErr) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(examFetchErr, "Failed to verify exam status") },
+        { status: 500 }
+      );
+    }
+    if (!examRow) {
+      return NextResponse.json({ success: false, error: "Exam not found" }, { status: 404 });
+    }
+    if (examRow.is_published) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Published examinations cannot be deleted. Unpublish the exam first.",
+        },
+        { status: 409 }
+      );
     }
 
     const { error } = await supabase.from("exams").delete().eq("id", id);

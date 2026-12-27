@@ -4,7 +4,6 @@ import { Suspense, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import {
   Award,
   Bell,
@@ -12,6 +11,7 @@ import {
   Calendar,
   Clock,
   CreditCard,
+  MessageSquare,
   TrendingUp,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,13 +21,6 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { VercelTabs } from "@/components/ui/vercel-tabs";
 import { getDhakaDayIndex } from "@/lib/date-utils";
 import { useUrlTab } from "@/lib/hooks/use-url-tab";
-import {
-  printPortalAdmitCard,
-  printPortalClassRoutine,
-  printPortalExamRoutine,
-  printPortalMarksheet,
-  printPortalPaymentReceipt,
-} from "@/lib/portal/print-templates";
 import {
   getPortalSchoolDayIndex,
   type PortalTabId,
@@ -39,25 +32,36 @@ import { PortalHeader, type PortalSiblingSummary } from "./_components/portal-he
 import { PortalSummaryStrip } from "./_components/portal-summary-strip";
 import { PortalBottomNav } from "./_components/portal-bottom-nav";
 
+const PortalTabFallback = () => (
+  <div className="space-y-4 py-2">
+    <Skeleton className="h-28 w-full rounded-xl" />
+    <Skeleton className="h-44 w-full rounded-xl" />
+  </div>
+);
+
 const PortalResultsTab = dynamic(
   () => import("./_components/portal-results-tab").then((mod) => mod.PortalResultsTab),
-  { ssr: false }
+  { ssr: false, loading: PortalTabFallback }
 );
 const PortalPerformanceTab = dynamic(
   () => import("./_components/portal-performance-tab").then((mod) => mod.PortalPerformanceTab),
-  { ssr: false }
+  { ssr: false, loading: PortalTabFallback }
 );
 const PortalClassRoutineTab = dynamic(
   () => import("./_components/portal-routines-tab").then((mod) => mod.PortalClassRoutineTab),
-  { ssr: false }
+  { ssr: false, loading: PortalTabFallback }
 );
 const PortalExamRoutineTab = dynamic(
   () => import("./_components/portal-routines-tab").then((mod) => mod.PortalExamRoutineTab),
-  { ssr: false }
+  { ssr: false, loading: PortalTabFallback }
 );
 const PortalNoticesTab = dynamic(
   () => import("./_components/portal-notices-tab").then((mod) => mod.PortalNoticesTab),
-  { ssr: false }
+  { ssr: false, loading: PortalTabFallback }
+);
+const PortalMessagesTab = dynamic(
+  () => import("./_components/portal-messages-tab").then((mod) => mod.PortalMessagesTab),
+  { ssr: false, loading: PortalTabFallback }
 );
 const PortalProfileDrawer = dynamic(
   () => import("./_components/portal-profile-drawer").then((mod) => mod.PortalProfileDrawer),
@@ -73,6 +77,7 @@ const PORTAL_URL_TAB_IDS = [
   "class_routine",
   "exam_routine",
   "notices",
+  "messages",
 ] as const;
 
 type PortalUrlTabId = (typeof PORTAL_URL_TAB_IDS)[number];
@@ -82,7 +87,8 @@ type PortalTopTabId =
   | "performance"
   | "attendance"
   | "schedules"
-  | "notices";
+  | "notices"
+  | "messages";
 type ScheduleSubTabId = "class_routine" | "exam_routine";
 
 function PortalLoadingSkeleton() {
@@ -147,7 +153,6 @@ function PortalLoadingSkeleton() {
 
 function StudentPortalDashboardContent() {
   const router = useRouter();
-  const shouldReduceMotion = useReducedMotion();
 
   const [data, setData] = useState<StudentPortalData | null>(null);
   const [siblings, setSiblings] = useState<PortalSiblingSummary[]>([]);
@@ -158,6 +163,12 @@ function StudentPortalDashboardContent() {
     useState<ScheduleSubTabId>("class_routine");
   const [selectedExamId, setSelectedExamId] = useState<string>("");
   const [profileOpen, setProfileOpen] = useState(false);
+  const [profileMounted, setProfileMounted] = useState(false);
+
+  const handleOpenProfile = () => {
+    setProfileMounted(true);
+    setProfileOpen(true);
+  };
 
   const activeTab: PortalTabId =
     urlTab === "schedules" ? lastScheduleTab : urlTab;
@@ -306,7 +317,7 @@ function StudentPortalDashboardContent() {
         siblings={siblings}
         switchingSibling={switchingSibling}
         onSwitchSibling={(id) => void handleSwitchSibling(id)}
-        onOpenProfile={() => setProfileOpen(true)}
+        onOpenProfile={handleOpenProfile}
         onLogout={handleLogout}
       />
 
@@ -319,7 +330,7 @@ function StudentPortalDashboardContent() {
           todayPeriodsCount={todayPeriodsCount}
           activeTab={activeTab}
           onSelectTab={selectPortalTab}
-          onOpenProfile={() => setProfileOpen(true)}
+          onOpenProfile={handleOpenProfile}
         />
 
         <VercelTabs
@@ -355,6 +366,11 @@ function StudentPortalDashboardContent() {
               label: "Notices",
               icon: <Bell className="size-4" />,
               badge: notices.length > 0 ? notices.length : undefined,
+            },
+            {
+              id: "messages",
+              label: "Messages",
+              icon: <MessageSquare className="size-4" />,
             },
           ]}
           activeTab={topLevelTab}
@@ -394,99 +410,119 @@ function StudentPortalDashboardContent() {
             </div>
           )}
 
-          <AnimatePresence mode="wait" initial={false}>
-            <m.div
-              key={activeTab}
-              initial={shouldReduceMotion ? { opacity: 0 } : { y: 4, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={shouldReduceMotion ? { opacity: 0 } : { y: -2, opacity: 0 }}
-              transition={
-                shouldReduceMotion
-                  ? { duration: 0.1 }
-                  : { duration: 0.18, ease: "easeOut" }
-              }
-            >
-              {activeTab === "dues" && (
-                <PortalDuesTab
-                  studentId={student.id}
-                  dues={dues}
-                  payments={finance.payments}
-                  onPrintReceipt={(pay, format) =>
-                    printPortalPaymentReceipt(data, pay, format)
-                  }
-                  onPaymentComplete={() => void loadPortalData()}
-                />
-              )}
+          <div>
+            {activeTab === "dues" && (
+              <PortalDuesTab
+                studentId={student.id}
+                dues={dues}
+                payments={finance.payments}
+                onPrintReceipt={(pay, format) => {
+                  void import("@/lib/portal/print-templates")
+                    .then((mod) => mod.printPortalPaymentReceipt(data, pay, format))
+                    .catch(() => {
+                      toast.error("Unable to open print preview. Please try again.");
+                    });
+                }}
+                onPaymentComplete={() => void loadPortalData()}
+              />
+            )}
 
-              {activeTab === "results" && (
-                <PortalResultsTab
-                  publishedExams={publishedExams}
-                  selectedExamId={selectedExamId}
-                  onSelectExam={setSelectedExamId}
-                  marks={marks}
-                  results={results}
-                  gradingRules={data.grading_rules}
-                  onPrintMarksheet={(exam) => printPortalMarksheet(data, exam)}
-                />
-              )}
+            {activeTab === "results" && (
+              <PortalResultsTab
+                publishedExams={publishedExams}
+                selectedExamId={selectedExamId}
+                onSelectExam={setSelectedExamId}
+                marks={marks}
+                results={results}
+                gradingRules={data.grading_rules}
+                schoolInfo={schoolInfo}
+                studentClassName={student.classes?.name}
+                onPrintMarksheet={(exam) => {
+                  void import("@/lib/portal/print-templates")
+                    .then((mod) => mod.printPortalMarksheet(data, exam))
+                    .catch(() => {
+                      toast.error("Unable to open print preview. Please try again.");
+                    });
+                }}
+              />
+            )}
 
-              {activeTab === "performance" && (
-                <PortalPerformanceTab
-                  overallGpa={performance.overallGpa}
-                  attendanceRate={attendance.summary.attendanceRate}
-                  gpaProgression={performance.gpaProgression}
-                  subjectPerformance={performance.subjectPerformance}
-                />
-              )}
+            {activeTab === "performance" && (
+              <PortalPerformanceTab
+                overallGpa={performance.overallGpa}
+                attendanceRate={attendance.summary.attendanceRate}
+                gpaProgression={performance.gpaProgression}
+                subjectPerformance={performance.subjectPerformance}
+              />
+            )}
 
-              {activeTab === "attendance" && (
-                <PortalAttendanceTab
-                  summary={attendance.summary}
-                  monthly={attendance.monthly}
-                  records={attendance.records}
-                />
-              )}
+            {activeTab === "attendance" && (
+              <PortalAttendanceTab
+                summary={attendance.summary}
+                monthly={attendance.monthly}
+                records={attendance.records}
+                calendarEvents={data.calendarEvents}
+                examSchedules={examSchedules}
+              />
+            )}
 
-              {activeTab === "class_routine" && (
-                <PortalClassRoutineTab
-                  classNameLabel={student.classes?.name}
-                  routines={classRoutine.routines}
-                  onPrintRoutine={() => printPortalClassRoutine(data)}
-                />
-              )}
+            {activeTab === "class_routine" && (
+              <PortalClassRoutineTab
+                classNameLabel={student.classes?.name}
+                routines={classRoutine.routines}
+                onPrintRoutine={() => {
+                  void import("@/lib/portal/print-templates")
+                    .then((mod) => mod.printPortalClassRoutine(data))
+                    .catch(() => {
+                      toast.error("Unable to open print preview. Please try again.");
+                    });
+                }}
+              />
+            )}
 
-              {activeTab === "exam_routine" && (
-                <PortalExamRoutineTab
-                  examSchedules={examSchedules}
-                  onPrintAdmitCard={(examName) =>
-                    printPortalAdmitCard(data, examName)
-                  }
-                  onPrintExamRoutine={(examName) =>
-                    printPortalExamRoutine(data, examName)
-                  }
-                />
-              )}
+            {activeTab === "exam_routine" && (
+              <PortalExamRoutineTab
+                examSchedules={examSchedules}
+                onPrintAdmitCard={(examName) => {
+                  void import("@/lib/portal/print-templates")
+                    .then((mod) => mod.printPortalAdmitCard(data, examName))
+                    .catch(() => {
+                      toast.error("Unable to open print preview. Please try again.");
+                    });
+                }}
+                onPrintExamRoutine={(examName) => {
+                  void import("@/lib/portal/print-templates")
+                    .then((mod) => mod.printPortalExamRoutine(data, examName))
+                    .catch(() => {
+                      toast.error("Unable to open print preview. Please try again.");
+                    });
+                }}
+              />
+            )}
 
-              {activeTab === "notices" && <PortalNoticesTab notices={notices} />}
-            </m.div>
-          </AnimatePresence>
+            {activeTab === "notices" && <PortalNoticesTab notices={notices} />}
+
+            {activeTab === "messages" && <PortalMessagesTab key={student.id} />}
+          </div>
         </div>
       </main>
 
       <PortalBottomNav
         activeTab={activeTab}
         onSelectTab={selectPortalTab}
-        onOpenProfile={() => setProfileOpen(true)}
+        onOpenProfile={handleOpenProfile}
         hasDues={dues.totalOutstanding > 0}
         noticeCount={notices.length}
       />
 
-      <PortalProfileDrawer
-        open={profileOpen}
-        onOpenChange={setProfileOpen}
-        student={student}
-        schoolInfo={schoolInfo}
-      />
+      {profileMounted && (
+        <PortalProfileDrawer
+          open={profileOpen}
+          onOpenChange={setProfileOpen}
+          student={student}
+          schoolInfo={schoolInfo}
+        />
+      )}
     </div>
   );
 }

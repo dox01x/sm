@@ -25,6 +25,7 @@ import {
 import { AccessDeniedToast } from "./_components/access-denied-toast";
 import { PromotionBanner } from "./_components/promotion-banner";
 import { DashboardView } from "@/components/dashboard/dashboard-view";
+import { DashboardSkeleton } from "@/components/dashboard/dashboard-skeleton";
 import { isNavItemVisible } from "@/lib/rbac";
 
 export const metadata: Metadata = {
@@ -57,10 +58,21 @@ function resolveRangePreset(
   return "30d";
 }
 
-export default async function DashboardPage(props: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+async function DashboardDataSection({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const supabase = await createServerSupabaseClient();
+  const [searchParams, userCtx, supabase] = await Promise.all([
+    searchParamsPromise,
+    getAuthenticatedUserContext(),
+    createServerSupabaseClient(),
+  ]);
+
+  if (!userCtx.user && !userCtx.isAuthBypassed) {
+    redirect("/login");
+  }
+
   const classesPromise = (async (): Promise<ClassOptionRow[]> => {
     const res = await supabase
       .from("classes")
@@ -71,22 +83,17 @@ export default async function DashboardPage(props: {
     }
     return (res.data || []) as ClassOptionRow[];
   })();
-  const sharedNoticesPromise = supabase
-    .from("notices")
-    .select("id, title, priority, created_at")
-    .eq("is_published", true)
-    .order("created_at", { ascending: false })
-    .limit(8);
+  // Wrap PostgrestFilterBuilders in Promise.resolve so multiple consumers share
+  // a single HTTP request instead of re-executing the cold builder on each await.
+  const sharedNoticesPromise = Promise.resolve(
+    supabase
+      .from("notices")
+      .select("id, title, priority, created_at")
+      .eq("is_published", true)
+      .order("created_at", { ascending: false })
+      .limit(8)
+  );
   const schoolBrandingPromise = getPublicSchoolBranding();
-
-  const [searchParams, userCtx] = await Promise.all([
-    props.searchParams,
-    getAuthenticatedUserContext(),
-  ]);
-
-  if (!userCtx.user && !userCtx.isAuthBypassed) {
-    redirect("/login");
-  }
 
   const roleContext: UserRoleContext = {
     role: userCtx.role,
@@ -102,7 +109,7 @@ export default async function DashboardPage(props: {
   const filters: DashboardFilters = { range, classId };
   const bounds = calculateDateRangeBounds(range);
 
-  // Share a single student roster and classes scan across dashboard widgets
+  // Share a single student roster, classes scan, notices, and recent payments across widgets
   const sharedStudentRosterPromise = fetchStudentRoster(
     supabase,
     filters,
@@ -111,6 +118,21 @@ export default async function DashboardPage(props: {
   const unfilteredRosterPromise = classId
     ? fetchStudentRoster(supabase, { range }, roleContext)
     : sharedStudentRosterPromise;
+
+  const canViewFinance =
+    roleContext.role !== "class_teacher" &&
+    roleContext.role !== "exam_controller";
+  const sharedRecentPaymentsPromise = canViewFinance
+    ? Promise.resolve(
+        supabase
+          .from("tuition_payments")
+          .select(
+            "id, receipt_number, student_id, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason"
+          )
+          .order("payment_date", { ascending: false })
+          .limit(classId ? 40 : 10)
+      )
+    : undefined;
 
   const [
     schoolBranding,
@@ -149,11 +171,19 @@ export default async function DashboardPage(props: {
       bounds,
       filters,
       roleContext,
-      sharedStudentRosterPromise
+      sharedStudentRosterPromise,
+      sharedRecentPaymentsPromise,
+      classesPromise
     ),
     getAcademicMetrics(supabase, bounds, roleContext),
     getOperationsMetrics(supabase, roleContext, sharedNoticesPromise),
-    getActivityFeed(supabase, roleContext, 8, sharedNoticesPromise),
+    getActivityFeed(
+      supabase,
+      roleContext,
+      8,
+      sharedNoticesPromise,
+      sharedRecentPaymentsPromise
+    ),
   ]);
 
   const schoolSummary = {
@@ -211,27 +241,31 @@ export default async function DashboardPage(props: {
   };
 
   return (
-    <div className="space-y-6">
-      <Suspense fallback={null}>
-        <AccessDeniedToast />
-      </Suspense>
+    <>
       {isNavItemVisible(userCtx.role, "/promotion") && (
         <PromotionBanner
           academicYear={schoolSummary.current_academic_year ?? undefined}
         />
       )}
-      <Suspense
-        fallback={
-          <div className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] p-8 text-center text-sm text-text-muted">
-            Loading dashboard...
-          </div>
-        }
-      >
-        <DashboardView
-          initialData={initialData}
-          role={userCtx.role}
-          userName={userCtx.userName}
-        />
+      <DashboardView
+        initialData={initialData}
+        role={userCtx.role}
+        userName={userCtx.userName}
+      />
+    </>
+  );
+}
+
+export default function DashboardPage(props: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  return (
+    <div className="space-y-6">
+      <Suspense fallback={null}>
+        <AccessDeniedToast />
+      </Suspense>
+      <Suspense fallback={<DashboardSkeleton />}>
+        <DashboardDataSection searchParamsPromise={props.searchParams} />
       </Suspense>
     </div>
   );

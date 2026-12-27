@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { toast } from "sonner";
@@ -16,19 +17,11 @@ import {
   Home,
   Bus,
 } from "lucide-react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-} from "recharts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select,
   SelectContent,
@@ -39,28 +32,38 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/layout/page-header";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
-import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { filterDisplayClasses } from "@/lib/class-normalization";
-import { SCHOOL_INFO_COLUMNS } from "@/lib/supabase/select-columns";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import {
+  normalizeStudentStatus,
+  STUDENT_STATUS_META,
+  type StudentStatusFilter,
+} from "@/lib/students/status";
 import { csvRow } from "@/lib/csv";
 import { formatDhakaDate } from "@/lib/date-utils";
-import {
-  type SchoolInfo as PrintSchoolInfo,
-  wrapInPrintHtml,
-  renderCompactHeader,
-  renderDocTitle,
-  renderSignatureBlocks,
-  renderDocFooter,
-} from "@/lib/print-document-builder";
+import type { SchoolInfo as PrintSchoolInfo } from "@/lib/print-document-builder";
 import { escapeHtml } from "@/lib/utils";
-import {
-  CHART_AXIS_TICK,
-  CHART_TOOLTIP_STYLE,
-  CHART_TOOLTIP_ITEM_STYLE,
-  CHART_TOOLTIP_LABEL_STYLE,
-} from "@/components/dashboard/chart-tooltip";
+
+const EnrollmentBarChart = dynamic(
+  () =>
+    import("./_components/demographics-charts").then(
+      (mod) => mod.EnrollmentBarChart
+    ),
+  {
+    ssr: false,
+    loading: () => <Skeleton className="h-[230px] w-full rounded-xl" />,
+  }
+);
+
+const PrintPreviewModal = dynamic(
+  () =>
+    import("@/components/print/print-preview-modal").then(
+      (mod) => mod.PrintPreviewModal
+    ),
+  { ssr: false }
+);
 
 interface ClassRow {
   id: string;
@@ -83,6 +86,7 @@ interface DemographicStudentRow {
   group_name: string | null;
   residence_type: string | null;
   uses_transport: boolean | null;
+  status?: string | null;
 }
 
 function computeAgeYears(dob: string | null | undefined): number | null {
@@ -102,7 +106,9 @@ export default function StudentDemographicsReportPage() {
   const [students, setStudents] = useState<DemographicStudentRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StudentStatusFilter>("active");
   const [enrollmentFilter, setEnrollmentFilter] = useState<"all" | "enrolled" | "empty">("all");
+  const [printPreviewMounted, setPrintPreviewMounted] = useState(false);
   const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string }>({
     open: false,
     title: "",
@@ -110,24 +116,45 @@ export default function StudentDemographicsReportPage() {
   });
 
   useEffect(() => {
+    if (printPreview.open && !printPreviewMounted) {
+      setPrintPreviewMounted(true);
+    }
+  }, [printPreview.open, printPreviewMounted]);
+
+  useEffect(() => {
     async function loadData() {
       try {
         setLoading(true);
         const supabase = createClient();
-        const [classRes, sectionRes, studentRes] = await Promise.all([
-          supabase.from("classes").select("id, name, numeric_value").order("numeric_value", { ascending: true }),
-          supabase.from("sections").select("id, class_id, name").order("name", { ascending: true }),
+        const fetchStudents = (cols: string) =>
           fetchAllPages<DemographicStudentRow>((from, to) =>
             supabase
               .from("students")
-              .select("id, class_id, section_id, gender, date_of_birth, group_name, residence_type, uses_transport")
+              .select(cols)
               .order("id", { ascending: true })
               .range(from, to) as unknown as PromiseLike<{
               data: DemographicStudentRow[] | null;
               error: PostgrestError | null;
             }>
-          ),
+          );
+
+        const [classRes, sectionRes, initialStudentRes] = await Promise.all([
+          supabase.from("classes").select("id, name, numeric_value").order("numeric_value", { ascending: true }),
+          supabase.from("sections").select("id, class_id, name").order("name", { ascending: true }),
+          fetchStudents("id, class_id, section_id, gender, date_of_birth, group_name, residence_type, uses_transport, status"),
         ]);
+
+        let studentRes = initialStudentRes;
+        if (
+          studentRes.error &&
+          (studentRes.error.code === "42703" ||
+            studentRes.error.code === "PGRST204" ||
+            /column .* does not exist|schema cache/i.test(studentRes.error.message))
+        ) {
+          studentRes = await fetchStudents(
+            "id, class_id, section_id, gender, date_of_birth, group_name, residence_type, uses_transport"
+          );
+        }
 
         const firstError = classRes.error || sectionRes.error || studentRes.error;
         if (firstError) {
@@ -156,6 +183,14 @@ export default function StudentDemographicsReportPage() {
     }
     void loadData();
   }, []);
+
+  const scopedStudents = useMemo(
+    () =>
+      statusFilter === "all"
+        ? students
+        : students.filter((s) => normalizeStudentStatus(s.status) === statusFilter),
+    [students, statusFilter]
+  );
 
   const analytics = useMemo(() => {
     const sectionsByClass = new Map<string, SectionRow[]>();
@@ -188,7 +223,7 @@ export default function StudentDemographicsReportPage() {
       { total: number; male: number; female: number; unspecified: number }
     >();
 
-    for (const s of students) {
+    for (const s of scopedStudents) {
       const rawGender = (s.gender || "").trim().toLowerCase();
       const sectionName = (s.section_id ? sectionNameById.get(s.section_id) || "" : "").trim().toLowerCase();
 
@@ -260,11 +295,11 @@ export default function StudentDemographicsReportPage() {
     });
 
     const activeClassesCount = rows.filter((r) => r.total > 0).length;
-    const avgClassSize = activeClassesCount > 0 ? Math.round(students.length / activeClassesCount) : 0;
+    const avgClassSize = activeClassesCount > 0 ? Math.round(scopedStudents.length / activeClassesCount) : 0;
 
     return {
       rows,
-      total: students.length,
+      total: scopedStudents.length,
       male,
       female,
       unspecified,
@@ -276,7 +311,7 @@ export default function StudentDemographicsReportPage() {
       avgClassSize,
       ageChartData: Object.entries(ageBuckets).map(([bucket, count]) => ({ bucket, count })),
     };
-  }, [classes, sections, students]);
+  }, [classes, sections, scopedStudents]);
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -323,8 +358,17 @@ export default function StudentDemographicsReportPage() {
   };
 
   const handlePrintReport = async () => {
-    const supabase = createClient();
-    const { data: school } = await supabase.from("school_info").select(SCHOOL_INFO_COLUMNS).limit(1).maybeSingle();
+    const [school, printBuilder] = await Promise.all([
+      getCachedSchoolInfo(),
+      import("@/lib/print-document-builder"),
+    ]);
+    const {
+      wrapInPrintHtml,
+      renderCompactHeader,
+      renderDocTitle,
+      renderSignatureBlocks,
+      renderDocFooter,
+    } = printBuilder;
     const printSchool = (school || null) as unknown as PrintSchoolInfo | null;
     const yearStr = printSchool?.current_academic_year || String(new Date().getFullYear());
 
@@ -553,20 +597,7 @@ export default function StudentDemographicsReportPage() {
               </div>
             </CardHeader>
             <CardContent className="h-[250px] pt-2">
-              <ResponsiveContainer width="100%" height={230} minWidth={0}>
-                <BarChart data={analytics.rows} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-                  <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="name" tick={CHART_AXIS_TICK} tickLine={false} axisLine={false} />
-                  <YAxis tick={CHART_AXIS_TICK} tickLine={false} axisLine={false} allowDecimals={false} />
-                  <RechartsTooltip
-                    contentStyle={CHART_TOOLTIP_STYLE}
-                    itemStyle={CHART_TOOLTIP_ITEM_STYLE}
-                    labelStyle={CHART_TOOLTIP_LABEL_STYLE}
-                  />
-                  <Bar dataKey="male" name="Male" stackId="a" fill="var(--chart-1)" radius={[0, 0, 0, 0]} maxBarSize={28} />
-                  <Bar dataKey="female" name="Female" stackId="a" fill="var(--chart-2)" radius={[4, 4, 0, 0]} maxBarSize={28} />
-                </BarChart>
-              </ResponsiveContainer>
+              <EnrollmentBarChart rows={analytics.rows} />
             </CardContent>
           </Card>
 
@@ -589,7 +620,7 @@ export default function StudentDemographicsReportPage() {
                     </div>
                     <div className="h-2 rounded-full bg-surface-sunken overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all duration-300"
+                        className="h-full rounded-full transition-[width] duration-300"
                         style={{
                           width: `${Math.max(pct, item.count > 0 ? 4 : 0)}%`,
                           backgroundColor: "var(--chart-1)",
@@ -622,6 +653,21 @@ export default function StudentDemographicsReportPage() {
               />
             </div>
             <Select
+              value={statusFilter}
+              onValueChange={(v) => setStatusFilter(v as StudentStatusFilter)}
+            >
+              <SelectTrigger className="h-8 w-36" aria-label="Filter by student status">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="active">Active only</SelectItem>
+                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value="transferred">Transferred</SelectItem>
+                <SelectItem value="graduated">Graduated</SelectItem>
+                <SelectItem value="all">All statuses</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
               value={enrollmentFilter}
               onValueChange={(v) => setEnrollmentFilter(v as "all" | "enrolled" | "empty")}
             >
@@ -629,9 +675,9 @@ export default function StudentDemographicsReportPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Classes</SelectItem>
-                <SelectItem value="enrolled">With Students</SelectItem>
-                <SelectItem value="empty">Empty Classes</SelectItem>
+                <SelectItem value="all">All classes</SelectItem>
+                <SelectItem value="enrolled">With students</SelectItem>
+                <SelectItem value="empty">Empty classes</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -686,7 +732,11 @@ export default function StudentDemographicsReportPage() {
                     <TableCell className="text-right px-5">
                       {cls.total > 0 ? (
                         <Button asChild variant="ghost" size="sm" className="h-7 text-primary">
-                          <Link href={`/students?classId=${cls.id}`}>View Roster</Link>
+                          <Link
+                            href={`/students?classId=${cls.id}${statusFilter !== "active" ? `&status=${statusFilter}` : ""}`}
+                          >
+                            View {statusFilter === "all" ? "roster" : STUDENT_STATUS_META[statusFilter].label.toLowerCase()}
+                          </Link>
                         </Button>
                       ) : (
                         <Button
@@ -708,12 +758,14 @@ export default function StudentDemographicsReportPage() {
         </CardContent>
       </Card>
 
-      <PrintPreviewModal
-        open={printPreview.open}
-        onOpenChange={(open) => setPrintPreview((prev) => ({ ...prev, open }))}
-        title={printPreview.title}
-        html={printPreview.html}
-      />
+      {printPreviewMounted && (
+        <PrintPreviewModal
+          open={printPreview.open}
+          onOpenChange={(open) => setPrintPreview((prev) => ({ ...prev, open }))}
+          title={printPreview.title}
+          html={printPreview.html}
+        />
+      )}
     </div>
   );
 }

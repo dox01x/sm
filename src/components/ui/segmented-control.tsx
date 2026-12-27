@@ -99,7 +99,7 @@ export function SegmentedControl<T extends string = string>({
             {opt.badge !== undefined && (
               <span
                 className={cn(
-                  "ml-0.5 inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-[12px] font-semibold leading-none tabular-nums",
+                  "ml-0.5 inline-flex items-center justify-center rounded-md px-1.5 py-0.5 text-[13px] font-semibold leading-none tabular-nums",
                   isSelected
                     ? "bg-primary-foreground/20 text-primary-foreground"
                     : "bg-secondary text-text-secondary"

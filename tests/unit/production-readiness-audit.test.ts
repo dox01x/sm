@@ -46,7 +46,7 @@ function collectFiles(dirPath: string): string[] {
   for (const relPath of [
     "src/proxy.ts",
     "src/lib/supabase/user-context.ts",
-    "src/app/page.tsx",
+    "src/lib/supabase/public-staff-session.ts",
     "src/app/(dashboard)/layout.tsx",
   ]) {
     const content = readSrc(relPath);
@@ -59,6 +59,11 @@ function collectFiles(dirPath: string): string[] {
       `${relPath} must not parse process.env.AUTH_DISABLED inline`
     );
   }
+  const homePageSrc = readSrc("src/app/page.tsx");
+  assert.ok(
+    homePageSrc.includes("getPublicStaffSignedIn(") && !homePageSrc.includes("AUTH_DISABLED"),
+    "src/app/page.tsx must delegate staff session detection to getPublicStaffSignedIn()"
+  );
 
   const rbacSrc = readSrc("src/lib/rbac.ts");
   const proxySrc = readSrc("src/proxy.ts");
@@ -244,15 +249,15 @@ function collectFiles(dirPath: string): string[] {
     "administration/routine/page.tsx must use native <button type='button'> for empty-cell-btn"
   );
 
-  const examSchedulePage = readSrc("src/app/(dashboard)/administration/exam-schedule/page.tsx");
+  const examSchedulePage = readSrc("src/app/(dashboard)/administration/exam-schedule/_components/ExamScheduleWorkspace.tsx");
   assert.ok(
     !/<td\b[^>]*\bonClick\s*=/s.test(examSchedulePage),
-    "administration/exam-schedule/page.tsx must not use <td onClick>"
+    "administration/exam-schedule/_components/ExamScheduleWorkspace.tsx must not use <td onClick>"
   );
   const examEmptyBtnMatch = examSchedulePage.match(/<button\b[\s\S]{0,400}?className="empty-cell-btn"/);
   assert.ok(
     Boolean(examEmptyBtnMatch && examEmptyBtnMatch[0].includes('type="button"')),
-    "administration/exam-schedule/page.tsx must use native <button type='button'> for empty-cell-btn"
+    "administration/exam-schedule/_components/ExamScheduleWorkspace.tsx must use native <button type='button'> for empty-cell-btn"
   );
 
   const teachersPage = readSrc("src/app/(dashboard)/teachers/page.tsx");
@@ -281,8 +286,14 @@ function collectFiles(dirPath: string): string[] {
 
   const overduePage = readSrc("src/app/(dashboard)/finance/tuition/overdue/page.tsx");
   assert.ok(
-    !/<input[^>]*type=["']checkbox["']/i.test(overduePage) && overduePage.includes("<Checkbox"),
-    "finance/tuition/overdue/page.tsx must use <Checkbox> instead of raw <input type='checkbox'>"
+    !/<input[^>]*type=["']checkbox["']/i.test(overduePage),
+    "finance/tuition/overdue/page.tsx must not use raw <input type='checkbox'>"
+  );
+
+  const dueRemindersTab = readSrc("src/app/(dashboard)/administration/messages/_components/DueRemindersTab.tsx");
+  assert.ok(
+    !/<input[^>]*type=["']checkbox["']/i.test(dueRemindersTab) && dueRemindersTab.includes("<Checkbox"),
+    "administration/messages/_components/DueRemindersTab.tsx must use <Checkbox> instead of raw <input type='checkbox'>"
   );
 
   const vercelTabs = readSrc("src/components/ui/vercel-tabs.tsx");

@@ -3,14 +3,18 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "@/lib/database.types";
 import type { User } from "@supabase/supabase-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { INTERNAL_AUTH_HEADER } from "@/lib/supabase/internal-auth-header";
 
 export async function updateSession(request: NextRequest): Promise<{
     supabaseResponse: NextResponse;
     user: User | null;
     supabase: SupabaseClient<Database>;
 }> {
+    const sanitizedHeaders = new Headers(request.headers);
+    sanitizedHeaders.delete(INTERNAL_AUTH_HEADER);
+
     let supabaseResponse = NextResponse.next({
-        request,
+        request: { headers: sanitizedHeaders },
     });
 
     const envUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -35,8 +39,10 @@ export async function updateSession(request: NextRequest): Promise<{
                 },
                 setAll(cookiesToSet) {
                     cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+                    const nextHeaders = new Headers(request.headers);
+                    nextHeaders.delete(INTERNAL_AUTH_HEADER);
                     supabaseResponse = NextResponse.next({
-                        request,
+                        request: { headers: nextHeaders },
                     });
                     cookiesToSet.forEach(({ name, value, options }) => {
                         supabaseResponse.cookies.set(name, value, options);

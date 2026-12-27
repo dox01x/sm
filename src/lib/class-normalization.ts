@@ -77,7 +77,7 @@ export function isBoardEvaluationClass(
   numericValue?: number | null
 ): boolean {
   const list =
-    boardClasses && boardClasses.length > 0
+    boardClasses != null
       ? boardClasses
       : ["Class 6", "Class 7", "Class 8", "Class 9", "Class 10"];
 

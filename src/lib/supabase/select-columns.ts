@@ -18,8 +18,9 @@ export const SUBJECT_COLUMNS =
     "id,class_id,name,full_marks,pass_marks,has_theory,has_mcq,has_practical,theory_marks,mcq_marks,practical_marks,is_optional,group_name,created_at";
 export const STUDENT_COLUMNS =
     "id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,guardian_email,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at";
+export const STUDENT_WITH_STATUS_COLUMNS = `${STUDENT_COLUMNS},status`;
 export const STUDENT_EXTENDED_COLUMNS =
-    `${STUDENT_COLUMNS},student_name_bangla,birth_certificate_no,religion,nationality,father_nid,mother_nid,permanent_address,academic_year,programme,shift,admission_date,previous_institution,secondary_guardian_name,secondary_guardian_relation,secondary_guardian_phone,quotas,other_quota_name,birth_certificate_path,other_document_path,notes`;
+    `${STUDENT_COLUMNS},status,fees_start_month,enrolled_in_academic,biometric_user_id,student_name_bangla,birth_certificate_no,religion,nationality,father_nid,mother_nid,permanent_address,academic_year,programme,shift,admission_date,previous_institution,secondary_guardian_name,secondary_guardian_relation,secondary_guardian_phone,quotas,other_quota_name,birth_certificate_path,other_document_path,notes`;
 export const EXAM_COLUMNS = "id,name,exam_type,term,is_published,created_at";
 export const GRADING_RULE_COLUMNS = "id,marks_category,min_marks,max_marks,grade,grade_point,created_at";
 export const EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS = "id,exam_id,subject_id,full_marks,weight_percent,created_at";

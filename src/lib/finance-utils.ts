@@ -239,14 +239,28 @@ export function calculateFine(dueDate: Date, paymentDate: Date, dailyFine: numbe
  * Partial refunds remain active (not void) and are tracked separately in payment_refunds/notes.
  */
 export function isPaymentVoid(
-  p: { status?: string | null; note?: string | null; void_reason?: string | null } | null | undefined
+  p: {
+    status?: string | null;
+    note?: string | null;
+    void_reason?: string | null;
+    cancel_reason?: string | null;
+  } | null | undefined
 ): boolean {
   if (!p) return false;
   const status = (p.status || '').toLowerCase().trim();
   if (status === 'partially_refunded') return false;
-  if (status === 'void' || status === 'voided' || status === 'refunded') return true;
+  if (
+    status === 'void' ||
+    status === 'voided' ||
+    status === 'refunded' ||
+    status === 'cancelled' ||
+    status === 'canceled'
+  ) {
+    return true;
+  }
   if (typeof p.note === 'string' && p.note.startsWith('[VOIDED')) return true;
   if (typeof p.void_reason === 'string' && p.void_reason.trim().length > 0) return true;
+  if (typeof p.cancel_reason === 'string' && p.cancel_reason.trim().length > 0) return true;
   return false;
 }
 

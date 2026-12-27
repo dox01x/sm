@@ -2,6 +2,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizePhoneNumber } from "@/lib/portal-utils";
 import type { Database } from "@/lib/database.types";
+import type { StudentStatus } from "@/lib/students/status";
 import type {
   SaveStudentInput,
   QuickAddStudentInput,
@@ -37,7 +38,23 @@ function isMissingColumnError(err: unknown): boolean {
   );
 }
 
+function isDuplicateRollError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = "code" in err ? String((err as { code?: unknown }).code ?? "") : "";
+  const msg =
+    "message" in err ? String((err as { message?: unknown }).message ?? "") : "";
+  return code === "23505" && /roll|students_class_id_section_id_roll/i.test(msg);
+}
+
+function inferGenderFromSectionName(sectionName?: string | null): string {
+  if (!sectionName) return "";
+  if (/\b(girls?|female)\b/i.test(sectionName)) return "Female";
+  if (/\b(boys?|male)\b/i.test(sectionName)) return "Male";
+  return "";
+}
+
 function toCoreInsertPayload(input: SaveStudentInput): StudentInsert {
+  const isResidential = input.residence_type === "residential";
   return {
     class_id: input.class_id,
     section_id: input.section_id,
@@ -52,19 +69,23 @@ function toCoreInsertPayload(input: SaveStudentInput): StudentInsert {
     guardian_email: input.guardian_email?.trim().toLowerCase() || null,
     address: input.address || "",
     blood_group: input.blood_group || "",
-    group_name: input.group_name,
+    group_name: input.group_name ?? null,
     ...(input.photo_url !== undefined ? { photo_url: input.photo_url || null } : {}),
     residence_type: input.residence_type || "non_residential",
-    uses_transport: input.uses_transport ?? false,
-    transport_route: input.transport_route || "",
-    pickup_point: input.pickup_point || "",
-    vehicle_no: input.vehicle_no || "",
-    dormitory_info: input.dormitory_info || "",
+    uses_transport: isResidential ? false : (input.uses_transport ?? false),
+    transport_route: isResidential ? "" : (input.transport_route || ""),
+    pickup_point: isResidential ? "" : (input.pickup_point || ""),
+    vehicle_no: isResidential ? "" : (input.vehicle_no || ""),
+    dormitory_info: isResidential ? (input.dormitory_info || "") : "",
   };
 }
 
 function toExtendedInsertFields(input: SaveStudentInput): Partial<StudentInsert> {
   return {
+    status: input.status || "active",
+    ...(input.fees_start_month !== undefined
+      ? { fees_start_month: input.fees_start_month }
+      : {}),
     student_name_bangla: input.student_name_bangla || null,
     birth_certificate_no: input.birth_certificate_no || null,
     religion: input.religion || null,
@@ -90,7 +111,7 @@ function toExtendedInsertFields(input: SaveStudentInput): Partial<StudentInsert>
   };
 }
 
-function toCoreUpdatePayload(input: Partial<SaveStudentInput>): StudentUpdate {
+export function toCoreUpdatePayload(input: Partial<SaveStudentInput>): StudentUpdate {
   const dbPayload: StudentUpdate = {};
   if (input.class_id !== undefined) dbPayload.class_id = input.class_id;
   if (input.section_id !== undefined) dbPayload.section_id = input.section_id;
@@ -112,16 +133,43 @@ function toCoreUpdatePayload(input: Partial<SaveStudentInput>): StudentUpdate {
   if (input.residence_type !== undefined) {
     dbPayload.residence_type = input.residence_type || "non_residential";
   }
-  if (input.uses_transport !== undefined) dbPayload.uses_transport = input.uses_transport;
-  if (input.transport_route !== undefined) dbPayload.transport_route = input.transport_route || "";
-  if (input.pickup_point !== undefined) dbPayload.pickup_point = input.pickup_point || "";
-  if (input.vehicle_no !== undefined) dbPayload.vehicle_no = input.vehicle_no || "";
-  if (input.dormitory_info !== undefined) dbPayload.dormitory_info = input.dormitory_info || "";
+  const isResidential = input.residence_type === "residential";
+  if (isResidential) {
+    dbPayload.uses_transport = false;
+    dbPayload.transport_route = "";
+    dbPayload.pickup_point = "";
+    dbPayload.vehicle_no = "";
+    if (input.dormitory_info !== undefined) {
+      dbPayload.dormitory_info = input.dormitory_info || "";
+    }
+  } else {
+    if (input.uses_transport !== undefined) dbPayload.uses_transport = input.uses_transport;
+    if (input.uses_transport === false) {
+      dbPayload.transport_route = "";
+      dbPayload.pickup_point = "";
+      dbPayload.vehicle_no = "";
+    } else {
+      if (input.transport_route !== undefined) dbPayload.transport_route = input.transport_route || "";
+      if (input.pickup_point !== undefined) dbPayload.pickup_point = input.pickup_point || "";
+      if (input.vehicle_no !== undefined) dbPayload.vehicle_no = input.vehicle_no || "";
+    }
+    if (input.residence_type !== undefined) {
+      dbPayload.dormitory_info = "";
+    } else if (input.dormitory_info !== undefined) {
+      dbPayload.dormitory_info = input.dormitory_info || "";
+    }
+  }
   return dbPayload;
 }
 
-function toExtendedUpdateFields(input: Partial<SaveStudentInput>): Partial<StudentUpdate> {
+export function toExtendedUpdateFields(input: Partial<SaveStudentInput>): Partial<StudentUpdate> {
   const ext: Partial<StudentUpdate> = {};
+  if (input.status !== undefined) {
+    ext.status = input.status;
+  }
+  if (input.fees_start_month !== undefined) {
+    ext.fees_start_month = input.fees_start_month;
+  }
   if (input.student_name_bangla !== undefined) {
     ext.student_name_bangla = input.student_name_bangla || null;
   }
@@ -130,7 +178,7 @@ function toExtendedUpdateFields(input: Partial<SaveStudentInput>): Partial<Stude
   }
   if (input.religion !== undefined) ext.religion = input.religion || null;
   if (input.nationality !== undefined) {
-    ext.nationality = input.nationality || "Bangladeshi";
+    ext.nationality = input.nationality || null;
   }
   if (input.father_nid !== undefined) ext.father_nid = input.father_nid || null;
   if (input.mother_nid !== undefined) ext.mother_nid = input.mother_nid || null;
@@ -177,6 +225,19 @@ function toExtendedUpdateFields(input: Partial<SaveStudentInput>): Partial<Stude
 
 export async function createStudent(input: SaveStudentInput): Promise<StudentRow> {
   const supabase = await createServerSupabaseClient();
+
+  const { data: dupRoll } = await supabase
+    .from("students")
+    .select("id")
+    .eq("class_id", input.class_id)
+    .eq("section_id", input.section_id)
+    .eq("roll", input.roll)
+    .maybeSingle();
+
+  if (dupRoll) {
+    throw new Error("Roll number already exists in target class and section");
+  }
+
   const corePayload = toCoreInsertPayload(input);
   const fullPayload: StudentInsert = {
     ...corePayload,
@@ -202,7 +263,12 @@ export async function createStudent(input: SaveStudentInput): Promise<StudentRow
     error = retry.error;
   }
 
-  if (error) throw error;
+  if (error) {
+    if (isDuplicateRollError(error)) {
+      throw new Error("Roll number already exists in target class and section");
+    }
+    throw error;
+  }
   return data!;
 }
 
@@ -210,33 +276,72 @@ export async function quickAddStudent(
   input: QuickAddStudentInput
 ): Promise<StudentRow> {
   const supabase = await createServerSupabaseClient();
-  const { data, error } = await supabase
+
+  const [{ data: dupRoll }, { data: sectionRow }] = await Promise.all([
+    supabase
+      .from("students")
+      .select("id")
+      .eq("class_id", input.class_id)
+      .eq("section_id", input.section_id)
+      .eq("roll", input.roll)
+      .maybeSingle(),
+    supabase
+      .from("sections")
+      .select("name")
+      .eq("id", input.section_id)
+      .maybeSingle(),
+  ]);
+
+  if (dupRoll) {
+    throw new Error("Roll number already exists in target class and section");
+  }
+
+  const inferredGender = inferGenderFromSectionName(sectionRow?.name);
+  const coreInsert: StudentInsert = {
+    class_id: input.class_id,
+    section_id: input.section_id,
+    roll: input.roll,
+    name: input.name,
+    student_id: generateStudentId(),
+    gender: inferredGender,
+    father_name: "",
+    mother_name: "",
+    date_of_birth: "",
+    phone: "",
+    address: "",
+    blood_group: "",
+    group_name: null,
+    residence_type: "non_residential",
+    uses_transport: false,
+    transport_route: "",
+    pickup_point: "",
+    vehicle_no: "",
+    dormitory_info: "",
+  };
+
+  let { data, error } = await supabase
     .from("students")
-    .insert({
-      class_id: input.class_id,
-      section_id: input.section_id,
-      roll: input.roll,
-      name: input.name,
-      gender: "",
-      father_name: "",
-      mother_name: "",
-      date_of_birth: "",
-      phone: "",
-      address: "",
-      blood_group: "",
-      group_name: null,
-      residence_type: "non_residential",
-      uses_transport: false,
-      transport_route: "",
-      pickup_point: "",
-      vehicle_no: "",
-      dormitory_info: "",
-    })
+    .insert({ ...coreInsert, status: "active" })
     .select()
     .single();
 
-  if (error) throw error;
-  return data;
+  if (error && isMissingColumnError(error)) {
+    const retry = await supabase
+      .from("students")
+      .insert(coreInsert)
+      .select()
+      .single();
+    data = retry.data;
+    error = retry.error;
+  }
+
+  if (error) {
+    if (isDuplicateRollError(error)) {
+      throw new Error("Roll number already exists in target class and section");
+    }
+    throw error;
+  }
+  return data!;
 }
 
 export async function updateStudent(
@@ -244,6 +349,21 @@ export async function updateStudent(
   input: Partial<SaveStudentInput>
 ): Promise<StudentRow> {
   const supabase = await createServerSupabaseClient();
+
+  if (input.class_id && input.section_id && input.roll) {
+    const { data: dupRoll } = await supabase
+      .from("students")
+      .select("id")
+      .eq("class_id", input.class_id)
+      .eq("section_id", input.section_id)
+      .eq("roll", input.roll)
+      .neq("id", id)
+      .maybeSingle();
+
+    if (dupRoll) {
+      throw new Error("Roll number already exists in target class and section");
+    }
+  }
 
   const corePayload = toCoreUpdatePayload(input);
   const fullPayload: StudentUpdate = {
@@ -286,9 +406,14 @@ export async function updateStudent(
     error = retry.error;
   }
 
-  if (error) throw error;
+  if (error) {
+    if (isDuplicateRollError(error)) {
+      throw new Error("Roll number already exists in target class and section");
+    }
+    throw error;
+  }
 
-  // Revoke existing portal sessions if normalized guardian phone or email changed (migration-safe).
+  // Revoke existing portal sessions if guardian phone/email changed or student was deactivated.
   const prevNormPhone = normalizePhoneNumber(previousPhone || "");
   const nextNormPhone = normalizePhoneNumber(corePayload.phone || "");
   const phoneChanged =
@@ -299,51 +424,119 @@ export async function updateStudent(
     input.guardian_email !== undefined &&
     previousEmail !== undefined &&
     previousEmail !== (corePayload.guardian_email || "");
+  const deactivated =
+    input.status !== undefined && input.status !== "active";
 
-  if (phoneChanged || emailChanged) {
-    try {
-      let versionClient: unknown = supabase;
-      try {
-        versionClient = createAdminClient();
-      } catch {
-        versionClient = supabase;
-      }
-
-      const typedVersionClient = versionClient as {
-        from: (t: string) => {
-          select: (c: string) => {
-            eq: (col: string, val: string) => {
-              maybeSingle: () => Promise<{
-                data: { portal_token_version?: number | null } | null;
-                error: { code?: string; message?: string } | null;
-              }>;
-            };
-          };
-          update: (vals: Record<string, unknown>) => {
-            eq: (col: string, val: string) => Promise<{ error: unknown }>;
-          };
-        };
-      };
-
-      const { data: verRow, error: verReadErr } = await typedVersionClient
-        .from("students")
-        .select("portal_token_version")
-        .eq("id", id)
-        .maybeSingle();
-
-      if (!verReadErr && verRow && verRow.portal_token_version !== undefined) {
-        const nextVersion = (Number(verRow.portal_token_version) || 1) + 1;
-        await typedVersionClient
-          .from("students")
-          .update({ portal_token_version: nextVersion })
-          .eq("id", id);
-      }
-    } catch {
-      // Ignore cleanly on pre-migration databases without portal_token_version
-    }
+  if (phoneChanged || emailChanged || deactivated) {
+    await bumpPortalTokenVersion(supabase, [id]);
   }
 
   return data!;
+}
+
+async function bumpPortalTokenVersion(
+  supabase: Awaited<ReturnType<typeof createServerSupabaseClient>>,
+  studentIds: string[]
+): Promise<void> {
+  if (studentIds.length === 0) return;
+  try {
+    let versionClient: unknown = supabase;
+    try {
+      versionClient = createAdminClient();
+    } catch {
+      versionClient = supabase;
+    }
+
+    const typedVersionClient = versionClient as {
+      from: (t: string) => {
+        select: (c: string) => {
+          in: (col: string, vals: string[]) => Promise<{
+            data: Array<{ id: string; portal_token_version?: number | null }> | null;
+            error: { code?: string; message?: string } | null;
+          }>;
+        };
+        update: (vals: Record<string, unknown>) => {
+          eq: (col: string, val: string) => Promise<{ error: unknown }>;
+        };
+      };
+    };
+
+    const { data: verRows, error: verReadErr } = await typedVersionClient
+      .from("students")
+      .select("id, portal_token_version")
+      .in("id", studentIds);
+
+    if (!verReadErr && verRows) {
+      await Promise.all(
+        verRows.map((row) => {
+          if (row.portal_token_version === undefined) return Promise.resolve();
+          const nextVersion = (Number(row.portal_token_version) || 1) + 1;
+          return typedVersionClient
+            .from("students")
+            .update({ portal_token_version: nextVersion })
+            .eq("id", row.id);
+        })
+      );
+    }
+  } catch {
+    // Ignore cleanly on pre-migration databases without portal_token_version
+  }
+}
+
+export async function updateStudentStatus(
+  id: string,
+  status: StudentStatus
+): Promise<StudentRow> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("students")
+    .update({ status })
+    .eq("id", id)
+    .select()
+    .single();
+
+  if (error) {
+    if (isMissingColumnError(error)) {
+      throw new Error(
+        "Student status column is not available yet. Run the latest database migration first."
+      );
+    }
+    throw error;
+  }
+
+  if (status !== "active") {
+    await bumpPortalTokenVersion(supabase, [id]);
+  }
+
+  return data!;
+}
+
+export async function bulkUpdateStudentStatus(
+  ids: string[],
+  status: StudentStatus
+): Promise<number> {
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("students")
+    .update({ status })
+    .in("id", ids)
+    .select("id");
+
+  if (error) {
+    if (isMissingColumnError(error)) {
+      throw new Error(
+        "Student status column is not available yet. Run the latest database migration first."
+      );
+    }
+    throw error;
+  }
+
+  const updatedIds = (data ?? []).map((row) => row.id);
+  if (status !== "active" && updatedIds.length > 0) {
+    await bumpPortalTokenVersion(supabase, updatedIds);
+  }
+
+  return updatedIds.length;
 }
 
 export async function deleteStudent(id: string): Promise<boolean> {
@@ -369,6 +562,7 @@ export async function transferStudent(
     .eq("class_id", input.target_class_id)
     .eq("section_id", input.target_section_id)
     .eq("roll", roll)
+    .neq("id", input.student_id)
     .maybeSingle();
 
   if (existingErr) throw existingErr;
@@ -398,24 +592,45 @@ export async function bulkCreateStudents(
   rows: ImportedRow[]
 ): Promise<number> {
   const supabase = await createServerSupabaseClient();
-  const payload: StudentInsert[] = rows.map((r) => ({
+  const { data: sectionRow } = await supabase
+    .from("sections")
+    .select("name")
+    .eq("id", sectionId)
+    .maybeSingle();
+  const fallbackGender = inferGenderFromSectionName(sectionRow?.name);
+
+  const corePayload: StudentInsert[] = rows.map((r) => ({
     class_id: classId,
     section_id: sectionId,
     roll: r.roll,
     name: r.name,
-    gender: "",
-    father_name: "",
-    mother_name: "",
+    student_id: generateStudentId(),
+    gender: r.gender || fallbackGender,
+    father_name: r.father_name || "",
+    mother_name: r.mother_name || "",
     date_of_birth: "",
-    phone: "",
+    phone: r.phone || "",
     address: "",
     blood_group: "",
     group_name: r.group_name,
   }));
 
-  const { error } = await supabase.from("students").insert(payload);
-  if (error) throw error;
-  return payload.length;
+  let { error } = await supabase
+    .from("students")
+    .insert(corePayload.map((row) => ({ ...row, status: "active" })));
+
+  if (error && isMissingColumnError(error)) {
+    const retry = await supabase.from("students").insert(corePayload);
+    error = retry.error;
+  }
+
+  if (error) {
+    if (isDuplicateRollError(error)) {
+      throw new Error("One or more roll numbers already exist in this section");
+    }
+    throw error;
+  }
+  return corePayload.length;
 }
 
 /**

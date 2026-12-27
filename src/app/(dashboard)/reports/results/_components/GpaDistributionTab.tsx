@@ -211,7 +211,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                       <TableCell>
                         <div className="w-full bg-surface-sunken rounded-full h-2.5 overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-all ${
+                            className={`h-full rounded-full transition-[width] ${
                               isFail
                                 ?"bg-[var(--danger)]"
                                 : isHigh

@@ -1,5 +1,5 @@
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
+import { getAuthenticatedUserRoleContext } from "@/lib/supabase/user-context";
 import { isDevAuthDisabled } from "@/lib/auth-flags";
 import { NextResponse } from "next/server";
 import { redirect } from "next/navigation";
@@ -66,7 +66,7 @@ export async function requirePageRole(
     return;
   }
 
-  const ctx = await getAuthenticatedUserContext();
+  const ctx = await getAuthenticatedUserRoleContext();
   if (!ctx.user) {
     redirect(`/login?next=${encodeURIComponent(loginNextPath)}`);
   }

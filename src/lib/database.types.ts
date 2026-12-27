@@ -269,6 +269,10 @@ export type Database = {
                     birth_certificate_path?: string | null;
                     other_document_path?: string | null;
                     notes?: string | null;
+                    status?: string | null;
+                    fees_start_month?: number | null;
+                    enrolled_in_academic?: boolean | null;
+                    biometric_user_id?: string | null;
                     advance_balance?: number;
                     created_at: string;
                 };
@@ -316,6 +320,10 @@ export type Database = {
                     birth_certificate_path?: string | null;
                     other_document_path?: string | null;
                     notes?: string | null;
+                    status?: string | null;
+                    fees_start_month?: number | null;
+                    enrolled_in_academic?: boolean | null;
+                    biometric_user_id?: string | null;
                     advance_balance?: number;
                     created_at?: string;
                 };
@@ -363,6 +371,10 @@ export type Database = {
                     birth_certificate_path?: string | null;
                     other_document_path?: string | null;
                     notes?: string | null;
+                    status?: string | null;
+                    fees_start_month?: number | null;
+                    enrolled_in_academic?: boolean | null;
+                    biometric_user_id?: string | null;
                     advance_balance?: number;
                     created_at?: string;
                 };
@@ -2079,6 +2091,10 @@ export type Database = {
                     payment_date: string | null;
                     note: string | null;
                     is_printed: boolean | null;
+                    status?: string | null;
+                    cancel_reason?: string | null;
+                    cancelled_by?: string | null;
+                    cancelled_at?: string | null;
                 };
                 Insert: {
                     id?: string;
@@ -2097,6 +2113,10 @@ export type Database = {
                     payment_date?: string | null;
                     note?: string | null;
                     is_printed?: boolean | null;
+                    status?: string | null;
+                    cancel_reason?: string | null;
+                    cancelled_by?: string | null;
+                    cancelled_at?: string | null;
                 };
                 Update: {
                     id?: string;
@@ -2115,6 +2135,10 @@ export type Database = {
                     payment_date?: string | null;
                     note?: string | null;
                     is_printed?: boolean | null;
+                    status?: string | null;
+                    cancel_reason?: string | null;
+                    cancelled_by?: string | null;
+                    cancelled_at?: string | null;
                 };
                 Relationships: [
                     {
@@ -2360,6 +2384,10 @@ export type Database = {
                     payment_date: string | null;
                     note: string | null;
                     is_printed: boolean | null;
+                    status?: string | null;
+                    cancel_reason?: string | null;
+                    cancelled_by?: string | null;
+                    cancelled_at?: string | null;
                 };
                 Insert: {
                     id?: string;
@@ -2377,6 +2405,10 @@ export type Database = {
                     payment_date?: string | null;
                     note?: string | null;
                     is_printed?: boolean | null;
+                    status?: string | null;
+                    cancel_reason?: string | null;
+                    cancelled_by?: string | null;
+                    cancelled_at?: string | null;
                 };
                 Update: {
                     id?: string;
@@ -2394,6 +2426,10 @@ export type Database = {
                     payment_date?: string | null;
                     note?: string | null;
                     is_printed?: boolean | null;
+                    status?: string | null;
+                    cancel_reason?: string | null;
+                    cancelled_by?: string | null;
+                    cancelled_at?: string | null;
                 };
                 Relationships: [
                     {

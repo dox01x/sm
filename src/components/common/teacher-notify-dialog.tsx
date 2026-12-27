@@ -124,7 +124,7 @@ export function TeacherNotifyDialog({
                   aria-checked={channel === "sim_sms"}
                   onClick={() => setChannel("sim_sms")}
                   className={cn(
-                    "flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer",
+                    "flex items-start gap-3 p-3 rounded-xl border text-left transition-colors cursor-pointer",
                     channel === "sim_sms"
                       ? "border-primary bg-primary/5 ring-1 ring-primary/30"
                       : "border-border bg-card hover:bg-surface-hover"
@@ -156,7 +156,7 @@ export function TeacherNotifyDialog({
                   aria-checked={channel === "whatsapp"}
                   onClick={() => setChannel("whatsapp")}
                   className={cn(
-                    "flex items-start gap-3 p-3 rounded-xl border text-left transition-all cursor-pointer",
+                    "flex items-start gap-3 p-3 rounded-xl border text-left transition-colors cursor-pointer",
                     channel === "whatsapp"
                       ?"border-[var(--success-border)] bg-[var(--success-bg)] ring-1 ring-[var(--success-border)]"
                       : "border-border bg-card hover:bg-surface-hover"

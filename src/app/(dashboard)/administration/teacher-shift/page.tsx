@@ -7,6 +7,7 @@ import type { Teacher, TeacherShift, LeaveRequest } from "@/lib/database.types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -561,14 +562,14 @@ export default function TeacherShiftPage() {
                                     <SelectItem value="extra">Extra</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <Input
+                            <DatePicker
                                 id="shift-date-filter"
                                 name="shift_date_filter"
-                                type="date"
                                 value={shiftDateFilter}
-                                onChange={(e) => setShiftDateFilter(e.target.value)}
+                                onChange={setShiftDateFilter}
                                 aria-label="Filter shifts by date"
-                                className="w-[150px]"
+                                placeholder="Filter date"
+                                className="w-[164px]"
                             />
                             {(shiftSearch || shiftTypeFilter !== "all" || shiftDateFilter) && (
                                 <Button
@@ -588,7 +589,7 @@ export default function TeacherShiftPage() {
                         </div>
                         <Button
                             type="button"
-                            className="bg-primary text-primary-foreground hover:bg-primary-hover transition-all duration-200 shrink-0"
+                            className="bg-primary text-primary-foreground hover:bg-primary-hover transition-colors duration-200 shrink-0"
                             onClick={() => {
                                 setShiftErrors({});
                                 setShiftForm({ id: "", teacher_id: "", shift_date: "", start_time: "08:00", end_time: "14:00", duty_type: "regular", notes: "" });
@@ -694,14 +695,14 @@ export default function TeacherShiftPage() {
                                     <SelectItem value="rejected">Rejected</SelectItem>
                                 </SelectContent>
                             </Select>
-                            <Input
+                            <DatePicker
                                 id="leave-date-filter"
                                 name="leave_date_filter"
-                                type="date"
                                 value={leaveDateFilter}
-                                onChange={(e) => setLeaveDateFilter(e.target.value)}
+                                onChange={setLeaveDateFilter}
                                 aria-label="Filter leaves by date"
-                                className="w-[150px]"
+                                placeholder="Filter date"
+                                className="w-[164px]"
                             />
                             {(leaveSearch || leaveStatusFilter !== "all" || leaveDateFilter) && (
                                 <Button
@@ -721,7 +722,7 @@ export default function TeacherShiftPage() {
                         </div>
                         <Button
                             type="button"
-                            className="bg-primary text-primary-foreground hover:bg-primary-hover transition-all duration-200 shrink-0"
+                            className="bg-primary text-primary-foreground hover:bg-primary-hover transition-colors duration-200 shrink-0"
                             onClick={() => {
                                 setLeaveErrors({});
                                 setLeaveForm({ teacher_id: "", start_date: "", end_date: "", reason: "" });
@@ -845,16 +846,16 @@ export default function TeacherShiftPage() {
                         </div>
                         <div className="grid gap-1.5">
                             <Label htmlFor="shift-date">Date *</Label>
-                            <Input
+                            <DatePicker
                                 id="shift-date"
                                 name="shift_date"
-                                type="date"
                                 value={shiftForm.shift_date}
+                                clearable={false}
                                 aria-invalid={Boolean(shiftErrors.shift_date)}
-                                className={shiftErrors.shift_date ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
-                                onChange={(e) => {
+                                className={shiftErrors.shift_date ? "border-[var(--danger-border)]" : undefined}
+                                onChange={(nextDate) => {
                                     if (shiftErrors.shift_date) setShiftErrors((p) => ({ ...p, shift_date: undefined }));
-                                    setShiftForm((p) => ({ ...p, shift_date: e.target.value }));
+                                    setShiftForm((p) => ({ ...p, shift_date: nextDate }));
                                 }}
                             />
                             {shiftErrors.shift_date && (
@@ -961,16 +962,16 @@ export default function TeacherShiftPage() {
                         <div className="grid grid-cols-2 gap-3">
                             <div className="grid gap-1.5">
                                 <Label htmlFor="leave-start-date">From Date *</Label>
-                                <Input
+                                <DatePicker
                                     id="leave-start-date"
                                     name="start_date"
-                                    type="date"
                                     value={leaveForm.start_date}
+                                    clearable={false}
                                     aria-invalid={Boolean(leaveErrors.start_date)}
-                                    className={leaveErrors.start_date ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
-                                    onChange={(e) => {
+                                    className={leaveErrors.start_date ? "border-[var(--danger-border)]" : undefined}
+                                    onChange={(nextDate) => {
                                         if (leaveErrors.start_date) setLeaveErrors((p) => ({ ...p, start_date: undefined }));
-                                        setLeaveForm((p) => ({ ...p, start_date: e.target.value }));
+                                        setLeaveForm((p) => ({ ...p, start_date: nextDate }));
                                     }}
                                 />
                                 {leaveErrors.start_date && (
@@ -979,16 +980,16 @@ export default function TeacherShiftPage() {
                             </div>
                             <div className="grid gap-1.5">
                                 <Label htmlFor="leave-end-date">To Date *</Label>
-                                <Input
+                                <DatePicker
                                     id="leave-end-date"
                                     name="end_date"
-                                    type="date"
                                     value={leaveForm.end_date}
+                                    clearable={false}
                                     aria-invalid={Boolean(leaveErrors.end_date)}
-                                    className={leaveErrors.end_date ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
-                                    onChange={(e) => {
+                                    className={leaveErrors.end_date ? "border-[var(--danger-border)]" : undefined}
+                                    onChange={(nextDate) => {
                                         if (leaveErrors.end_date) setLeaveErrors((p) => ({ ...p, end_date: undefined }));
-                                        setLeaveForm((p) => ({ ...p, end_date: e.target.value }));
+                                        setLeaveForm((p) => ({ ...p, end_date: nextDate }));
                                     }}
                                 />
                                 {leaveErrors.end_date && (

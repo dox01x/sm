@@ -4,6 +4,13 @@ import { useMemo, useState } from "react";
 import { BookOpen, Clock, GraduationCap, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatDhakaDate, getDhakaDayIndex } from "@/lib/date-utils";
 import {
   getPortalSchoolDayIndex,
@@ -35,50 +42,41 @@ export function PortalClassRoutineTab({
   );
 
   return (
-    <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden">
+    <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
       <div className="p-4 sm:p-5 border-b border-border bg-surface-sunken/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
             Class {classNameLabel || "General"} routine
           </h2>
         </div>
-        <Button
-          onClick={onPrintRoutine}
-          size="default"
-          className="h-11 px-4 font-medium gap-2"
-        >
-          <Printer className="size-4" /> Print routine
-        </Button>
-      </div>
-
-      {/* Day Selector Tabs */}
-      <div className="p-3 bg-surface-sunken/50 border-b border-border flex items-center gap-2 overflow-x-auto no-scrollbar">
-        {PORTAL_DAY_NAMES.map((dName, dIdx) => {
-          const isSelected = selectedDay === dIdx;
-          const isToday = todayDayIdx === dIdx;
-          return (
-            <button
-              key={dName}
-              type="button"
-              onClick={() => setSelectedDay(dIdx)}
-              className={`h-11 px-3.5 rounded-lg text-xs font-medium shrink-0 transition-colors flex items-center gap-2 cursor-pointer ${
-                isSelected
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card text-text-secondary hover:bg-surface-hover border border-border-strong/70"
-              }`}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+          <Select
+            value={String(selectedDay)}
+            onValueChange={(v) => setSelectedDay(Number(v))}
+          >
+            <SelectTrigger
+              aria-label="Filter class routine by day"
+              className="w-full sm:w-[176px] h-11 sm:h-10"
             >
-              <span>{dName}</span>
-              {isToday && (
-                <span
-                  className={`size-2 rounded-full ${
-                    isSelected ? "bg-primary-foreground" : "bg-primary"
-                  }`}
-                  title="Today"
-                />
-              )}
-            </button>
-          );
-        })}
+              <SelectValue placeholder="Select day" />
+            </SelectTrigger>
+            <SelectContent align="end">
+              {PORTAL_DAY_NAMES.map((dName, dIdx) => (
+                <SelectItem key={dName} value={String(dIdx)}>
+                  {dIdx === todayDayIdx ? `${dName} (Today)` : dName}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <Button
+            onClick={onPrintRoutine}
+            size="default"
+            className="h-11 sm:h-10 px-4 font-medium gap-2"
+          >
+            <Printer className="size-4" /> Print routine
+          </Button>
+        </div>
       </div>
 
       {dailyPeriods.length === 0 ? (
@@ -176,48 +174,37 @@ export function PortalExamRoutineTab({
 
         <div className="flex items-center gap-2 flex-wrap">
           {scheduleExamsList.length > 1 && (
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setSelectedExam("all")}
-                className={`h-10 px-3 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                  selectedExam === "all"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-card text-text-secondary border border-border-strong/70 hover:bg-surface-hover"
-                }`}
+            <Select value={selectedExam} onValueChange={setSelectedExam}>
+              <SelectTrigger
+                aria-label="Filter exam routine by examination"
+                className="w-full sm:w-[196px] h-11 sm:h-10"
               >
-                All
-              </button>
-              {scheduleExamsList.map((eName) => (
-                <button
-                  key={eName}
-                  type="button"
-                  onClick={() => setSelectedExam(eName)}
-                  className={`h-10 px-3 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
-                    selectedExam === eName
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-card text-text-secondary border border-border-strong/70 hover:bg-surface-hover"
-                  }`}
-                >
-                  {eName}
-                </button>
-              ))}
-            </div>
+                <SelectValue placeholder="All exams" />
+              </SelectTrigger>
+              <SelectContent align="end">
+                <SelectItem value="all">All exams</SelectItem>
+                {scheduleExamsList.map((eName) => (
+                  <SelectItem key={eName} value={eName}>
+                    {eName}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
           <Button
             onClick={() => onPrintAdmitCard(selectedExam)}
             variant="outline"
             size="default"
-            className="h-11 px-4 font-medium gap-2"
+            className="h-11 sm:h-10 px-4 font-medium gap-2"
           >
-            <GraduationCap className="size-4" /> Print Admit Card
+            <GraduationCap className="size-4" /> Print admit card
           </Button>
           <Button
             onClick={() => onPrintExamRoutine(selectedExam)}
             size="default"
-            className="h-11 px-4 font-medium gap-2"
+            className="h-11 sm:h-10 px-4 font-medium gap-2"
           >
-            <Printer className="size-4" /> Print Routine
+            <Printer className="size-4" /> Print routine
           </Button>
         </div>
       </div>

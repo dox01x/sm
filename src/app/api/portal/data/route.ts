@@ -20,7 +20,10 @@ import {
   isPortalSessionVersionValid,
   verifyPortalSessionPayload,
 } from "@/lib/portal-session";
-import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
+import {
+  resolveEffectiveExamComponents,
+  resolveEffectiveExamSubjectMarks,
+} from "@/lib/academic-calculator";
 import { matchesClassName } from "@/lib/class-normalization";
 import {
   computeStudentPaymentSummary,
@@ -82,6 +85,9 @@ interface PortalMarkRow {
     has_theory?: boolean | null;
     has_mcq?: boolean | null;
     has_practical?: boolean | null;
+    theory_marks?: number | null;
+    mcq_marks?: number | null;
+    practical_marks?: number | null;
   } | null;
   exams?: { id: string; name: string; exam_type?: string | null; term?: string | null } | null;
   [key: string]: unknown;
@@ -159,51 +165,44 @@ export async function GET(request: NextRequest) {
       supabase = await createServerSupabaseClient();
     }
 
-    if (!(await isPortalSessionVersionValid(supabase, session))) {
-      const revokedRes = NextResponse.json(
-        { error: "Student session has been revoked. Please sign in again." },
-        { status: 401 }
-      );
-      clearPortalSessionCookie(revokedRes);
-      return revokedRes;
-    }
-
-    // 1. Fetch Student Details (explicit columns; no select("*"))
-    const { data: rawStudent, error: sErr } = await supabase
-      .from("students")
-      .select(`${STUDENT_COLUMNS}, classes(id, name), sections(id, name)`)
-      .eq("id", studentId)
-      .maybeSingle();
-
-    if (sErr) {
-      return NextResponse.json({ error: "Failed to load student record." }, { status: 500 });
-    }
-    if (!rawStudent) {
-      return NextResponse.json({ error: "Student record not found." }, { status: 404 });
-    }
-
-    const student = rawStudent as unknown as PortalStudent;
-
-    // 2. Fetch all student- and class-independent data + student-scoped domain tables in ONE parallel stage.
+    // Stage 1: Verify session version, fetch student record, and hoist ALL 9 studentId/global
+    // queries in ONE parallel batch (collapsing 5 sequential hops down to 2).
     const [
+      sessionValid,
+      studentRes,
       schoolInfoRes,
       gradingRulesRes,
       publishedExamsRes,
       attendanceRes,
       tuitionPaymentsRes,
       feeStructuresRes,
-      crRes,
       setRes,
-      examSchedulesRes,
       noticesRes,
+      calendarEventsRes,
     ] = await Promise.all([
+      isPortalSessionVersionValid(supabase, session),
       supabase
-        .from("school_info")
-        .select(
-          "id, name, address, phone, email, logo_url, principal_name, established_year, current_academic_year, eiin, school_code, website, government_text"
-        )
-        .limit(1)
+        .from("students")
+        .select(`${STUDENT_COLUMNS}, classes(id, name, numeric_value), sections(id, name)`)
+        .eq("id", studentId)
         .maybeSingle(),
+      (async () => {
+        const primary = await supabase
+          .from("school_info")
+          .select(
+            "id, name, address, phone, email, logo_url, principal_name, established_year, current_academic_year, eiin, school_code, website, government_text, detailed_marks, board_evaluation_mode, board_evaluation_classes, board_evaluation_exam_scope, board_evaluation_exam_ids, board_subject_pairs"
+          )
+          .limit(1)
+          .maybeSingle();
+        if (!primary.error) return primary;
+        return supabase
+          .from("school_info")
+          .select(
+            "id, name, address, phone, email, logo_url, principal_name, established_year, current_academic_year, eiin, school_code, website, government_text, detailed_marks"
+          )
+          .limit(1)
+          .maybeSingle();
+      })(),
       supabase
         .from("grading_rules")
         .select("id, marks_category, min_marks, max_marks, grade, grade_point, created_at")
@@ -232,23 +231,7 @@ export async function GET(request: NextRequest) {
         .from("fee_structure")
         .select(FEE_STRUCTURE_COLUMNS)
         .eq("is_active", true),
-      supabase
-        .from("class_routines")
-        .select(
-          "id, class_id, section_id, subject_id, teacher_id, room_id, day_of_week, start_time, end_time, subjects(id, name), teachers(id, name, designation), rooms(id, name, room_type)"
-        )
-        .eq("class_id", student.class_id)
-        .order("day_of_week", { ascending: true })
-        .order("start_time", { ascending: true }),
       supabase.from("routine_settings").select(ROUTINE_SETTINGS_COLUMNS).maybeSingle(),
-      supabase
-        .from("exam_schedules")
-        .select(
-          "id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_id, exams(id, name, exam_type, term, is_published), subjects(id, name, full_marks, pass_marks), rooms(id, name)"
-        )
-        .eq("class_id", student.class_id)
-        .order("exam_date", { ascending: true })
-        .order("start_time", { ascending: true }),
       supabase
         .from("notices")
         .select(NOTICE_COLUMNS)
@@ -256,15 +239,74 @@ export async function GET(request: NextRequest) {
         .in("audience", ["all", "students", "parents"])
         .order("created_at", { ascending: false })
         .limit(20),
+      (async () => {
+        try {
+          const db = supabase as unknown as {
+            from: (t: string) => {
+              select: (c: string) => {
+                in: (col: string, vals: string[]) => {
+                  order: (col: string, opts: { ascending: boolean }) => {
+                    limit: (n: number) => PromiseLike<{
+                      data: Array<{
+                        id: string;
+                        title: string;
+                        category: string;
+                        start_date: string;
+                        end_date?: string | null;
+                        is_all_day?: boolean | null;
+                        start_time?: string | null;
+                        end_time?: string | null;
+                        color?: string | null;
+                        description?: string | null;
+                      }> | null;
+                      error: unknown;
+                    }>;
+                  };
+                };
+              };
+            };
+          };
+          const res = await db
+            .from("academic_calendar_events")
+            .select(
+              "id, title, category, start_date, end_date, is_all_day, start_time, end_time, color, description"
+            )
+            .in("visibility", ["Everyone", "Students and guardians"])
+            .order("start_date", { ascending: true })
+            .limit(200);
+          return res.error ? { data: [], error: null } : res;
+        } catch {
+          return { data: [], error: null };
+        }
+      })(),
     ]);
 
-    const coreStage2Queries: Array<[string, unknown]> = [
+    if (!sessionValid) {
+      const revokedRes = NextResponse.json(
+        { error: "Student session has been revoked. Please sign in again." },
+        { status: 401 }
+      );
+      clearPortalSessionCookie(revokedRes);
+      return revokedRes;
+    }
+
+    const { data: rawStudent, error: sErr } = studentRes;
+    if (sErr) {
+      return NextResponse.json({ error: "Failed to load student record." }, { status: 500 });
+    }
+    if (!rawStudent) {
+      return NextResponse.json({ error: "Student record not found." }, { status: 404 });
+    }
+
+    const student = rawStudent as unknown as PortalStudent;
+
+    const coreStage1Queries: Array<[string, unknown]> = [
       ["publishedExams", publishedExamsRes.error],
       ["attendance", attendanceRes.error],
       ["tuitionPayments", tuitionPaymentsRes.error],
       ["feeStructures", feeStructuresRes.error],
     ];
-    for (const [label, queryError] of coreStage2Queries) {
+    for (const [label, queryError] of coreStage1Queries) {
       if (queryError) {
         console.error(`[Portal Data] Core query failed (${label}):`, queryError);
         return NextResponse.json(
@@ -273,6 +315,49 @@ export async function GET(request: NextRequest) {
         );
       }
     }
+
+    const schoolInfo = (schoolInfoRes.data as unknown as PortalSchoolInfo | null) ?? null;
+    const currentAcademicYear = schoolInfo?.current_academic_year?.trim() || null;
+    const gradingRules = gradingRulesRes.data || [];
+    const publishedExams = (publishedExamsRes.data || []) as unknown as PortalExamRow[];
+    const publishedExamIds = publishedExams.map((e) => e.id);
+
+    // Stage 2: Fetch class-scoped routines, exam schedules, published marks, and published results in ONE parallel batch.
+    const [crRes, examSchedulesRes, marksRes, resultsRes] = await Promise.all([
+      supabase
+        .from("class_routines")
+        .select(
+          "id, class_id, section_id, subject_id, teacher_id, room_id, day_of_week, start_time, end_time, subjects(id, name), teachers(id, name, designation), rooms(id, name, room_type)"
+        )
+        .eq("class_id", student.class_id)
+        .order("day_of_week", { ascending: true })
+        .order("start_time", { ascending: true }),
+      supabase
+        .from("exam_schedules")
+        .select(
+          "id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_id, exams(id, name, exam_type, term, is_published), subjects(id, name, full_marks, pass_marks), rooms(id, name)"
+        )
+        .eq("class_id", student.class_id)
+        .order("exam_date", { ascending: true })
+        .order("start_time", { ascending: true }),
+      publishedExamIds.length > 0
+        ? supabase
+            .from("marks")
+            .select(
+              `${MARK_COLUMNS}, subjects(id, name, full_marks, pass_marks, is_optional, has_theory, has_mcq, has_practical, theory_marks, mcq_marks, practical_marks), exams(id, name, exam_type, term)`
+            )
+            .eq("student_id", studentId)
+            .in("exam_id", publishedExamIds)
+        : Promise.resolve({ data: [], error: null }),
+      publishedExamIds.length > 0
+        ? supabase
+            .from("results")
+            .select(`${RESULT_COLUMNS}, exams(id, name, exam_type, term)`)
+            .eq("student_id", studentId)
+            .in("exam_id", publishedExamIds)
+            .order("created_at", { ascending: false })
+        : Promise.resolve({ data: [], error: null }),
+    ]);
 
     const optionalStage2Queries: Array<[string, unknown]> = [
       ["schoolInfo", schoolInfoRes.error],
@@ -288,11 +373,20 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    const schoolInfo = (schoolInfoRes.data as unknown as PortalSchoolInfo | null) ?? null;
-    const currentAcademicYear = schoolInfo?.current_academic_year?.trim() || null;
-    const gradingRules = gradingRulesRes.data || [];
-    const publishedExams = (publishedExamsRes.data || []) as unknown as PortalExamRow[];
-    const publishedExamIds = publishedExams.map((e) => e.id);
+    const coreStage3Queries: Array<[string, unknown]> = [
+      ["marks", marksRes.error],
+      ["results", resultsRes.error],
+    ];
+    for (const [label, queryError] of coreStage3Queries) {
+      if (queryError) {
+        console.error(`[Portal Data] Core query failed (${label}):`, queryError);
+        return NextResponse.json(
+          { error: sanitizeApiError(queryError, "Failed to load portal data") },
+          { status: 500 }
+        );
+      }
+    }
+
     const scheduledExamIds = Array.from(
       new Set(
         (examSchedulesRes.data || [])
@@ -302,54 +396,62 @@ export async function GET(request: NextRequest) {
     );
     const allConfigExamIds = Array.from(new Set([...publishedExamIds, ...scheduledExamIds]));
 
-    // 3. Fetch Marks, Summary Results, and per-exam subject configs for Published & Scheduled Exams in parallel
-    let marks: PortalMarkRow[] = [];
-    let results: PortalResultRow[] = [];
-    const examConfigMap = new Map<string, { full_marks: number; pass_marks?: number | null; weight_percent: number }>();
-    if (allConfigExamIds.length > 0) {
-      const [marksRes, resultsRes, configsRes] = await Promise.all([
-        publishedExamIds.length > 0
-          ? supabase
-              .from("marks")
-              .select(
-                `${MARK_COLUMNS}, subjects(id, name, full_marks, pass_marks, has_theory, has_mcq, has_practical), exams(id, name, exam_type, term)`
-              )
-              .eq("student_id", studentId)
-              .in("exam_id", publishedExamIds)
-          : Promise.resolve({ data: [], error: null }),
-        publishedExamIds.length > 0
-          ? supabase
-              .from("results")
-              .select(`${RESULT_COLUMNS}, exams(id, name, exam_type, term)`)
-              .eq("student_id", studentId)
-              .in("exam_id", publishedExamIds)
-              .order("created_at", { ascending: false })
-          : Promise.resolve({ data: [], error: null }),
-        (async () => {
-          const primary = await supabase
-            .from("exam_subject_config")
-            .select("exam_id, subject_id, full_marks, pass_marks, weight_percent")
-            .in("exam_id", allConfigExamIds);
-          if (!primary.error) return primary;
-          return supabase
-            .from("exam_subject_config")
-            .select("exam_id, subject_id, full_marks, weight_percent")
-            .in("exam_id", allConfigExamIds);
-        })(),
-      ]);
-      const coreStage3Queries: Array<[string, unknown]> = [
-        ["marks", marksRes.error],
-        ["results", resultsRes.error],
-      ];
-      for (const [label, queryError] of coreStage3Queries) {
-        if (queryError) {
-          console.error(`[Portal Data] Core query failed (${label}):`, queryError);
-          return NextResponse.json(
-            { error: sanitizeApiError(queryError, "Failed to load portal data") },
-            { status: 500 }
-          );
-        }
+    let marks: PortalMarkRow[] = (marksRes.data || []) as unknown as PortalMarkRow[];
+    let results: PortalResultRow[] = (resultsRes.data || []) as unknown as PortalResultRow[];
+    const examConfigMap = new Map<
+      string,
+      {
+        full_marks: number;
+        pass_marks?: number | null;
+        weight_percent: number;
+        has_theory?: boolean | null;
+        has_mcq?: boolean | null;
+        has_practical?: boolean | null;
+        theory_marks?: number | null;
+        mcq_marks?: number | null;
+        practical_marks?: number | null;
       }
+    >();
+    if (allConfigExamIds.length > 0) {
+      const relevantSubjectIds = Array.from(
+        new Set(
+          [
+            ...marks.map((m) => {
+              const rel = m.subjects as { id?: string } | Array<{ id?: string }> | null | undefined;
+              const relId = Array.isArray(rel) ? rel[0]?.id : rel?.id;
+              return relId || (m as { subject_id?: string | null }).subject_id;
+            }),
+            ...(examSchedulesRes.data || []).map((s) => {
+              const row = s as {
+                subject_id?: string | null;
+                subjects?: { id?: string } | Array<{ id?: string }> | null;
+              };
+              const relId = Array.isArray(row.subjects)
+                ? row.subjects[0]?.id
+                : row.subjects?.id;
+              return row.subject_id || relId;
+            }),
+          ].filter((id): id is string => Boolean(id))
+        )
+      );
+      const configsRes =
+        relevantSubjectIds.length === 0
+          ? { data: [], error: null }
+          : await (async () => {
+              const primary = await supabase
+                .from("exam_subject_config")
+                .select(
+                  "exam_id, subject_id, full_marks, pass_marks, weight_percent, has_theory, has_mcq, has_practical, theory_marks, mcq_marks, practical_marks"
+                )
+                .in("exam_id", allConfigExamIds)
+                .in("subject_id", relevantSubjectIds);
+              if (!primary.error) return primary;
+              return supabase
+                .from("exam_subject_config")
+                .select("exam_id, subject_id, full_marks, weight_percent")
+                .in("exam_id", allConfigExamIds)
+                .in("subject_id", relevantSubjectIds);
+            })();
       if (configsRes.error) {
         console.warn("[Portal Data] Optional query failed (examSubjectConfig):", configsRes.error);
       }
@@ -360,11 +462,23 @@ export async function GET(request: NextRequest) {
         full_marks?: number | null;
         pass_marks?: number | null;
         weight_percent?: number | null;
+        has_theory?: boolean | null;
+        has_mcq?: boolean | null;
+        has_practical?: boolean | null;
+        theory_marks?: number | null;
+        mcq_marks?: number | null;
+        practical_marks?: number | null;
       }>) {
         examConfigMap.set(`${cfg.exam_id}:${cfg.subject_id}`, {
           full_marks: Number(cfg.full_marks || 0),
           pass_marks: cfg.pass_marks != null ? Number(cfg.pass_marks) : null,
           weight_percent: Number(cfg.weight_percent ?? 100),
+          has_theory: cfg.has_theory,
+          has_mcq: cfg.has_mcq,
+          has_practical: cfg.has_practical,
+          theory_marks: cfg.theory_marks != null ? Number(cfg.theory_marks) : null,
+          mcq_marks: cfg.mcq_marks != null ? Number(cfg.mcq_marks) : null,
+          practical_marks: cfg.practical_marks != null ? Number(cfg.practical_marks) : null,
         });
       }
 
@@ -415,10 +529,29 @@ export async function GET(request: NextRequest) {
               applyWeight: false,
             })
           : null;
+        const resolvedComponents =
+          resolved && resolved.fullMarks > 0 && m.exams?.exam_type !== "mct"
+            ? resolveEffectiveExamComponents({
+                subject: m.subjects
+                  ? {
+                      full_marks: subjectFull,
+                      has_theory: Boolean(m.subjects.has_theory),
+                      has_mcq: Boolean(m.subjects.has_mcq),
+                      has_practical: Boolean(m.subjects.has_practical),
+                      theory_marks: Number(m.subjects.theory_marks ?? 0),
+                      mcq_marks: Number(m.subjects.mcq_marks ?? 0),
+                      practical_marks: Number(m.subjects.practical_marks ?? 0),
+                    }
+                  : null,
+                examConfig: cfg,
+                effectiveFullMarks: resolved.fullMarks,
+              })
+            : null;
         return {
           ...m,
           effective_full_marks: resolved && resolved.fullMarks > 0 ? resolved.fullMarks : null,
           effective_pass_marks: resolved && resolved.passMarks > 0 ? resolved.passMarks : null,
+          effective_components: resolvedComponents,
         };
       });
 
@@ -815,6 +948,7 @@ export async function GET(request: NextRequest) {
         subjectPerformance,
       },
       notices: notices || [],
+      calendarEvents: calendarEventsRes?.data || [],
     });
   } catch (err: unknown) {
     return NextResponse.json(

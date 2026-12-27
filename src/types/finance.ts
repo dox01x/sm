@@ -68,7 +68,9 @@ export interface SalaryPayment {
   payment_date: string;
   note?: string;
   is_printed: boolean;
-  status?: 'paid' | 'void';
+  status?: 'paid' | 'void' | 'cancelled';
+  cancel_reason?: string | null;
+  cancelled_at?: string | null;
 }
 
 export interface StaffSalaryPayment {
@@ -87,6 +89,9 @@ export interface StaffSalaryPayment {
   payment_date: string;
   note?: string;
   is_printed: boolean;
+  status?: 'paid' | 'void' | 'cancelled';
+  cancel_reason?: string | null;
+  cancelled_at?: string | null;
 }
 
 export interface IncomeEntry {
@@ -203,6 +208,7 @@ export interface TuitionReceiptData {
     logo_url?: string | null;
     website?: string | null;
     principal_name?: string | null;
+    accountant_name?: string | null;
   };
   receipt_number: string;
   student: { name: string; class_name: string; section: string; roll?: string; student_id?: string };
@@ -233,6 +239,7 @@ export interface SalarySlipData {
     logo_url?: string | null;
     website?: string | null;
     principal_name?: string | null;
+    accountant_name?: string | null;
   };
   slip_number: string;
   staff: { name: string; designation: string; phone: string };
@@ -245,6 +252,9 @@ export interface SalarySlipData {
   net_salary: number;
   payment_method: string;
   payment_date: string;
+  note?: string | null;
+  status?: 'paid' | 'cancelled' | 'void';
+  cancel_reason?: string | null;
   is_computer_generated: true;
 }
 

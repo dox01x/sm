@@ -9,7 +9,16 @@ import { getMonthName } from "@/lib/finance-utils";
 import { escapeHtml, sanitizeInstitutionalPhone } from "@/lib/utils";
 import { generateDocumentCode } from "@/lib/document-codes";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
-import { calculateSubjectGrade } from "@/lib/academic-calculator";
+import {
+  calculateBoardStandardSemesterSummary,
+  calculateSubjectGrade,
+  DEFAULT_BOARD_SUBJECT_PAIRS,
+  evaluateBoardComponentPass,
+  type StudentSubjectCalculation,
+  type SubjectPairConfig,
+} from "@/lib/academic-calculator";
+import type { Mark, Student, Subject } from "@/lib/database.types";
+import { isBoardEvaluationClass } from "@/lib/class-normalization";
 import { generateTuitionReceiptHtml } from "@/lib/finance-receipt-template";
 import type { PaymentStatus } from "@/types/finance";
 import {
@@ -60,7 +69,22 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
     examResult?.gpa !== null && examResult?.gpa !== undefined ? Number(examResult.gpa) : 0;
   const overallGrade = examResult?.grade || (gpa > 0 ? "PASS" : "F");
 
-  const subjectRows = examMarks.map((m) => {
+  const showDetailedMarks = Boolean(
+    schoolInfo?.detailed_marks && exam.exam_type !== "mct"
+  );
+  const isBoardStandard = Boolean(
+    schoolInfo?.board_evaluation_mode === "board_standard" &&
+    isBoardEvaluationClass(
+      student.classes?.name,
+      schoolInfo.board_evaluation_classes,
+      student.classes?.numeric_value
+    ) &&
+    (schoolInfo.board_evaluation_exam_scope !== "specific" ||
+      (schoolInfo.board_evaluation_exam_ids || []).includes(exam.id))
+  );
+  const enforceBoardComponentPass = Boolean(showDetailedMarks && isBoardStandard);
+
+  const rawRows = examMarks.map((m) => {
     const rawFull = Number(m.effective_full_marks ?? m.subjects?.full_marks ?? 0);
     const fullM = Number.isFinite(rawFull) && rawFull > 0 ? rawFull : null;
     const rawPass = Number(m.effective_pass_marks ?? m.subjects?.pass_marks ?? 0);
@@ -72,21 +96,180 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
           : null;
     const tot = Number(m.total) || 0;
     const gradeInfo =
-      fullM !== null ? calculateSubjectGrade(tot, fullM, data.grading_rules) : null;
+      fullM !== null
+        ? calculateSubjectGrade(tot, fullM, data.grading_rules, passM ?? undefined)
+        : null;
+    const compCheck = enforceBoardComponentPass
+      ? evaluateBoardComponentPass({
+        components: m.effective_components,
+        theoryObtained: m.theory,
+        mcqObtained: m.mcq,
+        practicalObtained: m.practical,
+        totalObtained: tot,
+        enforce: true,
+      })
+      : null;
     const isPassed = gradeInfo
-      ? gradeInfo.isPass && (passM === null || tot >= passM)
+      ? gradeInfo.isPass &&
+      (passM === null || tot >= passM) &&
+      (compCheck ? compCheck.passed : true)
       : true;
 
     return {
+      raw: m,
+      subjectId: m.subject_id || m.subjects?.id || m.id,
       subjectName: m.subjects?.name || "Subject",
       fullMarks: fullM,
       passMarks: passM,
       obtainedMarks: tot,
+      theory: m.theory ?? null,
+      mcq: m.mcq ?? null,
+      practical: m.practical ?? null,
+      failedComponents: compCheck?.failedComponents,
       percentage: gradeInfo ? gradeInfo.percentage : null,
       grade: gradeInfo ? (isPassed ? gradeInfo.grade : "F") : "—",
       gradePoint: gradeInfo ? (isPassed ? gradeInfo.gradePoint : 0) : 0,
       isPassed,
+      isOptional: Boolean(m.subjects?.is_optional),
     };
+  });
+
+  // Apply Board Standard paired-subject grouping when active so paired papers render jointly
+  const boardSummary =
+    isBoardStandard && rawRows.length > 0
+      ? (() => {
+        const mockSubjects: Subject[] = rawRows.map((r) => ({
+          id: r.subjectId,
+          class_id: student.classes?.id || "",
+          name: r.subjectName,
+          full_marks: r.fullMarks ?? 0,
+          pass_marks: r.passMarks ?? 0,
+          has_theory: r.raw.effective_components?.hasTheory ?? r.theory !== null,
+          has_mcq: r.raw.effective_components?.hasMcq ?? r.mcq !== null,
+          has_practical: r.raw.effective_components?.hasPractical ?? r.practical !== null,
+          theory_marks: r.raw.effective_components?.theoryMarks ?? 0,
+          mcq_marks: r.raw.effective_components?.mcqMarks ?? 0,
+          practical_marks: r.raw.effective_components?.practicalMarks ?? 0,
+          is_optional: r.isOptional,
+          group_name: null,
+          created_at: "",
+        }));
+        const calcs: StudentSubjectCalculation[] = rawRows.map((r, idx) => ({
+          subject: mockSubjects[idx],
+          mark: {
+            id: r.raw.id,
+            student_id: student.id,
+            subject_id: r.subjectId,
+            exam_id: exam.id,
+            academic_year: String(exam.academic_year || ""),
+            theory: r.theory,
+            mcq: r.mcq,
+            practical: r.practical,
+            total: r.obtainedMarks,
+            created_at: "",
+          } as Mark,
+          grade: r.grade,
+          gradePoint: r.gradePoint,
+          effectiveFullMarks: r.fullMarks ?? 0,
+          effectivePassMarks: r.passMarks ?? 0,
+          weightedObtained: r.obtainedMarks,
+          weightedFull: r.fullMarks ?? 0,
+          componentConfig: r.raw.effective_components ?? undefined,
+        }));
+        const pairs =
+          (schoolInfo?.board_subject_pairs as SubjectPairConfig[] | undefined) ||
+          DEFAULT_BOARD_SUBJECT_PAIRS;
+        return calculateBoardStandardSemesterSummary(
+          { id: student.id, name: student.name, roll: String(student.roll || "") } as Student,
+          calcs,
+          mockSubjects,
+          pairs,
+          data.grading_rules,
+          { enforceComponentPass: enforceBoardComponentPass }
+        );
+      })()
+      : null;
+
+  const subjectRows: Array<{
+    subjectName: string;
+    fullMarks: number | null;
+    passMarks: number | null;
+    obtainedMarks: number;
+    theory: number | null;
+    mcq: number | null;
+    practical: number | null;
+    failedComponents?: string[];
+    percentage: number | null;
+    grade: string;
+    gradePoint: number;
+    isPassed: boolean;
+    isOptional: boolean;
+    isPaired?: boolean;
+    pairedGroupName?: string;
+    pairedRowSpan?: number;
+    pairedCombinedObtained?: number;
+    pairedCombinedFullMarks?: number;
+    pairedCombinedGrade?: string;
+    pairedCombinedGradePoint?: number;
+    pairedCombinedPassed?: boolean;
+  }> = [];
+
+  const pairedList = boardSummary?.pairedSubjects ?? [];
+  const handledIds = new Set<string>();
+  rawRows.forEach((r) => {
+    if (handledIds.has(r.subjectId)) return;
+    const pair = pairedList.find(
+      (p) => p.paper1Subject.id === r.subjectId || p.paper2Subject.id === r.subjectId
+    );
+    if (pair) {
+      const p1 = rawRows.find((x) => x.subjectId === pair.paper1Subject.id);
+      const p2 = rawRows.find((x) => x.subjectId === pair.paper2Subject.id);
+      const papers = [p1, p2].filter((p): p is (typeof rawRows)[number] => Boolean(p));
+      papers.forEach((paper, pIdx) => {
+        handledIds.add(paper.subjectId);
+        subjectRows.push({
+          subjectName: paper.subjectName,
+          fullMarks: paper.fullMarks,
+          passMarks: paper.passMarks,
+          obtainedMarks: paper.obtainedMarks,
+          theory: paper.theory,
+          mcq: paper.mcq,
+          practical: paper.practical,
+          failedComponents: pair.failedComponents,
+          percentage: paper.percentage,
+          grade: paper.grade,
+          gradePoint: paper.gradePoint,
+          isPassed: paper.isPassed,
+          isOptional: paper.isOptional,
+          isPaired: true,
+          pairedGroupName: pair.name,
+          pairedRowSpan: pIdx === 0 ? papers.length : 0,
+          pairedCombinedObtained: pair.totalObtained,
+          pairedCombinedFullMarks: pair.totalFullMarks,
+          pairedCombinedGrade: pair.grade,
+          pairedCombinedGradePoint: pair.gradePoint,
+          pairedCombinedPassed: pair.isPass && pair.grade !== "F",
+        });
+      });
+    } else {
+      handledIds.add(r.subjectId);
+      subjectRows.push({
+        subjectName: r.subjectName,
+        fullMarks: r.fullMarks,
+        passMarks: r.passMarks,
+        obtainedMarks: r.obtainedMarks,
+        theory: r.theory,
+        mcq: r.mcq,
+        practical: r.practical,
+        failedComponents: r.failedComponents,
+        percentage: r.percentage,
+        grade: r.grade,
+        gradePoint: r.gradePoint,
+        isPassed: r.isPassed,
+        isOptional: r.isOptional,
+        isPaired: false,
+      });
+    }
   });
 
   const isOverallPassed = examResult
@@ -161,8 +344,19 @@ export function printPortalMarksheet(data: StudentPortalData, exam: PortalExam):
       motherName: student.mother_name || null,
       dateOfBirth: student.date_of_birth || null,
       examName: exam.name,
-      totalObtained: totalMarks,
-      totalFullMarks: hasConfiguredFullMarks && totalFullMarksSum > 0 ? totalFullMarksSum : null,
+      showDetailedMarks,
+      totalObtained:
+        examResult?.total_marks !== null && examResult?.total_marks !== undefined
+          ? Number(examResult.total_marks)
+          : totalMarks,
+      totalFullMarks:
+        examResult?.total_full_marks !== null &&
+          examResult?.total_full_marks !== undefined &&
+          Number(examResult.total_full_marks) > 0
+          ? Number(examResult.total_full_marks)
+          : hasConfiguredFullMarks && totalFullMarksSum > 0
+            ? totalFullMarksSum
+            : null,
       percentage,
       gpa,
       overallGrade,

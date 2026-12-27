@@ -1,4 +1,7 @@
 import type { Class, Section, Student } from "@/lib/database.types";
+import type { StudentStatus, StudentStatusFilter } from "@/lib/students/status";
+
+export type { StudentStatus, StudentStatusFilter };
 
 export type StudentGenderFilter = "all" | "male" | "female";
 
@@ -9,8 +12,20 @@ export type StudentResidenceFilter =
   | "day_care"
   | "transport";
 
+export interface StudentStatusCounts {
+  all: number;
+  active: number;
+  inactive: number;
+  transferred: number;
+  graduated: number;
+}
+
 export interface StudentSchoolStats {
   totalStudents: number;
+  activeStudents: number;
+  inactiveStudents: number;
+  transferredStudents: number;
+  graduatedStudents: number;
   boys: number;
   girls: number;
   unspecifiedGender: number;
@@ -37,6 +52,7 @@ export interface StudentSchoolMeta {
 export type UrlParamKey =
   | "classId"
   | "sectionId"
+  | "status"
   | "page"
   | "q"
   | "gender"
@@ -49,8 +65,11 @@ export interface StudentsViewProps {
   allSections: Section[];
   classCounts: Record<string, number>;
   sectionCounts: Record<string, number>;
+  statusCounts: StudentStatusCounts;
+  nextRollBySection: Record<string, string>;
   selectedClassId: string;
   selectedSectionId: string;
+  statusFilter: StudentStatusFilter;
   searchQuery: string;
   genderFilter: StudentGenderFilter;
   residenceFilter: StudentResidenceFilter;

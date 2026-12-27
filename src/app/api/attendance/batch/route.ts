@@ -164,11 +164,44 @@ export async function POST(req: NextRequest) {
         );
     }
 
+    // Protect approved leave-locked rows from manual overwrite or deletion
+    const allDates = Array.from(
+        new Set([...records.map((r) => r.att_date), ...deleted.map((d) => d.att_date)])
+    );
+    const lockedKeys = new Set<string>();
+    if (allDates.length > 0 && allStudentIds.length > 0) {
+        const { data: lockedRows } = await (supabase as unknown as {
+            from: (t: string) => {
+                select: (c: string) => {
+                    in: (c: string, v: string[]) => {
+                        in: (c: string, v: string[]) => {
+                            not: (c: string, op: string, v: null) => Promise<{
+                                data: Array<{ student_id: string; att_date: string }> | null;
+                            }>;
+                        };
+                    };
+                };
+            };
+        })
+            .from("attendance_records")
+            .select("student_id, att_date")
+            .in("att_date", allDates)
+            .in("student_id", allStudentIds)
+            .not("locked_by_leave_id", "is", null);
+
+        for (const lr of lockedRows ?? []) {
+            lockedKeys.add(`${lr.student_id}:${lr.att_date}`);
+        }
+    }
+
+    const unlockedRecords = records.filter((r) => !lockedKeys.has(`${r.student_id}:${r.att_date}`));
+    const unlockedDeleted = deleted.filter((d) => !lockedKeys.has(`${d.student_id}:${d.att_date}`));
+
     // Upsert in chunks
     const chunkSize = 500;
     let total = 0;
-    for (let i = 0; i < records.length; i += chunkSize) {
-        const chunk = records.slice(i, i + chunkSize).map((r) => ({
+    for (let i = 0; i < unlockedRecords.length; i += chunkSize) {
+        const chunk = unlockedRecords.slice(i, i + chunkSize).map((r) => ({
             student_id: r.student_id,
             class_id: r.class_id,
             section_id: r.section_id,
@@ -189,9 +222,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Batch deletions grouped by att_date with .in("student_id", ids) instead of N+1 deletes
-    if (deleted.length > 0) {
+    if (unlockedDeleted.length > 0) {
         const deletedByDate = new Map<string, Set<string>>();
-        for (const item of deleted) {
+        for (const item of unlockedDeleted) {
             const set = deletedByDate.get(item.att_date) ?? new Set<string>();
             set.add(item.student_id);
             deletedByDate.set(item.att_date, set);

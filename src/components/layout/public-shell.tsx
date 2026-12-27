@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { GraduationCap, Menu, X } from "lucide-react";
@@ -81,12 +81,13 @@ export function PublicHeader({
 }: PublicHeaderProps) {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
 
-  useGatewayDrawer(mobileMenuOpen, setMobileMenuOpen);
+  useGatewayDrawer(mobileMenuOpen, setMobileMenuOpen, menuButtonRef);
 
   const schoolName = formatInstitutionName(branding?.name, INSTITUTION_DEFAULTS.name);
   const staffHref = isStaffSignedIn ? "/dashboard" : "/login";
@@ -103,12 +104,14 @@ export function PublicHeader({
   const closeMenu = () => setMobileMenuOpen(false);
 
   return (
-    <header
-      className={cn(
-        mobileMenuOpen ? "fixed inset-x-0 top-0 z-50" : "sticky top-0 z-30",
-        "border-b border-border bg-background"
-      )}
-    >
+    <>
+      {mobileMenuOpen && <div aria-hidden="true" className="h-[69px] shrink-0 lg:hidden" />}
+      <header
+        className={cn(
+          mobileMenuOpen ? "fixed inset-x-0 top-0 z-50" : "sticky top-0 z-30",
+          "border-b border-border bg-background"
+        )}
+      >
       <div className={cn(GW_WRAP, "flex h-[68px] items-center justify-between gap-3")}>
         <Link
           href="/"
@@ -165,6 +168,7 @@ export function PublicHeader({
           </Link>
 
           <button
+            ref={menuButtonRef}
             type="button"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-expanded={mobileMenuOpen}
@@ -222,7 +226,8 @@ export function PublicHeader({
           </div>
         </nav>
       )}
-    </header>
+      </header>
+    </>
   );
 }
 

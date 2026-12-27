@@ -60,6 +60,7 @@ export default async function DashboardLayout({
     section_name?: string;
   }[] = [];
   let noticeCount: number | undefined = undefined;
+  let noticeIds: string[] | undefined = undefined;
   let schoolInfo: ShellSchoolInfo = DEFAULT_SCHOOL_INFO;
 
   const hasSupabaseConfig = Boolean(
@@ -78,8 +79,10 @@ export default async function DashboardLayout({
         getAuthenticatedUserContext(),
         supabase
           .from("notices")
-          .select("id", { count: "exact", head: true })
-          .eq("is_published", true),
+          .select("id")
+          .eq("is_published", true)
+          .order("created_at", { ascending: false })
+          .limit(8),
         loadSchoolBranding(),
       ]);
 
@@ -95,7 +98,10 @@ export default async function DashboardLayout({
       }
       fullName = userCtx.profile?.full_name || null;
       assignments = userCtx.teacherAssignments;
-      noticeCount = noticesRes.count ?? 0;
+      if (!noticesRes.error && noticesRes.data) {
+        noticeIds = noticesRes.data.map((row) => String(row.id));
+        noticeCount = noticeIds.length;
+      }
       schoolInfo = branding;
     } catch (error: unknown) {
       // Re-throw Next.js control-flow exceptions so the framework handles them.
@@ -156,6 +162,7 @@ export default async function DashboardLayout({
           <div className="flex-1 flex flex-col min-w-0 bg-background lg:border-l lg:border-border overflow-x-clip">
             <Header
               initialNoticeCount={noticeCount}
+              initialNoticeIds={noticeIds}
               schoolInfo={schoolInfo}
             />
             <main id="main-content" className="flex-1 flex flex-col min-w-0">

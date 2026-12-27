@@ -34,9 +34,11 @@ import {
 } from "@/config/site-appearance";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
+import { ALL_APPEARANCE_GOOGLE_FONTS_HREF } from "@/config/appearance-fonts";
 import {
   applySiteAppearanceToDom,
   broadcastSiteAppearance,
+  ensureAppearanceFontStylesheet,
   setSiteAppearancePreviewActive,
 } from "@/components/providers/site-appearance-sync";
 import { Badge } from "@/components/ui/badge";
@@ -166,6 +168,7 @@ export function AppearanceSettingsTab({
   }, []);
 
   useEffect(() => {
+    ensureAppearanceFontStylesheet(ALL_APPEARANCE_GOOGLE_FONTS_HREF, "preview-all");
     const domInitial = readDomAppearance();
     setSavedAppearance(domInitial);
     if (!hasUserInteractedRef.current) {
@@ -414,7 +417,7 @@ export function AppearanceSettingsTab({
                     )
                   }
                   className={cn(
-                    "group text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col gap-3.5 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    "group text-left rounded-2xl border p-4 transition-colors cursor-pointer flex flex-col gap-3.5 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isSelected
                       ? "border-primary ring-2 ring-primary/20"
                       : "border-border hover:border-border-strong hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
@@ -601,7 +604,7 @@ export function AppearanceSettingsTab({
                     )
                   }
                   className={cn(
-                    "text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    "text-left rounded-2xl border p-4 transition-colors cursor-pointer flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isSelected
                       ? "border-primary ring-2 ring-primary/20"
                       : "border-border hover:border-border-strong hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
@@ -698,7 +701,7 @@ export function AppearanceSettingsTab({
                     )
                   }
                   className={cn(
-                    "text-left rounded-2xl border p-4 transition-all cursor-pointer flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    "text-left rounded-2xl border p-4 transition-colors cursor-pointer flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                     isSelected
                       ? "border-primary ring-2 ring-primary/20"
                       : "border-border hover:border-border-strong hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"

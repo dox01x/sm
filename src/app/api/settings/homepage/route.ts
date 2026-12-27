@@ -25,7 +25,6 @@ export async function GET() {
     const auth = await requireRole(["super_admin", "admin"]);
     if (auth instanceof NextResponse) return auth;
 
-    invalidatePublicHomepageCache();
     const branding = await getPublicSchoolBranding({ bypassCache: true });
     return NextResponse.json({
       success: true,

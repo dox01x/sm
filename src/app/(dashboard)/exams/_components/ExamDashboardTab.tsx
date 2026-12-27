@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import {
   ResponsiveContainer,
   BarChart,
@@ -22,13 +22,8 @@ import {
   AlertCircle,
   RefreshCw,
   FileSpreadsheet,
-  FileText,
   CreditCard,
-  Briefcase,
-  LayoutGrid,
   ClipboardCheck,
-  CalendarPlus,
-  FileCheck,
   CheckCircle2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -134,6 +129,10 @@ interface ExamDashboardPayload {
   marks: MarkRow[];
   results: ResultRow[];
   schedules: ScheduleRow[];
+  seatPlansCount: number;
+  dutiesCount: number;
+  paperDistCount: number;
+  paperReturnedCount: number;
 }
 
 interface SubjectProgressItem {
@@ -210,7 +209,6 @@ export function ExamDashboardTab({
   const prefersReducedMotion = useReducedMotion();
   const { role } = useUserRole();
   const canViewStudents = !role || isNavItemVisible(role, "/students");
-  const canViewSchedule = !role || isNavItemVisible(role, "/administration/exam-schedule");
   const supabase = useMemo(() => createClient(), []);
   const todayIso = getDhakaDateString();
 
@@ -267,6 +265,10 @@ export function ExamDashboardTab({
         marksRes,
         resultsRes,
         schedulesRes,
+        seatPlansRes,
+        dutiesRes,
+        paperAllRes,
+        paperReturnedRes,
       ] = await Promise.all([
         supabase
           .from("school_info")
@@ -352,6 +354,23 @@ export function ExamDashboardTab({
             error: PostgrestError | null;
           }>
         ),
+        supabase
+          .from("exam_seat_plans")
+          .select("id", { count: "exact", head: true })
+          .eq("exam_id", activeExamId),
+        supabase
+          .from("exam_duties")
+          .select("id", { count: "exact", head: true })
+          .eq("exam_id", activeExamId),
+        supabase
+          .from("exam_paper_distributions")
+          .select("id", { count: "exact", head: true })
+          .eq("exam_id", activeExamId),
+        supabase
+          .from("exam_paper_distributions")
+          .select("id", { count: "exact", head: true })
+          .eq("exam_id", activeExamId)
+          .eq("status", "returned"),
       ]);
 
       if (schoolRes.error) {
@@ -392,6 +411,10 @@ export function ExamDashboardTab({
         marks: marksRes.data || [],
         results: resultsRes.data || [],
         schedules: schedulesRes.data || [],
+        seatPlansCount: seatPlansRes.error ? 0 : (seatPlansRes.count ?? 0),
+        dutiesCount: dutiesRes.error ? 0 : (dutiesRes.count ?? 0),
+        paperDistCount: paperAllRes.error ? 0 : (paperAllRes.count ?? 0),
+        paperReturnedCount: paperReturnedRes.error ? 0 : (paperReturnedRes.count ?? 0),
       };
     },
   });
@@ -416,13 +439,16 @@ export function ExamDashboardTab({
       filterDisplayClasses(data.classes, studentCountByClassId)
     );
 
-    const { rows: scopedMarks } = selectYearRows(
+    const { rows: scopedMarks, resolvedYear: marksResolvedYear } = selectYearRows(
       data.marks,
       data.currentAcademicYear
     );
+    // Align results to the same academic year as marks whenever marks exist, preventing mixed-year dashboards
+    const targetResultsYear =
+      scopedMarks.length > 0 ? marksResolvedYear : data.currentAcademicYear;
     const { rows: scopedResults } = selectYearRows(
       data.results,
-      data.currentAcademicYear
+      targetResultsYear
     );
 
     const markKeys = new Set<string>();
@@ -447,9 +473,14 @@ export function ExamDashboardTab({
     let totalEnteredMarks = 0;
     let totalExpectedMarks = 0;
 
+    let totalActiveClassesCount = 0;
+
     for (const cls of displayClasses) {
       const classStudents = studentsByClassId.get(cls.id) || [];
       const classSubjects = subjectsByClassId.get(cls.id) || [];
+      if (classStudents.length > 0 && classSubjects.length > 0) {
+        totalActiveClassesCount++;
+      }
       const configuredForClass = classSubjects.filter((s) =>
         configuredSubjectIds.has(s.id)
       );
@@ -464,15 +495,15 @@ export function ExamDashboardTab({
         trackedSubjects = classSubjects;
       }
 
+      if (classStudents.length === 0 || trackedSubjects.length === 0) {
+        continue;
+      }
+
       const isConfiguredOrActiveClass =
         configuredForClass.length > 0 || !hasExamConfigs || hasMarksForClass;
 
       if (isConfiguredOrActiveClass) {
         totalExaminees += classStudents.length;
-      }
-
-      if (classStudents.length === 0 || trackedSubjects.length === 0) {
-        continue;
       }
 
       const subjectItems: SubjectProgressItem[] = trackedSubjects.map((subj) => {
@@ -489,14 +520,10 @@ export function ExamDashboardTab({
             )
           : classStudents;
 
-        const targetCohort =
-          applicableStudents.length > 0 ? applicableStudents : classStudents;
-        const expectedCount =
-          applicableStudents.length > 0
-            ? applicableStudents.length
-            : isGroupSpecific
-              ? 0
-              : classStudents.length;
+        const targetCohort = isGroupSpecific
+          ? applicableStudents
+          : classStudents;
+        const expectedCount = targetCohort.length;
 
         let enteredCount = 0;
         for (const st of targetCohort) {
@@ -642,6 +669,7 @@ export function ExamDashboardTab({
       avgGpa,
       gradeDistribution,
       classGroups,
+      totalActiveClassesCount,
       totalSubjectsCount,
       completedSubjectsCount,
       scheduledPapersCount: data.schedules.length,
@@ -828,95 +856,224 @@ export function ExamDashboardTab({
             ariaLabel="Selected examination summary metrics"
           />
 
-          {/* 2. Quick Actions Strip matching /dashboard QuickActionsWidget */}
-          <nav
-            aria-label="Examination shortcuts"
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 sm:flex-wrap sm:overflow-visible"
-          >
-            {canViewSchedule && (
-              <Link
-                href="/administration/exam-schedule"
-                className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors"
+          {/* 2. 6-Stage Exam Readiness Pipeline */}
+          {(() => {
+            const configuredClassCount = new Set(
+              data?.configs
+                .map((c) => data.subjects.find((s) => s.id === c.subject_id)?.class_id)
+                .filter(Boolean)
+            ).size;
+            const totalClassCount =
+              computed.totalActiveClassesCount ||
+              computed.classGroups.length ||
+              (data?.classes.length ?? 0);
+            const scheduleDatesCount = new Set((data?.schedules || []).map((s) => s.exam_date)).size;
+            const scheduledSlotsCount = data?.schedules.length ?? 0;
+            const seatCount = data?.seatPlansCount ?? 0;
+            const dutyCount = data?.dutiesCount ?? 0;
+            const paperTotal = data?.paperDistCount ?? 0;
+            const paperRet = data?.paperReturnedCount ?? 0;
+            const isPublished = Boolean(activeExam?.is_published);
+
+            type StageItem = {
+              id: string;
+              label: string;
+              detail: string;
+              done: boolean;
+              partial?: boolean;
+              tab?: string;
+              href?: string;
+            };
+
+            const stages: StageItem[] = [
+              {
+                id: "config",
+                label: "Subjects & marks",
+                detail:
+                  configuredClassCount > 0
+                    ? `${configuredClassCount}/${totalClassCount} classes`
+                    : "Using defaults",
+                done:
+                  totalClassCount > 0 &&
+                  configuredClassCount > 0 &&
+                  configuredClassCount >= totalClassCount,
+                partial:
+                  configuredClassCount > 0 && configuredClassCount < totalClassCount,
+                tab: "subjectConfig",
+              },
+              {
+                id: "schedule",
+                label: "Exam schedule",
+                detail:
+                  scheduleDatesCount > 0
+                    ? `${scheduleDatesCount} date${scheduleDatesCount === 1 ? "" : "s"} Â· ${scheduledSlotsCount} slot${scheduledSlotsCount === 1 ? "" : "s"}`
+                    : "Not scheduled",
+                done: scheduleDatesCount > 0,
+                tab: "schedule",
+              },
+              {
+                id: "seatPlan",
+                label: "Seat plan",
+                detail:
+                  seatCount > 0
+                    ? `${seatCount} room block${seatCount === 1 ? "" : "s"}`
+                    : "Not allocated",
+                done: seatCount > 0,
+                tab: "seatPlan",
+              },
+              {
+                id: "duties",
+                label: "Exam duty",
+                detail:
+                  dutyCount > 0
+                    ? `${dutyCount} assignment${dutyCount === 1 ? "" : "s"}`
+                    : "Unassigned",
+                done: dutyCount > 0,
+                tab: "examDuties",
+              },
+              {
+                id: "papers",
+                label: "Paper checking",
+                detail:
+                  paperTotal > 0
+                    ? `${paperRet}/${paperTotal} returned`
+                    : "Not distributed",
+                done:
+                  paperTotal > 0 &&
+                  paperRet >= paperTotal &&
+                  (scheduledSlotsCount === 0 || paperTotal >= scheduledSlotsCount),
+                partial:
+                  paperTotal > 0 &&
+                  (paperRet < paperTotal ||
+                    (scheduledSlotsCount > 0 && paperTotal < scheduledSlotsCount)),
+                tab: "paperChecking",
+              },
+              {
+                id: "publish",
+                label: "Marks & publish",
+                detail: isPublished
+                  ? "Published live"
+                  : `${computed.marksProgressPct}% marks entered`,
+                done: isPublished,
+                partial: !isPublished && computed.marksProgressPct > 0,
+                href:
+                  computed.marksProgressPct >= 100
+                    ? `/results/publish?examId=${encodeURIComponent(activeExamId)}`
+                    : `/marks?examId=${encodeURIComponent(activeExamId)}`,
+              },
+            ];
+
+            const completedCount = stages.filter((s) => s.done).length;
+            const nextStage = stages.find((s) => !s.done);
+
+            return (
+              <section
+                aria-label="Examination readiness pipeline"
+                className={cn(DASH_CARD, "overflow-hidden")}
               >
-                <CalendarPlus
-                  className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
-                  strokeWidth={1.75}
-                />
-                <span className="whitespace-nowrap">Exam schedule</span>
-              </Link>
-            )}
+                <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h2 className={DASH_SECTION_TITLE}>Examination readiness</h2>
+                    <Badge
+                      variant={completedCount === stages.length ? "success" : "neutral"}
+                      className="tabular-nums"
+                    >
+                      {completedCount} of {stages.length} complete
+                    </Badge>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {canViewStudents && (
+                      <Button asChild variant="outline" size="sm" className="h-9 rounded-lg border-border-strong bg-card gap-1.5">
+                        <Link
+                          href={
+                            activeExamId
+                              ? `/students?examId=${encodeURIComponent(activeExamId)}`
+                              : "/students"
+                          }
+                        >
+                          <CreditCard className="size-3.5 text-text-secondary" strokeWidth={1.75} />
+                          <span>Admit cards</span>
+                        </Link>
+                      </Button>
+                    )}
+                    <Button asChild variant="outline" size="sm" className="h-9 rounded-lg border-border-strong bg-card gap-1.5">
+                      <Link href={`/results?examId=${encodeURIComponent(activeExamId)}`}>
+                        <FileSpreadsheet className="size-3.5 text-text-secondary" strokeWidth={1.75} />
+                        <span>Results</span>
+                      </Link>
+                    </Button>
+                    {nextStage &&
+                      (nextStage.href ? (
+                        <Button asChild size="sm" className="h-9 rounded-lg gap-1.5">
+                          <Link href={nextStage.href}>
+                            <span>Continue: {nextStage.label}</span>
+                            <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
+                          </Link>
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => nextStage.tab && onSelectTab?.(nextStage.tab)}
+                          className="h-9 rounded-lg gap-1.5"
+                        >
+                          <span>Continue: {nextStage.label}</span>
+                          <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
+                        </Button>
+                      ))}
+                  </div>
+                </div>
 
-            {canViewStudents && (
-              <Link
-                href="/students"
-                className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors"
-              >
-                <CreditCard
-                  className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
-                  strokeWidth={1.75}
-                />
-                <span className="whitespace-nowrap">Admit cards</span>
-              </Link>
-            )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-border">
+                  {stages.map((stage, idx) => {
+                    const inner = (
+                      <div className="flex flex-col gap-1.5 text-left h-full">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[12.5px] font-semibold text-text-muted tabular-nums">
+                            Step {idx + 1}
+                          </span>
+                          {stage.done ? (
+                            <CheckCircle2
+                              className="size-4 text-[var(--success)] shrink-0"
+                              strokeWidth={2}
+                            />
+                          ) : stage.partial ? (
+                            <span className="size-2.5 rounded-full bg-[var(--warning)] shrink-0" />
+                          ) : (
+                            <span className="size-2.5 rounded-full border border-border-strong shrink-0" />
+                          )}
+                        </div>
+                        <span className="text-[14px] font-semibold text-foreground group-hover:text-[var(--link)] transition-colors">
+                          {stage.label}
+                        </span>
+                        <span className="text-[13px] text-text-secondary tabular-nums">
+                          {stage.detail}
+                        </span>
+                      </div>
+                    );
 
-            <Link
-              href={`/results?examId=${encodeURIComponent(activeExamId)}`}
-              className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors"
-            >
-              <FileSpreadsheet
-                className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
-                strokeWidth={1.75}
-              />
-              <span className="whitespace-nowrap">Result sheet</span>
-            </Link>
+                    const cellClass =
+                      "group block w-full p-4 hover:bg-[var(--primary-pale)]/60 dark:hover:bg-[var(--accent)]/40 transition-colors cursor-pointer";
 
-            <Link
-              href={`/results?examId=${encodeURIComponent(activeExamId)}`}
-              className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors"
-            >
-              <FileText
-                className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
-                strokeWidth={1.75}
-              />
-              <span className="whitespace-nowrap">Marksheets</span>
-            </Link>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab?.("seatPlan")}
-              className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors cursor-pointer"
-            >
-              <LayoutGrid
-                className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
-                strokeWidth={1.75}
-              />
-              <span className="whitespace-nowrap">Seat plan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab?.("examDuties")}
-              className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors cursor-pointer"
-            >
-              <Briefcase
-                className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
-                strokeWidth={1.75}
-              />
-              <span className="whitespace-nowrap">Exam duty</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSelectTab?.("paperChecking")}
-              className="group inline-flex shrink-0 items-center gap-2 rounded-lg border border-border-strong bg-card px-3.5 min-h-11 sm:min-h-10 text-[13.5px] font-medium text-foreground hover:border-[var(--link)] hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/60 transition-colors cursor-pointer"
-            >
-              <FileCheck
-                className="size-4 shrink-0 text-text-muted group-hover:text-[var(--link)] transition-colors"
-                strokeWidth={1.75}
-              />
-              <span className="whitespace-nowrap">Paper checking</span>
-            </button>
-          </nav>
+                    return stage.href ? (
+                      <Link key={stage.id} href={stage.href} className={cellClass}>
+                        {inner}
+                      </Link>
+                    ) : (
+                      <button
+                        key={stage.id}
+                        type="button"
+                        onClick={() => stage.tab && onSelectTab?.(stage.tab)}
+                        className={cellClass}
+                      >
+                        {inner}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })()}
 
           {/* 3. Operational Overview Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -960,18 +1117,22 @@ export function ExamDashboardTab({
                       </SelectContent>
                     </Select>
 
-                    <Button
-                      type="button"
-                      variant={pendingOnly ? "default" : "outline"}
-                      size="sm"
-                      onClick={() => setPendingOnly((v) => !v)}
-                      className={cn(
-                        "h-9 rounded-lg text-[13px]",
-                        !pendingOnly && "border-border-strong bg-card"
-                      )}
+                    <Select
+                      value={pendingOnly ? "pending" : "all"}
+                      onValueChange={(v) => setPendingOnly(v === "pending")}
                     >
-                      Pending only
-                    </Button>
+                      <SelectTrigger
+                        aria-label="Filter marks submission by status"
+                        size="sm"
+                        className="h-9 w-[144px] rounded-lg border-border-strong bg-card text-[13px]"
+                      >
+                        <SelectValue placeholder="All subjects" />
+                      </SelectTrigger>
+                      <SelectContent align="end">
+                        <SelectItem value="all">All subjects</SelectItem>
+                        <SelectItem value="pending">Pending only</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 )}
               </div>
@@ -1034,7 +1195,7 @@ export function ExamDashboardTab({
                               {group.className}
                             </span>
                             <span className="text-[13px] text-text-muted tabular-nums">
-                              · {group.studentCount} students
+                              Â· {group.studentCount} students
                             </span>
                           </div>
                           <Badge
@@ -1079,7 +1240,7 @@ export function ExamDashboardTab({
                                     {subj.groupName && (
                                       <Badge
                                         variant="outline"
-                                        className="h-5 px-1.5 text-[12px]"
+                                        className="h-5 px-1.5 text-[13px]"
                                       >
                                         {subj.groupName}
                                       </Badge>

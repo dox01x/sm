@@ -1,5 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  deleteEdgeCache,
+  readEdgeCache,
+  writeEdgeCache,
+} from "@/lib/cache/edge-cache";
 import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import {
   DEFAULT_SITE_DISPLAY_FONT,
@@ -73,13 +78,18 @@ const BRANDING_COLUMN_TIERS = [
   BRANDING_COLS_LEGACY,
 ] as const;
 
-const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const EDGE_CACHE_KEY = "public_school_branding_v1";
+const EDGE_CACHE_TTL_SECONDS = 300;
 let cachedBranding: { data: PublicSchoolBranding; expiresAt: number } | null = null;
 let inFlightBranding: Promise<PublicSchoolBranding> | null = null;
+let brandingCacheGeneration = 0;
 
 export function invalidatePublicBrandingCache(): void {
+  brandingCacheGeneration += 1;
   cachedBranding = null;
   inFlightBranding = null;
+  void deleteEdgeCache(EDGE_CACHE_KEY);
 }
 
 function mapBrandingRow(
@@ -140,7 +150,26 @@ export async function getPublicSchoolBranding(options?: {
     return inFlightBranding;
   }
 
+  const generationAtStart = brandingCacheGeneration;
+
   const runLookup = async (): Promise<PublicSchoolBranding> => {
+    const commitCache = (value: PublicSchoolBranding, writeEdge: boolean) => {
+      if (brandingCacheGeneration !== generationAtStart) return;
+      cachedBranding = { data: value, expiresAt: Date.now() + CACHE_TTL_MS };
+      if (writeEdge) {
+        writeEdgeCache(EDGE_CACHE_KEY, value, EDGE_CACHE_TTL_SECONDS);
+      }
+    };
+
+    if (!options?.bypassCache) {
+      const edgeHit = await readEdgeCache<PublicSchoolBranding>(EDGE_CACHE_KEY);
+      if (edgeHit) {
+        const normalizedHit = mapBrandingRow(edgeHit);
+        commitCache(normalizedHit, false);
+        return normalizedHit;
+      }
+    }
+
     try {
       if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
         const admin = createAdminClient();
@@ -157,7 +186,7 @@ export async function getPublicSchoolBranding(options?: {
           };
         });
         if (mapped) {
-          cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
+          commitCache(mapped, true);
           return mapped;
         }
       }
@@ -180,7 +209,7 @@ export async function getPublicSchoolBranding(options?: {
         };
       });
       if (mapped) {
-        cachedBranding = { data: mapped, expiresAt: Date.now() + CACHE_TTL_MS };
+        commitCache(mapped, true);
         return mapped;
       }
       return cachedBranding?.data ?? EMPTY_BRANDING;
@@ -193,10 +222,13 @@ export async function getPublicSchoolBranding(options?: {
     return runLookup();
   }
 
-  inFlightBranding = runLookup().finally(() => {
-    inFlightBranding = null;
+  const lookupPromise = runLookup().finally(() => {
+    if (inFlightBranding === lookupPromise) {
+      inFlightBranding = null;
+    }
   });
-  return inFlightBranding;
+  inFlightBranding = lookupPromise;
+  return lookupPromise;
 }
 
 /**

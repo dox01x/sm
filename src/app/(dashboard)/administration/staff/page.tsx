@@ -36,12 +36,16 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/ui/empty-state";
-import { AddressPicker } from "@/components/common/address-picker";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import dynamic from "next/dynamic";
 import { printHtml } from "@/lib/print-utils";
-import { generateBulkStaffIdCardsHtml } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+
+const AddressPicker = dynamic(
+  () =>
+    import("@/components/common/address-picker").then((m) => m.AddressPicker),
+  { ssr: false }
+);
 
 const StaffProfileSheet = dynamic(
   () =>
@@ -236,20 +240,27 @@ export default function StaffPage() {
               disabled={filteredStaff.length === 0}
               onClick={() => {
                 void (async () => {
-                  const school = await getCachedSchoolInfo();
-                  const html = generateBulkStaffIdCardsHtml(
-                    filteredStaff.map((s) => ({
-                      id: s.id,
-                      name: s.name,
-                      roleType: "staff",
-                      designation: s.designation || "Office Staff",
-                      phone: s.phone || undefined,
-                      email: s.email || undefined,
-                      address: s.address || undefined,
-                    })),
-                    school
-                  );
-                  if (html) printHtml(html);
+                  try {
+                    const [school, { generateBulkStaffIdCardsHtml }] = await Promise.all([
+                      getCachedSchoolInfo(),
+                      import("@/lib/print-document-builder"),
+                    ]);
+                    const html = generateBulkStaffIdCardsHtml(
+                      filteredStaff.map((s) => ({
+                        id: s.id,
+                        name: s.name,
+                        roleType: "staff",
+                        designation: s.designation || "Office Staff",
+                        phone: s.phone || undefined,
+                        email: s.email || undefined,
+                        address: s.address || undefined,
+                      })),
+                      school
+                    );
+                    if (html) printHtml(html);
+                  } catch {
+                    toast.error("Failed to prepare ID cards for printing. Please try again.");
+                  }
                 })();
               }}
             >

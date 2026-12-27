@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -14,6 +14,13 @@ import {
   Tooltip as RechartsTooltip,
 } from "recharts";
 import { BarChart3, Table2 } from "lucide-react";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PartitionBar } from "@/components/ui/stat-card-group";
 import {
@@ -25,7 +32,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { CHART_AXIS_TICK, CHART_TOOLTIP_STYLE } from "./chart-tooltip";
+import { CHART_AXIS_TICK, DashboardChartTooltip } from "./chart-tooltip";
 import { DASH_CARD, DASH_LINK, DASH_SECTION_TITLE } from "./dashboard-chrome";
 
 interface CollectionTrendItem {
@@ -56,6 +63,84 @@ interface PerformanceTimelineCardProps {
 }
 
 const emptySubscribe = () => () => {};
+
+interface FinanceTooltipPayloadEntry {
+  payload?: CollectionTrendItem;
+}
+
+interface AttendanceTooltipPayloadEntry {
+  payload?: AttendanceTrendItem;
+}
+
+function FinanceTimelineTooltip({
+  active,
+  payload,
+  showCash,
+  showOnline,
+}: {
+  active?: boolean;
+  payload?: FinanceTooltipPayloadEntry[];
+  showCash: boolean;
+  showOnline: boolean;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0]?.payload;
+  if (!item) return null;
+
+  const rows = [];
+  if (showCash) {
+    rows.push({
+      label: "Cash desk",
+      value: `BDT ${item.cash.toLocaleString()}`,
+      color: "var(--chart-1)",
+    });
+  }
+  if (showOnline) {
+    rows.push({
+      label: "Digital",
+      value: `BDT ${item.online.toLocaleString()}`,
+      color: "var(--chart-2)",
+    });
+  }
+
+  return (
+    <DashboardChartTooltip
+      title={item.formattedDate}
+      rows={rows}
+      footer={
+        showCash && showOnline
+          ? `Total BDT ${item.total.toLocaleString()}`
+          : undefined
+      }
+    />
+  );
+}
+
+function AttendanceTimelineTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: AttendanceTooltipPayloadEntry[];
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0]?.payload;
+  if (!item) return null;
+
+  return (
+    <DashboardChartTooltip
+      title={item.formattedDate}
+      rows={[
+        {
+          label: "Attendance",
+          value: `${item.rate}%`,
+          color: "var(--chart-1)",
+        },
+      ]}
+      footer={`${item.present} present · ${item.absent} absent`}
+    />
+  );
+}
 
 export function PerformanceTimelineCard({
   canViewFinance,
@@ -106,19 +191,13 @@ export function PerformanceTimelineCard({
       )}
     >
       <div>
-        <div
-          className={cn(
-            "pb-4 mb-4 border-b border-border",
-            canViewFinance
-              ? "flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
-              : "flex flex-wrap items-center justify-between gap-2.5"
-          )}
-        >
+        {/* Minimalist header with underlined tabs & quiet controls */}
+        <div className="pb-3.5 mb-5 border-b border-border flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           {canViewFinance ? (
             <div
               role="tablist"
               aria-label="Timeline dataset"
-              className="grid grid-cols-2 w-full sm:inline-flex sm:w-auto rounded-lg border border-border-strong bg-background p-0.5"
+              className="flex items-center gap-5 -mb-3.5 sm:-mb-3.5"
             >
               <button
                 type="button"
@@ -126,10 +205,10 @@ export function PerformanceTimelineCard({
                 aria-selected={effectiveMode === "finance"}
                 onClick={() => setMetricMode("finance")}
                 className={cn(
-                  "px-3 min-h-10 sm:min-h-8 rounded-md text-[13.5px] whitespace-nowrap transition-colors cursor-pointer",
+                  "relative pb-3.5 pt-0.5 text-[15px] transition-colors cursor-pointer whitespace-nowrap min-h-11 sm:min-h-0 flex items-center",
                   effectiveMode === "finance"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                    ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary after:rounded-full"
+                    : "font-medium text-text-muted hover:text-foreground"
                 )}
               >
                 Fee collection
@@ -140,10 +219,10 @@ export function PerformanceTimelineCard({
                 aria-selected={effectiveMode === "attendance"}
                 onClick={() => setMetricMode("attendance")}
                 className={cn(
-                  "px-3 min-h-10 sm:min-h-8 rounded-md text-[13.5px] whitespace-nowrap transition-colors cursor-pointer",
+                  "relative pb-3.5 pt-0.5 text-[15px] transition-colors cursor-pointer whitespace-nowrap min-h-11 sm:min-h-0 flex items-center",
                   effectiveMode === "attendance"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                    ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary after:rounded-full"
+                    : "font-medium text-text-muted hover:text-foreground"
                 )}
               >
                 Attendance rate
@@ -153,70 +232,58 @@ export function PerformanceTimelineCard({
             <h2 className={DASH_SECTION_TITLE}>Attendance trend</h2>
           )}
 
-          <div
-            className={cn(
-              "flex items-center justify-between gap-2",
-              canViewFinance ? "sm:flex-1 sm:justify-end" : "shrink-0"
-            )}
-          >
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
             {effectiveMode === "finance" && viewMode === "chart" && (
-              <div className="flex items-center gap-1.5 sm:mr-auto">
-                <button
-                  type="button"
-                  onClick={() => setShowCash((v) => !v)}
-                  aria-pressed={showCash}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 min-h-9 sm:min-h-8 text-[13px] font-medium transition-opacity cursor-pointer whitespace-nowrap",
-                    showCash
-                      ? "border-border-strong bg-card text-foreground"
-                      : "border-border bg-background text-text-muted opacity-60"
-                  )}
+              <Select
+                value={
+                  showCash && showOnline
+                    ? "all"
+                    : showCash
+                      ? "cash"
+                      : "online"
+                }
+                onValueChange={(v) => {
+                  if (v === "all") {
+                    setShowCash(true);
+                    setShowOnline(true);
+                  } else if (v === "cash") {
+                    setShowCash(true);
+                    setShowOnline(false);
+                  } else {
+                    setShowCash(false);
+                    setShowOnline(true);
+                  }
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Filter collection chart by payment mode"
+                  size="sm"
+                  className="w-[132px]"
                 >
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: "var(--chart-1)" }}
-                  />
-                  Cash
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setShowOnline((v) => !v)}
-                  aria-pressed={showOnline}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md border px-2.5 min-h-9 sm:min-h-8 text-[13px] font-medium transition-opacity cursor-pointer whitespace-nowrap",
-                    showOnline
-                      ? "border-border-strong bg-card text-foreground"
-                      : "border-border bg-background text-text-muted opacity-60"
-                  )}
-                >
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: "var(--chart-2)" }}
-                  />
-                  Digital
-                </button>
-              </div>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end">
+                  <SelectItem value="all">All modes</SelectItem>
+                  <SelectItem value="cash">Cash only</SelectItem>
+                  <SelectItem value="online">Digital only</SelectItem>
+                </SelectContent>
+              </Select>
             )}
 
             <div
               role="group"
               aria-label="Chart or table view"
-              className={cn(
-                "inline-flex rounded-lg border border-border-strong bg-background p-0.5 shrink-0",
-                canViewFinance &&
-                  !(effectiveMode === "finance" && viewMode === "chart") &&
-                  "ml-auto sm:ml-0"
-              )}
+              className="inline-flex rounded-lg border border-border bg-background p-0.5 shrink-0 ml-auto sm:ml-0"
             >
               <button
                 type="button"
                 onClick={() => setViewMode("chart")}
                 aria-pressed={viewMode === "chart"}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 min-h-9 sm:min-h-8 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
+                  "inline-flex items-center gap-1.5 px-2.5 min-h-9 sm:min-h-7.5 rounded-md text-[12.5px] transition-colors cursor-pointer whitespace-nowrap",
                   viewMode === "chart"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                    ? "bg-card text-foreground font-semibold shadow-xs"
+                    : "text-text-muted hover:text-foreground font-medium"
                 )}
               >
                 <BarChart3 className="size-3.5" strokeWidth={1.75} />
@@ -227,10 +294,10 @@ export function PerformanceTimelineCard({
                 onClick={() => setViewMode("table")}
                 aria-pressed={viewMode === "table"}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 min-h-9 sm:min-h-8 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
+                  "inline-flex items-center gap-1.5 px-2.5 min-h-9 sm:min-h-7.5 rounded-md text-[12.5px] transition-colors cursor-pointer whitespace-nowrap",
                   viewMode === "table"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                    ? "bg-card text-foreground font-semibold shadow-xs"
+                    : "text-text-muted hover:text-foreground font-medium"
                 )}
               >
                 <Table2 className="size-3.5" strokeWidth={1.75} />
@@ -240,20 +307,26 @@ export function PerformanceTimelineCard({
           </div>
         </div>
 
+        {/* Chart / Table Body */}
         {!mounted ? (
-          <Skeleton className="h-[268px] w-full rounded-xl" />
+          <Skeleton className="h-[276px] w-full rounded-xl" />
         ) : viewMode === "chart" ? (
           effectiveMode === "finance" ? (
             collectionTrend.length === 0 ? (
-              <div className="h-[268px] flex items-center justify-center text-[14px] text-text-muted">
-                No fees collected in this period.
+              <div className="h-[276px] flex flex-col items-center justify-center gap-1 text-center">
+                <p className="text-[14px] font-medium text-foreground">
+                  No fee collections recorded
+                </p>
+                <p className="text-[13px] text-text-muted">
+                  Payments collected in this period will chart here.
+                </p>
               </div>
             ) : (
-              <div className="h-[268px] w-full min-w-0">
-                <ResponsiveContainer width="100%" height={268} minWidth={0}>
+              <div className="h-[276px] w-full min-w-0">
+                <ResponsiveContainer width="100%" height={276} minWidth={0}>
                   <AreaChart
                     data={collectionTrend}
-                    margin={{ top: 10, right: 8, left: 0, bottom: 0 }}
+                    margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
                     onClick={(state) => {
                       if (
                         state &&
@@ -270,16 +343,17 @@ export function PerformanceTimelineCard({
                   >
                     <defs>
                       <linearGradient id="dashCashGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.2} />
-                        <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
                       </linearGradient>
                       <linearGradient id="dashOnlineGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="var(--chart-2)" stopOpacity={0.18} />
-                        <stop offset="95%" stopColor="var(--chart-2)" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="var(--chart-2)" stopOpacity={0.16} />
+                        <stop offset="95%" stopColor="var(--chart-2)" stopOpacity={0} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
                       stroke="var(--border)"
+                      strokeOpacity={0.55}
                       strokeDasharray="3 3"
                       vertical={false}
                     />
@@ -288,11 +362,11 @@ export function PerformanceTimelineCard({
                       tick={CHART_AXIS_TICK}
                       tickLine={false}
                       axisLine={false}
-                      minTickGap={32}
+                      minTickGap={34}
                       interval="preserveStartEnd"
                     />
                     <YAxis
-                      width={44}
+                      width={46}
                       domain={[0, (dataMax: number) => Math.max(dataMax || 0, 100)]}
                       tick={CHART_AXIS_TICK}
                       tickLine={false}
@@ -302,16 +376,19 @@ export function PerformanceTimelineCard({
                       }
                     />
                     <RechartsTooltip
-                      contentStyle={CHART_TOOLTIP_STYLE}
-                      formatter={(value, name) => [
-                        `BDT ${Number(value ?? 0).toLocaleString()}`,
-                        name === "cash" ? "Cash desk" : "Digital",
-                      ]}
+                      cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }}
+                      content={
+                        <FinanceTimelineTooltip
+                          showCash={showCash}
+                          showOnline={showOnline}
+                        />
+                      }
                     />
                     {avgDailyCollection > 0 && (
                       <ReferenceLine
                         y={avgDailyCollection}
                         stroke="var(--text-muted)"
+                        strokeOpacity={0.7}
                         strokeDasharray="4 4"
                         label={{
                           value: `Avg BDT ${avgDailyCollection.toLocaleString()}`,
@@ -329,6 +406,12 @@ export function PerformanceTimelineCard({
                         strokeWidth={2}
                         fill="url(#dashCashGrad)"
                         isAnimationActive={!prefersReducedMotion}
+                        activeDot={{
+                          r: 4,
+                          fill: "var(--chart-1)",
+                          stroke: "var(--card)",
+                          strokeWidth: 2,
+                        }}
                       />
                     )}
                     {showOnline && (
@@ -339,6 +422,12 @@ export function PerformanceTimelineCard({
                         strokeWidth={2}
                         fill="url(#dashOnlineGrad)"
                         isAnimationActive={!prefersReducedMotion}
+                        activeDot={{
+                          r: 4,
+                          fill: "var(--chart-2)",
+                          stroke: "var(--card)",
+                          strokeWidth: 2,
+                        }}
                       />
                     )}
                   </AreaChart>
@@ -346,24 +435,30 @@ export function PerformanceTimelineCard({
               </div>
             )
           ) : attendanceTrend.length === 0 ? (
-            <div className="h-[268px] flex items-center justify-center text-[14px] text-text-muted">
-              No attendance marked in this period.
+            <div className="h-[276px] flex flex-col items-center justify-center gap-1 text-center">
+              <p className="text-[14px] font-medium text-foreground">
+                No attendance marked in this period
+              </p>
+              <p className="text-[13px] text-text-muted">
+                Daily attendance rates appear once registers are submitted.
+              </p>
             </div>
           ) : (
-            <div className="h-[268px] w-full min-w-0">
-              <ResponsiveContainer width="100%" height={268} minWidth={0}>
+            <div className="h-[276px] w-full min-w-0">
+              <ResponsiveContainer width="100%" height={276} minWidth={0}>
                 <AreaChart
                   data={attendanceTrend}
-                  margin={{ top: 10, right: 8, left: 0, bottom: 0 }}
+                  margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
                 >
                   <defs>
                     <linearGradient id="dashAttGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.22} />
-                      <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0.01} />
+                      <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.2} />
+                      <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid
                     stroke="var(--border)"
+                    strokeOpacity={0.55}
                     strokeDasharray="3 3"
                     vertical={false}
                   />
@@ -372,7 +467,7 @@ export function PerformanceTimelineCard({
                     tick={CHART_AXIS_TICK}
                     tickLine={false}
                     axisLine={false}
-                    minTickGap={32}
+                    minTickGap={34}
                     interval="preserveStartEnd"
                   />
                   <YAxis
@@ -385,12 +480,13 @@ export function PerformanceTimelineCard({
                     tickFormatter={(v) => `${v}%`}
                   />
                   <RechartsTooltip
-                    contentStyle={CHART_TOOLTIP_STYLE}
-                    formatter={(val) => [`${val ?? 0}%`, "Attendance rate"]}
+                    cursor={{ stroke: "var(--border-strong)", strokeDasharray: "3 3" }}
+                    content={<AttendanceTimelineTooltip />}
                   />
                   <ReferenceLine
                     y={85}
                     stroke="var(--success)"
+                    strokeOpacity={0.75}
                     strokeDasharray="4 4"
                     label={{
                       value: "85% target",
@@ -419,9 +515,9 @@ export function PerformanceTimelineCard({
           )
         ) : effectiveMode === "finance" ? (
           <>
-            <div className="sm:hidden max-h-[268px] overflow-y-auto divide-y divide-border">
+            <div className="sm:hidden max-h-[276px] overflow-y-auto divide-y divide-border">
               {collectionTrend.length === 0 ? (
-                <p className="text-center text-text-muted py-10 text-[14px]">
+                <p className="text-center text-text-muted py-12 text-[14px]">
                   No collection records available.
                 </p>
               ) : (
@@ -435,7 +531,8 @@ export function PerformanceTimelineCard({
                         {row.formattedDate}
                       </p>
                       <p className="text-[13px] text-text-muted tabular-nums">
-                        Cash {row.cash.toLocaleString()} · Digital {row.online.toLocaleString()}
+                        Cash {row.cash.toLocaleString()} · Digital{" "}
+                        {row.online.toLocaleString()}
                       </p>
                     </div>
                     <span className="text-[14px] font-semibold text-foreground tabular-nums">
@@ -446,7 +543,12 @@ export function PerformanceTimelineCard({
               )}
             </div>
             <div className="hidden sm:block">
-              <Table variant="plain" stickyHeader maxHeight="268px" density="compact">
+              <Table
+                variant="plain"
+                stickyHeader
+                maxHeight="276px"
+                density="compact"
+              >
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
@@ -458,14 +560,19 @@ export function PerformanceTimelineCard({
                 <TableBody>
                   {collectionTrend.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-text-muted py-10">
+                      <TableCell
+                        colSpan={4}
+                        className="text-center text-text-muted py-12"
+                      >
                         No collection records available.
                       </TableCell>
                     </TableRow>
                   ) : (
                     collectionTrend.map((row) => (
                       <TableRow key={row.date}>
-                        <TableCell className="font-medium">{row.formattedDate}</TableCell>
+                        <TableCell className="font-medium">
+                          {row.formattedDate}
+                        </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {row.cash.toLocaleString()}
                         </TableCell>
@@ -484,9 +591,9 @@ export function PerformanceTimelineCard({
           </>
         ) : (
           <>
-            <div className="sm:hidden max-h-[268px] overflow-y-auto divide-y divide-border">
+            <div className="sm:hidden max-h-[276px] overflow-y-auto divide-y divide-border">
               {attendanceTrend.length === 0 ? (
-                <p className="text-center text-text-muted py-10 text-[14px]">
+                <p className="text-center text-text-muted py-12 text-[14px]">
                   No attendance records available.
                 </p>
               ) : (
@@ -511,7 +618,12 @@ export function PerformanceTimelineCard({
               )}
             </div>
             <div className="hidden sm:block">
-              <Table variant="plain" stickyHeader maxHeight="268px" density="compact">
+              <Table
+                variant="plain"
+                stickyHeader
+                maxHeight="276px"
+                density="compact"
+              >
                 <TableHeader>
                   <TableRow>
                     <TableHead>Date</TableHead>
@@ -523,14 +635,19 @@ export function PerformanceTimelineCard({
                 <TableBody>
                   {attendanceTrend.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-text-muted py-10">
+                      <TableCell
+                        colSpan={4}
+                        className="text-center text-text-muted py-12"
+                      >
                         No attendance records available.
                       </TableCell>
                     </TableRow>
                   ) : (
                     attendanceTrend.map((row) => (
                       <TableRow key={row.date}>
-                        <TableCell className="font-medium">{row.formattedDate}</TableCell>
+                        <TableCell className="font-medium">
+                          {row.formattedDate}
+                        </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {row.present}
                         </TableCell>
@@ -550,13 +667,12 @@ export function PerformanceTimelineCard({
         )}
       </div>
 
-      <div className="pt-4 mt-4 border-t border-border space-y-3">
+      {/* Concise footer */}
+      <div className="pt-4 mt-5 border-t border-border space-y-3">
         {effectiveMode === "finance" && totalMethod > 0 && (
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[13px]">
-              <span className="font-medium text-text-secondary">
-                Cash vs digital
-              </span>
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+              <span className="text-text-muted">Payment channel share</span>
               <span className="font-medium text-foreground tabular-nums">
                 {cashPct}% cash · {onlinePct}% digital
               </span>
@@ -581,11 +697,11 @@ export function PerformanceTimelineCard({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 text-[13.5px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-[13px]">
           <span className="text-text-muted tabular-nums">
             {effectiveMode === "finance"
-              ? `${activeCollectionDays.length} collection day${activeCollectionDays.length === 1 ? "" : "s"}`
-              : `${attendanceTrend.length} day${attendanceTrend.length === 1 ? "" : "s"}${
+              ? `${activeCollectionDays.length} active collection day${activeCollectionDays.length === 1 ? "" : "s"}`
+              : `${attendanceTrend.length} recorded day${attendanceTrend.length === 1 ? "" : "s"}${
                   periodAverageRate > 0 ? ` · ${periodAverageRate}% avg` : ""
                 }`}
           </span>

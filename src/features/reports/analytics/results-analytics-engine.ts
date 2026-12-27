@@ -784,12 +784,11 @@ export function computeComprehensiveAnalytics(
 
     let appearedCount = 0;
     let theorySum = 0;
+    let theoryCount = 0;
     let mcqSum = 0;
+    let mcqCount = 0;
     let practicalSum = 0;
-
-    const tFull = subj.theory_marks || 0;
-    const mFull = subj.mcq_marks || 0;
-    const pFull = subj.practical_marks || 0;
+    let practicalCount = 0;
 
     let resolvedSubjFullMarks = Number(subj.full_marks) || 100;
     for (const st of evaluatedStudents) {
@@ -802,25 +801,34 @@ export function computeComprehensiveAnalytics(
       appearedCount++;
       if (subj.has_theory && sRes.theory !== undefined && sRes.theory !== null) {
         theorySum += Number(sRes.theory);
+        theoryCount++;
       }
       if (subj.has_mcq && sRes.mcq !== undefined && sRes.mcq !== null) {
         mcqSum += Number(sRes.mcq);
+        mcqCount++;
       }
       if (subj.has_practical && sRes.practical !== undefined && sRes.practical !== null) {
         practicalSum += Number(sRes.practical);
+        practicalCount++;
       }
     }
 
-    if (appearedCount === 0) continue;
+    if (appearedCount === 0 || (theoryCount === 0 && mcqCount === 0 && practicalCount === 0)) continue;
 
-    const theoryAvg = tFull > 0 ? Math.round((theorySum / appearedCount) * 10) / 10 : 0;
-    const theoryPct = tFull > 0 ? Math.round((theoryAvg / tFull) * 1000) / 10 : 0;
+    const baseSubjFull = Number(subj.full_marks) || 100;
+    const scaleRatio = baseSubjFull > 0 && resolvedSubjFullMarks > 0 ? resolvedSubjFullMarks / baseSubjFull : 1;
+    const tFull = Math.round((subj.theory_marks || 0) * scaleRatio * 100) / 100;
+    const mFull = Math.round((subj.mcq_marks || 0) * scaleRatio * 100) / 100;
+    const pFull = Math.round((subj.practical_marks || 0) * scaleRatio * 100) / 100;
 
-    const mcqAvg = mFull > 0 ? Math.round((mcqSum / appearedCount) * 10) / 10 : 0;
-    const mcqPct = mFull > 0 ? Math.round((mcqAvg / mFull) * 1000) / 10 : 0;
+    const theoryAvg = tFull > 0 && theoryCount > 0 ? Math.round((theorySum / theoryCount) * 10) / 10 : 0;
+    const theoryPct = tFull > 0 && theoryCount > 0 ? Math.round((theoryAvg / tFull) * 1000) / 10 : 0;
 
-    const practicalAvg = pFull > 0 ? Math.round((practicalSum / appearedCount) * 10) / 10 : 0;
-    const practicalPct = pFull > 0 ? Math.round((practicalAvg / pFull) * 1000) / 10 : 0;
+    const mcqAvg = mFull > 0 && mcqCount > 0 ? Math.round((mcqSum / mcqCount) * 10) / 10 : 0;
+    const mcqPct = mFull > 0 && mcqCount > 0 ? Math.round((mcqAvg / mFull) * 1000) / 10 : 0;
+
+    const practicalAvg = pFull > 0 && practicalCount > 0 ? Math.round((practicalSum / practicalCount) * 10) / 10 : 0;
+    const practicalPct = pFull > 0 && practicalCount > 0 ? Math.round((practicalAvg / pFull) * 1000) / 10 : 0;
 
     let notice: string | undefined = undefined;
     if (subj.has_theory && subj.has_mcq && mcqPct - theoryPct >= 20) {
@@ -873,14 +881,23 @@ export function computeComprehensiveAnalytics(
     return a.roll.localeCompare(b.roll);
   });
 
+  let currentMeritRank = 1;
   const topRankers = ranked.slice(0, 20).map((st, index) => {
+    if (index > 0) {
+      const prev = ranked[index - 1];
+      const isTie =
+        st.isPassed === prev.isPassed &&
+        st.gpa === prev.gpa &&
+        st.totalMarks === prev.totalMarks;
+      if (!isTie) currentMeritRank = index + 1;
+    }
     const isGolden =
       st.gpa === 5.0 &&
       st.isPassed &&
       st.subjectResults.filter((s) => !s.isOptional).every((s) => s.grade === "A+");
 
     return {
-      rank: index + 1,
+      rank: currentMeritRank,
       id: st.studentId,
       name: st.name,
       roll: st.roll,

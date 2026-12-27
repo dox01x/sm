@@ -5,6 +5,13 @@ import { Bell, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatDhakaDate } from "@/lib/date-utils";
 import { cn, hasBengaliScript } from "@/lib/utils";
 import type { PortalNotice } from "@/lib/portal/types";
@@ -49,22 +56,22 @@ export function PortalNoticesTab({ notices }: PortalNoticesTabProps) {
           />
         </div>
 
-        <div className="flex items-center gap-1.5">
-          {(["all", "urgent", "normal"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`h-11 px-4 rounded-lg text-xs font-medium capitalize cursor-pointer transition-colors ${
-                filter === f
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card text-text-secondary border border-border-strong/70 hover:bg-surface-hover"
-              }`}
-            >
-              {f}
-            </button>
-          ))}
-        </div>
+        <Select
+          value={filter}
+          onValueChange={(v) => setFilter(v as "all" | "urgent" | "normal")}
+        >
+          <SelectTrigger
+            aria-label="Filter notices by priority"
+            className="w-full sm:w-[164px] h-11 sm:h-10"
+          >
+            <SelectValue placeholder="All notices" />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="all">All notices</SelectItem>
+            <SelectItem value="urgent">Urgent</SelectItem>
+            <SelectItem value="normal">Normal</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {filteredNotices.length === 0 ? (
@@ -75,7 +82,7 @@ export function PortalNoticesTab({ notices }: PortalNoticesTabProps) {
           action={
             search || filter !== "all"
               ? {
-                  label: "Reset Filters",
+                  label: "Reset filters",
                   onClick: () => {
                     setSearch("");
                     setFilter("all");

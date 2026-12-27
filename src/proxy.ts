@@ -1,7 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { isDevAuthDisabled } from "@/lib/api-auth";
-import { canAccessRoute, type UserRole } from "@/lib/rbac";
+import { canAccessRoute, isValidRole, type UserRole } from "@/lib/rbac";
+import {
+  INTERNAL_AUTH_HEADER,
+  signInternalAuthHeader,
+} from "@/lib/supabase/internal-auth-header";
 
 function redirectWithCookies(
   request: NextRequest,
@@ -39,6 +43,8 @@ const PROTECTED_PREFIXES = [
   "/settings",
   "/attendance",
   "/administration",
+  "/certificates",
+  "/courses",
   "/promotion",
 ];
 
@@ -64,15 +70,24 @@ function hasSupabaseAuthCookie(request: NextRequest): boolean {
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  // Always strip client-supplied internal auth header so it can never be spoofed.
+  const sanitizedHeaders = new Headers(request.headers);
+  sanitizedHeaders.delete(INTERNAL_AUTH_HEADER);
 
   try {
-    // Public landing page, student portal routes, and document verification routes
-    // do not require a Supabase staff session — skip updateSession/auth.getUser().
+    // Public landing page, student portal routes, document verification routes,
+    // and any non-protected route with no Supabase session cookie do not require
+    // updateSession()/auth.getUser().
+    const isProtected = PROTECTED_PREFIXES.some(
+      (p) => pathname === p || pathname.startsWith(p + "/")
+    );
     if (
       isPublicNonStaffPath(pathname) ||
-      (pathname === "/login" && !hasSupabaseAuthCookie(request))
+      (!isProtected && !hasSupabaseAuthCookie(request))
     ) {
-      const response = NextResponse.next({ request });
+      const response = NextResponse.next({
+        request: { headers: sanitizedHeaders },
+      });
       response.headers.set("X-Frame-Options", "DENY");
       response.headers.set("X-Content-Type-Options", "nosniff");
       response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
@@ -90,7 +105,7 @@ export async function proxy(request: NextRequest) {
           { status: 503 }
         );
       }
-      return NextResponse.next({ request });
+      return NextResponse.next({ request: { headers: sanitizedHeaders } });
     }
 
     const { supabaseResponse, user, supabase } = await updateSession(request);
@@ -99,10 +114,6 @@ export async function proxy(request: NextRequest) {
     if (isDevAuthDisabled()) {
       return supabaseResponse;
     }
-
-    const isProtected = PROTECTED_PREFIXES.some(
-      (p) => pathname === p || pathname.startsWith(p + "/")
-    );
 
     // Unauthenticated user trying to access protected route -> redirect to login
     if (!user && isProtected) {
@@ -153,19 +164,27 @@ export async function proxy(request: NextRequest) {
     // Role-based route guard for ALL protected routes (including /dashboard).
     // The role is ALWAYS resolved from the profiles table — user metadata and
     // cookies are client-controllable and must never grant page access.
+    let finalResponse = supabaseResponse;
+
     if (user && isProtected) {
       let role: UserRole | undefined;
+      let profileFullName = "";
+      let profileUpdatedAt = "";
 
       try {
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("role")
+          .select("id, role, full_name, updated_at")
           .eq("id", user.id)
           .maybeSingle();
         if (profileError) {
           console.error("Proxy profile lookup error:", profileError);
         }
-        role = profile?.role as UserRole | undefined;
+        if (profile && isValidRole(profile.role)) {
+          role = profile.role;
+          profileFullName = profile.full_name || "";
+          profileUpdatedAt = profile.updated_at || "";
+        }
         if (role) {
           // Cache is informational only (never read for authorization).
           supabaseResponse.cookies.set("edu_user_role", role, {
@@ -191,20 +210,61 @@ export async function proxy(request: NextRequest) {
           pathname === "/dashboard" ? "/login?reason=access_denied" : "/dashboard?access=denied";
         return redirectWithCookies(request, supabaseResponse, deniedTarget);
       }
+
+      // Forward HMAC-signed verified context to Server Components so DashboardLayout
+      // and pages skip repeating supabase.auth.getUser() + profiles queries.
+      const signedCtx = await signInternalAuthHeader({
+        userId: user.id,
+        email: user.email ?? null,
+        role,
+        fullName:
+          profileFullName ||
+          (typeof user.user_metadata?.full_name === "string"
+            ? user.user_metadata.full_name.trim()
+            : "") ||
+          user.email?.split("@")[0] ||
+          "User",
+        updatedAt: profileUpdatedAt,
+      });
+
+      // Rebuild forwarded headers from post-updateSession request.headers so any
+      // refreshed Supabase JWT cookies set by updateSession() are preserved for
+      // downstream Server Components, while never allowing client header spoofing.
+      const forwardHeaders = new Headers(request.headers);
+      forwardHeaders.delete(INTERNAL_AUTH_HEADER);
+      if (signedCtx) {
+        forwardHeaders.set(INTERNAL_AUTH_HEADER, signedCtx);
+      }
+      finalResponse = NextResponse.next({
+        request: { headers: forwardHeaders },
+      });
+      supabaseResponse.cookies.getAll().forEach((cookie) => {
+        finalResponse.cookies.set({
+          name: cookie.name,
+          value: cookie.value,
+          path: cookie.path ?? "/",
+          domain: cookie.domain,
+          maxAge: cookie.maxAge,
+          expires: cookie.expires,
+          httpOnly: cookie.httpOnly,
+          secure: cookie.secure,
+          sameSite: cookie.sameSite,
+        });
+      });
     }
 
     // Prevent caching of authenticated pages & add security headers
-    supabaseResponse.headers.set(
+    finalResponse.headers.set(
       "Cache-Control",
       "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0"
     );
-    supabaseResponse.headers.set("Pragma", "no-cache");
-    supabaseResponse.headers.set("Expires", "0");
-    supabaseResponse.headers.set("X-Frame-Options", "DENY");
-    supabaseResponse.headers.set("X-Content-Type-Options", "nosniff");
-    supabaseResponse.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+    finalResponse.headers.set("Pragma", "no-cache");
+    finalResponse.headers.set("Expires", "0");
+    finalResponse.headers.set("X-Frame-Options", "DENY");
+    finalResponse.headers.set("X-Content-Type-Options", "nosniff");
+    finalResponse.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
 
-    return supabaseResponse;
+    return finalResponse;
   } catch (err) {
     console.error("Proxy auth error:", err);
     // For protected routes, fail closed — redirect to login instead of granting access.
@@ -214,8 +274,8 @@ export async function proxy(request: NextRequest) {
     if (isProtected) {
       return NextResponse.redirect(new URL("/login?reason=session_expired", request.url));
     }
-    // For public routes, allow through
-    return NextResponse.next({ request });
+    // For public routes, allow through with sanitized headers
+    return NextResponse.next({ request: { headers: sanitizedHeaders } });
   }
 }
 

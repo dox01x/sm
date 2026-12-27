@@ -3,6 +3,7 @@ import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { APP_ROLES } from "@/lib/schemas/api";
 import { isUuid } from "@/lib/validation";
 import { filterDisplayClasses } from "@/lib/class-normalization";
+import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import {
   calculateDateRangeBounds,
   fetchStudentRoster,
@@ -111,10 +112,33 @@ export async function GET(request: NextRequest) {
       supabase.from("classes").select("id, name, numeric_value").order("numeric_value", { ascending: true })
     );
     const classOptionsPromise = classesPromise.then((r) => r.data || []);
+    // Wrap PostgrestFilterBuilders in Promise.resolve so multiple consumers share
+    // a single HTTP request instead of re-executing the cold builder on each await.
+    const sharedNoticesPromise = Promise.resolve(
+      supabase
+        .from("notices")
+        .select("id, title, priority, created_at")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(8)
+    );
+    const canViewFinance =
+      roleContext.role !== "class_teacher" && roleContext.role !== "exam_controller";
+    const sharedRecentPaymentsPromise = canViewFinance
+      ? Promise.resolve(
+          supabase
+            .from("tuition_payments")
+            .select(
+              "id, receipt_number, student_id, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason"
+            )
+            .order("payment_date", { ascending: false })
+            .limit(classId ? 40 : 10)
+        )
+      : undefined;
 
     // Concurrently aggregate domain data
     const [
-      schoolInfoRes,
+      schoolBranding,
       classesRes,
       unfilteredRoster,
       studentMetrics,
@@ -125,21 +149,27 @@ export async function GET(request: NextRequest) {
       operationsMetrics,
       activityFeed,
     ] = await Promise.all([
-      supabase
-        .from("school_info")
-        .select("name, address, phone, email, logo_url, current_academic_year, established_year")
-        .limit(1)
-        .maybeSingle(),
+      getPublicSchoolBranding(),
       classesPromise,
       unfilteredRosterPromise,
       getStudentMetrics(supabase, filters, roleContext, rosterPromise, classOptionsPromise, bounds),
       getStaffMetrics(supabase),
       getAttendanceMetrics(supabase, bounds, filters, roleContext, classOptionsPromise, rosterPromise),
-      getFinanceMetrics(supabase, bounds, filters, roleContext, rosterPromise),
+      getFinanceMetrics(supabase, bounds, filters, roleContext, rosterPromise, sharedRecentPaymentsPromise, classOptionsPromise),
       getAcademicMetrics(supabase, bounds, roleContext),
-      getOperationsMetrics(supabase, roleContext),
-      getActivityFeed(supabase, roleContext, 8),
+      getOperationsMetrics(supabase, roleContext, sharedNoticesPromise),
+      getActivityFeed(supabase, roleContext, 8, sharedNoticesPromise, sharedRecentPaymentsPromise),
     ]);
+
+    const schoolInfoData = {
+      name: schoolBranding.name,
+      address: schoolBranding.address,
+      phone: schoolBranding.phone,
+      email: schoolBranding.email,
+      logo_url: schoolBranding.logo_url,
+      current_academic_year: schoolBranding.current_academic_year,
+      established_year: schoolBranding.established_year,
+    };
 
     const classCountMap = new Map<string, number>();
     for (const stu of unfilteredRoster) {
@@ -166,7 +196,7 @@ export async function GET(request: NextRequest) {
           role: roleContext.role,
           assignedClasses: roleContext.assignedClasses || [],
         },
-        school: schoolInfoRes.data,
+        school: schoolInfoData,
         classes: displayClasses.map((c) => ({
           id: c.id,
           name: c.name,

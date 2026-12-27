@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible } from "@/lib/rbac";
 import { NAV_GROUPS, isActive } from "@/config/navigation";
@@ -13,6 +13,7 @@ import { InstitutionCrest } from "@/components/layout/public-shell";
 import { SlideDrawer } from "@/components/motion";
 import {
   Sidebar as BaseSidebar,
+  SidebarDivider,
   SidebarHeader,
   SidebarNav,
   SidebarSection,
@@ -27,22 +28,18 @@ export interface SidebarSchoolInfo {
   current_academic_year: string | null;
 }
 
-function CountBadge({ children }: { children: React.ReactNode }) {
-  return (
-    <span className="rounded-md bg-[var(--primary-tint)] border border-primary/20 px-1.5 py-0.5 text-[13px] font-medium leading-none text-primary tabular-nums">
-      {children}
-    </span>
-  );
-}
-
 export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState<boolean>(false);
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const lastActiveGroupRef = useRef<string | null>(null);
   const { role, loading } = useUserRole();
 
-  const schoolName = formatInstitutionName(schoolInfo?.name, INSTITUTION_DEFAULTS.name);
+  const schoolName = formatInstitutionName(
+    schoolInfo?.name,
+    INSTITUTION_DEFAULTS.name
+  );
   const academicYear = schoolInfo?.current_academic_year || null;
 
   // Hydrate persisted sidebar collapsed preference after mount.
@@ -51,12 +48,11 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
     queueMicrotask(() => {
       if (cancelled) return;
       try {
-        const savedCollapsed = localStorage.getItem("sidebar-collapsed");
-        if (savedCollapsed === "true") {
+        if (localStorage.getItem("sidebar-collapsed") === "true") {
           setCollapsed(true);
         }
       } catch {
-        // Ignore storage errors
+        // Ignore storage errors in restricted browsing contexts
       }
     });
     return () => {
@@ -72,23 +68,27 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
     })).filter((group) => group.items.length > 0);
   }, [role, loading]);
 
-  // Smart accordion default: only the active module group opens automatically when navigating,
-  // avoiding a 40-row link wall while still allowing any group (including active) to collapse cleanly.
-  useEffect(() => {
-    const activeGroup = filteredNavGroups.find(
+  const activeGroupId = useMemo(() => {
+    const found = filteredNavGroups.find(
       (g) =>
         g.id !== "main" &&
-        g.items.some((item) => isActive(item.href, pathname, item.exact, item.activePrefixes))
+        g.items.some((item) =>
+          isActive(item.href, pathname, item.exact, item.activePrefixes)
+        )
     );
-    if (activeGroup) {
+    return found?.id ?? null;
+  }, [filteredNavGroups, pathname]);
+
+  // Keep the sidebar concise: when navigating into a different module group,
+  // focus that group automatically instead of accumulating open sections.
+  useEffect(() => {
+    if (activeGroupId && activeGroupId !== lastActiveGroupRef.current) {
+      lastActiveGroupRef.current = activeGroupId;
       queueMicrotask(() => {
-        setOpenGroups((prev) => {
-          if (prev[activeGroup.id]) return prev;
-          return { ...prev, [activeGroup.id]: true };
-        });
+        setOpenGroups({ [activeGroupId]: true });
       });
     }
-  }, [pathname, filteredNavGroups]);
+  }, [activeGroupId]);
 
   const handleCollapsedChange = useCallback((next: boolean) => {
     setCollapsed(next);
@@ -139,6 +139,65 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
     queueMicrotask(closeMobile);
   }, [pathname, closeMobile]);
 
+  const mainGroup = filteredNavGroups.find((g) => g.id === "main");
+  const domainGroups = filteredNavGroups.filter(
+    (g) => g.id !== "main" && g.id !== "settings"
+  );
+  const settingsGroup = filteredNavGroups.find((g) => g.id === "settings");
+
+  const renderGroupAccordion = (
+    group: (typeof filteredNavGroups)[number],
+    isMobileView: boolean
+  ) => {
+    const hasActiveChild = group.items.some((item) =>
+      isActive(item.href, pathname, item.exact, item.activePrefixes)
+    );
+    const isGroupOpen = !!openGroups[group.id];
+    const GroupIcon = group.icon;
+
+    return (
+      <SidebarNested
+        key={group.id}
+        icon={
+          GroupIcon ? <GroupIcon className="size-4" strokeWidth={1.75} /> : undefined
+        }
+        label={group.label}
+        active={hasActiveChild}
+        open={isGroupOpen}
+        onOpenChange={(next) => handleGroupOpenChange(group.id, next)}
+        triggerClassName={isMobileView ? "h-11" : "h-9"}
+      >
+        {group.items.map((item) => {
+          const active = isActive(
+            item.href,
+            pathname,
+            item.exact,
+            item.activePrefixes
+          );
+          const ItemIcon = item.icon;
+          return (
+            <SidebarItem
+              key={item.href}
+              href={item.href}
+              icon={<ItemIcon className="size-4" strokeWidth={1.75} />}
+              active={active}
+              className={
+                isMobileView
+                  ? "h-11 px-2.5 text-[14px]"
+                  : active
+                    ? "h-8 px-2.5 text-[13px] font-medium"
+                    : "h-8 px-2.5 text-[13px] font-normal"
+              }
+              onClick={closeMobile}
+            >
+              {item.title}
+            </SidebarItem>
+          );
+        })}
+      </SidebarNested>
+    );
+  };
+
   const renderNavContent = (isMobileView: boolean) => {
     const showLogoOnlyInHeader = collapsed && !isMobileView;
     const brandContent = (
@@ -148,9 +207,9 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
           institutionName={schoolName}
           size="sm"
         />
-        {(!collapsed || isMobileView) && (
+        {!showLogoOnlyInHeader && (
           <div className="flex flex-col min-w-0">
-            <span className="gw-display line-clamp-2 text-[15.5px] leading-[1.2] text-foreground">
+            <span className="gw-display line-clamp-2 text-[15px] leading-[1.2] text-foreground">
               {schoolName}
             </span>
             {academicYear && (
@@ -165,13 +224,7 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
 
     return (
       <>
-        <SidebarHeader
-          className={
-            showLogoOnlyInHeader
-              ? "border-b border-[var(--sidebar-border)]"
-              : "h-[68px] py-0 border-b border-[var(--sidebar-border)]"
-          }
-        >
+        <SidebarHeader className="border-b border-[var(--sidebar-border)]">
           {showLogoOnlyInHeader ? (
             <div className="flex items-center justify-center min-w-0">
               {brandContent}
@@ -180,7 +233,7 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
             <Link
               href="/dashboard"
               onClick={closeMobile}
-              className="flex items-center gap-2.5 min-w-0 flex-1"
+              className="flex items-center gap-2.5 min-w-0 flex-1 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {brandContent}
             </Link>
@@ -189,10 +242,10 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
             <button
               type="button"
               onClick={closeMobile}
-              className="ml-auto size-10 flex items-center justify-center text-text-muted hover:text-foreground hover:bg-[var(--sidebar-hover)] rounded-lg transition-colors cursor-pointer"
+              className="ml-auto size-10 flex items-center justify-center text-[var(--sidebar-icons)] hover:text-foreground hover:bg-[var(--sidebar-hover)] rounded-lg transition-colors cursor-pointer"
               aria-label="Close navigation menu"
             >
-              <X className="size-4.5" strokeWidth={1.75} />
+              <X className="size-4" strokeWidth={1.75} />
             </button>
           ) : (
             <SidebarToggle className="ml-auto" />
@@ -200,80 +253,54 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
         </SidebarHeader>
 
         <SidebarNav>
-          {filteredNavGroups.map((group) => {
-            const isMain = group.id === "main";
-            const hasActiveChild = group.items.some((item) =>
-              isActive(item.href, pathname, item.exact, item.activePrefixes)
-            );
-            const isGroupOpen = !!openGroups[group.id];
-            const GroupIcon = group.icon;
+          {mainGroup && (
+            <SidebarSection aria-label="Overview">
+              {mainGroup.items.map((item) => {
+                const active = isActive(
+                  item.href,
+                  pathname,
+                  item.exact,
+                  item.activePrefixes
+                );
+                const ItemIcon = item.icon;
+                return (
+                  <SidebarItem
+                    key={item.href}
+                    href={item.href}
+                    icon={<ItemIcon className="size-4" strokeWidth={1.75} />}
+                    active={active}
+                    className={
+                      isMobileView
+                        ? "h-11 text-[14px] font-medium"
+                        : "h-9 text-[14px] font-medium"
+                    }
+                    onClick={closeMobile}
+                  >
+                    {item.title}
+                  </SidebarItem>
+                );
+              })}
+            </SidebarSection>
+          )}
 
-            if (isMain) {
-              return (
-                <SidebarSection key={group.id} label={group.label}>
-                  {group.items.map((item) => {
-                    const active = isActive(item.href, pathname, item.exact, item.activePrefixes);
-                    const ItemIcon = item.icon;
-                    return (
-                      <SidebarItem
-                        key={item.href}
-                        href={item.href}
-                        icon={<ItemIcon className="size-4" strokeWidth={1.75} />}
-                        active={active}
-                        className={isMobileView ? "min-h-[42px]" : "min-h-[34px]"}
-                        badge={
-                          item.badge ? (
-                            <CountBadge>{item.badge}</CountBadge>
-                          ) : undefined
-                        }
-                        onClick={closeMobile}
-                      >
-                        {item.title}
-                      </SidebarItem>
-                    );
-                  })}
-                </SidebarSection>
-              );
-            }
+          {mainGroup && domainGroups.length > 0 && <SidebarDivider />}
 
-            return (
-              <SidebarSection key={group.id}>
-                <SidebarNested
-                  icon={
-                    GroupIcon ? (
-                      <GroupIcon className="size-4" strokeWidth={1.75} />
-                    ) : undefined
-                  }
-                  label={group.label}
-                  active={hasActiveChild}
-                  open={isGroupOpen}
-                  onOpenChange={(next) => handleGroupOpenChange(group.id, next)}
-                >
-                  {group.items.map((item) => {
-                    const active = isActive(item.href, pathname, item.exact, item.activePrefixes);
-                    const ItemIcon = item.icon;
-                    return (
-                      <SidebarItem
-                        key={item.href}
-                        href={item.href}
-                        icon={<ItemIcon className="size-4" strokeWidth={1.75} />}
-                        active={active}
-                        className={isMobileView ? "min-h-[42px]" : "min-h-[32px]"}
-                        badge={
-                          item.badge ? (
-                            <CountBadge>{item.badge}</CountBadge>
-                          ) : undefined
-                        }
-                        onClick={closeMobile}
-                      >
-                        {item.title}
-                      </SidebarItem>
-                    );
-                  })}
-                </SidebarNested>
+          {domainGroups.length > 0 && (
+            <SidebarSection aria-label="Modules">
+              {domainGroups.map((group) =>
+                renderGroupAccordion(group, isMobileView)
+              )}
+            </SidebarSection>
+          )}
+
+          {settingsGroup && (
+            <>
+              {(mainGroup || domainGroups.length > 0) && <SidebarDivider />}
+              <SidebarSection aria-label="System">
+                {renderGroupAccordion(settingsGroup, isMobileView)}
               </SidebarSection>
-            );
-          })}
+            </>
+          )}
         </SidebarNav>
       </>
     );
@@ -289,14 +316,16 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
         backdropClassName="lg:hidden"
         className="lg:hidden w-[280px] max-w-[85vw] overflow-hidden bg-sidebar p-0 shadow-[var(--shadow-modal)]"
       >
-        <BaseSidebar
-          variant="default"
-          collapsed={false}
-          width={280}
-          className="h-full !w-full border-r-0 bg-sidebar"
-        >
-          {renderNavContent(true)}
-        </BaseSidebar>
+        {mobileOpen ? (
+          <BaseSidebar
+            variant="default"
+            collapsed={false}
+            width={280}
+            className="h-full !w-full border-r-0 bg-sidebar"
+          >
+            {renderNavContent(true)}
+          </BaseSidebar>
+        ) : null}
       </SlideDrawer>
 
       <div className="hidden lg:block shrink-0 sticky top-0 h-dvh z-30">

@@ -23,7 +23,13 @@ export const SURFACE_LINK =
   "taste-link min-h-10 sm:min-h-8 text-[13.5px] font-medium text-[var(--link)] hover:text-primary transition-colors after:h-[2.5px]! after:rounded-full after:bg-[var(--link)] after:bottom-1.5! sm:after:bottom-0.5!";
 
 export const SURFACE_MASTHEAD_SELECT =
-  "h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium";
+  "h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums";
+
+export const SURFACE_FILTER_SELECT =
+  "h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums";
+
+export const SURFACE_FILTER_SELECT_SM =
+  "h-10 sm:h-8.5 rounded-lg border-border-strong bg-card text-[13px] font-medium tabular-nums";
 
 export const SURFACE_MASTHEAD_OUTLINE =
   "h-11 sm:h-10 px-3.5 rounded-lg border-border-strong bg-card gap-1.5 text-[13.5px] font-medium";

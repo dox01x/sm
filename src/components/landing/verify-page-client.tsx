@@ -23,6 +23,8 @@ const DOCUMENT_TYPE_LABELS: Record<string, string> = {
   TESTIMONIAL: "Official Testimonial",
   MERIT: "Merit Certificate",
   CHARACTER: "Character Certificate",
+  MIGRATION: "Migration Certificate",
+  CLEARANCE: "Clearance Certificate",
   ADMIT: "Examination Admit Card",
   MARKSHEET: "Academic Marksheet",
   tuition_receipt: "Tuition Fee Payment Receipt",

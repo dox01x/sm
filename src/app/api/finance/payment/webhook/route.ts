@@ -26,19 +26,28 @@ interface ClaimedOrderRow {
 }
 
 export async function POST(request: Request) {
-  const supabase = createAdminClient();
-
   try {
     const ip = extractClientIp(request.headers);
     const rateLimit = await checkDistributedRateLimit({
       key: `payment_webhook:ip:${ip}`,
       maxAttempts: 60,
       windowSeconds: 60,
+      failClosed: true,
     });
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { success: false, error: "Too many webhook requests" },
         { status: 429, headers: { "Retry-After": String(rateLimit.retryAfter || 60) } }
+      );
+    }
+
+    let supabase;
+    try {
+      supabase = createAdminClient();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "Payment service is temporarily unavailable" },
+        { status: 503 }
       );
     }
 

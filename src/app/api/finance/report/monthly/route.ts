@@ -34,6 +34,8 @@ interface TuitionPaymentRow {
 
 interface SalaryPaymentRow {
   net_salary: number | null;
+  status?: string | null;
+  cancel_reason?: string | null;
 }
 
 
@@ -67,12 +69,12 @@ export async function GET(request: Request) {
         supabase.from('expense_entries').select('category, amount').match({ month, year }).order('id').range(from, to)
       ),
       fetchAllPages<SalaryPaymentRow>((from, to) =>
-        supabase.from('salary_payments').select('net_salary').match({ month, year }).order('id').range(from, to)
+        supabase.from('salary_payments').select('net_salary, status, cancel_reason').match({ month, year }).order('id').range(from, to)
       ),
       (async () => {
         try {
           const result = await fetchAllPages<SalaryPaymentRow>((from, to) =>
-            supabase.from('staff_salary_payments').select('net_salary').match({ month, year }).order('id').range(from, to)
+            supabase.from('staff_salary_payments').select('net_salary, status, cancel_reason').match({ month, year }).order('id').range(from, to)
           );
           return result.error ? { data: [], error: null } : result;
         } catch {
@@ -86,7 +88,7 @@ export async function GET(request: Request) {
         supabase.from('fee_structure').select('class_name, amount').match({ fee_type: 'tuition', academic_year: year.toString(), is_active: true }).order('id').range(from, to)
       ),
       fetchAllPages<StudentClassRow>((from, to) =>
-        supabase.from('students').select('id, classes(name)').order('id').range(from, to)
+        supabase.from('students').select('id, status, fees_start_month, classes(name)').order('id').range(from, to)
       ),
     ]);
 
@@ -96,8 +98,8 @@ export async function GET(request: Request) {
 
     const incomeEntries = incomeRes.data || [];
     const expenseEntries = expenseRes.data || [];
-    const salaryPayments = salaryRes.data || [];
-    const staffSalaryPayments = staffSalaryRes.data || [];
+    const salaryPayments = (salaryRes.data || []).filter((sp) => !isPaymentVoid(sp));
+    const staffSalaryPayments = (staffSalaryRes.data || []).filter((sp) => !isPaymentVoid(sp));
     const tuitionPayments = (tuitionRes.data || []).filter(p => !isPaymentVoid(p));
 
     const incomeMap = new Map<string, number>();
@@ -128,6 +130,10 @@ export async function GET(request: Request) {
 
     if (fees.length > 0 && stds.length > 0) {
       stds.forEach((s) => {
+          const stStatus = String((s as { status?: string | null }).status || 'active').trim().toLowerCase();
+          if (stStatus !== 'active') return;
+          const startMonth = Math.max(1, Number((s as { fees_start_month?: number | null }).fees_start_month) || 1);
+          if (month < startMonth) return;
           const className = s.classes?.name;
           if (className) {
             const matched = fees.find((f) => matchesClassName(f.class_name, className));

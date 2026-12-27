@@ -192,9 +192,9 @@ export function KpiStrip({
                 {typeof cell.progressPct === "number" && (
                   <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+                      className="h-full w-full origin-left rounded-full bg-primary transition-transform duration-300 motion-reduce:transition-none"
                       style={{
-                        width: `${Math.max(0, Math.min(100, cell.progressPct))}%`,
+                        transform: `scaleX(${Math.max(0, Math.min(1, cell.progressPct / 100))})`,
                       }}
                     />
                   </div>

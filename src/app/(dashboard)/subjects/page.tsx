@@ -281,8 +281,7 @@ export default function SubjectsPage() {
                             </span>
                             <p className="text-[13px] text-text-muted">
                                 Register subjects per class. Set full marks,
-                                pass marks, theory, MCQ, practical, and weights
-                                in{" "}
+                                pass marks, and exam weights in{" "}
                                 <Link
                                     href="/exams?tab=subjectConfig"
                                     className="font-medium text-[var(--link)] hover:underline underline-offset-4"
@@ -346,9 +345,9 @@ export default function SubjectsPage() {
                             </DialogTitle>
                             <DialogDescription className="text-[13.5px]">
                                 Set the subject name, stream group, and whether
-                                it is optional. Exam marks and component splits
-                                are configured under Examinations → Subjects
-                                &amp; marks.
+                                it is optional. Exam marks and weights are
+                                configured under Examinations → Subjects &amp;
+                                marks.
                             </DialogDescription>
                         </DialogHeader>
                         <form

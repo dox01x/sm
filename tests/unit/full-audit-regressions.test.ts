@@ -151,7 +151,105 @@ function readSrc(relPath: string): string {
   assert.equal(dueSummary.partiallyPaidMonths[2]?.paid, 400);
   assert.equal(dueSummary.partiallyPaidMonths[2]?.remaining, 600);
   assert.equal(dueSummary.paidMonths.includes(3), false, "Voided payment must not mark month as paid");
-  console.log("  ✔ [PASS] Due calculator handles discounts, partial payments, and void exclusion accurately");
+
+  // Descending payment_date order (newest arrears settlement BEFORE older partial receipt)
+  // must clear arrears to 0 instead of clamping to 0 and re-adding the old shortfall.
+  const descArrearsSummary = computeStudentPaymentSummary(
+    [
+      {
+        year: 2026,
+        payment_date: "2026-01-20T10:00:00Z",
+        amount_due: 1000,
+        amount_paid: 1000,
+        status: "completed",
+        fee_details: [{ type: "arrears", year: 2026, amount: 1000 }],
+      },
+      {
+        year: 2026,
+        payment_date: "2026-01-10T10:00:00Z",
+        amount_due: 3000,
+        amount_paid: 2000,
+        status: "completed",
+        fee_details: [{ type: "session", year: 2026, amount: 3000 }],
+      },
+    ],
+    1500,
+    2026
+  );
+  assert.equal(descArrearsSummary.totalArrears, 0, "Arrears paid in newer receipt (DESC order) must settle older partial balance");
+
+  // Previous-year partial tuition that was later paid off in the same previous year
+  // must NOT create phantom arrears in the next academic year.
+  const settledPriorYearSummary = computeStudentPaymentSummary(
+    [
+      {
+        year: 2025,
+        payment_date: "2025-01-20T10:00:00Z",
+        amount_due: 1000,
+        amount_paid: 1000,
+        status: "completed",
+        fee_details: [{ type: "tuition", month: 1, year: 2025, amount: 1000 }],
+      },
+      {
+        year: 2025,
+        payment_date: "2025-01-10T10:00:00Z",
+        amount_due: 1500,
+        amount_paid: 500,
+        status: "completed",
+        fee_details: [{ type: "tuition", month: 1, year: 2025, amount: 1500 }],
+      },
+    ],
+    1500,
+    2026
+  );
+  assert.equal(settledPriorYearSummary.totalArrears, 0, "Settled prior-year partial tuition must not create phantom next-year arrears");
+
+  // Non-tuition monthly fee (hostel) partial payment must surface in totalArrears & paidMonthlyByType
+  // and clear cleanly once the balance is paid.
+  const hostelPartialSummary = computeStudentPaymentSummary(
+    [
+      {
+        year: 2026,
+        payment_date: "2026-01-10T10:00:00Z",
+        amount_due: 3000,
+        amount_paid: 2000,
+        status: "completed",
+        fee_details: [{ type: "hostel", month: 1, year: 2026, amount: 3000 }],
+      },
+    ],
+    1500,
+    2026
+  );
+  assert.equal(hostelPartialSummary.totalArrears, 1000, "Partial hostel fee shortfall must not vanish from arrears");
+  assert.equal(hostelPartialSummary.paidMonthlyByType.hostel?.[1], 2000);
+  assert.equal(hostelPartialSummary.otherMonthlyShortfalls.hostel?.[1], 1000);
+
+  const hostelSettledSummary = computeStudentPaymentSummary(
+    [
+      {
+        year: 2026,
+        payment_date: "2026-01-20T10:00:00Z",
+        amount_due: 1000,
+        amount_paid: 1000,
+        status: "completed",
+        fee_details: [{ type: "hostel", month: 1, year: 2026, amount: 1000 }],
+      },
+      {
+        year: 2026,
+        payment_date: "2026-01-10T10:00:00Z",
+        amount_due: 3000,
+        amount_paid: 2000,
+        status: "completed",
+        fee_details: [{ type: "hostel", month: 1, year: 2026, amount: 3000 }],
+      },
+    ],
+    1500,
+    2026
+  );
+  assert.equal(hostelSettledSummary.totalArrears, 0, "Paying remaining hostel balance must clear hostel arrears to 0");
+  assert.equal(hostelSettledSummary.paidMonthlyByType.hostel?.[1], 3000);
+
+  console.log("  ✔ [PASS] Due calculator handles discounts, partial payments, void exclusion, DESC arrears, prior-year settlements, and hostel balances accurately");
 }
 
 // 4. Portal session tokenVersion round-trip & tamper rejection

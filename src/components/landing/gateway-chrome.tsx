@@ -6,18 +6,22 @@ import Link from "next/link";
 import { useTheme } from "next-themes";
 import { ExternalLink, Moon, Sun } from "lucide-react";
 import { cn, sanitizeLogoUrl } from "@/lib/utils";
+import { getDhakaYear } from "@/lib/date-utils";
 import { SURFACE_CARD } from "@/components/ui/surface";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
+
+export { getDhakaYear };
 
 export const GW_WRAP = "mx-auto w-full max-w-[1240px] px-5 sm:px-6 xl:px-12";
 export const GW_H2 = "gw-display text-[clamp(1.9rem,3.4vw,2.75rem)] leading-[1.06] text-balance";
 export const GW_BRAND_TEXT =
   "gw-display truncate max-w-[232px] text-[15px] leading-none sm:max-w-none sm:text-[17.5px] xl:text-[19px]";
 
-/** Escapes, closes on desktop breakpoint, and locks background scroll while mobile nav is open. */
+/** Escapes, restores trigger focus, closes on desktop breakpoint, and locks background scroll while mobile nav is open. */
 export function useGatewayDrawer(
   open: boolean,
-  setOpen: React.Dispatch<React.SetStateAction<boolean>>
+  setOpen: React.Dispatch<React.SetStateAction<boolean>>,
+  triggerRef?: React.RefObject<HTMLButtonElement | null>
 ) {
   useEffect(() => {
     if (!open) return;
@@ -26,7 +30,12 @@ export function useGatewayDrawer(
     document.body.style.overflow = "hidden";
     document.documentElement.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        requestAnimationFrame(() => {
+          triggerRef?.current?.focus();
+        });
+      }
     };
     const mql = window.matchMedia("(min-width: 1024px)");
     const onMediaChange = (e: MediaQueryListEvent) => {
@@ -40,7 +49,7 @@ export function useGatewayDrawer(
       window.removeEventListener("keydown", onKey);
       mql.removeEventListener("change", onMediaChange);
     };
-  }, [open, setOpen]);
+  }, [open, setOpen, triggerRef]);
 }
 
 const BTN_BASE =
@@ -73,13 +82,6 @@ export function StarLattice({ className }: { className?: string }) {
   );
 }
 
-export function getDhakaYear(): string {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Dhaka",
-    year: "numeric",
-  }).format(new Date());
-}
-
 export function GatewayThemeSwitch() {
   const { resolvedTheme, setTheme } = useTheme();
   return (
@@ -87,6 +89,7 @@ export function GatewayThemeSwitch() {
       type="button"
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       aria-label="Switch between light and dark theme"
+      title="Switch between light and dark theme"
       className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[var(--gw-tint)] hover:text-[var(--gw-link)] motion-reduce:transition-none"
     >
       <Sun className="size-[18px] dark:hidden" strokeWidth={1.75} aria-hidden="true" />
@@ -134,14 +137,16 @@ export function GatewayFooter({
           "flex flex-col gap-8 py-10 md:flex-row md:items-center md:justify-between"
         )}
       >
-        <div>
-          {schoolName && <p className="gw-display text-[22px]">{schoolName}</p>}
-          {metaParts.length > 0 && (
-            <p className="mt-1.5 text-[14px] text-text-secondary">
-              {metaParts.join(" · ")}
-            </p>
-          )}
-        </div>
+        {(schoolName || metaParts.length > 0) && (
+          <div>
+            {schoolName && <p className="gw-display text-[19px] leading-snug">{schoolName}</p>}
+            {metaParts.length > 0 && (
+              <p className="mt-1.5 text-[14px] text-text-secondary">
+                {metaParts.join(" · ")}
+              </p>
+            )}
+          </div>
+        )}
         <nav aria-label="Footer" className="flex flex-wrap gap-x-7 gap-y-1 text-[14.5px]">
           <Link
             href="/admission"

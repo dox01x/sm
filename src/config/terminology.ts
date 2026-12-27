@@ -124,9 +124,29 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
     title: "Teacher Shifts & Duty",
     category: NAV_GROUP_LABELS.administration,
   },
+  "/administration/calendar": {
+    title: "Academic Calendar",
+    category: NAV_GROUP_LABELS.administration,
+  },
+  "/administration/messages": {
+    title: "Messages",
+    category: NAV_GROUP_LABELS.administration,
+  },
+  "/certificates": {
+    title: "Certificates",
+    category: NAV_GROUP_LABELS.administration,
+  },
   "/promotion": {
     title: "Student Promotion",
     category: NAV_GROUP_LABELS.administration,
+  },
+  "/courses": {
+    title: "Courses",
+    category: NAV_GROUP_LABELS.academic,
+  },
+  "/finance/report": {
+    title: "Financial Reports",
+    category: NAV_GROUP_LABELS.finance,
   },
   "/settings": { title: "Settings", category: NAV_GROUP_LABELS.settings },
   "/settings/users": {
@@ -134,7 +154,11 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
     category: NAV_GROUP_LABELS.settings,
   },
   "/settings/permissions": {
-    title: "Role Access",
+    title: "Roles & Permissions",
+    category: NAV_GROUP_LABELS.settings,
+  },
+  "/settings/activity-log": {
+    title: "Activity Log",
     category: NAV_GROUP_LABELS.settings,
   },
   "/reset-password": { title: "Reset Password", category: "Account" },

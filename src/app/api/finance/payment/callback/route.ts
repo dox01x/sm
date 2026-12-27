@@ -48,6 +48,7 @@ async function handleCallback(request: Request) {
     key: `payment_callback:ip:${ip}`,
     maxAttempts: 30,
     windowSeconds: 60,
+    failClosed: true,
   });
   if (!rateLimit.allowed) {
     return NextResponse.json(

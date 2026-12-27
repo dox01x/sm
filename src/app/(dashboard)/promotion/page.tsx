@@ -98,8 +98,15 @@ export default function PromotionPage() {
                 student_id: string;
                 exam_id: string;
                 subject_id: string;
+                theory: number | null;
+                mcq: number | null;
+                practical: number | null;
                 total: number | null;
-                subjects: { full_marks: number; pass_marks: number } | null;
+                subjects: {
+                    full_marks: number;
+                    pass_marks: number;
+                    is_optional?: boolean | null;
+                } | null;
             }
             interface EligibilityStudentRow {
                 id: string;
@@ -108,12 +115,36 @@ export default function PromotionPage() {
                 classes: { name: string } | null;
             }
 
-            // Fetch marks, exams, and per-exam subject configs in parallel
-            const [marksRes, examsRes, configsRes] = await Promise.all([
+            // Fetch finalized annual/semester results first (which already incorporate MCT+Semester,
+            // Board Standard pairing, separate CQ/MCQ/Practical pass, optional subjects, and absent/expelled),
+            // falling back to raw marks only for students with no finalized result rows yet.
+            const [finalResultsRes, termResultsRes, marksRes, examsRes, configsRes] = await Promise.all([
+                fetchAllPages<{ student_id: string; grade: string | null }>((from, to) =>
+                    supabase
+                        .from("final_results")
+                        .select("student_id, grade")
+                        .eq("academic_year", year)
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: { student_id: string; grade: string | null }[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
+                fetchAllPages<{ student_id: string; exam_id: string; grade: string | null }>((from, to) =>
+                    supabase
+                        .from("results")
+                        .select("student_id, exam_id, grade")
+                        .eq("academic_year", year)
+                        .order("id", { ascending: true })
+                        .range(from, to) as unknown as PromiseLike<{
+                        data: { student_id: string; exam_id: string; grade: string | null }[] | null;
+                        error: PostgrestError | null;
+                    }>
+                ),
                 fetchAllPages<EligibilityMarkRow>((from, to) =>
                     supabase
                         .from("marks")
-                        .select("id, student_id, exam_id, subject_id, total, subjects(full_marks, pass_marks)")
+                        .select("id, student_id, exam_id, subject_id, theory, mcq, practical, total, subjects(full_marks, pass_marks, is_optional)")
                         .eq("academic_year", year)
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
@@ -155,23 +186,61 @@ export default function PromotionPage() {
                 ((configsRes.data || []) as ExamSubjectConfig[]).map((c) => [`${c.exam_id}:${c.subject_id}`, c])
             );
 
+            // Track unique failed indicators per student
+            const failedSubjectsByStudent = new Map<string, Set<string>>();
+            const resolvedViaFinalizedResults = new Set<string>();
+
+            // Priority 1: Official finalized Annual Final Results (authoritative for promotion)
+            if (!finalResultsRes.error && (finalResultsRes.data || []).length > 0) {
+                for (const fr of finalResultsRes.data || []) {
+                    if (!fr.student_id) continue;
+                    resolvedViaFinalizedResults.add(fr.student_id);
+                    if ((fr.grade || "").trim().toUpperCase() === "F") {
+                        failedSubjectsByStudent.set(fr.student_id, new Set(["annual_final"]));
+                    }
+                }
+            }
+
+            // Priority 2: Official finalized Semester Results (latest term per student) for students without Final Result yet
+            if (!termResultsRes.error && (termResultsRes.data || []).length > 0) {
+                const latestSemResultByStudent = new Map<string, { term: number; grade: string }>();
+                for (const tr of termResultsRes.data || []) {
+                    if (!tr.student_id || resolvedViaFinalizedResults.has(tr.student_id)) continue;
+                    const ex = examMap.get(tr.exam_id);
+                    if (!ex || ex.exam_type !== "semester") continue;
+                    const termNum = ex.term ?? 0;
+                    const prev = latestSemResultByStudent.get(tr.student_id);
+                    if (!prev || termNum >= prev.term) {
+                        latestSemResultByStudent.set(tr.student_id, {
+                            term: termNum,
+                            grade: (tr.grade || "").trim().toUpperCase(),
+                        });
+                    }
+                }
+                for (const [studentId, info] of latestSemResultByStudent) {
+                    resolvedViaFinalizedResults.add(studentId);
+                    if (info.grade === "F") {
+                        failedSubjectsByStudent.set(studentId, new Set([`term_${info.term}`]));
+                    }
+                }
+            }
+
+            // Priority 3: Raw marks fallback ONLY for students with no finalized results yet
             if (marks.length > 0) {
-                // Group marks per student so classes/students with semester marks are evaluated
-                // on semester exams without skipping other classes that only have MCT marks yet.
                 const marksByStudent = new Map<string, EligibilityMarkRow[]>();
                 for (const m of marks) {
+                    if (resolvedViaFinalizedResults.has(m.student_id)) continue;
                     const list = marksByStudent.get(m.student_id);
                     if (list) list.push(m);
                     else marksByStudent.set(m.student_id, [m]);
                 }
 
-                // Track unique failed subject_ids per student so multiple exams don't inflate failed counts
-                const failedSubjectsByStudent = new Map<string, Set<string>>();
                 for (const [studentId, studentMarks] of marksByStudent) {
                     const semesterMarks = studentMarks.filter((m) => examMap.get(m.exam_id)?.exam_type === "semester");
                     const marksToEvaluate = semesterMarks.length > 0 ? semesterMarks : studentMarks;
                     for (const m of marksToEvaluate) {
                         if (m.total === null) continue;
+                        if (m.subjects?.is_optional) continue;
                         const examObj = examMap.get(m.exam_id) || null;
                         const cfgObj = configMap.get(`${m.exam_id}:${m.subject_id}`) || null;
                         const rawFullMarks = Number(m.subjects?.full_marks ?? 0);
@@ -199,6 +268,9 @@ export default function PromotionPage() {
                         }
                     }
                 }
+            }
+
+            if (failedSubjectsByStudent.size > 0) {
 
                 const studentIds = Array.from(failedSubjectsByStudent.keys());
                 if (studentIds.length > 0) {

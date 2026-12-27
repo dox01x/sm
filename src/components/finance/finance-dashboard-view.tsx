@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import {
   Receipt,
   Wallet,
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/layout/page-header";
+import { WalletBalancesWidget } from "@/components/finance/wallet-balances-widget";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { formatCurrency, formatTaka } from "@/lib/finance-utils";
 import { formatDhakaDate } from "@/lib/date-utils";
@@ -175,6 +176,14 @@ export function FinanceDashboardView({ data }: Props) {
 
   return (
     <div className="space-y-6">
+      {/* Live 5-Wallet Balances & Move Money */}
+      <WidgetErrorBoundary title="Wallet Balances">
+        <WalletBalancesWidget
+          initialWallets={data.initialWallets}
+          initialBreakdown={data.initialWalletBreakdown}
+        />
+      </WidgetErrorBoundary>
+
       {/* 1. Header with Cashier Actions */}
       <PageHeader
         icon={Wallet}
@@ -456,7 +465,7 @@ export function FinanceDashboardView({ data }: Props) {
             <div>
               <div className="w-full h-1.5 rounded-full bg-surface-sunken overflow-hidden">
                 <div
-                  className="h-full w-full bg-primary origin-left transition-transform duration-200 ease-out will-change-transform"
+                  className="h-full w-full bg-primary origin-left transition-transform duration-200 ease-out"
                   style={{ transform: `scaleX(${Math.min(100, Math.max(0, collectionRate)) / 100})` }}
                 />
               </div>
@@ -695,7 +704,7 @@ export function FinanceDashboardView({ data }: Props) {
                     <div className="flex items-center gap-2 justify-center">
                       <div className="w-16 h-1.5 rounded-full bg-surface-sunken overflow-hidden">
                         <div
-                          className={`h-full w-full origin-left transition-transform duration-200 ease-out will-change-transform ${
+                          className={`h-full w-full origin-left transition-transform duration-200 ease-out ${
                             item.progressPct >= 80
                               ? "bg-[var(--success)]"
                               : item.progressPct >= 50

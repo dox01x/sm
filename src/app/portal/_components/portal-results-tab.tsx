@@ -4,9 +4,25 @@ import { Award, BookOpen, Printer } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { calculateSubjectGrade } from "@/lib/academic-calculator";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  calculateSubjectGrade,
+  evaluateBoardComponentPass,
+} from "@/lib/academic-calculator";
+import { isBoardEvaluationClass } from "@/lib/class-normalization";
 import type { GradingRule } from "@/lib/database.types";
-import type { PortalExam, PortalMark, PortalResult } from "@/lib/portal/types";
+import type {
+  PortalExam,
+  PortalMark,
+  PortalResult,
+  PortalSchoolInfo,
+} from "@/lib/portal/types";
 
 interface PortalResultsTabProps {
   publishedExams: PortalExam[];
@@ -15,10 +31,16 @@ interface PortalResultsTabProps {
   marks: PortalMark[];
   results: PortalResult[];
   gradingRules?: GradingRule[];
+  schoolInfo?: PortalSchoolInfo | null;
+  studentClassName?: string | null;
   onPrintMarksheet: (exam: PortalExam) => void;
 }
 
-function resolvePortalMarkRow(m: PortalMark, gradingRules?: GradingRule[]) {
+function resolvePortalMarkRow(
+  m: PortalMark,
+  gradingRules?: GradingRule[],
+  enforceBoardComponentPass = false
+) {
   const rawFull = Number(m.effective_full_marks ?? m.subjects?.full_marks);
   const fullM = Number.isFinite(rawFull) && rawFull > 0 ? rawFull : null;
   const rawPass = Number(m.effective_pass_marks ?? m.subjects?.pass_marks);
@@ -30,14 +52,32 @@ function resolvePortalMarkRow(m: PortalMark, gradingRules?: GradingRule[]) {
       tot,
       gInfo: null as ReturnType<typeof calculateSubjectGrade> | null,
       isFailed: false,
+      failedComponents: [] as string[],
     };
   }
 
   const passM =
     Number.isFinite(rawPass) && rawPass > 0 ? rawPass : Math.round(fullM * 0.33);
-  const gInfo = calculateSubjectGrade(tot, fullM, gradingRules);
-  const isFailed = !gInfo.isPass || tot < passM;
-  return { fullM, tot, gInfo, isFailed };
+  const gInfo = calculateSubjectGrade(tot, fullM, gradingRules, passM);
+  const compCheck = enforceBoardComponentPass
+    ? evaluateBoardComponentPass({
+        components: m.effective_components,
+        theoryObtained: m.theory,
+        mcqObtained: m.mcq,
+        practicalObtained: m.practical,
+        totalObtained: tot,
+        enforce: true,
+      })
+    : null;
+  const isFailed =
+    !gInfo.isPass || tot < passM || (compCheck ? !compCheck.passed : false);
+  return {
+    fullM,
+    tot,
+    gInfo,
+    isFailed,
+    failedComponents: compCheck?.failedComponents ?? [],
+  };
 }
 
 /**
@@ -51,6 +91,8 @@ export function PortalResultsTab({
   marks,
   results,
   gradingRules,
+  schoolInfo,
+  studentClassName,
   onPrintMarksheet,
 }: PortalResultsTabProps) {
   const currentExam =
@@ -61,6 +103,17 @@ export function PortalResultsTab({
   const currentExamMarks = currentExam
     ? marks.filter((m) => m.exam_id === currentExam.id)
     : [];
+  const showDetailedCols = Boolean(
+    schoolInfo?.detailed_marks && currentExam?.exam_type !== "mct"
+  );
+  const enforceBoardComponentPass = Boolean(
+    showDetailedCols &&
+      currentExam &&
+      schoolInfo?.board_evaluation_mode === "board_standard" &&
+      isBoardEvaluationClass(studentClassName, schoolInfo.board_evaluation_classes) &&
+      (schoolInfo.board_evaluation_exam_scope !== "specific" ||
+        (schoolInfo.board_evaluation_exam_ids || []).includes(currentExam.id))
+  );
   const resolvedTotalFull = (() => {
     const storedFull = Number(currentExamResult?.total_full_marks);
     if (Number.isFinite(storedFull) && storedFull > 0) return storedFull;
@@ -82,25 +135,28 @@ export function PortalResultsTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        {publishedExams.map((e) => {
-          const isSelected = currentExam?.id === e.id;
-          return (
-            <button
-              key={e.id}
-              type="button"
-              onClick={() => onSelectExam(e.id)}
-              className={`h-11 px-4 rounded-lg text-[13px] font-medium shrink-0 transition-colors cursor-pointer ${
-                isSelected
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-card text-text-secondary hover:bg-surface-hover border border-border-strong/70"
-              }`}
+      {publishedExams.length > 1 && (
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <Select
+            value={currentExam?.id ?? ""}
+            onValueChange={onSelectExam}
+          >
+            <SelectTrigger
+              aria-label="Filter results by examination"
+              className="w-full sm:w-[240px] h-11 sm:h-10"
             >
-              {e.name}
-            </button>
-          );
-        })}
-      </div>
+              <SelectValue placeholder="Select examination" />
+            </SelectTrigger>
+            <SelectContent>
+              {publishedExams.map((e) => (
+                <SelectItem key={e.id} value={e.id}>
+                  {e.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {currentExam && (
         <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden">
@@ -179,10 +235,12 @@ export function PortalResultsTab({
               {/* Mobile Stacked Subject Ledger (< 640px) */}
               <div className="sm:hidden divide-y divide-border">
                 {currentExamMarks.map((m, idx) => {
-                  const { fullM, tot, gInfo, isFailed } = resolvePortalMarkRow(
-                    m,
-                    gradingRules
-                  );
+                  const { fullM, tot, gInfo, isFailed, failedComponents } =
+                    resolvePortalMarkRow(
+                      m,
+                      gradingRules,
+                      enforceBoardComponentPass
+                    );
                   return (
                     <div
                       key={m.id || idx}
@@ -197,10 +255,17 @@ export function PortalResultsTab({
                             {m.subjects?.name || "Subject"}
                           </p>
                         </div>
-                        <p className="text-[13px] font-mono text-text-secondary mt-1">
-                          Th: {m.theory ?? "—"} · MCQ: {m.mcq ?? "—"} · Pr:{" "}
-                          {m.practical ?? "—"}
-                        </p>
+                        {showDetailedCols && (
+                          <p className="text-[13px] font-mono text-text-secondary mt-1">
+                            CQ: {m.theory ?? "—"} · MCQ: {m.mcq ?? "—"} · Prac:{" "}
+                            {m.practical ?? "—"}
+                          </p>
+                        )}
+                        {failedComponents.length > 0 && (
+                          <p className="text-xs font-medium text-destructive mt-0.5">
+                            Failed {failedComponents.join(", ")} separately
+                          </p>
+                        )}
                       </div>
                       <div className="text-right shrink-0">
                         <p className="text-[14px] font-semibold font-mono text-primary tabular-nums">
@@ -236,9 +301,13 @@ export function PortalResultsTab({
                       <th className="py-3 px-4 text-center w-12">#</th>
                       <th className="py-3 px-4">Subject</th>
                       <th className="py-3 px-4 text-center">Full Marks</th>
-                      <th className="py-3 px-4 text-center">Theory</th>
-                      <th className="py-3 px-4 text-center">MCQ</th>
-                      <th className="py-3 px-4 text-center">Practical</th>
+                      {showDetailedCols && (
+                        <>
+                          <th className="py-3 px-4 text-center">CQ</th>
+                          <th className="py-3 px-4 text-center">MCQ</th>
+                          <th className="py-3 px-4 text-center">Practical</th>
+                        </>
+                      )}
                       <th className="py-3 px-4 text-center font-medium text-primary">
                         Obtained
                       </th>
@@ -247,10 +316,12 @@ export function PortalResultsTab({
                   </thead>
                   <tbody className="divide-y divide-border">
                     {currentExamMarks.map((m, idx) => {
-                      const { fullM, tot, gInfo, isFailed } = resolvePortalMarkRow(
-                        m,
-                        gradingRules
-                      );
+                      const { fullM, tot, gInfo, isFailed, failedComponents } =
+                        resolvePortalMarkRow(
+                          m,
+                          gradingRules,
+                          enforceBoardComponentPass
+                        );
                       return (
                         <tr key={m.id || idx} className="hover:bg-surface-hover h-11.5">
                           <td className="py-2.5 px-4 text-center text-text-muted font-mono">
@@ -258,19 +329,28 @@ export function PortalResultsTab({
                           </td>
                           <td className="py-2.5 px-4 font-medium text-foreground text-[13.5px]">
                             {m.subjects?.name || "Subject"}
+                            {failedComponents.length > 0 && (
+                              <span className="ml-1.5 text-xs font-medium text-destructive">
+                                (Failed {failedComponents.join(", ")})
+                              </span>
+                            )}
                           </td>
                           <td className="py-2.5 px-4 text-center font-mono text-text-secondary tabular-nums">
                             {fullM ?? "—"}
                           </td>
-                          <td className="py-2.5 px-4 text-center font-mono tabular-nums">
-                            {m.theory ?? "—"}
-                          </td>
-                          <td className="py-2.5 px-4 text-center font-mono tabular-nums">
-                            {m.mcq ?? "—"}
-                          </td>
-                          <td className="py-2.5 px-4 text-center font-mono tabular-nums">
-                            {m.practical ?? "—"}
-                          </td>
+                          {showDetailedCols && (
+                            <>
+                              <td className="py-2.5 px-4 text-center font-mono tabular-nums">
+                                {m.theory ?? "—"}
+                              </td>
+                              <td className="py-2.5 px-4 text-center font-mono tabular-nums">
+                                {m.mcq ?? "—"}
+                              </td>
+                              <td className="py-2.5 px-4 text-center font-mono tabular-nums">
+                                {m.practical ?? "—"}
+                              </td>
+                            </>
+                          )}
                           <td className="py-2.5 px-4 text-center font-mono font-semibold text-primary text-[14px] tabular-nums">
                             {tot}
                           </td>

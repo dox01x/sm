@@ -13,6 +13,12 @@ import type {
 import { getCachedExamConfigs, getCachedSchoolInfo, subscribeMasterCacheInvalidation } from "@/lib/cache/master-data-cache";
 import { getDhakaDateString, getDhakaYearMonth } from "@/lib/date-utils";
 import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
+import {
+  STUDENT_COLUMNS,
+  STUDENT_EXTENDED_COLUMNS,
+  STUDENT_WITH_STATUS_COLUMNS,
+} from "@/lib/supabase/select-columns";
+import type { AcademicCalendarEventItem } from "@/components/attendance/attendance-calendar";
 import type { FeeDetailItem } from "@/types/finance";
 
 export type SubjectMark = {
@@ -96,6 +102,7 @@ export interface MasterData {
   examConfigs: { exam_id: string; subject_id: string; full_marks: number; pass_marks?: number | null; weight_percent: number }[];
   schoolInfo: SchoolInfo | null;
   feeStructures: { class_name: string; fee_type: string; amount: number }[];
+  calendarEvents: AcademicCalendarEventItem[];
   timestamp: number;
 }
 
@@ -104,6 +111,39 @@ const MASTER_DATA_TTL = 5 * 60 * 1000;
 
 export function getCachedMasterDataSnapshot(): MasterData | null {
   return masterDataCache;
+}
+
+export async function fetchAcademicCalendarEventsSafe(
+  supabase: SupabaseClient<Database>
+): Promise<AcademicCalendarEventItem[]> {
+  try {
+    const db = supabase as unknown as {
+      from: (t: string) => {
+        select: (c: string) => {
+          order: (
+            col: string,
+            opts: { ascending: boolean }
+          ) => {
+            limit: (n: number) => PromiseLike<{
+              data: AcademicCalendarEventItem[] | null;
+              error: { message?: string } | null;
+            }>;
+          };
+        };
+      };
+    };
+    const { data, error } = await db
+      .from("academic_calendar_events")
+      .select(
+        "id,title,category,start_date,end_date,is_all_day,start_time,end_time,color,description"
+      )
+      .order("start_date", { ascending: true })
+      .limit(200);
+    if (error || !Array.isArray(data)) return [];
+    return data.filter((ev) => Boolean(ev?.start_date));
+  } catch {
+    return [];
+  }
 }
 
 export async function getMasterData(supabase: SupabaseClient<Database>): Promise<MasterData> {
@@ -115,7 +155,7 @@ export async function getMasterData(supabase: SupabaseClient<Database>): Promise
   const cachedSchoolInfo = await getCachedSchoolInfo();
   const currentYearStr =
     cachedSchoolInfo?.current_academic_year?.trim() || String(getDhakaYearMonth().year);
-  const [classesRes, sectionsRes, examsRes, examConfigs, feeStructRes] = await Promise.all([
+  const [classesRes, sectionsRes, examsRes, examConfigs, feeStructRes, calendarEvents] = await Promise.all([
     supabase.from("classes").select("id,name,numeric_value,created_at").order("numeric_value"),
     supabase.from("sections").select("id,class_id,name,created_at").order("name"),
     supabase.from("exams").select("id,name,exam_type,term,created_at").order("term").order("exam_type"),
@@ -125,6 +165,7 @@ export async function getMasterData(supabase: SupabaseClient<Database>): Promise
       .select("class_name,fee_type,amount")
       .eq("academic_year", currentYearStr)
       .eq("is_active", true),
+    fetchAcademicCalendarEventsSafe(supabase),
   ]);
 
   masterDataCache = {
@@ -140,6 +181,7 @@ export async function getMasterData(supabase: SupabaseClient<Database>): Promise
     })),
     schoolInfo: cachedSchoolInfo || null,
     feeStructures: feeStructRes.data || [],
+    calendarEvents,
     timestamp: now,
   };
   return masterDataCache;
@@ -168,14 +210,38 @@ export async function prefetchStudentProfile(studentId: string) {
 
   try {
     const supabase = createClient();
-    const [studentRes, resultRes, attendanceRes, feeRes, marksRes, master] = await Promise.all([
-      supabase
+    const fetchStudent = async () => {
+      const isMissingCol = (err: { code?: string; message?: string } | null) =>
+        Boolean(
+          err &&
+            (err.code === "42703" ||
+              err.code === "PGRST204" ||
+              /column .* does not exist|schema cache/i.test(err.message || ""))
+        );
+      let res = await supabase
         .from("students")
-        .select(
-          "id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,guardian_email,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at"
-        )
+        .select(STUDENT_EXTENDED_COLUMNS)
         .eq("id", studentId)
-        .maybeSingle(),
+        .maybeSingle();
+      if (isMissingCol(res.error)) {
+        res = await supabase
+          .from("students")
+          .select(STUDENT_WITH_STATUS_COLUMNS)
+          .eq("id", studentId)
+          .maybeSingle();
+      }
+      if (isMissingCol(res.error)) {
+        res = await supabase
+          .from("students")
+          .select(STUDENT_COLUMNS)
+          .eq("id", studentId)
+          .maybeSingle();
+      }
+      return res;
+    };
+
+    const [studentRes, resultRes, attendanceRes, feeRes, marksRes, master] = await Promise.all([
+      fetchStudent(),
       supabase
         .from("results")
         .select("id,student_id,exam_id,academic_year,total_marks,total_full_marks,percentage,gpa,grade,created_at")

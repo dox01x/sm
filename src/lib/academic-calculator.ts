@@ -42,6 +42,112 @@ export interface EffectiveExamComponents {
     practicalMarks: number;
 }
 
+export type BoardComponentKey = "CQ" | "MCQ" | "Practical";
+
+export interface ComponentPassCheckResult {
+    enforced: boolean;
+    passed: boolean;
+    failedComponents: BoardComponentKey[];
+    theoryPassMark: number;
+    mcqPassMark: number;
+    practicalPassMark: number;
+}
+
+/**
+ * Computes the official Bangladesh Board (SSC/Dakhil) component pass mark (33% rounded):
+ * 70 -> 23, 30 -> 10, 50 -> 17, 25 -> 8, 140 -> 46, 60 -> 20, 100 -> 33, 200 -> 66.
+ */
+export function calculateComponentPassThreshold(maxMarks: number): number {
+    if (!Number.isFinite(maxMarks) || maxMarks <= 0) return 0;
+    if (maxMarks < 1) return roundToTwoDecimals(maxMarks * DEFAULT_PASS_MARKS_RATIO);
+    return Math.max(1, Math.round(maxMarks * DEFAULT_PASS_MARKS_RATIO));
+}
+
+/**
+ * Evaluates separate CQ (Theory), MCQ, and Practical passing rules under
+ * Bangladesh Board Standard (SSC/Dakhil) regulations.
+ * Only enforced when `enforce !== false` and the subject (or combined pair)
+ * defines 2 or more active components (e.g., CQ + MCQ, or CQ + MCQ + Practical).
+ */
+export function evaluateBoardComponentPass(params: {
+    components?: EffectiveExamComponents | null;
+    theoryObtained: number | null | undefined;
+    mcqObtained: number | null | undefined;
+    practicalObtained: number | null | undefined;
+    /** Optional overall obtained total; if > 0 while all component columns are null (legacy simple-mode mark), skip component fail. */
+    totalObtained?: number | null | undefined;
+    enforce?: boolean;
+}): ComponentPassCheckResult {
+    const c = params.components;
+    if (params.enforce === false || !c) {
+        return {
+            enforced: false,
+            passed: true,
+            failedComponents: [],
+            theoryPassMark: 0,
+            mcqPassMark: 0,
+            practicalPassMark: 0,
+        };
+    }
+
+    // Legacy simple-mode rows have all component columns null with a recorded total > 0;
+    // do not falsely fail them as 0 CQ / 0 MCQ when Detailed Marks is toggled on later.
+    const allComponentsUnrecorded =
+        params.theoryObtained == null &&
+        params.mcqObtained == null &&
+        params.practicalObtained == null;
+    if (allComponentsUnrecorded && Number(params.totalObtained ?? 0) > 0) {
+        return {
+            enforced: false,
+            passed: true,
+            failedComponents: [],
+            theoryPassMark: 0,
+            mcqPassMark: 0,
+            practicalPassMark: 0,
+        };
+    }
+
+    const hasTheory = Boolean(c.hasTheory && c.theoryMarks > 0);
+    const hasMcq = Boolean(c.hasMcq && c.mcqMarks > 0);
+    const hasPractical = Boolean(c.hasPractical && c.practicalMarks > 0);
+    const activeCount = (hasTheory ? 1 : 0) + (hasMcq ? 1 : 0) + (hasPractical ? 1 : 0);
+
+    if (activeCount < 2) {
+        return {
+            enforced: false,
+            passed: true,
+            failedComponents: [],
+            theoryPassMark: 0,
+            mcqPassMark: 0,
+            practicalPassMark: 0,
+        };
+    }
+
+    const theoryPassMark = hasTheory ? calculateComponentPassThreshold(c.theoryMarks) : 0;
+    const mcqPassMark = hasMcq ? calculateComponentPassThreshold(c.mcqMarks) : 0;
+    const practicalPassMark = hasPractical ? calculateComponentPassThreshold(c.practicalMarks) : 0;
+
+    const failedComponents: BoardComponentKey[] = [];
+    if (hasTheory && (params.theoryObtained ?? 0) + 1e-6 < theoryPassMark) {
+        failedComponents.push("CQ");
+    }
+    if (hasMcq && (params.mcqObtained ?? 0) + 1e-6 < mcqPassMark) {
+        failedComponents.push("MCQ");
+    }
+    if (hasPractical && (params.practicalObtained ?? 0) + 1e-6 < practicalPassMark) {
+        failedComponents.push("Practical");
+    }
+
+    return {
+        enforced: true,
+        passed: failedComponents.length === 0,
+        failedComponents,
+        theoryPassMark,
+        mcqPassMark,
+        practicalPassMark,
+    };
+}
+
 /**
  * Rounds a numeric value to the nearest 2 decimal places (half-away-from-zero)
  * so displayed and stored values remain as close as possible to the exact number
@@ -326,26 +432,54 @@ export function resolveEffectiveExamSubjectMarks(params: {
     if (params.isCombinedWithMct) {
         const mctW = params.pairedMctConfig?.weight_percent ?? 100;
         const semW = params.examConfig?.weight_percent ?? 100;
-        const hasBothFull =
-            params.pairedMctConfig &&
-            Number(params.pairedMctConfig.full_marks) > 0 &&
-            params.examConfig &&
-            Number(params.examConfig.full_marks) > 0;
-        const computedCombinedFull = hasBothFull
-            ? roundToTwoDecimals(
-                  Number(params.pairedMctConfig!.full_marks) * (mctW / 100) +
-                      Number(params.examConfig!.full_marks) * (semW / 100)
-              )
-            : baseFull;
+        const mctFull =
+            params.pairedMctConfig && Number(params.pairedMctConfig.full_marks) > 0
+                ? Number(params.pairedMctConfig.full_marks)
+                : 0;
+        const semFull =
+            params.examConfig && Number(params.examConfig.full_marks) > 0
+                ? Number(params.examConfig.full_marks)
+                : 0;
+        const computedCombinedFull =
+            mctFull > 0 && semFull > 0
+                ? roundToTwoDecimals(mctFull * (mctW / 100) + semFull * (semW / 100))
+                : semFull > 0
+                  ? roundToTwoDecimals(semFull * (semW / 100))
+                  : mctFull > 0
+                    ? roundToTwoDecimals(mctFull * (mctW / 100))
+                    : baseFull;
         const fullMarks = computedCombinedFull > 0 ? computedCombinedFull : baseFull;
 
         // Semester examConfig.pass_marks stores the combined term pass threshold directly
         // (auto-calculated at 33% of combined weighted full marks, optionally customized).
-        const passMarks = hasExplicitExamPass
+        // Guard against legacy/stale rows where pass_marks was saved from the uncombined
+        // Semester paper alone (e.g., 26 or 26.40 = 33% of 80 before pairing with 20 MCT -> 100).
+        const combinedAutoPass = roundToTwoDecimals(fullMarks * DEFAULT_PASS_MARKS_RATIO);
+        const semWeighted =
+            semFull > 0 ? roundToTwoDecimals(semFull * (semW / 100)) : 0;
+        const mctWeighted =
+            mctFull > 0 ? roundToTwoDecimals(mctFull * (mctW / 100)) : 0;
+        const uncombinedSemAutoPass = roundToTwoDecimals(
+            semWeighted * DEFAULT_PASS_MARKS_RATIO
+        );
+        const rawExamPass = hasExplicitExamPass
             ? roundToTwoDecimals(Math.min(fullMarks, Math.max(0, Number(params.examConfig!.pass_marks))))
-            : Math.abs(fullMarks - baseFull) < 0.01
-              ? basePass
-              : roundToTwoDecimals(fullMarks * basePassRatio);
+            : null;
+        const isStaleUncombinedSemesterPass =
+            rawExamPass !== null &&
+            mctWeighted > 0 &&
+            semWeighted > 0 &&
+            rawExamPass < combinedAutoPass - 0.01 &&
+            (Math.abs(rawExamPass - uncombinedSemAutoPass) <= 0.6 ||
+                Math.abs(rawExamPass - Math.round(uncombinedSemAutoPass)) <= 0.05 ||
+                Math.abs(rawExamPass - Math.floor(uncombinedSemAutoPass)) <= 0.05);
+
+        const passMarks =
+            rawExamPass !== null && !isStaleUncombinedSemesterPass
+                ? rawExamPass
+                : Math.abs(fullMarks - baseFull) < 0.01
+                  ? Math.max(basePass, combinedAutoPass)
+                  : combinedAutoPass;
 
         return { fullMarks, passMarks, weightPercent: roundToTwoDecimals(semW) };
     }
@@ -372,8 +506,15 @@ export function resolveEffectiveExamSubjectMarks(params: {
         // MCT exams do not have a separate manual pass threshold; standalone MCT evaluation uses 33%.
         passMarks = roundToTwoDecimals(fullMarks * DEFAULT_PASS_MARKS_RATIO);
     } else if (hasExplicitExamPass) {
-        // On Semester/Standalone exams, pass_marks is already stored on the weighted scale.
-        passMarks = roundToTwoDecimals(Math.min(fullMarks, Math.max(0, Number(params.examConfig!.pass_marks))));
+        const rawExamPass = Number(params.examConfig!.pass_marks);
+        // When viewing an uncombined raw weighted Semester paper (applyWeight === false & semW < 100),
+        // examConfig.pass_marks stores the combined-term pass mark (e.g. 33 out of 100 combined)
+        // which would be inflated on an 80-mark raw paper; fall back to 33% of raw paper fullMarks.
+        if (params.applyWeight === false && semW < 100 && rawExamPass > roundToTwoDecimals(fullMarks * DEFAULT_PASS_MARKS_RATIO) + 0.01) {
+            passMarks = roundToTwoDecimals(fullMarks * DEFAULT_PASS_MARKS_RATIO);
+        } else {
+            passMarks = roundToTwoDecimals(Math.min(fullMarks, Math.max(0, rawExamPass)));
+        }
     } else {
         passMarks =
             Math.abs(fullMarks - baseFull) < 0.01
@@ -414,6 +555,8 @@ export interface PairedSubjectGroup {
     gradePoint: number;
     isPass: boolean;
     isOptional?: boolean;
+    failedComponents?: BoardComponentKey[];
+    componentConfig?: EffectiveExamComponents;
 }
 
 export const DEFAULT_BOARD_SUBJECT_PAIRS: SubjectPairConfig[] = [
@@ -464,6 +607,9 @@ export interface StudentSubjectCalculation {
     semesterObtained?: number;
     isPaired?: boolean;
     pairedGroupName?: string;
+    componentConfig?: EffectiveExamComponents;
+    failedComponents?: BoardComponentKey[];
+    isAbsentOrExpelled?: boolean;
 }
 
 export interface SemesterResultBreakdown {
@@ -525,20 +671,23 @@ export function calculateSubjectGrade(
     const safeObtained = Number.isFinite(obtainedMarks) ? Math.max(0, Math.min(obtainedMarks, validFullMarks)) : 0;
     const percentage = Math.round((safeObtained / validFullMarks) * 10000) / 100;
     const hasCustomPassMarks = typeof passMarks === "number" && Number.isFinite(passMarks) && passMarks > 0;
-    const belowCustomPass = hasCustomPassMarks && safeObtained < passMarks;
+    const belowCustomPass = hasCustomPassMarks && safeObtained + 1e-6 < passMarks;
 
-    // Use custom database rules if available, matching category.
-    // Only compare raw obtained marks when validFullMarks exactly equals a standard raw-rule
-    // category (25, 50, or 75) and every rule in the set fits within that category.
-    // For custom full marks like 10, 15, 20, 30, 40, or 80, evaluate percentage against the
-    // 100-point scale so 8/10 (80%) grades as A+, never 8/25 (F).
+    // Use custom database rules if available, matching any exact custom marks_category
+    // (including custom scales like 20, 30, 40, 60, 80, 200 created in GradingTab).
+    // When no exact category match exists, evaluate percentage against the 100-point scale
+    // so e.g. 8/10 (80%) grades as A+, never 8/25 (F).
+    const exactCustomRules =
+        customRules && customRules.length > 0
+            ? customRules.filter((r) => Math.abs(r.marks_category - validFullMarks) < 0.01)
+            : [];
     const exactCategory =
         validFullMarks === 25 || validFullMarks === 50 || validFullMarks === 75 || validFullMarks === 100
             ? validFullMarks
             : 100;
     const rulesToUse = (customRules && customRules.length > 0)
-        ? (customRules.filter((r) => r.marks_category === exactCategory).length > 0
-            ? customRules.filter((r) => r.marks_category === exactCategory)
+        ? (exactCustomRules.length > 0
+            ? exactCustomRules
             : customRules.filter((r) => r.marks_category === 100))
         : ALL_DEFAULT_GRADING.filter((r) => r.marks_category === exactCategory);
 
@@ -554,30 +703,48 @@ export function calculateSubjectGrade(
     if (rulesToUse.length > 0) {
         const sorted = [...rulesToUse].sort((a, b) => b.min_marks - a.min_marks);
         const usesRaw =
-            exactCategory <= 75 &&
-            validFullMarks === exactCategory &&
-            sorted.every((r) => r.max_marks <= exactCategory);
+            validFullMarks !== 100 &&
+            (exactCustomRules.length > 0 || (exactCategory <= 75 && validFullMarks === exactCategory)) &&
+            sorted.every((r) => r.max_marks <= validFullMarks + 0.01);
         const compareVal = usesRaw ? safeObtained : percentage;
+        const meetsPassThreshold = hasCustomPassMarks
+            ? safeObtained + 1e-6 >= passMarks && percentage + 1e-6 >= 33
+            : percentage + 1e-6 >= 33;
+        const lowestPassingRule = [...sorted]
+            .reverse()
+            .find((r) => r.grade !== "F" && r.grade_point > 0);
+
+        const resolveMatchedRule = (r: (typeof sorted)[number]) => {
+            if (
+                (r.grade === "F" || r.grade_point <= 0) &&
+                meetsPassThreshold &&
+                percentage + 1e-6 >= 33 &&
+                lowestPassingRule
+            ) {
+                return {
+                    grade: lowestPassingRule.grade,
+                    gradePoint: lowestPassingRule.grade_point,
+                    isPass: true,
+                    percentage,
+                };
+            }
+            return {
+                grade: r.grade,
+                gradePoint: r.grade_point,
+                isPass: r.grade !== "F" && r.grade_point > 0,
+                percentage,
+            };
+        };
 
         for (const r of sorted) {
             if (compareVal >= r.min_marks && compareVal <= r.max_marks) {
-                return {
-                    grade: r.grade,
-                    gradePoint: r.grade_point,
-                    isPass: r.grade !== "F" && r.grade_point > 0,
-                    percentage,
-                };
+                return resolveMatchedRule(r);
             }
         }
 
         for (const r of sorted) {
             if (compareVal >= r.min_marks) {
-                return {
-                    grade: r.grade,
-                    gradePoint: r.grade_point,
-                    isPass: r.grade !== "F" && r.grade_point > 0,
-                    percentage,
-                };
+                return resolveMatchedRule(r);
             }
         }
     }
@@ -706,8 +873,10 @@ export function calculateBoardStandardSemesterSummary(
     subjectResults: StudentSubjectCalculation[],
     applicableSubjects: Subject[],
     pairsConfig: SubjectPairConfig[] = DEFAULT_BOARD_SUBJECT_PAIRS,
-    customRules?: GradingRule[]
+    customRules?: GradingRule[],
+    options?: { enforceComponentPass?: boolean }
 ): StudentRankedResult {
+    const enforceComponentPass = options?.enforceComponentPass !== false;
     const totalObtained = subjectResults.reduce((sum, r) => sum + r.weightedObtained, 0);
     const totalFull =
         subjectResults.length > 0
@@ -722,9 +891,19 @@ export function calculateBoardStandardSemesterSummary(
     const pairedResults: PairedSubjectGroup[] = [];
     const usedSubjectIds = new Set<string>();
 
-    const activePairs = (pairsConfig && pairsConfig.length > 0)
-        ? pairsConfig.filter((p) => p.enabled !== false)
-        : DEFAULT_BOARD_SUBJECT_PAIRS;
+    const activePairs =
+        pairsConfig != null
+            ? pairsConfig.filter((p) => p.enabled !== false)
+            : DEFAULT_BOARD_SUBJECT_PAIRS;
+
+    const resolvePaperTheoryObtained = (r: StudentSubjectCalculation): number | null => {
+        if (r.mark?.theory != null) return r.mark.theory;
+        const c = r.componentConfig;
+        if (c && c.hasTheory && !c.hasMcq && !c.hasPractical && r.mark?.total != null) {
+            return r.semesterObtained ?? r.mark.total;
+        }
+        return null;
+    };
 
     // Identify and process pairs
     for (const pair of activePairs) {
@@ -749,26 +928,103 @@ export function calculateBoardStandardSemesterSummary(
             const combinedObtained = Math.round((p1Obtained + p2Obtained) * 100 + 0.0001) / 100;
             const derivedFull = Math.round((p1Result.weightedFull + p2Result.weightedFull) * 100 + 0.0001) / 100;
             const combinedFull = derivedFull > 0 ? derivedFull : (pair.fullMarks || 200);
+            const hasExplicitPaperPass =
+                typeof p1Result.effectivePassMarks === "number" &&
+                Number.isFinite(p1Result.effectivePassMarks) &&
+                p1Result.effectivePassMarks > 0 &&
+                typeof p2Result.effectivePassMarks === "number" &&
+                Number.isFinite(p2Result.effectivePassMarks) &&
+                p2Result.effectivePassMarks > 0;
+            const derivedPass = hasExplicitPaperPass
+                ? roundToTwoDecimals(p1Result.effectivePassMarks! + p2Result.effectivePassMarks!)
+                : null;
             const combinedPass =
-                pair.fullMarks && combinedFull === pair.fullMarks && pair.passMarks
-                    ? pair.passMarks
-                    : Math.round(combinedFull * 0.33 * 100) / 100;
+                derivedPass != null
+                    ? derivedPass
+                    : pair.fullMarks && combinedFull === pair.fullMarks && pair.passMarks
+                        ? pair.passMarks
+                        : roundToTwoDecimals(combinedFull * DEFAULT_PASS_MARKS_RATIO);
 
-            const isPass = combinedObtained >= combinedPass;
+            // Board Standard separate CQ / MCQ / Practical pass across combined pair
+            const combinedComponentConfig: EffectiveExamComponents | undefined =
+                p1Result.componentConfig || p2Result.componentConfig
+                    ? {
+                          hasTheory: Boolean(
+                              (p1Result.componentConfig?.hasTheory && p1Result.componentConfig.theoryMarks > 0) ||
+                                  (p2Result.componentConfig?.hasTheory && p2Result.componentConfig.theoryMarks > 0)
+                          ),
+                          hasMcq: Boolean(
+                              (p1Result.componentConfig?.hasMcq && p1Result.componentConfig.mcqMarks > 0) ||
+                                  (p2Result.componentConfig?.hasMcq && p2Result.componentConfig.mcqMarks > 0)
+                          ),
+                          hasPractical: Boolean(
+                              (p1Result.componentConfig?.hasPractical && p1Result.componentConfig.practicalMarks > 0) ||
+                                  (p2Result.componentConfig?.hasPractical && p2Result.componentConfig.practicalMarks > 0)
+                          ),
+                          theoryMarks: roundToTwoDecimals(
+                              (p1Result.componentConfig?.hasTheory ? p1Result.componentConfig.theoryMarks : 0) +
+                                  (p2Result.componentConfig?.hasTheory ? p2Result.componentConfig.theoryMarks : 0)
+                          ),
+                          mcqMarks: roundToTwoDecimals(
+                              (p1Result.componentConfig?.hasMcq ? p1Result.componentConfig.mcqMarks : 0) +
+                                  (p2Result.componentConfig?.hasMcq ? p2Result.componentConfig.mcqMarks : 0)
+                          ),
+                          practicalMarks: roundToTwoDecimals(
+                              (p1Result.componentConfig?.hasPractical ? p1Result.componentConfig.practicalMarks : 0) +
+                                  (p2Result.componentConfig?.hasPractical ? p2Result.componentConfig.practicalMarks : 0)
+                          ),
+                      }
+                    : undefined;
+
+            const p1Theory = resolvePaperTheoryObtained(p1Result);
+            const p2Theory = resolvePaperTheoryObtained(p2Result);
+            const combinedCompCheck = evaluateBoardComponentPass({
+                components: combinedComponentConfig,
+                theoryObtained:
+                    p1Theory != null || p2Theory != null
+                        ? roundToTwoDecimals((p1Theory ?? 0) + (p2Theory ?? 0))
+                        : null,
+                mcqObtained:
+                    p1Result.mark?.mcq != null || p2Result.mark?.mcq != null
+                        ? roundToTwoDecimals((p1Result.mark?.mcq ?? 0) + (p2Result.mark?.mcq ?? 0))
+                        : null,
+                practicalObtained:
+                    p1Result.mark?.practical != null || p2Result.mark?.practical != null
+                        ? roundToTwoDecimals((p1Result.mark?.practical ?? 0) + (p2Result.mark?.practical ?? 0))
+                        : null,
+                totalObtained: combinedObtained,
+                enforce: enforceComponentPass,
+            });
+
+            // Under Board Standard regulations, Absent or Expelled in EITHER paper of a paired subject fails the pair.
+            const pairHasAbsentOrExpelled = Boolean(
+                p1Result.isAbsentOrExpelled || p2Result.isAbsentOrExpelled
+            );
+            const isPass =
+                !pairHasAbsentOrExpelled &&
+                combinedObtained + 1e-6 >= combinedPass &&
+                combinedCompCheck.passed;
             const combinedPercentage = combinedFull > 0
                 ? Math.round((combinedObtained / combinedFull) * 10000 + 0.0001) / 100
                 : 0;
 
-            // Scale to 100 marks for grading
+            // Scale to 100 marks for grading, preserving exact combinedPass ratio without upward rounding drift
             const scaledTo100 = (combinedFull > 0)
                 ? (combinedObtained / combinedFull) * 100
                 : combinedObtained / 2;
+            const scaledPassTo100 =
+                combinedFull > 0 ? (combinedPass / combinedFull) * 100 : 33;
 
-            const gradeInfo = calculateSubjectGrade(scaledTo100, 100, customRules);
+            const gradeInfo = calculateSubjectGrade(scaledTo100, 100, customRules, scaledPassTo100);
             const finalGrade = isPass ? gradeInfo.grade : "F";
             const finalGP = isPass && finalGrade !== "F" ? gradeInfo.gradePoint : 0.0;
 
             const isOptional = p1Result.subject.is_optional || p2Result.subject.is_optional;
+
+            if (combinedCompCheck.failedComponents.length > 0) {
+                p1Result.failedComponents = combinedCompCheck.failedComponents;
+                p2Result.failedComponents = combinedCompCheck.failedComponents;
+            }
 
             pairedResults.push({
                 name: pair.name,
@@ -784,12 +1040,37 @@ export function calculateBoardStandardSemesterSummary(
                 gradePoint: finalGP,
                 isPass: isPass && finalGrade !== "F",
                 isOptional,
+                failedComponents:
+                    combinedCompCheck.failedComponents.length > 0
+                        ? combinedCompCheck.failedComponents
+                        : undefined,
+                componentConfig: combinedComponentConfig,
             });
         }
     }
 
-    // Process unpaired subjects
+    // Process unpaired subjects — enforce separate CQ / MCQ / Practical pass under Board Standard
     const unpairedResults = subjectResults.filter((r) => !usedSubjectIds.has(r.subject.id));
+    for (const r of unpairedResults) {
+        if (r.isAbsentOrExpelled) {
+            r.grade = "F";
+            r.gradePoint = 0.0;
+            continue;
+        }
+        const compCheck = evaluateBoardComponentPass({
+            components: r.componentConfig,
+            theoryObtained: r.mark?.theory,
+            mcqObtained: r.mark?.mcq,
+            practicalObtained: r.mark?.practical,
+            totalObtained: r.weightedObtained,
+            enforce: enforceComponentPass,
+        });
+        if (compCheck.enforced && !compCheck.passed) {
+            r.grade = "F";
+            r.gradePoint = 0.0;
+            r.failedComponents = compCheck.failedComponents;
+        }
+    }
 
     // Mandatory vs Optional units
     const mandatoryPaired = pairedResults.filter((p) => !p.isOptional);

@@ -39,9 +39,12 @@ export async function POST(request: Request) {
     }
 
     const payload = (body ?? {}) as Partial<PublishResultPayload>;
+    const rawAcademicYear =
+      typeof payload.academic_year === "string" ? payload.academic_year.trim() : "";
     const normalized: PublishResultPayload = {
       exam_id: typeof payload.exam_id === "string" ? payload.exam_id.trim() : "",
       class_id: typeof payload.class_id === "string" ? payload.class_id.trim() : undefined,
+      academic_year: rawAcademicYear || undefined,
       is_published: Boolean(payload.is_published),
       autoPostNotice: Boolean(payload.autoPostNotice),
       sendResultSms: Boolean(payload.sendResultSms),
@@ -67,6 +70,70 @@ export async function POST(request: Request) {
       );
     }
 
+    // 1. Verify exam exists and resolve target academic year BEFORE mutating is_published
+    const [existingExamRes, schoolInfoRes] = await Promise.all([
+      supabase
+        .from("exams")
+        .select("id, name, exam_type, term, is_published, created_at")
+        .eq("id", normalized.exam_id)
+        .maybeSingle(),
+      supabase
+        .from("school_info")
+        .select("name, current_academic_year")
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    if (existingExamRes.error) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(existingExamRes.error, "Failed to verify exam.") },
+        { status: 500 }
+      );
+    }
+    if (!existingExamRes.data) {
+      return NextResponse.json(
+        { success: false, error: "Exam not found." },
+        { status: 404 }
+      );
+    }
+
+    const schoolInfoRow = schoolInfoRes.data as {
+      name?: string | null;
+      current_academic_year?: string | null;
+    } | null;
+    const targetAcademicYear =
+      normalized.academic_year || schoolInfoRow?.current_academic_year?.trim() || "";
+
+    // 2. Verify finalized results exist for this exam (scoped to targetAcademicYear when set) BEFORE publishing
+    if (normalized.is_published) {
+      let countQuery = supabase
+        .from("results")
+        .select("id", { count: "exact", head: true })
+        .eq("exam_id", normalized.exam_id);
+      if (targetAcademicYear) {
+        countQuery = countQuery.eq("academic_year", targetAcademicYear);
+      }
+      const { count: computedCount, error: countErr } = await countQuery;
+      if (countErr) {
+        return NextResponse.json(
+          { success: false, error: sanitizeApiError(countErr, "Failed to verify computed results.") },
+          { status: 500 }
+        );
+      }
+      if (!computedCount || computedCount === 0) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: targetAcademicYear
+              ? `No finalized results exist for this exam in session ${targetAcademicYear}. Save & finalize results before publishing.`
+              : "No finalized results exist for this exam yet. Save & finalize results before publishing.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
+    // 3. Persist publication flag now that preconditions are verified
     const { data, error } = await supabase
       .from("exams")
       .update({ is_published: normalized.is_published })
@@ -80,7 +147,6 @@ export async function POST(request: Request) {
         { status: 500 }
       );
     }
-
     if (!data) {
       return NextResponse.json(
         { success: false, error: "Exam not found." },
@@ -106,6 +172,23 @@ export async function POST(request: Request) {
 
     if (normalized.is_published && normalized.sendResultSms) {
       const dispatchSms = (async () => {
+        const smsLogRows: Array<Record<string, unknown>> = [];
+        const flushSmsLogs = async () => {
+          if (smsLogRows.length === 0) return;
+          const batch = smsLogRows.splice(0, smsLogRows.length);
+          for (let i = 0; i < batch.length; i += 200) {
+            try {
+              await (supabase as unknown as {
+                from: (t: string) => { insert: (r: unknown) => Promise<unknown> };
+              })
+                .from("sms_logs")
+                .insert(batch.slice(i, i + 200));
+            } catch {
+              // ignore if sms_logs not migrated yet
+            }
+          }
+        };
+
         try {
           type PublishResultSmsRow = {
             student_id: string;
@@ -117,48 +200,59 @@ export async function POST(request: Request) {
               | null;
           };
 
-          const [{ data: schoolInfo }, resultsPageRes] = await Promise.all([
-            supabase.from("school_info").select("name").limit(1).maybeSingle(),
-            fetchAllPages<PublishResultSmsRow>((from, to) =>
-              supabase
-                .from("results")
-                .select("student_id, gpa, grade, students(name, phone, class_id)")
-                .eq("exam_id", normalized.exam_id)
-                .order("id", { ascending: true })
-                .range(from, to) as unknown as PromiseLike<{
-                  data: PublishResultSmsRow[] | null;
-                  error: PostgrestError | null;
-                }>
-            ),
-          ]);
-          const schoolName = schoolInfo?.name || "School";
-          const todayBD = getBangladeshLocalDateString();
-          const smsTag = `result_publish:${normalized.exam_id}`;
+          const resultsPageRes = await fetchAllPages<PublishResultSmsRow>((from, to) => {
+            let q = supabase
+              .from("results")
+              .select("student_id, gpa, grade, students(name, phone, class_id)")
+              .eq("exam_id", normalized.exam_id)
+              .order("id", { ascending: true })
+              .range(from, to);
+            if (targetAcademicYear) {
+              q = q.eq("academic_year", targetAcademicYear);
+            }
+            return q as unknown as PromiseLike<{
+              data: PublishResultSmsRow[] | null;
+              error: PostgrestError | null;
+            }>;
+          });
 
-          // Deduplicate against already-notified students for this exam publication
-          const alreadyNotified = new Set<string>();
+          const schoolName = schoolInfoRow?.name || "School";
+          const todayBD = getBangladeshLocalDateString();
+          const smsTag = targetAcademicYear
+            ? `result_publish:${normalized.exam_id}:${targetAcademicYear}`
+            : `result_publish:${normalized.exam_id}`;
+          const legacySmsTag = `result_publish:${normalized.exam_id}`;
+          const smsTagsToCheck =
+            smsTag !== legacySmsTag ? [smsTag, legacySmsTag] : [smsTag];
+
+          // Paginated chronological dedupe (ordered by created_at ASC, id ASC) so the latest
+          // sent GPA/grade wins when checking whether a Revised Result SMS is needed.
+          const lastSentMessageByStudent = new Map<string, string>();
           try {
-            const { data: existingLogs } = await (supabase as unknown as {
-              from: (t: string) => {
-                select: (c: string) => {
-                  eq: (c: string, v: string) => Promise<{ data: Array<{ student_id: string }> | null }>;
-                };
-              };
-            })
-              .from("sms_logs")
-              .select("student_id")
-              .eq("sms_type", smsTag);
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            const untypedDb = supabase as unknown as { from: (t: string) => any };
+            const { data: existingLogs } = await fetchAllPages<{
+              student_id: string;
+              message?: string | null;
+            }>((from, to) =>
+              untypedDb
+                .from("sms_logs")
+                .select("student_id, message")
+                .in("sms_type", smsTagsToCheck)
+                .order("created_at", { ascending: true })
+                .order("id", { ascending: true })
+                .range(from, to)
+            );
             for (const row of existingLogs || []) {
-              if (row.student_id) alreadyNotified.add(row.student_id);
+              if (row.student_id) {
+                lastSentMessageByStudent.set(row.student_id, String(row.message || ""));
+              }
             }
           } catch {
             // sms_logs table may not exist pre-migration
           }
 
-          const smsLogRows: Array<Record<string, unknown>> = [];
-
           for (const row of resultsPageRes.data || []) {
-            if (alreadyNotified.has(row.student_id)) continue;
             const stu = Array.isArray(row.students) ? row.students[0] : row.students;
             if (normalized.class_id && (!stu?.class_id || stu.class_id !== normalized.class_id)) {
               continue;
@@ -166,10 +260,21 @@ export async function POST(request: Request) {
             const phone = (stu?.phone || "").trim();
             if (!phone) continue;
             const gpaText = row.gpa != null ? Number(row.gpa).toFixed(2) : "N/A";
-            const msg = `${schoolName}: ${stu?.name || "Student"}'s ${data.name} result is published. GPA: ${gpaText} (${row.grade || "N/A"}). Check the Student Portal for full marksheet.`;
+            const baseMsg = `${schoolName}: ${stu?.name || "Student"}'s ${data.name} result is published. GPA: ${gpaText} (${row.grade || "N/A"}). Check the Student Portal for full marksheet.`;
+            const prevMsg = lastSentMessageByStudent.get(row.student_id);
+            if (prevMsg !== undefined) {
+              // Skip if identical grade/GPA was already notified (prevents duplicate paid SMS)
+              if (prevMsg.includes(`GPA: ${gpaText} (${row.grade || "N/A"})`)) {
+                continue;
+              }
+            }
+            const msg =
+              prevMsg !== undefined
+                ? `${schoolName}: Revised ${data.name} result for ${stu?.name || "Student"} is published. GPA: ${gpaText} (${row.grade || "N/A"}). Check the Student Portal for updated marksheet.`
+                : baseMsg;
             const smsRes = await sendSms(phone, msg);
             if (smsRes.success) {
-              alreadyNotified.add(row.student_id);
+              lastSentMessageByStudent.set(row.student_id, msg);
               smsLogRows.push({
                 student_id: row.student_id,
                 phone,
@@ -180,23 +285,15 @@ export async function POST(request: Request) {
                 actor_id: user.id,
                 sent_date: todayBD,
               });
-            }
-          }
-
-          // Chunked batch insert to avoid N+1 writes
-          for (let i = 0; i < smsLogRows.length; i += 200) {
-            try {
-              await (supabase as unknown as {
-                from: (t: string) => { insert: (r: unknown) => Promise<unknown> };
-              })
-                .from("sms_logs")
-                .insert(smsLogRows.slice(i, i + 200));
-            } catch {
-              // ignore if sms_logs not migrated yet
+              if (smsLogRows.length >= 50) {
+                await flushSmsLogs();
+              }
             }
           }
         } catch (bgErr) {
           console.error("[results/publish] background SMS error:", bgErr);
+        } finally {
+          await flushSmsLogs();
         }
       })();
       runInBackground(dispatchSms);

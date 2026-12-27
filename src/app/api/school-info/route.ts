@@ -6,7 +6,7 @@ import {
     getPublicSchoolBranding,
     invalidatePublicBrandingCache,
 } from "@/lib/supabase/public-branding";
-import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
+import { checkMemoryRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { SCHOOL_INFO_COLUMNS } from "@/lib/supabase/select-columns";
 import { formatZodError, schoolInfoUpdateSchema } from "@/lib/schemas/api";
 
@@ -14,6 +14,26 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
     try {
+        const hasSupabaseCookie =
+            typeof request?.cookies?.getAll === "function"
+                ? request.cookies.getAll().some((c) => c.name.startsWith("sb-") && Boolean(c.value))
+                : true;
+
+        if (!hasSupabaseCookie && !isDevAuthDisabled()) {
+            if (request?.headers) {
+                const ip = extractClientIp(request.headers);
+                const limit = checkMemoryRateLimit(`public_school_info:ip:${ip}`, 60, 60);
+                if (!limit.allowed) {
+                    return NextResponse.json(
+                        { success: false, error: "Too many requests. Please try again later." },
+                        { status: 429, headers: { "Retry-After": String(limit.retryAfter || 60) } }
+                    );
+                }
+            }
+            const branding = await getPublicSchoolBranding();
+            return NextResponse.json({ success: true, data: branding });
+        }
+
         const supabase = await createServerSupabaseClient();
         const {
             data: { user },
@@ -22,11 +42,7 @@ export async function GET(request: NextRequest) {
         if (!user && !isDevAuthDisabled()) {
             if (request?.headers) {
                 const ip = extractClientIp(request.headers);
-                const limit = await checkDistributedRateLimit({
-                    key: `public_school_info:ip:${ip}`,
-                    maxAttempts: 60,
-                    windowSeconds: 60,
-                });
+                const limit = checkMemoryRateLimit(`public_school_info:ip:${ip}`, 60, 60);
                 if (!limit.allowed) {
                     return NextResponse.json(
                         { success: false, error: "Too many requests. Please try again later." },

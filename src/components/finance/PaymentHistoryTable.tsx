@@ -34,6 +34,7 @@ export interface PaymentHistoryItem {
   class_name: string;
   section?: string;
   roll?: string;
+  student_code?: string;
   fee_type: string;
   fee_details?: FeeDetailItem[] | null;
   month?: number | null;

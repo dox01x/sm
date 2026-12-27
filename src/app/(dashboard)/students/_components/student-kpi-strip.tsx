@@ -1,10 +1,12 @@
 "use client";
 
 import { KpiStrip, type KpiStripItem } from "@/components/ui/kpi-strip";
+import { STUDENT_STATUS_META } from "@/lib/students/status";
 import type {
   StudentResidenceFilter,
   StudentSchoolStats,
   StudentScopeStats,
+  StudentStatusFilter,
 } from "./types";
 
 interface StudentKpiStripProps {
@@ -13,7 +15,9 @@ interface StudentKpiStripProps {
   selectedClassName: string;
   selectedSectionLabel: string;
   sectionsCount: number;
+  statusFilter: StudentStatusFilter;
   residenceFilter: StudentResidenceFilter;
+  onToggleInactiveFilter: () => void;
   onToggleResidenceFilter: (target: "residential" | "transport") => void;
 }
 
@@ -23,7 +27,9 @@ export function StudentKpiStrip({
   selectedClassName,
   selectedSectionLabel,
   sectionsCount,
+  statusFilter,
   residenceFilter,
+  onToggleInactiveFilter,
   onToggleResidenceFilter,
 }: StudentKpiStripProps) {
   const residentialPct =
@@ -36,20 +42,66 @@ export function StudentKpiStrip({
       : 0;
   const missingPhone = Math.max(0, scopeStats.total - scopeStats.withPhone);
 
+  const inactiveActive = statusFilter === "inactive";
   const residentialActive = residenceFilter === "residential";
   const transportActive = residenceFilter === "transport";
+  const nonActiveTotal =
+    schoolStats.inactiveStudents +
+    schoolStats.transferredStudents +
+    schoolStats.graduatedStudents;
+
+  const statusViewLabel =
+    statusFilter === "all"
+      ? "All statuses"
+      : STUDENT_STATUS_META[statusFilter].label;
+
+  const inactiveSummaryParts: string[] = [];
+  if (schoolStats.inactiveStudents > 0) {
+    inactiveSummaryParts.push(
+      `${schoolStats.inactiveStudents.toLocaleString()} inactive`
+    );
+  }
+  if (schoolStats.transferredStudents > 0) {
+    inactiveSummaryParts.push(
+      `${schoolStats.transferredStudents.toLocaleString()} transferred`
+    );
+  }
+  if (schoolStats.graduatedStudents > 0) {
+    inactiveSummaryParts.push(
+      `${schoolStats.graduatedStudents.toLocaleString()} graduated`
+    );
+  }
 
   const items: KpiStripItem[] = [
     {
-      id: "kpi-total-enrolled",
-      label: "Total enrolled",
-      value: schoolStats.totalStudents.toLocaleString(),
-      badge: {
-        text: `${schoolStats.activeClassCount} ${schoolStats.activeClassCount === 1 ? "class" : "classes"}`,
-        tone: "neutral",
-      },
-      primaryFact: `${schoolStats.boys.toLocaleString()} boys · ${schoolStats.girls.toLocaleString()} girls`,
-      secondaryFact: `Across ${schoolStats.activeSectionCount} active ${schoolStats.activeSectionCount === 1 ? "section" : "sections"}`,
+      id: "kpi-active-enrolled",
+      label: inactiveActive ? "Inactive students" : "Active enrolled",
+      value: (inactiveActive
+        ? schoolStats.inactiveStudents
+        : schoolStats.activeStudents
+      ).toLocaleString(),
+      badge: inactiveActive
+        ? {
+            text: "Inactive view",
+            tone: "warning",
+          }
+        : schoolStats.inactiveStudents > 0
+          ? {
+              text: `${schoolStats.inactiveStudents.toLocaleString()} inactive`,
+              tone: "warning",
+            }
+          : {
+              text: `${schoolStats.activeClassCount} ${schoolStats.activeClassCount === 1 ? "class" : "classes"}`,
+              tone: "neutral",
+            },
+      primaryFact: `${schoolStats.boys.toLocaleString()} boys · ${schoolStats.girls.toLocaleString()} girls active`,
+      secondaryFact: inactiveActive
+        ? "Click to return to active students"
+        : nonActiveTotal > 0
+          ? `${inactiveSummaryParts.join(" · ")} · click to filter inactive`
+          : `Across ${schoolStats.activeSectionCount} active ${schoolStats.activeSectionCount === 1 ? "section" : "sections"}`,
+      active: inactiveActive,
+      onClick: onToggleInactiveFilter,
     },
     {
       id: "kpi-selected-scope",
@@ -62,7 +114,7 @@ export function StudentKpiStrip({
         maxWidthClass: "max-w-[140px]",
       },
       primaryFact: `${scopeStats.boys.toLocaleString()} boys · ${scopeStats.girls.toLocaleString()} girls`,
-      secondaryFact: `${sectionsCount} ${sectionsCount === 1 ? "section" : "sections"} in class`,
+      secondaryFact: `${sectionsCount} ${sectionsCount === 1 ? "section" : "sections"} · ${statusViewLabel}`,
     },
     {
       id: "kpi-residence",
@@ -111,7 +163,5 @@ export function StudentKpiStrip({
     },
   ];
 
-  return (
-    <KpiStrip items={items} ariaLabel="Student directory metrics" />
-  );
+  return <KpiStrip items={items} ariaLabel="Student directory metrics" />;
 }

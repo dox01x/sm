@@ -307,7 +307,7 @@ export function Calendar({
             type="button"
             onClick={openMonthsView}
             aria-label="Choose month and year"
-            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13.5px] font-semibold tracking-[-0.01em] text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[13.5px] font-semibold text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
           >
             <span>
               {MONTH_NAMES[viewMonthIdx]} {viewYear}
@@ -321,7 +321,7 @@ export function Calendar({
                 setViewMonth(new Date(viewYear, viewMonthIdx - 1, 1))
               }
               aria-label="Previous month"
-              className="inline-flex size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              className="inline-flex size-9 sm:size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
             >
               <ChevronLeft className="size-4" />
             </button>
@@ -331,7 +331,7 @@ export function Calendar({
                 setViewMonth(new Date(viewYear, viewMonthIdx + 1, 1))
               }
               aria-label="Next month"
-              className="inline-flex size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              className="inline-flex size-9 sm:size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -355,7 +355,7 @@ export function Calendar({
               type="button"
               onClick={() => setViewMonth(new Date(viewYear - 1, viewMonthIdx, 1))}
               aria-label="Previous year"
-              className="inline-flex size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              className="inline-flex size-9 sm:size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
             >
               <ChevronLeft className="size-4" />
             </button>
@@ -363,7 +363,7 @@ export function Calendar({
               type="button"
               onClick={() => setViewMonth(new Date(viewYear + 1, viewMonthIdx, 1))}
               aria-label="Next year"
-              className="inline-flex size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              className="inline-flex size-9 sm:size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -388,7 +388,7 @@ export function Calendar({
               type="button"
               onClick={() => setYearPageStart((prev) => prev - 12)}
               aria-label="Previous 12 years"
-              className="inline-flex size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              className="inline-flex size-9 sm:size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
             >
               <ChevronLeft className="size-4" />
             </button>
@@ -396,7 +396,7 @@ export function Calendar({
               type="button"
               onClick={() => setYearPageStart((prev) => prev + 12)}
               aria-label="Next 12 years"
-              className="inline-flex size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
+              className="inline-flex size-9 sm:size-7 items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-surface-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring cursor-pointer"
             >
               <ChevronRight className="size-4" />
             </button>
@@ -421,79 +421,87 @@ export function Calendar({
           <div
             role="grid"
             aria-label={`${MONTH_NAMES[viewMonthIdx]} ${viewYear}`}
-            className="grid grid-cols-7 gap-y-1 text-center"
+            className="space-y-1 text-center"
           >
-            {cells.map(({ date: dateObj, iso, isOutside }, idx) => {
-              const colIdx = idx % 7;
-              const disabled = isDateDisabled(iso);
-              const isToday = iso === todayIso;
-
-              const isSingleSelected = mode === "single" && iso === selected;
-              const isRangeStart =
-                mode === "range" &&
-                Boolean(selectedRange?.from) &&
-                iso === selectedRange?.from;
-              const isRangeEnd =
-                mode === "range" &&
-                Boolean(selectedRange?.to) &&
-                iso === selectedRange?.to;
-              const hasFullDistinctRange =
-                mode === "range" &&
-                Boolean(
-                  selectedRange?.from &&
-                    selectedRange?.to &&
-                    selectedRange.from !== selectedRange.to
-                );
-              const inRange =
-                mode === "range" &&
-                Boolean(selectedRange?.from && selectedRange?.to) &&
-                iso > (selectedRange?.from ?? "") &&
-                iso < (selectedRange?.to ?? "");
-
-              const isSelected = isSingleSelected || isRangeStart || isRangeEnd;
-
-              const showRangeBand =
-                inRange ||
-                (hasFullDistinctRange && (isRangeStart || isRangeEnd));
-
+            {Array.from({ length: Math.ceil(cells.length / 7) }, (_, weekIdx) => {
+              const weekCells = cells.slice(weekIdx * 7, weekIdx * 7 + 7);
               return (
-                <div
-                  key={iso}
-                  className={cn(
-                    "relative flex items-center justify-center",
-                    showRangeBand && "bg-[var(--primary-tint)]",
-                    hasFullDistinctRange && isRangeStart && "rounded-l-lg",
-                    hasFullDistinctRange && isRangeEnd && "rounded-r-lg",
-                    showRangeBand && colIdx === 0 && "rounded-l-lg",
-                    showRangeBand && colIdx === 6 && "rounded-r-lg"
-                  )}
-                >
-                  <button
-                    type="button"
-                    data-iso={iso}
-                    disabled={disabled}
-                    aria-label={`${MONTH_NAMES[dateObj.getMonth()]} ${dateObj.getDate()}, ${dateObj.getFullYear()}`}
-                    aria-pressed={isSelected}
-                    onClick={() => handleDaySelect(dateObj, iso, isOutside)}
-                    onKeyDown={(e) => handleDayKeyDown(e, dateObj)}
-                    className={cn(
-                      "relative z-10 h-8 w-full rounded-lg text-[13px] font-medium tabular-nums transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-ring cursor-pointer",
-                      isSelected
-                        ? "bg-primary text-primary-foreground font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(15,23,42,0.12)] hover:bg-primary-hover"
-                        : inRange
-                          ? isOutside
-                            ? "text-[var(--accent-foreground)]/60 hover:bg-primary/15"
-                            : "text-[var(--accent-foreground)] hover:bg-primary/15"
-                          : isToday
-                            ? "bg-[var(--primary-pale)] text-primary font-semibold ring-1 ring-inset ring-primary/35 hover:bg-[var(--primary-tint)]"
-                            : isOutside
-                              ? "text-text-disabled/80 hover:bg-surface-hover hover:text-text-secondary"
-                              : "text-foreground hover:bg-surface-hover",
-                      disabled && "opacity-35 pointer-events-none cursor-not-allowed"
-                    )}
-                  >
-                    {dateObj.getDate()}
-                  </button>
+                <div key={weekIdx} role="row" className="grid grid-cols-7">
+                  {weekCells.map(({ date: dateObj, iso, isOutside }, colIdx) => {
+                    const disabled = isDateDisabled(iso);
+                    const isToday = iso === todayIso;
+
+                    const isSingleSelected = mode === "single" && iso === selected;
+                    const isRangeStart =
+                      mode === "range" &&
+                      Boolean(selectedRange?.from) &&
+                      iso === selectedRange?.from;
+                    const isRangeEnd =
+                      mode === "range" &&
+                      Boolean(selectedRange?.to) &&
+                      iso === selectedRange?.to;
+                    const hasFullDistinctRange =
+                      mode === "range" &&
+                      Boolean(
+                        selectedRange?.from &&
+                          selectedRange?.to &&
+                          selectedRange.from !== selectedRange.to
+                      );
+                    const inRange =
+                      mode === "range" &&
+                      Boolean(selectedRange?.from && selectedRange?.to) &&
+                      iso > (selectedRange?.from ?? "") &&
+                      iso < (selectedRange?.to ?? "");
+
+                    const isSelected = isSingleSelected || isRangeStart || isRangeEnd;
+
+                    const showRangeBand =
+                      inRange ||
+                      (hasFullDistinctRange && (isRangeStart || isRangeEnd));
+
+                    return (
+                      <div
+                        key={iso}
+                        role="gridcell"
+                        aria-selected={isSelected}
+                        className={cn(
+                          "relative flex items-center justify-center",
+                          showRangeBand && "bg-[var(--primary-tint)]",
+                          hasFullDistinctRange && isRangeStart && "rounded-l-lg",
+                          hasFullDistinctRange && isRangeEnd && "rounded-r-lg",
+                          showRangeBand && colIdx === 0 && "rounded-l-lg",
+                          showRangeBand && colIdx === 6 && "rounded-r-lg"
+                        )}
+                      >
+                        <button
+                          type="button"
+                          data-iso={iso}
+                          disabled={disabled}
+                          aria-label={`${MONTH_NAMES[dateObj.getMonth()]} ${dateObj.getDate()}, ${dateObj.getFullYear()}`}
+                          aria-pressed={isSelected}
+                          onClick={() => handleDaySelect(dateObj, iso, isOutside)}
+                          onKeyDown={(e) => handleDayKeyDown(e, dateObj)}
+                          className={cn(
+                            "relative z-10 h-10 sm:h-8 w-full rounded-lg text-[13px] font-medium tabular-nums transition-colors duration-100 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-ring cursor-pointer",
+                            isSelected
+                              ? "bg-primary text-primary-foreground font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_1px_2px_rgba(15,23,42,0.12)] hover:bg-primary-hover"
+                              : inRange
+                                ? isOutside
+                                  ? "text-[var(--accent-foreground)]/75 hover:bg-primary/15"
+                                  : "text-[var(--accent-foreground)] hover:bg-primary/15"
+                                : isToday
+                                  ? "bg-[var(--primary-pale)] text-primary font-semibold ring-1 ring-inset ring-primary/35 hover:bg-[var(--primary-tint)]"
+                                  : isOutside
+                                    ? "text-text-muted hover:bg-surface-hover hover:text-foreground"
+                                    : "text-foreground hover:bg-surface-hover",
+                            disabled && "opacity-35 pointer-events-none cursor-not-allowed"
+                          )}
+                        >
+                          {dateObj.getDate()}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}

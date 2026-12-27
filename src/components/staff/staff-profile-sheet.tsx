@@ -22,7 +22,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { Pencil, Shield, Trash2, MapPin, CreditCard, Printer, Loader2 } from "lucide-react";
 import { AddressPicker } from "@/components/common/address-picker";
-import { formatTaka, getMonthName } from "@/lib/finance-utils";
+import { formatTaka, getMonthName, isPaymentVoid } from "@/lib/finance-utils";
 import { formatDhakaDate } from "@/lib/date-utils";
 import { printStaffIdCardDocument, reprintSalarySlipDocument } from "@/lib/print-staff-docs";
 
@@ -33,7 +33,7 @@ type StaffSalaryConfigItem = Pick<
 
 type StaffSalaryPaymentItem = Pick<
     Database["public"]["Tables"]["staff_salary_payments"]["Row"],
-    "id" | "slip_number" | "month" | "year" | "basic_salary" | "allowances" | "deductions" | "gross_salary" | "net_salary" | "payment_date" | "payment_method"
+    "id" | "slip_number" | "month" | "year" | "basic_salary" | "allowances" | "deductions" | "gross_salary" | "net_salary" | "payment_date" | "payment_method" | "note" | "status" | "cancel_reason"
 >;
 
 type StaffProfileProps = {
@@ -93,7 +93,7 @@ export function StaffProfileSheet({
 
             const [configRes, salaryRes] = await Promise.all([
                 supabase.from("staff_salary_configs").select("id,basic_salary,allowances,deductions,effective_from,is_active").eq("staff_id", staffId).eq("is_active", true).maybeSingle(),
-                supabase.from("staff_salary_payments").select("id,slip_number,month,year,basic_salary,allowances,deductions,gross_salary,net_salary,payment_date,payment_method").eq("staff_id", staffId).order("payment_date", { ascending: false }).limit(12),
+                supabase.from("staff_salary_payments").select("id,slip_number,month,year,basic_salary,allowances,deductions,gross_salary,net_salary,payment_date,payment_method,note,status,cancel_reason").eq("staff_id", staffId).order("payment_date", { ascending: false }).limit(12),
             ]);
 
             if (cancelled) return;
@@ -281,16 +281,28 @@ export function StaffProfileSheet({
                                                     description="No salary payslips have been disbursed for this staff member yet."
                                                 />
                                             ) : (
-                                                salaryPayments.map((s) => (
+                                                salaryPayments.map((s) => {
+                                                    const isVoided = isPaymentVoid(s);
+                                                    return (
                                                     <div key={s.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-3 last:border-0 last:pb-0 text-sm">
                                                         <div className="flex flex-col gap-0.5 min-w-0">
-                                                            <p className="font-semibold text-foreground truncate">{getMonthName(s.month) || s.month} {s.year}</p>
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                <p className="font-semibold text-foreground truncate">{getMonthName(s.month) || s.month} {s.year}</p>
+                                                                {isVoided && (
+                                                                    <Badge variant="outline" className="border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]">
+                                                                        Voided
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
                                                             <p className="text-xs font-mono text-text-muted truncate">{s.slip_number}</p>
+                                                            {isVoided && s.cancel_reason && (
+                                                                <p className="text-xs text-[var(--danger-text)] truncate">{s.cancel_reason}</p>
+                                                            )}
                                                         </div>
                                                         <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap w-full sm:w-auto">
                                                             <div className="text-left sm:text-right flex flex-col gap-0.5">
-                                                                <p className="font-semibold text-foreground tabular-nums">{formatTaka(s.net_salary || 0)}</p>
-                                                                <p className="text-[13px] text-text-muted tabular-nums">{s.payment_date || "—"}</p>
+                                                                <p className={`font-semibold tabular-nums ${isVoided ? "line-through text-text-muted" : "text-foreground"}`}>{formatTaka(s.net_salary || 0)}</p>
+                                                                <p className="text-xs text-text-muted tabular-nums">{s.payment_date ? formatDhakaDate(s.payment_date) : "—"}</p>
                                                             </div>
                                                             <Button
                                                                 type="button"
@@ -304,7 +316,8 @@ export function StaffProfileSheet({
                                                             </Button>
                                                         </div>
                                                     </div>
-                                                ))
+                                                    );
+                                                })
                                             )}
                                         </CardContent>
                                     </Card>

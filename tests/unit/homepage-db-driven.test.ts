@@ -168,5 +168,49 @@ console.log("\nRunning Database-Driven Homepage & About-Section Unit Tests...");
     "Both GET and PUT /api/settings/homepage must require admin/super_admin role"
   );
 
-  console.log("  ✔ [PASS] Zero hardcoded institutional/About/grading/schedule data verified");
+  // 4. Regression guards: shared session helper, mobile drawer, scroll spy, modal width, cache & revalidation
+  assert.ok(
+    homePage.includes("getPublicStaffSignedIn") &&
+      homePage.includes("currentYear") &&
+      !homePage.includes("createServerSupabaseClient"),
+    "src/app/page.tsx must reuse getPublicStaffSignedIn() in parallel and pass server currentYear"
+  );
+
+  assert.ok(
+    gateway.includes("handleMobileHashClick") &&
+      gateway.includes("h-[69px]") &&
+      gateway.includes("menuButtonRef") &&
+      gateway.includes("sm:max-w-xl") &&
+      gateway.includes("MAX_SERIAL_LENGTH") &&
+      !gateway.includes("scroll-smooth"),
+    "institutional-gateway.tsx must prevent mobile drawer jump, unlock hash scroll, use sm:max-w-xl dialog, and bound serial length"
+  );
+
+  const publicShell = readSrc("src/components/layout/public-shell.tsx");
+  assert.ok(
+    publicShell.includes("h-[69px]") && publicShell.includes("menuButtonRef"),
+    "public-shell.tsx must prevent mobile drawer layout jump and restore trigger focus"
+  );
+
+  const publicNotices = readSrc("src/lib/supabase/public-notices.ts");
+  assert.ok(
+    publicNotices.includes("inFlightNotices"),
+    "public-notices.ts must deduplicate concurrent in-flight fetches"
+  );
+
+  const noticeApi = readSrc("src/app/api/administration/notice/route.ts");
+  assert.ok(
+    noticeApi.includes('revalidatePath("/")') &&
+      noticeApi.includes('revalidatePath("/notices")'),
+    "Notice mutations must revalidate / and /notices alongside in-memory cache invalidation"
+  );
+
+  const publicHomepage = readSrc("src/lib/supabase/public-homepage.ts");
+  assert.ok(
+    publicHomepage.includes("CANONICAL_WEEK_ORDER") &&
+      publicHomepage.includes("cacheable"),
+    "public-homepage.ts must sort/dedupe working days and avoid caching partial query errors"
+  );
+
+  console.log("  ✔ [PASS] Zero hardcoded institutional/About/grading/schedule data & homepage regressions verified");
 }

@@ -263,7 +263,7 @@ export default function UsersPage() {
                     <Button
                         type="button"
                         onClick={() => { resetCreateForm(); setShowCreateDialog(true); }}
-                        className="bg-primary text-primary-foreground hover:bg-primary-hover shadow-none transition-all duration-200"
+                        className="bg-primary text-primary-foreground hover:bg-primary-hover shadow-none transition-colors duration-200"
                     >
                         <Plus size={16} strokeWidth={2} className="mr-1.5" />
                         Add User
@@ -579,7 +579,7 @@ export default function UsersPage() {
                                                 type="button"
                                                 onClick={() => setCreateAssignments(toggleAssignment(createAssignments, cs))}
                                                 className={cn(
-                                                    "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-all",
+                                                    "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors",
                                                     selected
                                                         ? "bg-primary/10 text-primary font-semibold"
                                                         : "hover:bg-surface-hover text-muted-foreground"
@@ -658,7 +658,7 @@ export default function UsersPage() {
                                                 type="button"
                                                 onClick={() => setEditAssignments(toggleAssignment(editAssignments, cs))}
                                                 className={cn(
-                                                    "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-all",
+                                                    "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors",
                                                     selected
                                                         ? "bg-primary/10 text-primary font-semibold"
                                                         : "hover:bg-surface-hover text-muted-foreground"

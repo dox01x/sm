@@ -122,9 +122,10 @@ export async function POST(req: NextRequest) {
 
     const serverAttMap = new Map<string, { attended: number; total: number }>();
     for (const r of attRows || []) {
+      const st = (r.status || "").trim().toUpperCase();
+      if (st === "LV" || st === "LEAVE") continue;
       const cur = serverAttMap.get(r.student_id) || { attended: 0, total: 0 };
       cur.total += 1;
-      const st = (r.status || "").trim().toUpperCase();
       if (st === "P" || st === "PRESENT" || st === "L" || st === "LATE") {
         cur.attended += 1;
       }

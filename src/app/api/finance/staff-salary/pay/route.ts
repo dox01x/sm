@@ -6,6 +6,7 @@ import {
   getBangladeshLocalDateString,
   getMonthName,
   isMissingRpcError,
+  isPaymentVoid,
   roundCurrency,
   withFinanceLock,
 } from '@/lib/finance-utils';
@@ -56,12 +57,13 @@ export async function POST(request: Request) {
         );
       }
 
-      // 2. Check if already paid
-      const { data: existing } = await supabase
+      // 2. Check if already paid (ignore cancelled/voided vouchers so re-disbursal is allowed)
+      const { data: existingRows } = await supabase
         .from('staff_salary_payments')
-        .select('id, slip_number')
-        .match({ staff_id, month: parsedMonth, year: parsedYear })
-        .maybeSingle();
+        .select('id, slip_number, status, cancel_reason')
+        .match({ staff_id, month: parsedMonth, year: parsedYear });
+
+      const existing = (existingRows || []).find((row) => !isPaymentVoid(row));
 
       if (existing) {
         return NextResponse.json(
@@ -73,17 +75,33 @@ export async function POST(request: Request) {
         );
       }
 
-      // 3. Calculate gross and net
-      const sumValues = (obj: Record<string, unknown>) =>
-        Object.values(obj || {}).reduce((sum: number, val: unknown) => sum + Number(val || 0), 0);
-      const totalAllowances = roundCurrency(
-        sumValues(config.allowances as Record<string, unknown>)
-      );
-      const totalDeductions = roundCurrency(
-        sumValues(config.deductions as Record<string, unknown>)
-      );
+      // 3. Calculate gross and net (guard against corrupted negative or non-finite components)
+      const basicSalaryNum = Number(config.basic_salary);
+      if (!Number.isFinite(basicSalaryNum) || basicSalaryNum < 0) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid basic salary in salary configuration' },
+          { status: 400 }
+        );
+      }
+      const sumValuesSafe = (obj: Record<string, unknown> | null | undefined): number | null => {
+        let total = 0;
+        for (const val of Object.values(obj || {})) {
+          const n = Number(val ?? 0);
+          if (!Number.isFinite(n) || n < 0) return null;
+          total += n;
+        }
+        return roundCurrency(total);
+      };
+      const totalAllowances = sumValuesSafe(config.allowances as Record<string, unknown>);
+      const totalDeductions = sumValuesSafe(config.deductions as Record<string, unknown>);
+      if (totalAllowances === null || totalDeductions === null) {
+        return NextResponse.json(
+          { success: false, error: 'Salary structure contains invalid allowance or deduction amounts' },
+          { status: 400 }
+        );
+      }
 
-      const gross_salary = roundCurrency(Number(config.basic_salary) + totalAllowances);
+      const gross_salary = roundCurrency(basicSalaryNum + totalAllowances);
       const net_salary = roundCurrency(gross_salary - totalDeductions);
 
       if (net_salary <= 0) {
@@ -141,16 +159,27 @@ export async function POST(request: Request) {
       if (!rpcErr && rpcPayment) {
         salaryResult = rpcPayment as Record<string, unknown>;
       } else if (rpcErr && !isMissingRpcError(rpcErr)) {
+        const isLockedClosing =
+          rpcErr.code === '22023' &&
+          typeof rpcErr.message === 'string' &&
+          rpcErr.message.toLowerCase().includes('locked');
         const status =
-          rpcErr.code === '23505'
+          rpcErr.code === '23505' || isLockedClosing
             ? 409
             : rpcErr.code === 'P0002'
               ? 404
-              : rpcErr.code === '22003' || rpcErr.code === '22023'
-                ? 400
-                : 500;
+              : rpcErr.code === '42501'
+                ? 403
+                : rpcErr.code === '22003' || rpcErr.code === '22023'
+                  ? 400
+                  : 500;
+        const message = isLockedClosing
+          ? 'Daily cash register for today is locked. Unlock it from Daily Cash Closing before disbursing salaries.'
+          : rpcErr.code === '23505'
+            ? `Salary for ${monthName} ${parsedYear} is already paid`
+            : sanitizeApiError(rpcErr, 'Failed to disburse staff salary');
         return NextResponse.json(
-          { success: false, error: sanitizeApiError(rpcErr, 'Failed to disburse staff salary') },
+          { success: false, error: message },
           { status }
         );
       } else {

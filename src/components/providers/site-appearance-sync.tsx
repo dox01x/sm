@@ -5,9 +5,35 @@ import {
   normalizeSiteAppearance,
   type SiteAppearanceConfig,
 } from "@/config/site-appearance";
+import { getAppearanceGoogleFontHref } from "@/config/appearance-fonts";
 
 const APPEARANCE_BROADCAST_CHANNEL = "sm_erp_site_appearance";
+const DYNAMIC_FONT_LINK_ATTR = "data-appearance-font-dynamic";
 let previewLockActive = false;
+
+export function ensureAppearanceFontStylesheet(href: string | null, key = "active"): void {
+  if (typeof document === "undefined" || !href) return;
+  // Avoid duplicating an SSR-rendered <link data-appearance-font="active"> with the same URL
+  const allStylesheets = document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]');
+  for (const existingSheet of allStylesheets) {
+    if (existingSheet.href === href) {
+      return;
+    }
+  }
+  const selector = `link[${DYNAMIC_FONT_LINK_ATTR}="${key}"]`;
+  const existing = document.head.querySelector<HTMLLinkElement>(selector);
+  if (existing) {
+    if (existing.href !== href) {
+      existing.href = href;
+    }
+    return;
+  }
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  link.setAttribute(DYNAMIC_FONT_LINK_ATTR, key);
+  document.head.appendChild(link);
+}
 
 export function setSiteAppearancePreviewActive(active: boolean): void {
   previewLockActive = active;
@@ -20,6 +46,13 @@ export function applySiteAppearanceToDom(config: SiteAppearanceConfig): void {
   root.dataset.siteTheme = normalized.site_theme;
   root.dataset.siteFont = normalized.site_font;
   root.dataset.siteDisplayFont = normalized.site_display_font;
+  const href = getAppearanceGoogleFontHref(
+    normalized.site_font,
+    normalized.site_display_font
+  );
+  if (href) {
+    ensureAppearanceFontStylesheet(href, "active");
+  }
 }
 
 export function broadcastSiteAppearance(config: SiteAppearanceConfig): void {

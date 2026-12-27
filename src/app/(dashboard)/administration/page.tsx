@@ -4,17 +4,20 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 
 const primaryOperationRoutes = [
-  "/attendance",
-  "/administration/routine",
-  "/administration/exam-schedule",
+  { href: "/attendance", title: ROUTE_TERMINOLOGY["/attendance"]?.title ?? "Daily Attendance" },
+  { href: "/administration/routine", title: ROUTE_TERMINOLOGY["/administration/routine"]?.title ?? "Class Routine" },
+  { href: "/exams?tab=schedule", title: ROUTE_TERMINOLOGY["/administration/exam-schedule"]?.title ?? "Exam Schedule" },
 ] as const;
 
 const directoryModuleRoutes = [
   "/teachers",
   "/administration/staff",
   "/administration/teacher-shift",
-  "/administration/notice",
+  "/certificates",
   "/promotion",
+  "/administration/calendar",
+  "/administration/notice",
+  "/administration/messages",
 ] as const;
 
 export default async function AdministrationPage() {
@@ -30,23 +33,20 @@ export default async function AdministrationPage() {
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {primaryOperationRoutes.map((href) => {
-            const title = ROUTE_TERMINOLOGY[href]?.title ?? href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                className="group bg-card border border-border rounded-xl p-5 shadow-[var(--shadow-card)] hover:border-primary/50 hover:bg-surface-hover/40 transition-colors duration-150 flex flex-col justify-between min-h-[104px]"
-              >
-                <h3 className="text-base font-medium text-foreground group-hover:text-primary transition-colors duration-150">
-                  {title}
-                </h3>
-                <span className="mt-4 text-sm font-medium text-primary">
-                  Open
-                </span>
-              </Link>
-            );
-          })}
+          {primaryOperationRoutes.map(({ href, title }) => (
+            <Link
+              key={href}
+              href={href}
+              className="group bg-card border border-border rounded-2xl p-5 shadow-[var(--shadow-card)] hover:border-primary/50 hover:bg-surface-hover/40 transition-colors duration-150 flex flex-col justify-between min-h-[104px]"
+            >
+              <h3 className="text-base font-medium text-foreground group-hover:text-primary transition-colors duration-150">
+                {title}
+              </h3>
+              <span className="mt-4 text-sm font-medium text-primary">
+                Open
+              </span>
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -55,7 +55,7 @@ export default async function AdministrationPage() {
           Directory &amp; Governance
         </h2>
 
-        <div className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] overflow-hidden divide-y divide-border">
+        <div className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden divide-y divide-border">
           {directoryModuleRoutes.map((href) => {
             const title = ROUTE_TERMINOLOGY[href]?.title ?? href;
             return (

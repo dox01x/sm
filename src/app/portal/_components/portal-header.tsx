@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ThemeToggleButton } from "@/components/layout/header";
+import { ThemeToggleButton } from "@/components/ui/theme-toggle";
 import { InstitutionCrest } from "@/components/layout/public-shell";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { formatInstitutionName } from "@/lib/utils";
@@ -120,7 +120,8 @@ export function PortalHeader({
           <button
             type="button"
             onClick={onOpenProfile}
-            className="flex items-center gap-2 bg-card hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] h-10 px-2.5 sm:px-3 rounded-lg border border-border-strong text-xs font-medium transition-colors text-left cursor-pointer"
+            aria-label={`View profile for ${student.name || "student"}`}
+            className="flex items-center gap-2 bg-card hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] h-11 sm:h-10 px-2.5 sm:px-3 rounded-lg border border-border-strong text-xs font-medium transition-colors text-left cursor-pointer"
             title="View student profile details"
           >
             <div className="size-6.5 rounded-md bg-[var(--primary-tint)] border border-primary/20 text-primary flex items-center justify-center font-semibold text-[13px] shrink-0">
@@ -145,10 +146,11 @@ export function PortalHeader({
             onClick={onLogout}
             variant="outline"
             size="default"
+            aria-label="Sign out"
             className="font-medium gap-1.5 text-text-secondary hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] hover:border-[var(--danger-border)]"
           >
             <LogOut className="size-4" strokeWidth={1.75} />
-            <span className="hidden sm:inline">Sign Out</span>
+            <span className="hidden sm:inline">Sign out</span>
           </Button>
         </div>
       </div>

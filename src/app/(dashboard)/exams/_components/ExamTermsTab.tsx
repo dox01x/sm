@@ -45,6 +45,7 @@ import {
   Layers,
   Calendar,
   SlidersHorizontal,
+  Wand2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -58,6 +59,7 @@ interface ExamTermsTabProps {
   onOpenTabWithExam?: (examId: string, tab: ExamTabId) => void;
   createTrigger?: number;
   onCreateTriggerConsumed?: () => void;
+  hideCreateButton?: boolean;
 }
 
 const getTypeLabel = (type: string) => {
@@ -105,6 +107,7 @@ export function ExamTermsTab({
   onOpenTabWithExam,
   createTrigger = 0,
   onCreateTriggerConsumed,
+  hideCreateButton = false,
 }: ExamTermsTabProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingExam, setEditingExam] = useState<Exam | null>(null);
@@ -126,6 +129,10 @@ export function ExamTermsTab({
     copySubjectConfig: true,
   });
   const [cloning, setCloning] = useState(false);
+  const [seriesDialogOpen, setSeriesDialogOpen] = useState(false);
+  const [generatingSeries, setGeneratingSeries] = useState(false);
+  const [seriesIncludeMct, setSeriesIncludeMct] = useState(true);
+  const [seriesTermCount, setSeriesTermCount] = useState<"2" | "3">("3");
 
   const [examStats, setExamStats] = useState<
     Record<
@@ -146,6 +153,8 @@ export function ExamTermsTab({
     schedulesCount: number;
     seatPlansCount: number;
     dutiesCount: number;
+    paperDistCount: number;
+    subjectConfigsCount: number;
   }>({
     open: false,
     exam: null,
@@ -157,6 +166,8 @@ export function ExamTermsTab({
     schedulesCount: 0,
     seatPlansCount: 0,
     dutiesCount: 0,
+    paperDistCount: 0,
+    subjectConfigsCount: 0,
   });
 
   // Allow Masthead "New exam" button to open the create modal once cleanly
@@ -372,10 +383,12 @@ export function ExamTermsTab({
       schedulesCount: 0,
       seatPlansCount: 0,
       dutiesCount: 0,
+      paperDistCount: 0,
+      subjectConfigsCount: 0,
     });
 
     try {
-      const [marksRes, resultsRes, schedRes, seatRes, dutyRes] =
+      const [marksRes, resultsRes, schedRes, seatRes, dutyRes, paperRes, cfgRes] =
         await Promise.all([
           supabase
             .from("marks")
@@ -397,6 +410,14 @@ export function ExamTermsTab({
             .from("exam_duties")
             .select("id", { count: "exact", head: true })
             .eq("exam_id", exam.id),
+          supabase
+            .from("exam_paper_distributions")
+            .select("id", { count: "exact", head: true })
+            .eq("exam_id", exam.id),
+          supabase
+            .from("exam_subject_config")
+            .select("id", { count: "exact", head: true })
+            .eq("exam_id", exam.id),
         ]);
 
       if (reqId !== deleteCheckIdRef.current) return;
@@ -406,7 +427,9 @@ export function ExamTermsTab({
         resultsRes.error ||
         schedRes.error ||
         seatRes.error ||
-        dutyRes.error
+        dutyRes.error ||
+        paperRes.error ||
+        cfgRes.error
       );
 
       setDeleteModalState((prev) => ({
@@ -418,6 +441,8 @@ export function ExamTermsTab({
         schedulesCount: schedRes.count || 0,
         seatPlansCount: seatRes.count || 0,
         dutiesCount: dutyRes.count || 0,
+        paperDistCount: paperRes.count || 0,
+        subjectConfigsCount: cfgRes.count || 0,
       }));
     } catch {
       if (reqId !== deleteCheckIdRef.current) return;
@@ -541,6 +566,89 @@ export function ExamTermsTab({
     }
   };
 
+  const handleGenerateSessionSeries = async () => {
+    setGeneratingSeries(true);
+    try {
+      const terms = seriesTermCount === "2" ? [1, 2] : [1, 2, 3];
+      const existingNames = new Set(exams.map((e) => e.name.trim().toLowerCase()));
+      const existingKeys = new Set(
+        exams
+          .filter((e) => e.term != null)
+          .map((e) => `${e.exam_type}::${e.term}`)
+      );
+
+      const toCreate: Array<{ name: string; exam_type: "mct" | "semester"; term: number }> = [];
+      for (const term of terms) {
+        const prefix = getOrdinalPrefix(term);
+        if (seriesIncludeMct) {
+          const mctName =
+            seriesTermCount === "2"
+              ? term === 1
+                ? "Half-Yearly MCT"
+                : "Annual MCT"
+              : `${prefix} Term MCT`;
+          if (!existingNames.has(mctName.toLowerCase()) && !existingKeys.has(`mct::${term}`)) {
+            toCreate.push({ name: mctName, exam_type: "mct", term });
+          }
+        }
+        const semName =
+          seriesTermCount === "2"
+            ? term === 1
+              ? "Half-Yearly Exam"
+              : "Annual Exam"
+            : `${prefix} Semester Exam`;
+        if (!existingNames.has(semName.toLowerCase()) && !existingKeys.has(`semester::${term}`)) {
+          toCreate.push({ name: semName, exam_type: "semester", term });
+        }
+      }
+
+      if (toCreate.length === 0) {
+        toast.info("All selected term exams already exist.");
+        setSeriesDialogOpen(false);
+        return;
+      }
+
+      let createdCount = 0;
+      const failedNames: string[] = [];
+      for (const item of toCreate) {
+        const res = await fetch("/api/exams", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(item),
+        });
+        if (res.ok) {
+          createdCount++;
+        } else {
+          failedNames.push(item.name);
+        }
+      }
+
+      if (createdCount === 0) {
+        toast.error(
+          failedNames.length > 0
+            ? `Could not create exam series (${failedNames.join(", ")})`
+            : "Could not create exam series"
+        );
+        return;
+      }
+      if (failedNames.length > 0) {
+        toast.warning(
+          `Created ${createdCount} exam(s), but ${failedNames.length} failed (${failedNames.join(", ")}).`
+        );
+      } else {
+        toast.success(
+          `Generated ${createdCount} exam term${createdCount === 1 ? "" : "s"} for the session`
+        );
+      }
+      setSeriesDialogOpen(false);
+      onRefresh();
+    } catch {
+      toast.error("Failed to generate exam series");
+    } finally {
+      setGeneratingSeries(false);
+    }
+  };
+
   const renderExamRow = (exam: Exam) => {
     const stats = examStats[exam.id];
     const isActive = Boolean(activeExamId && exam.id === activeExamId);
@@ -604,7 +712,7 @@ export function ExamTermsTab({
               variant="outline"
               size="sm"
               onClick={() => onOpenTabWithExam(exam.id, "subjectConfig")}
-              className="flex-1 sm:flex-none h-9 min-h-0 rounded-lg border-border-strong bg-card gap-1.5 text-[13px]"
+              className="flex-1 sm:flex-none h-11 sm:h-9 rounded-lg border-border-strong bg-card gap-1.5 text-[13px]"
             >
               <SlidersHorizontal className="size-3.5" strokeWidth={1.75} />
               <span>Subjects</span>
@@ -615,7 +723,7 @@ export function ExamTermsTab({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-9 min-h-0 px-2.5 gap-1.5 text-text-secondary hover:text-foreground"
+              className="h-11 sm:h-9 px-2.5 gap-1.5 text-text-secondary hover:text-foreground"
               onClick={() => openClone(exam)}
               title="Duplicate this exam configuration"
               aria-label={`Duplicate ${exam.name}`}
@@ -627,7 +735,7 @@ export function ExamTermsTab({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="size-9 min-h-0 min-w-0 text-text-secondary hover:text-foreground"
+              className="size-11 sm:size-9 text-text-secondary hover:text-foreground"
               onClick={() => openEdit(exam)}
               title="Edit exam"
               aria-label={`Edit ${exam.name}`}
@@ -638,7 +746,7 @@ export function ExamTermsTab({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="size-9 min-h-0 min-w-0 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="size-11 sm:size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
               onClick={() => void initiateDelete(exam)}
               title="Delete exam"
               aria-label={`Delete ${exam.name}`}
@@ -656,7 +764,9 @@ export function ExamTermsTab({
     deleteModalState.resultsCount > 0 ||
     deleteModalState.schedulesCount > 0 ||
     deleteModalState.seatPlansCount > 0 ||
-    deleteModalState.dutiesCount > 0;
+    deleteModalState.dutiesCount > 0 ||
+    deleteModalState.paperDistCount > 0 ||
+    deleteModalState.subjectConfigsCount > 0;
 
   return (
     <div className="space-y-6">
@@ -727,15 +837,29 @@ export function ExamTermsTab({
           </Select>
         </div>
 
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => openCreatePreset("semester", 1, "")}
-          className="h-11 sm:h-10 px-4 rounded-lg gap-1.5 w-full sm:w-auto font-semibold"
-        >
-          <Plus className="size-4" strokeWidth={1.75} />
-          <span>Add exam</span>
-        </Button>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setSeriesDialogOpen(true)}
+            className="h-11 sm:h-10 px-3.5 rounded-lg border-border-strong bg-card gap-1.5 flex-1 sm:flex-none"
+          >
+            <Wand2 className="size-4 text-primary" strokeWidth={1.75} />
+            <span>Generate year series</span>
+          </Button>
+          {!hideCreateButton && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => openCreatePreset("semester", 1, "")}
+              className="h-11 sm:h-10 px-4 rounded-lg gap-1.5 flex-1 sm:flex-none font-semibold"
+            >
+              <Plus className="size-4" strokeWidth={1.75} />
+              <span>Add exam</span>
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Empty States */}
@@ -1165,6 +1289,60 @@ export function ExamTermsTab({
         </DialogContent>
       </Dialog>
 
+      {/* Dialog: Generate Full Academic Session Exam Series */}
+      <Dialog open={seriesDialogOpen} onOpenChange={setSeriesDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-[17px] font-semibold">
+              Generate academic year exam series
+            </DialogTitle>
+            <DialogDescription className="text-[13.5px]">
+              Create standard term examinations in one click. Any existing term exams are skipped automatically.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="series-term-count" className="text-[13px] font-medium">
+                Number of terms
+              </Label>
+              <Select
+                value={seriesTermCount}
+                onValueChange={(v) => setSeriesTermCount(v as "2" | "3")}
+              >
+                <SelectTrigger id="series-term-count">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="3">3 Terms (1st, 2nd &amp; 3rd Semester)</SelectItem>
+                  <SelectItem value="2">2 Terms (Half-Yearly &amp; Annual)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <label className="flex items-center gap-2.5 text-[13.5px] text-foreground cursor-pointer">
+              <Checkbox
+                checked={seriesIncludeMct}
+                onCheckedChange={(v) => setSeriesIncludeMct(Boolean(v))}
+              />
+              <span>Include paired Monthly Class Tests (MCT) for each term</span>
+            </label>
+          </div>
+          <DialogFooter className="gap-2">
+            <DialogClose asChild>
+              <Button type="button" variant="outline" className="border-border-strong">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              type="button"
+              disabled={generatingSeries}
+              onClick={() => void handleGenerateSessionSeries()}
+            >
+              {generatingSeries ? "Generating..." : "Generate series"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Dialog: Pre-flight Deletion Warning */}
       <Dialog
         open={deleteModalState.open}
@@ -1252,6 +1430,24 @@ export function ExamTermsTab({
                         {deleteModalState.dutiesCount}
                       </strong>{" "}
                       room duty records
+                    </p>
+                  )}
+                  {deleteModalState.paperDistCount > 0 && (
+                    <p>
+                      ·{" "}
+                      <strong className="text-foreground">
+                        {deleteModalState.paperDistCount}
+                      </strong>{" "}
+                      paper checking &amp; remuneration records
+                    </p>
+                  )}
+                  {deleteModalState.subjectConfigsCount > 0 && (
+                    <p>
+                      ·{" "}
+                      <strong className="text-foreground">
+                        {deleteModalState.subjectConfigsCount}
+                      </strong>{" "}
+                      subject marks configurations
                     </p>
                   )}
                 </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
@@ -9,7 +10,11 @@ import { compareStudentRoll } from "@/lib/class-normalization";
 import { calculateAttendanceRate } from "@/lib/attendance/attendance-calculator";
 import { getDhakaDateString, getDhakaYearMonth } from "@/lib/date-utils";
 import { queryKeys } from "@/lib/queries/query-keys";
-import { STUDENT_COLUMNS } from "@/lib/supabase/select-columns";
+import {
+    STUDENT_COLUMNS,
+    STUDENT_WITH_STATUS_COLUMNS,
+} from "@/lib/supabase/select-columns";
+import { isStudentActive } from "@/lib/students/status";
 import type { Student } from "@/lib/database.types";
 import {
     ATTENDANCE_MONTHS,
@@ -17,7 +22,6 @@ import {
 } from "./attendance-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import {
     DropdownMenu,
@@ -170,7 +174,6 @@ export function AttendanceManualTab({
     );
 
     const [saving, setSaving] = useState(false);
-    const [sendAbsenceSms, setSendAbsenceSms] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [entryMode, setEntryMode] = useState<EntryMode>("daily");
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -212,11 +215,11 @@ export function AttendanceManualTab({
             const startDate = `${year}-${pad2(month)}-01`;
             const endDate = `${year}-${pad2(month)}-${pad2(daysInMonth)}`;
 
-            const [studentsRes, attRes] = await Promise.all([
+            const fetchStudents = (cols: string) =>
                 fetchAllPages<Student>((from, to) =>
                     supabase
                         .from("students")
-                        .select(STUDENT_COLUMNS)
+                        .select(cols)
                         .eq("class_id", selectedClass)
                         .eq("section_id", selectedSection)
                         .order("id", { ascending: true })
@@ -224,7 +227,10 @@ export function AttendanceManualTab({
                         data: Student[] | null;
                         error: PostgrestError | null;
                     }>
-                ),
+                );
+
+            const [initialStudentsRes, attRes] = await Promise.all([
+                fetchStudents(STUDENT_WITH_STATUS_COLUMNS),
                 fetchAllPages<AttRecordRow>((from, to) =>
                     supabase
                         .from("attendance_records")
@@ -242,6 +248,18 @@ export function AttendanceManualTab({
                 ),
             ]);
 
+            let studentsRes = initialStudentsRes;
+            if (
+                studentsRes.error &&
+                (studentsRes.error.code === "42703" ||
+                    studentsRes.error.code === "PGRST204" ||
+                    /column .* does not exist|schema cache/i.test(
+                        studentsRes.error.message
+                    ))
+            ) {
+                studentsRes = await fetchStudents(STUDENT_COLUMNS);
+            }
+
             if (studentsRes.error) {
                 throw new Error(
                     studentsRes.error.message || "Failed to load student roster"
@@ -253,7 +271,15 @@ export function AttendanceManualTab({
                 );
             }
 
-            const sortedStudents = [...(studentsRes.data ?? [])].sort((a, b) =>
+            const recordedStudentIds = new Set(
+                (attRes.data ?? []).map((r) => r.student_id)
+            );
+            const eligibleStudents = (studentsRes.data ?? []).filter(
+                (stu) =>
+                    isStudentActive(stu.status) ||
+                    recordedStudentIds.has(stu.id)
+            );
+            const sortedStudents = eligibleStudents.sort((a, b) =>
                 compareStudentRoll(a.roll, b.roll)
             );
 
@@ -486,7 +512,7 @@ export function AttendanceManualTab({
                 method: "POST",
                 credentials: "include",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ records, deleted, sendAbsenceSms }),
+                body: JSON.stringify({ records, deleted, sendAbsenceSms: false }),
             });
             const json = (await res.json().catch(() => ({}))) as {
                 success?: boolean;
@@ -538,7 +564,6 @@ export function AttendanceManualTab({
         queryClient,
         rosterQueryKey,
         students,
-        sendAbsenceSms,
         onSaveComplete,
     ]);
 
@@ -952,7 +977,7 @@ export function AttendanceManualTab({
                       label: "Monthly average",
                       value: monthlyStats.hasData
                           ? `${monthlyStats.avgRate}%`
-                          : "—",
+                          : "â€”",
                       progressPct: monthlyStats.hasData
                           ? monthlyStats.avgRate
                           : 0,
@@ -1058,9 +1083,9 @@ export function AttendanceManualTab({
                             }
                         >
                             {isActiveDayFuture
-                                ? `${activeWeekdayLong} · Future locked`
+                                ? `${activeWeekdayLong} Â· Future locked`
                                 : isActiveDayFriday
-                                  ? `${activeWeekdayLong} · Weekly off`
+                                  ? `${activeWeekdayLong} Â· Weekly off`
                                   : activeWeekdayLong}
                         </Badge>
                     </div>
@@ -1172,7 +1197,7 @@ export function AttendanceManualTab({
                                 <Save className="size-4" />
                                 <span>Save attendance</span>
                                 {hasChanges && (
-                                    <span className="ml-0.5 rounded-md bg-primary-foreground/20 px-1.5 py-0.5 text-[12px] font-semibold leading-none tabular-nums">
+                                    <span className="ml-0.5 rounded-md bg-primary-foreground/20 px-1.5 py-0.5 text-[13px] font-semibold leading-none tabular-nums">
                                         {changedCount}
                                     </span>
                                 )}
@@ -1225,22 +1250,35 @@ export function AttendanceManualTab({
                             )}
                         </div>
 
-                        {entryMode === "daily" && statusFilter !== "all" && (
-                            <button
-                                type="button"
-                                onClick={() => setStatusFilter("all")}
-                                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-primary/30 bg-[var(--accent)] px-3 text-[13px] font-medium text-[var(--accent-foreground)] hover:bg-[var(--primary-tint)] transition-colors cursor-pointer"
+                        {entryMode === "daily" && (
+                            <Select
+                                value={statusFilter}
+                                onValueChange={(v) =>
+                                    setStatusFilter(v as StatusFilter)
+                                }
                             >
-                                <span>
-                                    Showing:{" "}
-                                    {statusFilter === "P"
-                                        ? "Present"
-                                        : statusFilter === "A"
-                                          ? "Absent"
-                                          : "Unmarked"}
-                                </span>
-                                <X className="size-3.5" />
-                            </button>
+                                <SelectTrigger
+                                    id="attendance-status-filter"
+                                    aria-label="Filter students by attendance status"
+                                    className="w-full sm:w-[178px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums shrink-0"
+                                >
+                                    <SelectValue placeholder="All students" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">
+                                        All students ({students.length})
+                                    </SelectItem>
+                                    <SelectItem value="P">
+                                        Present ({dailyStats.present})
+                                    </SelectItem>
+                                    <SelectItem value="A">
+                                        Absent ({dailyStats.absent})
+                                    </SelectItem>
+                                    <SelectItem value="unmarked">
+                                        Unmarked ({dailyStats.unmarked})
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
                         )}
                     </div>
 
@@ -1335,30 +1373,20 @@ export function AttendanceManualTab({
                     </div>
                 </div>
 
-                {/* Absence SMS Opt-in & Tip Sub-bar */}
+                {/* Absence Alert Link & Tip Sub-bar */}
                 <div className="px-4 sm:px-5 py-2.5 border-b border-border bg-surface-sunken/55 flex flex-wrap items-center justify-between gap-2.5">
-                    <label
-                        htmlFor="attendance-send-absence-sms"
-                        className="inline-flex items-center gap-2.5 text-[13px] cursor-pointer select-none"
+                    <Link
+                        href={`/administration/messages?tab=alerts&section=absences${
+                            selectedClass ? `&class_id=${encodeURIComponent(selectedClass)}` : ""
+                        }`}
+                        className="text-[13px] font-medium text-primary hover:underline underline-offset-4"
                     >
-                        <Checkbox
-                            id="attendance-send-absence-sms"
-                            checked={sendAbsenceSms}
-                            onCheckedChange={(checked) =>
-                                setSendAbsenceSms(checked === true)
-                            }
-                        />
-                        <span className="font-medium text-foreground">
-                            Send absence SMS alerts to guardians
-                        </span>
-                        <span className="text-[12.5px] text-text-muted hidden sm:inline">
-                            (Opt-in · today&apos;s absences only)
-                        </span>
-                    </label>
+                        Send absence alerts from Messages
+                    </Link>
 
                     <p className="hidden lg:block text-[12.5px] text-text-muted tabular-nums">
                         {entryMode === "daily"
-                            ? "Shortcuts: ↑↓ Move · P Present · A Absent · Backspace Clear · ⌘S Save"
+                            ? "Shortcuts: â†‘â†“ Move Â· P Present Â· A Absent Â· Backspace Clear Â· âŒ˜S Save"
                             : "Click any day column header to mark all present (Ctrl+Click for absent)"}
                     </p>
                 </div>
@@ -1445,13 +1473,13 @@ export function AttendanceManualTab({
                                                         {student.name}
                                                     </p>
                                                     {isChanged && (
-                                                        <span className="inline-flex items-center rounded-md border border-[var(--badge-warning-border)] bg-[var(--badge-warning-bg)] px-1.5 py-0.5 text-[11.5px] font-semibold leading-none text-[var(--badge-warning-text)] shrink-0">
+                                                        <span className="inline-flex items-center rounded-md border border-[var(--badge-warning-border)] bg-[var(--badge-warning-bg)] px-1.5 py-0.5 text-[13px] font-semibold leading-none text-[var(--badge-warning-text)] shrink-0">
                                                             Modified
                                                         </span>
                                                     )}
                                                 </div>
                                                 <p className="text-[12.5px] text-text-muted tabular-nums truncate">
-                                                    {stuStats.present}P ·{" "}
+                                                    {stuStats.present}P Â·{" "}
                                                     {stuStats.absent}A this month
                                                 </p>
                                             </div>
@@ -1541,8 +1569,8 @@ export function AttendanceManualTab({
                                 {students.length === 1 ? "student" : "students"}
                             </span>
                             <span>
-                                Present: {dailyStats.present} · Absent:{" "}
-                                {dailyStats.absent} · Unmarked:{" "}
+                                Present: {dailyStats.present} Â· Absent:{" "}
+                                {dailyStats.absent} Â· Unmarked:{" "}
                                 {dailyStats.unmarked}
                             </span>
                         </div>
@@ -1599,12 +1627,12 @@ export function AttendanceManualTab({
                                                         }
                                                         title={
                                                             isFuture
-                                                                ? `Day ${d} (${dayName}) — Future date locked`
+                                                                ? `Day ${d} (${dayName}) â€” Future date locked`
                                                                 : `Day ${d} (${dayName}${
                                                                       isFriday
-                                                                          ? " · Friday Off"
+                                                                          ? " Â· Friday Off"
                                                                           : ""
-                                                                  }) — Click to mark all present, Ctrl+Click for all absent`
+                                                                  }) â€” Click to mark all present, Ctrl+Click for all absent`
                                                         }
                                                         className={cn(
                                                             "w-full py-1.5 rounded-md text-center font-semibold transition-colors tabular-nums cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
@@ -1619,7 +1647,7 @@ export function AttendanceManualTab({
                                                         </span>
                                                         <span
                                                             className={cn(
-                                                                "block text-[11px] font-medium leading-tight",
+                                                                "block text-[13px] font-medium leading-tight",
                                                                 isFriday &&
                                                                     !isFuture
                                                                     ? "text-[var(--danger-text)]"
@@ -1745,7 +1773,7 @@ export function AttendanceManualTab({
                                                                     : status ===
                                                                         "A"
                                                                       ? "A"
-                                                                      : "·"}
+                                                                      : "Â·"}
                                                             </button>
                                                         </td>
                                                     );
@@ -1766,7 +1794,7 @@ export function AttendanceManualTab({
                                                 >
                                                     {hasStuMarks
                                                         ? `${stuStats.rate}%`
-                                                        : "—"}
+                                                        : "â€”"}
                                                 </td>
                                             </tr>
                                         );

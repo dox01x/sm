@@ -1,5 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import {
+  deleteEdgeCache,
+  readEdgeCache,
+  writeEdgeCache,
+} from "@/lib/cache/edge-cache";
 
 export interface PublicGradeScaleRow {
   grade: string;
@@ -14,16 +19,21 @@ export interface PublicHomepageReferenceData {
   workingDays: string[];
 }
 
-const CACHE_TTL_MS = 2 * 60 * 1000; // 2 minutes
+const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+const EDGE_CACHE_KEY = "public_homepage_ref_v1";
+const EDGE_CACHE_TTL_SECONDS = 300;
 let cachedRefData: {
   data: PublicHomepageReferenceData;
   expiresAt: number;
 } | null = null;
 let inFlightRefData: Promise<PublicHomepageReferenceData> | null = null;
+let homepageCacheGeneration = 0;
 
 export function invalidatePublicHomepageCache(): void {
+  homepageCacheGeneration += 1;
   cachedRefData = null;
   inFlightRefData = null;
+  void deleteEdgeCache(EDGE_CACHE_KEY);
 }
 
 function normalizeGradingRules(rows: unknown): PublicGradeScaleRow[] {
@@ -78,11 +88,47 @@ function normalizeGradingRules(rows: unknown): PublicGradeScaleRow[] {
   return deduped;
 }
 
+const CANONICAL_WEEK_ORDER = [
+  "Saturday",
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+] as const;
+
+const CANONICAL_WEEK_MAP = new Map<string, string>(
+  CANONICAL_WEEK_ORDER.map((day) => [day.toLowerCase(), day])
+);
+
+const CANONICAL_WEEK_RANK = new Map<string, number>(
+  CANONICAL_WEEK_ORDER.map((day, idx) => [day.toLowerCase(), idx])
+);
+
 function normalizeWorkingDays(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
-  return raw
-    .map((d) => (typeof d === "string" ? d.trim() : ""))
-    .filter(Boolean);
+  const seen = new Set<string>();
+  const deduped: string[] = [];
+
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const cleaned = item.trim();
+    if (!cleaned) continue;
+    const lower = cleaned.toLowerCase();
+    if (seen.has(lower)) continue;
+    seen.add(lower);
+    deduped.push(CANONICAL_WEEK_MAP.get(lower) ?? cleaned);
+  }
+
+  return deduped.sort((a, b) => {
+    const rankA = CANONICAL_WEEK_RANK.get(a.toLowerCase());
+    const rankB = CANONICAL_WEEK_RANK.get(b.toLowerCase());
+    if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
+    if (rankA !== undefined) return -1;
+    if (rankB !== undefined) return 1;
+    return 0;
+  });
 }
 
 /**
@@ -102,9 +148,22 @@ export async function getPublicHomepageReferenceData(options?: {
   }
 
   const runLookup = async (): Promise<PublicHomepageReferenceData> => {
+    if (!options?.bypassCache) {
+      const edgeHit =
+        await readEdgeCache<PublicHomepageReferenceData>(EDGE_CACHE_KEY);
+      if (
+        edgeHit &&
+        Array.isArray(edgeHit.gradingScale) &&
+        Array.isArray(edgeHit.workingDays)
+      ) {
+        cachedRefData = { data: edgeHit, expiresAt: Date.now() + CACHE_TTL_MS };
+        return edgeHit;
+      }
+    }
+
     const queryWithClient = async (
       client: ReturnType<typeof createAdminClient> | Awaited<ReturnType<typeof createServerSupabaseClient>>
-    ): Promise<PublicHomepageReferenceData | null> => {
+    ): Promise<{ data: PublicHomepageReferenceData; cacheable: boolean } | null> => {
       const [gradingRes, routineRes] = await Promise.all([
         client
           .from("grading_rules")
@@ -131,7 +190,19 @@ export async function getPublicHomepageReferenceData(options?: {
             (routineRes.data as { working_days?: unknown } | null)?.working_days
           );
 
-      return { gradingScale, workingDays };
+      return {
+        data: { gradingScale, workingDays },
+        cacheable: !gradingRes.error && !routineRes.error,
+      };
+    };
+
+    const generationAtStart = homepageCacheGeneration;
+    const commitCache = (value: PublicHomepageReferenceData, writeEdge: boolean) => {
+      if (homepageCacheGeneration !== generationAtStart) return;
+      cachedRefData = { data: value, expiresAt: Date.now() + CACHE_TTL_MS };
+      if (writeEdge) {
+        writeEdgeCache(EDGE_CACHE_KEY, value, EDGE_CACHE_TTL_SECONDS);
+      }
     };
 
     try {
@@ -139,8 +210,10 @@ export async function getPublicHomepageReferenceData(options?: {
         const admin = createAdminClient();
         const result = await queryWithClient(admin);
         if (result) {
-          cachedRefData = { data: result, expiresAt: Date.now() + CACHE_TTL_MS };
-          return result;
+          if (result.cacheable) {
+            commitCache(result.data, true);
+          }
+          return result.data;
         }
       }
     } catch (err) {
@@ -151,8 +224,10 @@ export async function getPublicHomepageReferenceData(options?: {
       const supabase = await createServerSupabaseClient();
       const result = await queryWithClient(supabase);
       if (result) {
-        cachedRefData = { data: result, expiresAt: Date.now() + CACHE_TTL_MS };
-        return result;
+        if (result.cacheable) {
+          commitCache(result.data, true);
+        }
+        return result.data;
       }
     } catch {
       // Return empty arrays when DB is unreachable rather than fabricated data
@@ -165,8 +240,11 @@ export async function getPublicHomepageReferenceData(options?: {
     return runLookup();
   }
 
-  inFlightRefData = runLookup().finally(() => {
-    inFlightRefData = null;
+  const lookupPromise = runLookup().finally(() => {
+    if (inFlightRefData === lookupPromise) {
+      inFlightRefData = null;
+    }
   });
-  return inFlightRefData;
+  inFlightRefData = lookupPromise;
+  return lookupPromise;
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
-import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
+import { checkMemoryRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { formatZodError, siteAppearanceUpdateSchema } from "@/lib/schemas/api";
 import {
   getSiteAppearance,
@@ -28,11 +28,7 @@ export async function GET(request: NextRequest) {
   try {
     if (request?.headers) {
       const ip = extractClientIp(request.headers);
-      const limit = await checkDistributedRateLimit({
-        key: `public_site_appearance:ip:${ip}`,
-        maxAttempts: 60,
-        windowSeconds: 60,
-      });
+      const limit = checkMemoryRateLimit(`public_site_appearance:ip:${ip}`, 60, 60);
       if (!limit.allowed) {
         return NextResponse.json(
           { success: false, error: "Too many requests. Please try again later." },
@@ -42,7 +38,14 @@ export async function GET(request: NextRequest) {
     }
 
     const data = await getSiteAppearance();
-    return NextResponse.json({ success: true, data });
+    return NextResponse.json(
+      { success: true, data },
+      {
+        headers: {
+          "Cache-Control": "no-store, private",
+        },
+      }
+    );
   } catch (error: unknown) {
     return NextResponse.json(
       { success: false, error: sanitizeApiError(error, "Failed to load site appearance settings") },

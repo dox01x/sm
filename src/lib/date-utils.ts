@@ -92,6 +92,13 @@ export function getDhakaDayIndex(date: Date = new Date()): number {
 }
 
 /**
+ * Returns the 4-digit year string in Asia/Dhaka timezone (e.g. "2026").
+ */
+export function getDhakaYear(date: Date = new Date()): string {
+  return getDhakaParts(date).year;
+}
+
+/**
  * Returns numeric { year, month (1-12), day (1-31) } in Asia/Dhaka timezone.
  */
 export function getDhakaYearMonth(date: Date = new Date()): {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { compareStudentRoll } from "@/lib/class-normalization";
 import { useDebounce } from "@/lib/hooks/use-debounce";
@@ -17,7 +18,6 @@ import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { KpiStrip } from "@/components/ui/kpi-strip";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
     Select,
     SelectContent,
@@ -35,14 +35,12 @@ import {
     AlertCircle,
     AlertTriangle,
     CalendarCheck,
-    Loader2,
     MessageSquare,
     Printer,
     RotateCcw,
     Search,
     X,
 } from "lucide-react";
-import { toast } from "sonner";
 import { printHtml } from "@/lib/print-utils";
 import {
     renderCompactHeader,
@@ -118,7 +116,6 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
     const [searchQuery, setSearchQuery] = useState("");
     const debouncedSearch = useDebounce(searchQuery, 250);
     const [reportFilter, setReportFilter] = useState<ReportFilter>("all");
-    const [notifyingLow, setNotifyingLow] = useState(false);
     const fetchReqIdRef = useRef(0);
     const [classMeta, setClassMeta] = useState<{
         className: string;
@@ -209,7 +206,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                 s = {
                     id: row.student_id,
                     name: row.students?.name || "Student",
-                    roll: row.students?.roll || "—",
+                    roll: row.students?.roll || "â€”",
                     days: new Map(),
                     present: 0,
                     absent: 0,
@@ -285,49 +282,6 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
         [studentSummaries]
     );
 
-    const handleNotifyLowAttendance = async () => {
-        if (lowList.length === 0 || notifyingLow) return;
-        setNotifyingLow(true);
-        try {
-            const monthLabel = `${
-                ATTENDANCE_MONTHS[month - 1]?.l || `Month ${month}`
-            } ${year}`;
-            const res = await fetch("/api/attendance/low-attendance/notify", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    className: classMeta.className || "Class",
-                    monthLabel,
-                    students: lowList.map((s) => ({
-                        studentId: s.id,
-                        rate: s.rate,
-                    })),
-                }),
-            });
-            const json = (await res.json()) as {
-                success?: boolean;
-                sentCount?: number;
-                skippedCount?: number;
-                error?: string;
-            };
-            if (!res.ok || !json.success) {
-                throw new Error(json.error || "Failed to send SMS");
-            }
-            toast.success(
-                `Sent low-attendance SMS to ${json.sentCount ?? 0} guardian(s)` +
-                    (json.skippedCount ? ` (${json.skippedCount} skipped)` : "")
-            );
-        } catch (err: unknown) {
-            toast.error(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to send low-attendance SMS"
-            );
-        } finally {
-            setNotifyingLow(false);
-        }
-    };
-
     const handlePrintRegister = async () => {
         if (studentSummaries.length === 0) return;
 
@@ -376,7 +330,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                         const isWeekend = dayOfWeek === 5;
                         const status = s.days.get(d);
                         if (isWeekend) {
-                            return `<td style="background: var(--p-fill-2); text-align: center; color: var(--p-ink-3); font-size: 6.8pt; padding: 1.5px 0;">—</td>`;
+                            return `<td style="background: var(--p-fill-2); text-align: center; color: var(--p-ink-3); font-size: 6.8pt; padding: 1.5px 0;">â€”</td>`;
                         }
                         const mark =
                             status === "P" ? "P" : status === "L" ? "L" : status === "A" ? "A" : "";
@@ -657,7 +611,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                         id: "average-rate",
                         label: "Average attendance",
                         value:
-                            stats.totalDays > 0 ? `${stats.avgRate}%` : "—",
+                            stats.totalDays > 0 ? `${stats.avgRate}%` : "â€”",
                         progressPct:
                             stats.totalDays > 0 ? stats.avgRate : 0,
                         primaryFact:
@@ -735,29 +689,31 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                             )}
                         </div>
 
-                        <SegmentedControl<ReportFilter>
-                            ariaLabel="Filter students by attendance rate"
-                            size="sm"
+                        <Select
                             value={reportFilter}
-                            onValueChange={setReportFilter}
-                            options={[
-                                {
-                                    value: "all",
-                                    label: "All",
-                                    badge: studentSummaries.length,
-                                },
-                                {
-                                    value: "perfect",
-                                    label: "100%",
-                                    badge: stats.perfect,
-                                },
-                                {
-                                    value: "low",
-                                    label: "Below 75%",
-                                    badge: stats.below75,
-                                },
-                            ]}
-                        />
+                            onValueChange={(v) =>
+                                setReportFilter(v as ReportFilter)
+                            }
+                        >
+                            <SelectTrigger
+                                id="attendance-report-filter"
+                                aria-label="Filter students by attendance rate"
+                                className="w-full sm:w-[196px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums shrink-0"
+                            >
+                                <SelectValue placeholder="All students" />
+                            </SelectTrigger>
+                            <SelectContent align="end">
+                                <SelectItem value="all">
+                                    All students ({studentSummaries.length})
+                                </SelectItem>
+                                <SelectItem value="perfect">
+                                    100% attendance ({stats.perfect})
+                                </SelectItem>
+                                <SelectItem value="low">
+                                    Below 75% ({stats.below75})
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
 
                     {filtered.length === 0 ? (
@@ -800,8 +756,8 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                         {student.name}
                                                     </p>
                                                     <p className="text-[12.5px] text-text-muted tabular-nums mt-0.5">
-                                                        Roll {student.roll} ·{" "}
-                                                        {student.present}P ·{" "}
+                                                        Roll {student.roll} Â·{" "}
+                                                        {student.present}P Â·{" "}
                                                         {student.absent}A
                                                     </p>
                                                 </div>
@@ -817,7 +773,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                 >
                                                     {hasMarks
                                                         ? `${student.rate}%`
-                                                        : "—"}
+                                                        : "â€”"}
                                                 </span>
                                             </div>
                                             {hasMarks && (
@@ -882,14 +838,14 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                         )}
                                                         title={
                                                             isFriday
-                                                                ? `Day ${d} (${dayName} · Friday Off)`
+                                                                ? `Day ${d} (${dayName} Â· Friday Off)`
                                                                 : `Day ${d} (${dayName})`
                                                         }
                                                     >
                                                         <div>{d}</div>
                                                         <div
                                                             className={cn(
-                                                                "text-[11px] font-medium",
+                                                                "text-[13px] font-medium",
                                                                 isFriday
                                                                     ? "text-[var(--danger-text)]"
                                                                     : "text-text-muted"
@@ -954,7 +910,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                                 {status ===
                                                                 "P" ? (
                                                                     <span
-                                                                        className="inline-flex size-[22px] items-center justify-center rounded-md bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-semibold text-[12px]"
+                                                                        className="inline-flex size-[22px] items-center justify-center rounded-md bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)] font-semibold text-[13px]"
                                                                         title={`Day ${d}: Present`}
                                                                     >
                                                                         P
@@ -962,7 +918,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                                 ) : status ===
                                                                   "L" ? (
                                                                     <span
-                                                                        className="inline-flex size-[22px] items-center justify-center rounded-md bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border border-[var(--badge-warning-border)] font-semibold text-[12px]"
+                                                                        className="inline-flex size-[22px] items-center justify-center rounded-md bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border border-[var(--badge-warning-border)] font-semibold text-[13px]"
                                                                         title={`Day ${d}: Late`}
                                                                     >
                                                                         L
@@ -970,14 +926,14 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                                 ) : status ===
                                                                   "A" ? (
                                                                     <span
-                                                                        className="inline-flex size-[22px] items-center justify-center rounded-md bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-semibold text-[12px]"
+                                                                        className="inline-flex size-[22px] items-center justify-center rounded-md bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)] font-semibold text-[13px]"
                                                                         title={`Day ${d}: Absent`}
                                                                     >
                                                                         A
                                                                     </span>
                                                                 ) : (
                                                                     <span className="inline-flex size-[22px] items-center justify-center text-text-muted/50 text-xs">
-                                                                        ·
+                                                                        Â·
                                                                     </span>
                                                                 )}
                                                             </td>
@@ -995,7 +951,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                     >
                                                         {hasMarks
                                                             ? `${student.rate}%`
-                                                            : "—"}
+                                                            : "â€”"}
                                                     </td>
                                                 </tr>
                                             );
@@ -1011,7 +967,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                     {filtered.length === 1
                                         ? "student"
                                         : "students"}{" "}
-                                    · {stats.totalDays} school{" "}
+                                    Â· {stats.totalDays} school{" "}
                                     {stats.totalDays === 1 ? "day" : "days"}
                                 </span>
                                 <div className="flex flex-wrap items-center gap-4">
@@ -1057,28 +1013,21 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                     </p>
                                 </div>
                                 <Button
-                                    type="button"
+                                    asChild
                                     size="sm"
                                     variant="outline"
-                                    disabled={notifyingLow}
-                                    onClick={() =>
-                                        void handleNotifyLowAttendance()
-                                    }
                                     className="h-9 rounded-lg border-[var(--badge-error-border)] bg-card text-[var(--danger-text)] hover:bg-[var(--badge-error-bg)] gap-1.5"
                                 >
-                                    {notifyingLow ? (
-                                        <>
-                                            <Loader2 className="size-3.5 animate-spin" />
-                                            <span>Sending...</span>
-                                        </>
-                                    ) : (
-                                        <>
-                                            <MessageSquare className="size-3.5" />
-                                            <span>
-                                                Notify guardians (&lt;75%)
-                                            </span>
-                                        </>
-                                    )}
+                                    <Link
+                                        href={`/administration/messages?tab=alerts&section=low_attendance${
+                                            selectedClass
+                                                ? `&class_id=${encodeURIComponent(selectedClass)}`
+                                                : ""
+                                        }`}
+                                    >
+                                        <MessageSquare className="size-3.5" />
+                                        <span>Notify in Messages</span>
+                                    </Link>
                                 </Button>
                             </div>
                             <div className="mt-3.5 flex flex-wrap gap-2">

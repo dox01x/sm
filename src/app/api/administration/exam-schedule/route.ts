@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
                 .select(EXAM_SCHEDULE_COLUMNS)
                 .order("exam_date")
                 .order("start_time")
+                .order("id", { ascending: true })
                 .range(from, to);
 
             if (examId) query = query.eq("exam_id", examId);
@@ -89,6 +90,51 @@ export async function POST(request: NextRequest) {
         const { id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_id, invigilator_id } =
             parsed.data;
 
+        // Verify subject belongs to class_id
+        const { data: subjectRow, error: subErr } = await supabase
+            .from("subjects")
+            .select("id, class_id")
+            .eq("id", subject_id)
+            .maybeSingle();
+        if (subErr) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(subErr, "Failed to verify subject") },
+                { status: 500 }
+            );
+        }
+        if (!subjectRow || subjectRow.class_id !== class_id) {
+            return NextResponse.json(
+                { success: false, error: "Selected subject does not belong to the chosen class" },
+                { status: 400 }
+            );
+        }
+
+        // Prevent duplicate (exam_id, class_id, subject_id, exam_date) slots
+        let dupQuery = supabase
+            .from("exam_schedules")
+            .select("id")
+            .eq("exam_id", exam_id)
+            .eq("class_id", class_id)
+            .eq("subject_id", subject_id)
+            .eq("exam_date", exam_date)
+            .limit(1);
+        if (id) {
+            dupQuery = dupQuery.neq("id", id);
+        }
+        const { data: dupRows, error: dupErr } = await dupQuery;
+        if (dupErr) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(dupErr, "Failed to check schedule duplicates") },
+                { status: 500 }
+            );
+        }
+        if (dupRows && dupRows.length > 0) {
+            return NextResponse.json(
+                { success: false, error: "This subject is already scheduled for this class on the selected date" },
+                { status: 409 }
+            );
+        }
+
         if (id) {
             const { data, error } = await supabase
                 .from("exam_schedules")
@@ -104,12 +150,18 @@ export async function POST(request: NextRequest) {
                 })
                 .eq("id", id)
                 .select(EXAM_SCHEDULE_COLUMNS)
-                .single();
+                .maybeSingle();
 
             if (error) {
                 return NextResponse.json(
                     { success: false, error: sanitizeApiError(error, "Failed to update exam schedule") },
                     { status: 500 }
+                );
+            }
+            if (!data) {
+                return NextResponse.json(
+                    { success: false, error: "Exam schedule entry not found" },
+                    { status: 404 }
                 );
             }
             return NextResponse.json({ success: true, data });

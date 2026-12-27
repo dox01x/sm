@@ -10,8 +10,24 @@ import {
   ADMISSION_RELIGIONS,
   ADMISSION_SHIFTS,
   getTodayDhakaIso,
-  type AdmissionProgramme,
 } from "@/lib/admission";
+import {
+  STUDENT_STATUSES,
+  STUDENT_STATUS_META,
+  type StudentStatus,
+} from "@/lib/students/status";
+import {
+  createEmptyStudentForm,
+  inferGenderFromSectionName,
+  inferProgrammeFromClassName,
+  type StudentFormValues,
+} from "./student-form-helpers";
+export {
+  createEmptyStudentForm,
+  inferGenderFromSectionName,
+  inferProgrammeFromClassName,
+  type StudentFormValues,
+};
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,110 +60,6 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-
-export interface StudentFormValues {
-  roll: string;
-  name: string;
-  student_name_bangla: string;
-  student_id: string;
-  gender: string;
-  date_of_birth: string;
-  birth_certificate_no: string;
-  religion: string;
-  blood_group: string;
-  nationality: string;
-  father_name: string;
-  father_nid: string;
-  mother_name: string;
-  mother_nid: string;
-  phone: string;
-  guardian_email: string;
-  address: string;
-  permanent_address: string;
-  academic_year: string;
-  programme: string;
-  shift: string;
-  group_name: string;
-  admission_date: string;
-  previous_institution: string;
-  secondary_guardian_name: string;
-  secondary_guardian_relation: string;
-  secondary_guardian_phone: string;
-  quotas: string[];
-  other_quota_name: string;
-  notes: string;
-  residence_type: string;
-  uses_transport: boolean;
-  transport_route: string;
-  pickup_point: string;
-  vehicle_no: string;
-  dormitory_info: string;
-}
-
-export function createEmptyStudentForm(
-  academicYear = "",
-  admissionDate = getTodayDhakaIso()
-): StudentFormValues {
-  return {
-    roll: "",
-    name: "",
-    student_name_bangla: "",
-    student_id: "",
-    gender: "",
-    date_of_birth: "",
-    birth_certificate_no: "",
-    religion: "",
-    blood_group: "",
-    nationality: "Bangladeshi",
-    father_name: "",
-    father_nid: "",
-    mother_name: "",
-    mother_nid: "",
-    phone: "",
-    guardian_email: "",
-    address: "",
-    permanent_address: "",
-    academic_year: academicYear,
-    programme: "",
-    shift: "",
-    group_name: "None",
-    admission_date: admissionDate,
-    previous_institution: "",
-    secondary_guardian_name: "",
-    secondary_guardian_relation: "",
-    secondary_guardian_phone: "",
-    quotas: [],
-    other_quota_name: "",
-    notes: "",
-    residence_type: "non_residential",
-    uses_transport: false,
-    transport_route: "",
-    pickup_point: "",
-    vehicle_no: "",
-    dormitory_info: "",
-  };
-}
-
-export function inferGenderFromSectionName(
-  sectionName?: string | null
-): "" | "Male" | "Female" {
-  if (!sectionName) return "";
-  if (/\b(girls?|female)\b/i.test(sectionName)) return "Female";
-  if (/\b(boys?|male)\b/i.test(sectionName)) return "Male";
-  return "";
-}
-
-export function inferProgrammeFromClassName(
-  className?: string | null
-): AdmissionProgramme | "" {
-  const raw = (className ?? "").trim().toLowerCase();
-  if (!raw) return "";
-  if (/\bhifz\b/.test(raw)) return "Hifz ul-Quran";
-  if (/\b(play|nursery|kg)\b/.test(raw)) return "Noorani";
-  if (/\b([1-5]|one|two|three|four|five)\b/.test(raw)) return "Ebtedayee";
-  if (/\b(6|7|8|9|10|six|seven|eight|nine|ten)\b/.test(raw)) return "Dakhil";
-  return "";
-}
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -458,7 +370,15 @@ export function StudentFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[95vw] sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[92vh] flex flex-col overflow-hidden p-0 gap-0">
+      <DialogContent
+        onOpenAutoFocus={(e) => {
+          if (!editingStudent && rollInputRef.current) {
+            e.preventDefault();
+            rollInputRef.current.focus();
+          }
+        }}
+        className="w-[95vw] sm:max-w-2xl md:max-w-3xl lg:max-w-4xl max-h-[92vh] flex flex-col overflow-hidden p-0 gap-0"
+      >
         <DialogHeader className="shrink-0 px-5 sm:px-6 py-4 border-b border-border bg-card pr-12">
           <DialogTitle className="text-[18px] font-semibold text-foreground">
             {editingStudent ? "Edit student profile" : "Register new student"}
@@ -835,7 +755,87 @@ export function StudentFormDialog({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="space-y-1.5">
+                  <Label htmlFor="student-status" className="font-semibold">
+                    Enrollment status
+                  </Label>
+                  <Select
+                    value={form.status}
+                    onValueChange={(v) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        status: v as StudentStatus,
+                      }))
+                    }
+                  >
+                    <SelectTrigger
+                      id="student-status"
+                      className={selectTriggerClass}
+                    >
+                      <SelectValue placeholder="Active" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STUDENT_STATUSES.map((st) => (
+                        <SelectItem key={st} value={st}>
+                          {STUDENT_STATUS_META[st].label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <input type="hidden" name="status" value={form.status} />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label
+                    htmlFor="student-fees-start-month"
+                    className="font-semibold"
+                  >
+                    Fee billing start month
+                  </Label>
+                  <Select
+                    value={String(form.fees_start_month || 1)}
+                    onValueChange={(v) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        fees_start_month: Number.parseInt(v, 10) || 1,
+                      }))
+                    }
+                  >
+                    <SelectTrigger
+                      id="student-fees-start-month"
+                      className={selectTriggerClass}
+                    >
+                      <SelectValue placeholder="January" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[
+                        "January",
+                        "February",
+                        "March",
+                        "April",
+                        "May",
+                        "June",
+                        "July",
+                        "August",
+                        "September",
+                        "October",
+                        "November",
+                        "December",
+                      ].map((monthName, idx) => (
+                        <SelectItem key={monthName} value={String(idx + 1)}>
+                          {monthName}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <input
+                    type="hidden"
+                    name="fees_start_month"
+                    value={String(form.fees_start_month || 1)}
+                  />
+                </div>
+
                 <div className="space-y-1.5">
                   <Label className="font-semibold">Academic group</Label>
                   <Select
@@ -870,7 +870,7 @@ export function StudentFormDialog({
                     htmlFor="student-previous-institution"
                     className="font-semibold"
                   >
-                    Previous school or madrasah{" "}
+                    Previous school{" "}
                     <span className="font-normal text-text-muted">
                       (optional)
                     </span>
@@ -878,7 +878,7 @@ export function StudentFormDialog({
                   <Input
                     id="student-previous-institution"
                     name="previous_institution"
-                    placeholder="Enter previous institution name"
+                    placeholder="Previous institution name"
                     value={form.previous_institution}
                     onChange={(e) =>
                       setForm((prev) => ({
@@ -890,6 +890,15 @@ export function StudentFormDialog({
                   />
                 </div>
               </div>
+
+              {form.status !== "active" && (
+                <p className="rounded-lg border border-border bg-background/70 px-3.5 py-2.5 text-[13px] text-text-secondary">
+                  <span className="font-semibold text-foreground">
+                    {STUDENT_STATUS_META[form.status].label}:
+                  </span>{" "}
+                  {STUDENT_STATUS_META[form.status].description}
+                </p>
+              )}
             </section>
 
             {/* 2. Student Information */}
@@ -1691,6 +1700,14 @@ export function StudentFormDialog({
                         setForm((prev) => ({
                           ...prev,
                           residence_type: opt.value,
+                          ...(opt.value === "residential"
+                            ? {
+                                uses_transport: false,
+                                transport_route: "",
+                                pickup_point: "",
+                                vehicle_no: "",
+                              }
+                            : { dormitory_info: "" }),
                         }))
                       }
                       aria-pressed={isSelected}
@@ -1711,6 +1728,17 @@ export function StudentFormDialog({
                 type="hidden"
                 name="residence_type"
                 value={form.residence_type}
+              />
+              <input
+                type="hidden"
+                name="uses_transport"
+                value={
+                  form.residence_type === "residential"
+                    ? "false"
+                    : form.uses_transport
+                      ? "true"
+                      : "false"
+                }
               />
 
               {(form.residence_type === "non_residential" ||
@@ -1768,12 +1796,6 @@ export function StudentFormDialog({
                       </button>
                     </div>
                   </div>
-
-                  <input
-                    type="hidden"
-                    name="uses_transport"
-                    value={form.uses_transport ? "true" : "false"}
-                  />
 
                   {form.uses_transport && (
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
@@ -1958,7 +1980,7 @@ export function StudentFormDialog({
                 id="student-photo-file"
                 name="student_photo"
                 label="Student photograph"
-                required={req}
+                required={false}
                 accept="image/jpeg,image/png,image/webp"
                 helperText="JPG, PNG, or WebP image up to 2 MB."
                 file={studentPhoto}

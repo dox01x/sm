@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import {
   AlertCircle,
@@ -26,7 +25,6 @@ import {
   type InstitutionBrandingProps,
 } from "@/components/auth/auth-shell";
 import {
-  EASE_CALM,
   evaluatePasswordStrength,
   StrengthHint,
 } from "@/components/auth/password-strength";
@@ -60,7 +58,6 @@ export function ResetPasswordShell({
   establishedYear,
 }: InstitutionBrandingProps) {
   const router = useRouter();
-  const prefersReduced = useReducedMotion();
   const supabase = useMemo(() => createClient(), []);
 
   const [sessionStatus, setSessionStatus] =
@@ -169,13 +166,6 @@ export function ResetPasswordShell({
     }
   });
 
-  const motionInitial = prefersReduced ? { opacity: 1 } : { opacity: 0, y: 6 };
-  const motionAnimate = { opacity: 1, y: 0 };
-  const motionExit = prefersReduced ? { opacity: 1 } : { opacity: 0, y: -4 };
-  const motionTransition = prefersReduced
-    ? { duration: 0 }
-    : { duration: 0.2, ease: EASE_CALM };
-
   return (
     <GatewayAuthLayout
       audience="staff"
@@ -187,35 +177,23 @@ export function ResetPasswordShell({
       institutionLogoUrl={institutionLogoUrl}
       establishedYear={establishedYear}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        {sessionStatus === "checking" && (
-          <m.div
-            key="checking"
-            initial={motionInitial}
-            animate={motionAnimate}
-            exit={motionExit}
-            transition={motionTransition}
-            className="flex flex-col items-center justify-center space-y-3 py-10 text-center"
-          >
-            <Loader2
-              className="size-6 animate-spin text-primary"
-              aria-hidden="true"
-            />
-            <p className="text-[14.5px] font-medium text-foreground">
-              Checking link...
-            </p>
-          </m.div>
-        )}
+      {sessionStatus === "checking" && (
+        <div
+          key="checking"
+          className="flex flex-col items-center justify-center space-y-3 py-10 text-center"
+        >
+          <Loader2
+            className="size-6 animate-spin text-primary"
+            aria-hidden="true"
+          />
+          <p className="text-[14.5px] font-medium text-foreground">
+            Checking link...
+          </p>
+        </div>
+      )}
 
-        {sessionStatus === "missing" && (
-          <m.div
-            key="missing"
-            initial={motionInitial}
-            animate={motionAnimate}
-            exit={motionExit}
-            transition={motionTransition}
-            className="space-y-5"
-          >
+      {sessionStatus === "missing" && (
+        <div key="missing" className="space-y-5">
             <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[var(--warning-text)]">
               <ShieldAlert className="size-5" aria-hidden="true" />
             </div>
@@ -242,18 +220,11 @@ export function ResetPasswordShell({
                 <span>Back to sign in</span>
               </Link>
             </div>
-          </m.div>
+          </div>
         )}
 
         {sessionStatus === "updated" && (
-          <m.div
-            key="updated"
-            initial={motionInitial}
-            animate={motionAnimate}
-            exit={motionExit}
-            transition={motionTransition}
-            className="space-y-5"
-          >
+          <div key="updated" className="space-y-5">
             <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]">
               <CheckCircle2 className="size-5" aria-hidden="true" />
             </div>
@@ -287,18 +258,11 @@ export function ResetPasswordShell({
                 Sign out and return to sign in
               </button>
             </div>
-          </m.div>
+          </div>
         )}
 
         {sessionStatus === "ready" && (
-          <m.div
-            key="ready"
-            initial={motionInitial}
-            animate={motionAnimate}
-            exit={motionExit}
-            transition={motionTransition}
-            className="space-y-5"
-          >
+          <div key="ready" className="space-y-5">
             <div>
               <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
                 Choose a new password
@@ -497,9 +461,8 @@ export function ResetPasswordShell({
                 <span>Back to sign in</span>
               </Link>
             </div>
-          </m.div>
+          </div>
         )}
-      </AnimatePresence>
     </GatewayAuthLayout>
   );
 }

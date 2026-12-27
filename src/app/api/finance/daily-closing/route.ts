@@ -29,6 +29,7 @@ interface IncomeEntryRow {
   payment_method: string;
   income_date: string;
   reference_type?: string;
+  reference_id?: string | null;
 }
 
 interface ExpenseEntryRow {
@@ -41,18 +42,22 @@ interface ExpenseEntryRow {
 }
 
 interface TeacherSalaryRow {
+  id?: string;
   slip_number: string;
   net_salary: number;
   payment_method: string;
   payment_date: string;
+  status?: string | null;
   teachers?: { name: string } | null;
 }
 
 interface StaffSalaryRow {
+  id?: string;
   slip_number: string;
   net_salary: number;
   payment_method: string;
   payment_date: string;
+  status?: string | null;
   staffs?: { name: string } | null;
 }
 
@@ -125,7 +130,7 @@ async function computeDailyClosingSummary(
     fetchAllPages<TeacherSalaryRow>((from, to) =>
       supabase
         .from('salary_payments')
-        .select('slip_number, net_salary, payment_method, payment_date, teachers(name)')
+        .select('id, slip_number, net_salary, payment_method, payment_date, status, teachers(name)')
         .gte('payment_date', dateStart)
         .lt('payment_date', dateEnd)
         .order('id', { ascending: true })
@@ -139,7 +144,7 @@ async function computeDailyClosingSummary(
         const res = await fetchAllPages<StaffSalaryRow>((from, to) =>
           supabase
             .from('staff_salary_payments')
-            .select('slip_number, net_salary, payment_method, payment_date, staffs(name)')
+            .select('id, slip_number, net_salary, payment_method, payment_date, status, staffs(name)')
             .gte('payment_date', dateStart)
             .lt('payment_date', dateEnd)
             .order('id', { ascending: true })
@@ -163,8 +168,19 @@ async function computeDailyClosingSummary(
   const tuitionPayments = (tuitionRes.data || []).filter((p) => !isPaymentVoid(p));
   const incomeEntries = incomeRes.data || [];
   const expenseEntries = expenseRes.data || [];
-  const salaryPayments = salaryRes.data || [];
-  const staffSalaryPayments = staffSalaryRes.data || [];
+  const rawSalaryPayments = salaryRes.data || [];
+  const rawStaffSalaryPayments = staffSalaryRes.data || [];
+
+  // Track same-day cancelled salary IDs so neither the cancelled voucher nor its
+  // same-day reversing income entry inflates daily totals (cross-day reversals still show).
+  const sameDayCancelledSalaryIds = new Set<string>();
+  for (const s of [...rawSalaryPayments, ...rawStaffSalaryPayments]) {
+    if (isPaymentVoid(s) && s.id) {
+      sameDayCancelledSalaryIds.add(s.id);
+    }
+  }
+  const salaryPayments = rawSalaryPayments.filter((s) => !isPaymentVoid(s));
+  const staffSalaryPayments = rawStaffSalaryPayments.filter((s) => !isPaymentVoid(s));
 
   const methodBreakdown: Record<string, { income: number; expense: number }> = {
     cash: { income: 0, expense: 0 },
@@ -186,7 +202,10 @@ async function computeDailyClosingSummary(
 
   const otherIncomeList: { category: string; amount: number; description: string; method: string }[] = [];
   incomeEntries.forEach((inc) => {
-    if (inc.reference_type !== 'tuition_payment') {
+    const isSameDaySalaryReversal =
+      (inc.reference_type === 'salary_reversal' || inc.reference_type === 'staff_salary_reversal') &&
+      Boolean(inc.reference_id && sameDayCancelledSalaryIds.has(inc.reference_id));
+    if (inc.reference_type !== 'tuition_payment' && !isSameDaySalaryReversal) {
       const amt = roundCurrency(inc.amount);
       totalOtherIncome = roundCurrency(totalOtherIncome + amt);
       const method = normalizeClosingMethod(inc.payment_method);
@@ -216,10 +235,12 @@ async function computeDailyClosingSummary(
 
   const generalExpensesList: { category: string; amount: number; description: string; method: string }[] = [];
   expenseEntries.forEach((e) => {
-    const isAutoSalary =
+    // Exclude auto-synced salary expenses AND tuition refund expenses (already reflected on tuition_payments)
+    const isExcludedAutoEntry =
       e.reference_type === 'salary_payment' ||
-      e.reference_type === 'staff_salary_payment';
-    if (!isAutoSalary) {
+      e.reference_type === 'staff_salary_payment' ||
+      e.reference_type === 'tuition_payment';
+    if (!isExcludedAutoEntry) {
       const amt = roundCurrency(e.amount);
       totalGeneralExpense = roundCurrency(totalGeneralExpense + amt);
       const method = normalizeClosingMethod(e.payment_method);
@@ -266,12 +287,14 @@ async function computeDailyClosingSummary(
           staff: s.teachers?.name || 'Teacher',
           amount: s.net_salary,
           method: s.payment_method,
+          status: s.status || 'paid',
         })),
         ...staffSalaryPayments.map((s) => ({
           slip: s.slip_number,
           staff: s.staffs?.name || 'Staff',
           amount: s.net_salary,
           method: s.payment_method,
+          status: s.status || 'paid',
         })),
       ],
     },

@@ -262,28 +262,40 @@ const nullableMarkScore = z
   .optional()
   .transform((v) => (v === undefined ? null : v));
 
-export const marksBatchSchema = z.object({
-  subject_id: z.uuid("Valid subject_id is required"),
-  exam_id: z.uuid("Valid exam_id is required"),
-  academic_year: z
-    .string()
-    .trim()
-    .min(1, "academic_year is required")
-    .max(20)
-    .regex(/^\d{4}(-\d{2,4})?$/, "academic_year must be a valid year (e.g. 2026 or 2026-2027)"),
-  entries: z
-    .array(
-      z.object({
-        student_id: z.uuid("Invalid student_id"),
-        theory: nullableMarkScore,
-        mcq: nullableMarkScore,
-        practical: nullableMarkScore,
-        total: z.number().finite().min(0).max(1000).optional().nullable(),
-      })
-    )
-    .min(1, "entries must be a non-empty array")
-    .max(2000, "Too many mark entries in a single batch"),
-});
+export const marksBatchSchema = z
+  .object({
+    subject_id: z.uuid("Valid subject_id is required"),
+    exam_id: z.uuid("Valid exam_id is required"),
+    academic_year: z
+      .string()
+      .trim()
+      .min(1, "academic_year is required")
+      .max(20)
+      .regex(/^\d{4}(-\d{2,4})?$/, "academic_year must be a valid year (e.g. 2026 or 2026-2027)"),
+    entries: z
+      .array(
+        z.object({
+          student_id: z.uuid("Invalid student_id"),
+          theory: nullableMarkScore,
+          mcq: nullableMarkScore,
+          practical: nullableMarkScore,
+          total: z.number().finite().min(0).max(1000).optional().nullable(),
+        })
+      )
+      .max(2000, "Too many mark entries in a single batch")
+      .optional()
+      .default([]),
+    deleted_student_ids: z
+      .array(z.uuid("Invalid student_id in deleted_student_ids"))
+      .max(2000, "Too many deleted student IDs in a single batch")
+      .optional()
+      .default([]),
+    allow_published_override: z.boolean().optional().default(false),
+  })
+  .refine((data) => data.entries.length > 0 || data.deleted_student_ids.length > 0, {
+    message: "entries or deleted_student_ids must be non-empty",
+    path: ["entries"],
+  });
 
 export type MarksBatchInput = z.infer<typeof marksBatchSchema>;
 

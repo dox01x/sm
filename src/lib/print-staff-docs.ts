@@ -1,6 +1,6 @@
-import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { getCachedAccountantName, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
-import { getMonthName } from "@/lib/finance-utils";
+import { getMonthName, isPaymentVoid } from "@/lib/finance-utils";
 import { printHtml } from "@/lib/print-utils";
 import { sanitizeInstitutionalPhone } from "@/lib/utils";
 import type { StaffIdCardData } from "@/lib/print/templates/academic-docs";
@@ -18,6 +18,9 @@ export interface StaffSalaryPaymentLike {
   net_salary?: number | null;
   payment_method?: string | null;
   payment_date?: string | null;
+  note?: string | null;
+  status?: string | null;
+  cancel_reason?: string | null;
 }
 
 function toSalaryLineItems(raw: unknown): { label: string; amount: number }[] {
@@ -84,10 +87,14 @@ export async function reprintSalarySlipDocument(
     // Non-blocking fallback below ensures profile reprints remain reliable.
   }
 
-  const [schoolInfo, { generateSalarySlipHtml }] = await Promise.all([
+  const [schoolInfo, accountantName, { generateSalarySlipHtml }] = await Promise.all([
     getCachedSchoolInfo(),
+    getCachedAccountantName(),
     import("@/lib/print"),
   ]);
+  const schoolWithSignatories = schoolInfo
+    ? { ...schoolInfo, accountant_name: accountantName || undefined }
+    : null;
 
   if (!slipData) {
     const allowances = toSalaryLineItems(payment.allowances);
@@ -109,6 +116,7 @@ export async function reprintSalarySlipDocument(
         established_year: schoolInfo?.established_year || undefined,
         website: schoolInfo?.website || undefined,
         principal_name: schoolInfo?.principal_name || undefined,
+        accountant_name: accountantName || undefined,
       },
       slip_number: payment.slip_number,
       staff: {
@@ -125,6 +133,9 @@ export async function reprintSalarySlipDocument(
       net_salary: netSalary,
       payment_method: payment.payment_method || "cash",
       payment_date: payment.payment_date || "",
+      note: payment.note || null,
+      status: isPaymentVoid(payment) ? "cancelled" : "paid",
+      cancel_reason: payment.cancel_reason || null,
       is_computer_generated: true,
     };
   } else if (schoolInfo) {
@@ -140,10 +151,11 @@ export async function reprintSalarySlipDocument(
         established_year: schoolInfo.established_year || slipData.school.established_year,
         website: schoolInfo.website || slipData.school.website,
         principal_name: schoolInfo.principal_name || slipData.school.principal_name,
+        accountant_name: accountantName || slipData.school.accountant_name,
       },
     };
   }
 
-  const html = generateSalarySlipHtml(slipData, { school: schoolInfo ?? undefined });
+  const html = generateSalarySlipHtml(slipData, { school: schoolWithSignatories ?? undefined });
   printHtml(html);
 }

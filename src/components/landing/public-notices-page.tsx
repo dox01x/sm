@@ -157,7 +157,7 @@ export function PublicNoticesPageClient({
                           {formatDhakaDate(notice.created_at)}
                         </span>
                         <ChevronRight
-                          className="size-4.5 text-text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-all"
+                          className="size-4.5 text-text-muted group-hover:text-primary group-hover:translate-x-0.5 transition-[transform,color]"
                           aria-hidden="true"
                         />
                       </div>
@@ -203,7 +203,7 @@ export function PublicNoticesPageClient({
             if (!open) setActiveNotice(null);
           }}
         >
-          <DialogContent className="max-w-xl">
+          <DialogContent className="sm:max-w-xl">
             {activeNotice && (
               <>
                 <DialogHeader className="pr-8">

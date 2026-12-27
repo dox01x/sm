@@ -44,9 +44,11 @@ interface TrendTuitionRow {
 }
 
 interface YearTuitionRow {
+  id?: string;
   class_name: string | null;
   amount_paid: number | null;
   payment_method: string | null;
+  payment_date?: string | null;
   status: string;
   note: string | null;
   void_reason: string | null;
@@ -70,10 +72,15 @@ interface StudentClassRow {
 interface AmountRow {
   amount: number | null;
   payment_method?: string | null;
+  income_date?: string | null;
+  expense_date?: string | null;
+  reference_type?: string | null;
 }
 
 interface SalaryRow {
   net_salary: number | null;
+  status?: string | null;
+  cancel_reason?: string | null;
 }
 
 function sumBy<T>(rows: T[] | null | undefined, pick: (row: T) => number): number {
@@ -93,6 +100,10 @@ export async function getFinanceSummary(
     yearTuitions?: TuitionMonthRow[];
     fees?: FeeRow[];
     students?: StudentClassRow[];
+    incomes?: AmountRow[];
+    expenses?: AmountRow[];
+    salaries?: SalaryRow[];
+    staffSalaries?: SalaryRow[];
   }
 ): Promise<FinanceSummary> {
   const [
@@ -113,41 +124,49 @@ export async function getFinanceSummary(
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{ data: TuitionMonthRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
         ),
-    fetchAllPages<AmountRow>((from, to) =>
-      supabase
-        .from("income_entries")
-        .select("amount")
-        .match({ month, year })
-        .order("id", { ascending: true })
-        .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
-    ),
-    fetchAllPages<AmountRow>((from, to) =>
-      supabase
-        .from("expense_entries")
-        .select("amount")
-        .match({ month, year })
-        .order("id", { ascending: true })
-        .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
-    ),
-    fetchAllPages<SalaryRow>((from, to) =>
-      supabase
-        .from("salary_payments")
-        .select("net_salary")
-        .match({ month, year })
-        .order("id", { ascending: true })
-        .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
-    ),
-    fetchAllPages<SalaryRow>((from, to) =>
-      supabase
-        .from("staff_salary_payments")
-        .select("net_salary")
-        .match({ month, year })
-        .order("id", { ascending: true })
-        .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
-    ).then(
-      (res) => res.data ?? [],
-      () => [] as SalaryRow[],
-    ),
+    preloaded?.incomes
+      ? Promise.resolve({ data: preloaded.incomes, error: null })
+      : fetchAllPages<AmountRow>((from, to) =>
+          supabase
+            .from("income_entries")
+            .select("amount")
+            .match({ month, year })
+            .order("id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+        ),
+    preloaded?.expenses
+      ? Promise.resolve({ data: preloaded.expenses, error: null })
+      : fetchAllPages<AmountRow>((from, to) =>
+          supabase
+            .from("expense_entries")
+            .select("amount")
+            .match({ month, year })
+            .order("id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+        ),
+    preloaded?.salaries
+      ? Promise.resolve({ data: preloaded.salaries, error: null })
+      : fetchAllPages<SalaryRow>((from, to) =>
+          supabase
+            .from("salary_payments")
+            .select("net_salary, status, cancel_reason")
+            .match({ month, year })
+            .order("id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+        ),
+    preloaded?.staffSalaries
+      ? Promise.resolve(preloaded.staffSalaries)
+      : fetchAllPages<SalaryRow>((from, to) =>
+          supabase
+            .from("staff_salary_payments")
+            .select("net_salary, status, cancel_reason")
+            .match({ month, year })
+            .order("id", { ascending: true })
+            .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+        ).then(
+          (res) => res.data ?? [],
+          () => [] as SalaryRow[],
+        ),
     (async () => {
       const [rawFees, rawStds] = await Promise.all([
         preloaded?.fees
@@ -192,9 +211,11 @@ export async function getFinanceSummary(
 
   const total_income = sumBy(incomeResult.data, (r) => Number(r.amount ?? 0));
   const total_expense = sumBy(expenseResult.data, (r) => Number(r.amount ?? 0));
+  const activeTeacherSalaries = (salaryResult.data ?? []).filter((r) => !isPaymentVoid(r));
+  const activeStaffSalaries = staffSalaryRows.filter((r) => !isPaymentVoid(r));
   const salary_paid = roundCurrency(
-    sumBy(salaryResult.data, (r) => Number(r.net_salary ?? 0)) +
-      sumBy(staffSalaryRows, (r) => Number(r.net_salary ?? 0)),
+    sumBy(activeTeacherSalaries, (r) => Number(r.net_salary ?? 0)) +
+      sumBy(activeStaffSalaries, (r) => Number(r.net_salary ?? 0)),
   );
   const tuition_due = roundCurrency(Math.max(0, expectedTuitionResult - tuition_collected));
   const net_balance = roundCurrency(total_income - total_expense);
@@ -270,6 +291,19 @@ export interface ClassDueItem {
   progressPct: number;
 }
 
+export type WalletKey = "cash" | "bkash" | "nagad" | "bank" | "other";
+
+export interface WalletBreakdownRow {
+  wallet: WalletKey;
+  fee_in: number;
+  other_in: number;
+  transfers_in: number;
+  expense_out: number;
+  salary_out: number;
+  transfers_out: number;
+  balance: number;
+}
+
 export interface FinanceDashboardData {
   month: number;
   year: number;
@@ -285,6 +319,8 @@ export interface FinanceDashboardData {
   classDues: ClassDueItem[];
   recentPayments: RecentPayment[];
   recentExpenses: RecentExpense[];
+  initialWallets?: Record<WalletKey, number> | null;
+  initialWalletBreakdown?: WalletBreakdownRow[];
 }
 
 /**
@@ -307,7 +343,6 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
   const startDate = new Date(now.getTime() - (daysBack - 1) * 24 * 60 * 60 * 1000);
   const startStr = getBangladeshLocalDateString(startDate);
   const trendBounds = getBangladeshDayBoundsUtc(startStr);
-
   const [
     trendTuitionRes,
     todayExpensesRes,
@@ -319,7 +354,13 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
     classesRes,
     recentRes,
     recentExpensesRes,
+    monthIncomeRes,
+    monthExpenseRes,
+    monthSalaryRes,
+    monthStaffSalaryRows,
+    walletBalancesRes,
   ] = await Promise.all([
+    // Indexed 14-day payment_date scan (includes arrears & advance payments collected today/last 14d)
     fetchAllPages<TrendTuitionRow>((from, to) =>
       supabase
         .from("tuition_payments")
@@ -329,21 +370,23 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
         .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: TrendTuitionRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
+    // Indexed by expense_date so prior-month payroll paid today is always included
     fetchAllPages<AmountRow>((from, to) =>
       supabase
         .from("expense_entries")
-        .select("amount, payment_method")
+        .select("amount, payment_method, expense_date, reference_type")
         .eq("expense_date", todayDateStr)
         .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
-    fetchAllPages<AmountRow & { reference_type?: string | null }>((from, to) =>
+    // Indexed by income_date so prior-month salary reversals recorded today are always included
+    fetchAllPages<AmountRow>((from, to) =>
       supabase
         .from("income_entries")
-        .select("amount, payment_method, reference_type")
+        .select("amount, payment_method, income_date, reference_type")
         .eq("income_date", todayDateStr)
         .order("id", { ascending: true })
-        .range(from, to) as unknown as PromiseLike<{ data: Array<AmountRow & { reference_type?: string | null }> | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+        .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
     (async () => {
       try {
@@ -360,7 +403,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
     fetchAllPages<YearTuitionRow>((from, to) =>
       supabase
         .from("tuition_payments")
-        .select("class_name, amount_paid, payment_method, status, note, void_reason, month, year, fee_type, fee_details")
+        .select("id, class_name, amount_paid, payment_method, payment_date, status, note, void_reason, month, year, fee_type, fee_details")
         .eq("year", year)
         .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: YearTuitionRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
@@ -372,7 +415,8 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
     fetchAllPages<StudentClassRow>((from, to) =>
       supabase
         .from("students")
-        .select("id, class_id, classes(name)")
+        .select("id, class_id, status, classes(name)")
+        .or("status.is.null,status.eq.active")
         .order("id", { ascending: true })
         .range(from, to) as unknown as PromiseLike<{ data: StudentClassRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
     ),
@@ -391,12 +435,111 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
       .select("id, category, amount, description, payment_method, expense_date")
       .order("expense_date", { ascending: false })
       .limit(6),
+    fetchAllPages<AmountRow>((from, to) =>
+      supabase
+        .from("income_entries")
+        .select("amount, payment_method, income_date, reference_type")
+        .match({ month, year })
+        .order("id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+    ),
+    fetchAllPages<AmountRow>((from, to) =>
+      supabase
+        .from("expense_entries")
+        .select("amount, payment_method, expense_date")
+        .match({ month, year })
+        .order("id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: AmountRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+    ),
+    fetchAllPages<SalaryRow>((from, to) =>
+      supabase
+        .from("salary_payments")
+        .select("net_salary, status, cancel_reason")
+        .match({ month, year })
+        .order("id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+    ),
+    fetchAllPages<SalaryRow>((from, to) =>
+      supabase
+        .from("staff_salary_payments")
+        .select("net_salary, status, cancel_reason")
+        .match({ month, year })
+        .order("id", { ascending: true })
+        .range(from, to) as unknown as PromiseLike<{ data: SalaryRow[] | null; error: import("@supabase/supabase-js").PostgrestError | null }>
+    ).then(
+      (res) => res.data ?? [],
+      () => [] as SalaryRow[],
+    ),
+    (async () => {
+      try {
+        const rpc = await (
+          supabase as unknown as {
+            rpc: (
+              fn: string
+            ) => PromiseLike<{
+              data:
+                | WalletBreakdownRow[]
+                | {
+                    wallets?: Partial<Record<WalletKey, number>>;
+                    breakdown?: WalletBreakdownRow[];
+                  }
+                | null;
+              error: unknown;
+            }>;
+          }
+        ).rpc("get_wallet_balances");
+        if (rpc.error || !rpc.data) {
+          return { wallets: null as Record<WalletKey, number> | null, breakdown: [] as WalletBreakdownRow[] };
+        }
+        const rows: WalletBreakdownRow[] = Array.isArray(rpc.data)
+          ? rpc.data
+          : Array.isArray(rpc.data.breakdown)
+            ? rpc.data.breakdown
+            : [];
+        const wallets: Record<WalletKey, number> = {
+          cash: Number(!Array.isArray(rpc.data) ? rpc.data.wallets?.cash ?? 0 : 0),
+          bkash: Number(!Array.isArray(rpc.data) ? rpc.data.wallets?.bkash ?? 0 : 0),
+          nagad: Number(!Array.isArray(rpc.data) ? rpc.data.wallets?.nagad ?? 0 : 0),
+          bank: Number(!Array.isArray(rpc.data) ? rpc.data.wallets?.bank ?? 0 : 0),
+          other: Number(!Array.isArray(rpc.data) ? rpc.data.wallets?.other ?? 0 : 0),
+        };
+        const breakdown: WalletBreakdownRow[] = [];
+        for (const row of rows) {
+          const w = row.wallet;
+          if (w in wallets) {
+            const bal = Number(row.balance ?? 0);
+            wallets[w] = bal;
+            breakdown.push({
+              wallet: w,
+              fee_in: Number(row.fee_in ?? 0),
+              other_in: Number(row.other_in ?? 0),
+              transfers_in: Number(row.transfers_in ?? 0),
+              expense_out: Number(row.expense_out ?? 0),
+              salary_out: Number(row.salary_out ?? 0),
+              transfers_out: Number(row.transfers_out ?? 0),
+              balance: bal,
+            });
+          }
+        }
+        return { wallets, breakdown };
+      } catch {
+        return { wallets: null as Record<WalletKey, number> | null, breakdown: [] as WalletBreakdownRow[] };
+      }
+    })(),
   ]);
+
+  const todayExpensesData = todayExpensesRes.data ?? [];
+  const todayOtherIncomeData = todayOtherIncomeRes.data ?? [];
+  const trendTuitionRows: TrendTuitionRow[] = trendTuitionRes.data ?? [];
 
   const summary = await getFinanceSummary(supabase, month, year, {
     yearTuitions: yearTuitionRes.data ?? undefined,
     fees: (feeStructureRes.data as unknown as FeeRow[]) ?? undefined,
     students: studentsRes.data ?? undefined,
+    incomes: monthIncomeRes.data ?? undefined,
+    expenses: monthExpenseRes.data ?? undefined,
+    salaries: monthSalaryRes.data ?? undefined,
+    staffSalaries: monthStaffSalaryRows,
   }).catch(() => null);
 
   // 1. Process 14-day trend & today stats using Asia/Dhaka calendar labels
@@ -419,7 +562,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
   let todayOnline = 0;
   let todayReceiptsCount = 0;
 
-  const activeTrendTuitions = (trendTuitionRes.data || []).filter((p) => !isPaymentVoid(p));
+  const activeTrendTuitions = trendTuitionRows.filter((p) => !isPaymentVoid(p));
   for (const p of activeTrendTuitions) {
     if (!p.payment_date) continue;
     const pDateStr = getBangladeshLocalDateString(p.payment_date);
@@ -449,13 +592,23 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
   }
 
   const trendData = Array.from(trendMap.values());
-  const todayExpense = sumBy(todayExpensesRes.data, (r) => Number(r.amount ?? 0));
-  const todayCashExpense = sumBy(todayExpensesRes.data, (r) => {
+  const nonRefundTodayExpenses = todayExpensesData.filter(
+    (r) => r.reference_type !== "tuition_payment"
+  );
+  const todayExpense = sumBy(nonRefundTodayExpenses, (r) => Number(r.amount ?? 0));
+  const todayCashExpense = sumBy(nonRefundTodayExpenses, (r) => {
     const m = (r.payment_method || "cash").toLowerCase();
     return m === "cash" || m === "counter" || m === "cash_counter" ? Number(r.amount ?? 0) : 0;
   });
-  const todayOtherCashIncome = sumBy(todayOtherIncomeRes.data, (r) => {
-    if (r.reference_type === "tuition_payment") return 0;
+  const todayOtherCashIncome = sumBy(todayOtherIncomeData, (r) => {
+    if (
+      r.reference_type === "tuition_payment" ||
+      r.reference_type === "tuition" ||
+      r.reference_type === "salary_reversal" ||
+      r.reference_type === "staff_salary_reversal"
+    ) {
+      return 0;
+    }
     const m = (r.payment_method || "cash").toLowerCase();
     return m === "cash" || m === "counter" || m === "cash_counter" ? Number(r.amount ?? 0) : 0;
   });
@@ -622,5 +775,7 @@ export async function getFinanceDashboardData(): Promise<FinanceDashboardData> {
     classDues,
     recentPayments: (recentRes.data ?? []).filter((p) => !isPaymentVoid(p)) as unknown as RecentPayment[],
     recentExpenses: (recentExpensesRes.data ?? []) as unknown as RecentExpense[],
+    initialWallets: walletBalancesRes.wallets,
+    initialWalletBreakdown: walletBalancesRes.breakdown,
   };
 }

@@ -19,6 +19,7 @@ import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import { generateMonthlyReportHtml } from '@/lib/finance-receipt-template';
 import { MonthlyReport } from '@/types/finance';
 import { createClient } from '@/lib/supabase/client';
+import { getCachedAccountantName } from '@/lib/cache/master-data-cache';
 
 export default function MonthlyReportPage() {
   const [report, setReport] = useState<MonthlyReport | null>(null);
@@ -33,6 +34,7 @@ export default function MonthlyReportPage() {
     logo_url?: string | null;
     website?: string | null;
     principal_name?: string | null;
+    accountant_name?: string | null;
   } | null>(null);
 
   const { year: currentYear, month: currentMonth } = getDhakaYearMonth();
@@ -88,11 +90,14 @@ export default function MonthlyReportPage() {
   useEffect(() => {
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
-      const { data, error } = await supabase
-        .from('school_info')
-        .select('name, address, phone, email, established_year, logo_url, website, principal_name')
-        .limit(1)
-        .maybeSingle();
+      const [{ data, error }, accountantName] = await Promise.all([
+        supabase
+          .from('school_info')
+          .select('name, address, phone, email, established_year, logo_url, website, principal_name')
+          .limit(1)
+          .maybeSingle(),
+        getCachedAccountantName(),
+      ]);
       if (error) {
         toast.error(error.message || "Failed to load institution metadata");
         return;
@@ -103,6 +108,7 @@ export default function MonthlyReportPage() {
           name: data.name || INSTITUTION_DEFAULTS.name,
           address: data.address || INSTITUTION_DEFAULTS.address,
           phone: sanitizeInstitutionalPhone(data.phone),
+          accountant_name: accountantName || undefined,
         });
       }
     };
@@ -199,32 +205,87 @@ export default function MonthlyReportPage() {
         </Card>
       ) : report ? (
         <div className="space-y-6">
-          <div className="text-center border-b border-border pb-4">
-            <h2 className="text-xl font-medium text-foreground flex items-center justify-center gap-2">
-              <BarChart2 size={20} strokeWidth={2} className="text-muted-foreground" />
-              {getMonthName(report.month)} {report.year}
-            </h2>
-          </div>
+          {/* Executive KPI Strip */}
+          {(() => {
+            const totalInc = (report.income_breakdown || []).reduce((s, r) => s + Number(r.amount || 0), 0);
+            const totalExp = (report.expense_breakdown || []).reduce((s, r) => s + Number(r.amount || 0), 0);
+            return (
+              <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-[var(--shadow-card)]">
+                <div className="px-5 py-3.5 border-b border-border bg-surface-sunken/60 flex items-center justify-between gap-2">
+                  <h2 className="text-base font-semibold text-foreground flex items-center gap-2">
+                    <BarChart2 size={17} strokeWidth={2} className="text-primary" />
+                    {getMonthName(report.month)} {report.year} Financial Summary
+                  </h2>
+                  <Badge variant="outline" className="font-mono tabular-nums">
+                    {report.tuition_summary.collection_rate}% tuition collected
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-border">
+                  <div className="p-5">
+                    <p className="text-xs font-medium text-muted-foreground">Total Income</p>
+                    <p className="kpi-value text-2xl font-semibold text-foreground tabular-nums mt-1.5">
+                      {formatTaka(totalInc)}
+                    </p>
+                    <p className="text-xs text-text-muted mt-1">
+                      Tuition: {formatTaka(report.tuition_summary.total_collected)}
+                    </p>
+                  </div>
+                  <div className="p-5">
+                    <p className="text-xs font-medium text-muted-foreground">Total Expenses</p>
+                    <p className="kpi-value text-2xl font-semibold text-[var(--danger-text)] tabular-nums mt-1.5">
+                      {formatTaka(totalExp)}
+                    </p>
+                    <p className="text-xs text-text-muted mt-1">
+                      Payroll: {formatTaka(report.salary_summary.total_paid)}
+                    </p>
+                  </div>
+                  <div className="p-5">
+                    <p className="text-xs font-medium text-muted-foreground">Tuition Overdue</p>
+                    <p className="kpi-value text-2xl font-semibold text-[var(--warning-text)] tabular-nums mt-1.5">
+                      {formatTaka(report.tuition_summary.total_overdue)}
+                    </p>
+                    <p className="text-xs text-text-muted mt-1">
+                      Expected: {formatTaka(report.tuition_summary.total_due)}
+                    </p>
+                  </div>
+                  <div className="p-5 bg-surface-sunken/30">
+                    <p className="text-xs font-medium text-muted-foreground">Net Balance</p>
+                    <p
+                      className={`kpi-value text-2xl font-semibold tabular-nums mt-1.5 ${
+                        report.net_balance >= 0 ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
+                      }`}
+                    >
+                      {report.net_balance > 0 ? '+' : ''}
+                      {formatTaka(report.net_balance)}
+                    </p>
+                    <p className="text-xs text-text-muted mt-1">
+                      {report.salary_summary.total_teachers} Teachers • {report.salary_summary.total_staff} Staff
+                    </p>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Income */}
-            <Card className="bg-card border border-border">
-              <CardHeader className="pb-3 border-b border-border">
-                <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                  <TrendingUp size={16} strokeWidth={2} className="text-foreground" /> Income Breakdown
+            <Card className="bg-card border border-border overflow-hidden">
+              <CardHeader className="pb-3 border-b border-border bg-surface-sunken/50">
+                <CardTitle className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <TrendingUp size={15} strokeWidth={2} className="text-[var(--success-text)]" /> Income Breakdown
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-0">
+              <CardContent className="p-0">
                 <Table>
                   <TableBody>
                     {report.income_breakdown.map((inc, i) => (
                       <TableRow key={i} className="border-border">
                         <TableCell className="capitalize text-xs font-medium text-muted-foreground">{inc.category.replace('_', ' ')}</TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-foreground">{formatTaka(inc.amount)}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-foreground tabular-nums">{formatTaka(inc.amount)}</TableCell>
                       </TableRow>
                     ))}
                     {report.income_breakdown.length === 0 && (
-                      <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground text-xs font-medium py-6">No income this month</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground text-xs font-medium py-8">No income recorded this month</TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>
@@ -232,61 +293,28 @@ export default function MonthlyReportPage() {
             </Card>
 
             {/* Expense */}
-            <Card className="bg-card border border-border">
-              <CardHeader className="pb-3 border-b border-border">
-                <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                  <TrendingDown size={16} strokeWidth={2} className="text-destructive" /> Expense Breakdown
+            <Card className="bg-card border border-border overflow-hidden">
+              <CardHeader className="pb-3 border-b border-border bg-surface-sunken/50">
+                <CardTitle className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                  <TrendingDown size={15} strokeWidth={2} className="text-[var(--danger-text)]" /> Expense Breakdown
                 </CardTitle>
               </CardHeader>
-              <CardContent className="pt-0">
+              <CardContent className="p-0">
                 <Table>
                   <TableBody>
                     {report.expense_breakdown.map((exp, i) => (
                       <TableRow key={i} className="border-border">
                         <TableCell className="capitalize text-xs font-medium text-muted-foreground">{exp.category.replace('_', ' ')}</TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-destructive">{formatTaka(exp.amount)}</TableCell>
+                        <TableCell className="text-right font-mono font-semibold text-[var(--danger-text)] tabular-nums">{formatTaka(exp.amount)}</TableCell>
                       </TableRow>
                     ))}
                     {report.expense_breakdown.length === 0 && (
-                      <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground text-xs font-medium py-6">No expenses this month</TableCell></TableRow>
+                      <TableRow><TableCell colSpan={2} className="text-center text-muted-foreground text-xs font-medium py-8">No expenses recorded this month</TableCell></TableRow>
                     )}
                   </TableBody>
                 </Table>
               </CardContent>
             </Card>
-          </div>
-
-          {/* Tuition + Salary Summary */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <Card>
-              <CardContent className="p-6 text-center space-y-3">
-                <p className="text-xs text-muted-foreground font-semibold">Tuition Fees</p>
-                <div className="flex flex-col items-center gap-1">
-                  <p className="text-xs font-medium text-muted-foreground">Expected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_due)}</span></p>
-                  <p className="text-xs font-medium text-muted-foreground">Collected: <span className="font-mono text-foreground font-semibold">{formatTaka(report.tuition_summary.total_collected)}</span></p>
-                  <p className="text-xs font-medium text-muted-foreground">Overdue: <span className="font-mono text-destructive font-semibold">{formatTaka(report.tuition_summary.total_overdue)}</span></p>
-                </div>
-                <Badge className="bg-surface-sunken hover:bg-surface-hover text-foreground border-0 px-2 py-0.5 font-semibold">{report.tuition_summary.collection_rate}% collected</Badge>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardContent className="p-6 text-center space-y-3">
-                <p className="text-xs text-muted-foreground font-semibold">Staff Salaries</p>
-                <div className="flex flex-col items-center gap-1">
-                  <p className="text-xs font-medium text-muted-foreground">Teachers: <span className="text-foreground font-semibold">{report.salary_summary.total_teachers}</span></p>
-                  <p className="text-xs font-medium text-muted-foreground">Staff: <span className="text-foreground font-semibold">{report.salary_summary.total_staff}</span></p>
-                </div>
-                <p className="text-lg font-semibold font-mono text-foreground mt-2">{formatTaka(report.salary_summary.total_paid)}</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Net */}
-          <div className="text-center pt-6 border-t-2 border-border">
-            <p className="text-[13px] text-muted-foreground font-semibold mb-2">Net Balance</p>
-            <p className={`kpi-value text-4xl sm:text-5xl font-sans font-semibold tracking-tight tabular-nums ${report.net_balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
-              {report.net_balance > 0 ? '+' : ''}{formatTaka(report.net_balance)}
-            </p>
           </div>
         </div>
       ) : null}

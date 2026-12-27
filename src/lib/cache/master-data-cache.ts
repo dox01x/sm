@@ -22,6 +22,7 @@ interface CacheStore {
     subjects: { data: Subject[]; timestamp: number } | null;
     exams: { data: Exam[]; timestamp: number } | null;
     schoolInfo: { data: SchoolInfo | null; timestamp: number } | null;
+    accountantName: { data: string | null; timestamp: number } | null;
     gradingRules: { data: GradingRule[]; timestamp: number } | null;
     examConfigs: { data: ExamSubjectConfig[]; timestamp: number } | null;
 }
@@ -32,6 +33,7 @@ const memoryCache: CacheStore = {
     subjects: null,
     exams: null,
     schoolInfo: null,
+    accountantName: null,
     gradingRules: null,
     examConfigs: null,
 };
@@ -99,7 +101,17 @@ export async function getCachedSubjects(classId?: string): Promise<Subject[]> {
     if (!isFresh(memoryCache.subjects)) {
         await dedupeFetch("subjects", async () => {
             const supabase = createClient();
-            const { data, error } = await supabase.from("subjects").select(SUBJECT_COLUMNS).order("name");
+            const { data, error } = await fetchAllPages<Subject>((from, to) =>
+                supabase
+                    .from("subjects")
+                    .select(SUBJECT_COLUMNS)
+                    .order("name")
+                    .order("id", { ascending: true })
+                    .range(from, to) as unknown as PromiseLike<{
+                        data: Subject[] | null;
+                        error: PostgrestError | null;
+                    }>
+            );
             if (!error && data) {
                 memoryCache.subjects = { data, timestamp: Date.now() };
                 return data;
@@ -128,6 +140,52 @@ export async function getCachedExams(): Promise<Exam[]> {
         }
         memoryCache.exams = { data, timestamp: Date.now() };
         return data;
+    });
+}
+
+export async function getCachedAccountantName(): Promise<string | null> {
+    if (isFresh(memoryCache.accountantName)) {
+        return memoryCache.accountantName!.data;
+    }
+    return dedupeFetch("accountantName", async () => {
+        const supabase = createClient();
+        try {
+            const [staffRes, profileRes, teacherRes] = await Promise.all([
+                supabase
+                    .from("staffs")
+                    .select("name, designation")
+                    .ilike("designation", "%account%")
+                    .order("created_at", { ascending: true })
+                    .limit(1)
+                    .maybeSingle(),
+                supabase
+                    .from("profiles")
+                    .select("full_name")
+                    .eq("role", "accountant")
+                    .order("updated_at", { ascending: false })
+                    .limit(1)
+                    .maybeSingle(),
+                supabase
+                    .from("teachers")
+                    .select("name, designation")
+                    .ilike("designation", "%account%")
+                    .order("created_at", { ascending: true })
+                    .limit(1)
+                    .maybeSingle(),
+            ]);
+
+            const resolved =
+                staffRes.data?.name?.trim() ||
+                profileRes.data?.full_name?.trim() ||
+                teacherRes.data?.name?.trim() ||
+                null;
+
+            memoryCache.accountantName = { data: resolved, timestamp: Date.now() };
+            return resolved;
+        } catch (err) {
+            console.warn("[MasterCache] accountant name lookup failed:", err);
+            return memoryCache.accountantName?.data ?? null;
+        }
     });
 }
 

@@ -10,18 +10,19 @@ import { formatCurrency, formatTaka } from '@/lib/finance-utils';
 import { getDhakaDateString, formatDhakaDate } from '@/lib/date-utils';
 import { normalizeBengaliDigits, escapeHtml } from '@/lib/utils';
 import { csvRow } from '@/lib/csv';
-import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
+import { getCachedAccountantName, getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
 import { printHtml } from '@/lib/print-utils';
 import {
   wrapInPrintHtml,
   renderFullHeader,
   renderDocTitle,
-  renderMetaRow,
   renderSignatureBlocks,
   renderDocFooter,
 } from '@/lib/print/core';
+import { generateLedgerVoucherHtml } from '@/lib/finance-receipt-template';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -320,16 +321,43 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     URL.revokeObjectURL(url);
   };
 
+  const handlePrintVoucher = async (item: LedgerTransactionItem) => {
+    const [school, accountantName] = await Promise.all([
+      getCachedSchoolInfo(),
+      getCachedAccountantName(),
+    ]);
+    const schoolWithSignatories = school
+      ? { ...school, accountant_name: accountantName || undefined }
+      : null;
+    const html = generateLedgerVoucherHtml(
+      {
+        voucherType: isIncome ? 'income' : 'expense',
+        date: item.date,
+        category: item.category,
+        description: item.description,
+        party: item.party,
+        paymentMethod: item.payment_method,
+        amount: Number(item.amount || 0),
+        school: schoolWithSignatories,
+      },
+      { school: schoolWithSignatories }
+    );
+    printHtml(html);
+  };
+
   const handlePrintStatement = async () => {
     if (records.length === 0) {
       toast.info(`No ${isIncome ? 'income' : 'expense'} records to print`);
       return;
     }
-    const school = await getCachedSchoolInfo();
-    const docTitle = isIncome ? 'Income Ledger Statement' : 'Expense Ledger Statement';
+    const [school, accountantName] = await Promise.all([
+      getCachedSchoolInfo(),
+      getCachedAccountantName(),
+    ]);
+    const docTitle = isIncome ? 'INCOME LEDGER STATEMENT' : 'EXPENSE LEDGER STATEMENT';
     const periodLabel =
       dateFrom || dateTo
-        ? `Period: ${dateFrom || 'Beginning'} to ${dateTo || 'Present'}`
+        ? `${dateFrom || 'Beginning'} to ${dateTo || 'Present'}`
         : 'All Recorded Entries';
 
     const tableRows = records
@@ -338,11 +366,11 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
         const dateStr = item.date ? formatDhakaDate(item.date) : '—';
         return `
           <tr>
-            <td class="pd-text-center" style="color: var(--p-ink-3); width: 10mm;">${idx + 1}</td>
+            <td class="pd-text-center pd-num" style="color: var(--p-ink-3); width: 10mm;">${String(idx + 1).padStart(2, '0')}</td>
             <td class="pd-mono" style="white-space: nowrap; width: 24mm;">${escapeHtml(dateStr)}</td>
-            <td style="text-transform: capitalize;">${escapeHtml(item.category.replace(/_/g, ' '))}</td>
+            <td style="text-transform: capitalize;" data-emphasis="true">${escapeHtml(item.category.replace(/_/g, ' '))}</td>
             <td>${escapeHtml(item.description)}${item.party ? ` <span style="color: var(--p-ink-3); font-size: 8pt;">(${escapeHtml(item.party)})</span>` : ''}</td>
-            <td style="text-transform: uppercase; font-size: 8pt; color: var(--p-ink-2);">${escapeHtml(item.payment_method.replace(/_/g, ' '))}</td>
+            <td style="text-transform: capitalize; font-size: 8pt; color: var(--p-ink-2);">${escapeHtml(item.payment_method.replace(/_/g, ' '))}</td>
             <td class="pd-text-right pd-mono" data-emphasis="true">${escapeHtml(amt)}</td>
           </tr>
         `;
@@ -350,41 +378,47 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
       .join('');
 
     const body = `
-      ${renderFullHeader(school)}
-      ${renderDocTitle(docTitle, periodLabel)}
-      ${renderMetaRow({
-        leftExtra: `<span>Entries:</span> <strong>${records.length}</strong> &nbsp;•&nbsp; <span>Total ${isIncome ? 'Income' : 'Expense'}:</span> <strong>${escapeHtml(formatTaka(totalAmount))}</strong>`,
-        date: formatDhakaDate(new Date()),
-      })}
-      <table class="pd-table" style="margin-top: 3mm; margin-bottom: 4mm;">
-        <thead>
-          <tr>
-            <th class="pd-text-center" style="width: 10mm;">#</th>
-            <th style="width: 24mm;">Date</th>
-            <th>Category</th>
-            <th>Description</th>
-            <th>Method</th>
-            <th class="pd-text-right">Amount (BDT)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${tableRows}
-        </tbody>
-        <tfoot>
-          <tr class="pd-total-row">
-            <td colspan="5" class="pd-text-right">Total (${records.length} Entries)</td>
-            <td class="pd-text-right pd-mono">${escapeHtml(formatTaka(totalAmount))}</td>
-          </tr>
-        </tfoot>
-      </table>
-      ${renderSignatureBlocks([
-        { title: 'Accountant' },
-        { title: 'Principal', name: school?.principal_name || undefined },
-      ])}
-      ${renderDocFooter({
-        docNo: isIncome ? 'Ledger — Income Statement' : 'Ledger — Expense Statement',
-        website: school?.website || undefined,
-      })}
+      <div class="pd-inv-sheet">
+        <div class="pd-doc-content">
+          ${renderFullHeader(school)}
+          ${renderDocTitle(docTitle)}
+          <div class="pd-meta-row">
+            <div><strong>PERIOD:</strong> ${escapeHtml(periodLabel)}</div>
+            <div><strong>ENTRIES:</strong> ${records.length}</div>
+            <div><strong>TOTAL ${isIncome ? 'INCOME' : 'EXPENSE'}:</strong> ${escapeHtml(formatTaka(totalAmount))}</div>
+            <div><strong>DATE:</strong> ${escapeHtml(formatDhakaDate(new Date()))}</div>
+          </div>
+          <table class="pd-inv-table" style="margin-bottom: 4mm;">
+            <thead>
+              <tr>
+                <th class="pd-text-center" style="width: 10mm;">#</th>
+                <th style="width: 24mm;">Date</th>
+                <th>Category</th>
+                <th>Description</th>
+                <th>Method</th>
+                <th class="pd-text-right">Amount (BDT)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tableRows}
+            </tbody>
+            <tfoot>
+              <tr class="pd-total-row">
+                <td colspan="5" class="pd-text-right">Total (${records.length} Entries)</td>
+                <td class="pd-text-right pd-mono">${escapeHtml(formatTaka(totalAmount))}</td>
+              </tr>
+            </tfoot>
+          </table>
+          ${renderSignatureBlocks([
+            { title: 'Accountant', name: accountantName || undefined },
+            { title: 'Principal', name: school?.principal_name || undefined },
+          ])}
+          ${renderDocFooter({
+            docNo: isIncome ? 'Ledger — Income Statement' : 'Ledger — Expense Statement',
+            website: school?.website || undefined,
+          })}
+        </div>
+      </div>
     `;
 
     const html = wrapInPrintHtml({
@@ -461,15 +495,15 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="ledger-date" className="font-semibold text-muted-foreground">Date *</Label>
-                    <Input
+                    <DatePicker
                       id="ledger-date"
-                      type="date"
                       value={form.date}
+                      clearable={false}
                       aria-invalid={Boolean(formErrors.date)}
-                      className={formErrors.date ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
-                      onChange={(e) => {
+                      className={formErrors.date ? "border-[var(--danger-border)]" : undefined}
+                      onChange={(nextDate) => {
                         if (formErrors.date) setFormErrors((p) => ({ ...p, date: undefined }));
-                        setForm({ ...form, date: e.target.value });
+                        setForm({ ...form, date: nextDate });
                       }}
                     />
                     {formErrors.date && (
@@ -593,21 +627,19 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
             <span>Filter Period:</span>
           </div>
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 flex-1 sm:justify-end">
-            <Input
-              type="date"
+            <DatePicker
               aria-label="Filter from date"
               value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="w-full sm:w-[168px] px-2.5 sm:px-3 text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              onChange={setDateFrom}
+              className="w-full sm:w-[168px]"
               placeholder="From date"
             />
             <span className="hidden sm:inline text-muted-foreground text-xs font-medium px-0.5 shrink-0">to</span>
-            <Input
-              type="date"
+            <DatePicker
               aria-label="Filter to date"
               value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="w-full sm:w-[168px] px-2.5 sm:px-3 text-foreground font-medium cursor-pointer shadow-none focus-visible:ring-1 focus-visible:ring-primary/20"
+              onChange={setDateTo}
+              className="w-full sm:w-[168px]"
               placeholder="To date"
             />
             {(dateFrom || dateTo) && (
@@ -685,18 +717,31 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                           <span className="ml-2">• {isIncome ? 'From' : 'Payee'}: {item.party}</span>
                         )}
                       </div>
-                      {(userRole === 'admin' || userRole === 'super_admin') && (
+                      <div className="flex items-center gap-1 shrink-0">
                         <Button
+                          type="button"
                           size="sm"
-                          variant="ghost"
-                          className="min-h-[44px] min-w-[44px] px-2.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
-                          onClick={() => setDeleteConfirm({ open: true, id: item.id, loading: false })}
-                          title="Delete Record"
-                          aria-label="Delete Record"
+                          variant="outline"
+                          className="min-h-[36px] px-2.5 text-xs gap-1"
+                          onClick={() => void handlePrintVoucher(item)}
                         >
-                          <Trash2 size={15} strokeWidth={1.8} />
+                          <Printer size={13} strokeWidth={1.8} />
+                          {isIncome ? 'Receipt' : 'Voucher'}
                         </Button>
-                      )}
+                        {(userRole === 'admin' || userRole === 'super_admin') && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            className="min-h-[36px] min-w-[36px] px-2 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0"
+                            onClick={() => setDeleteConfirm({ open: true, id: item.id, loading: false })}
+                            title="Delete Record"
+                            aria-label="Delete Record"
+                          >
+                            <Trash2 size={15} strokeWidth={1.8} />
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -713,9 +758,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                       {isIncome && <TableHead>Source</TableHead>}
                       <TableHead>Method</TableHead>
                       <TableHead className="text-right">Amount</TableHead>
-                      {(userRole === 'admin' || userRole === 'super_admin') && (
-                        <TableHead className="text-right w-16">Action</TableHead>
-                      )}
+                      <TableHead className="text-right w-32">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -752,20 +795,34 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                         >
                           {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}
                         </TableCell>
-                        {(userRole === 'admin' || userRole === 'super_admin') && (
-                          <TableCell className="text-right">
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1">
                             <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                              onClick={() => setDeleteConfirm({ open: true, id: item.id, loading: false })}
-                              title="Delete Record"
-                              aria-label="Delete Record"
+                              type="button"
+                              size="xs"
+                              variant="outline"
+                              className="gap-1 text-xs"
+                              onClick={() => void handlePrintVoucher(item)}
+                              title={isIncome ? 'Print Credit Receipt' : 'Print Payment Voucher'}
                             >
-                              <Trash2 size={13} strokeWidth={1.8} />
+                              <Printer size={12} strokeWidth={1.8} />
+                              {isIncome ? 'Receipt' : 'Voucher'}
                             </Button>
-                          </TableCell>
-                        )}
+                            {(userRole === 'admin' || userRole === 'super_admin') && (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-7 w-7 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                                onClick={() => setDeleteConfirm({ open: true, id: item.id, loading: false })}
+                                title="Delete Record"
+                                aria-label="Delete Record"
+                              >
+                                <Trash2 size={13} strokeWidth={1.8} />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

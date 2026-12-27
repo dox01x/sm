@@ -15,7 +15,7 @@ import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
 import { Plus, Loader2, Trash2, Pencil, Check, X, Calendar, ClipboardList, CircleDollarSign, Printer, Copy, AlertTriangle } from "lucide-react";
 import { formatTaka, formatFeeLabel } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
-import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
+import { getCachedAccountantName, getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
 import { printHtml } from '@/lib/print-utils';
 import { useUserRole } from '@/lib/hooks/use-user-role';
 import { PageHeader } from '@/components/layout/page-header';
@@ -318,10 +318,14 @@ export default function FeeStructurePage() {
       toast.info('No fee rates set to print.');
       return;
     }
-    const [schoolInfo, { generateFeeStructureHtml }] = await Promise.all([
+    const [schoolInfo, accountantName, { generateFeeStructureHtml }] = await Promise.all([
       getCachedSchoolInfo(),
+      getCachedAccountantName(),
       import('@/lib/print'),
     ]);
+    const schoolWithSignatories = schoolInfo
+      ? { ...schoolInfo, accountant_name: accountantName || undefined }
+      : null;
     const rows = fees.map((f) => ({
       className: f.class_name,
       feeType: f.fee_type,
@@ -330,7 +334,7 @@ export default function FeeStructurePage() {
       academicYear: f.academic_year || form.academic_year,
       isActive: f.is_active !== false,
     }));
-    const html = generateFeeStructureHtml(rows, schoolInfo, {
+    const html = generateFeeStructureHtml(rows, schoolWithSignatories, {
       academicYear: form.academic_year,
     });
     printHtml(html);

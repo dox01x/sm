@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { useReducedMotion } from "framer-motion";
+import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import {
   ResponsiveContainer,
   BarChart,
@@ -21,14 +21,13 @@ import { cn, hasBengaliScript } from "@/lib/utils";
 import {
   CHART_AXIS_TICK,
   CHART_BAR_CURSOR,
-  CHART_TOOLTIP_STYLE,
-  CHART_TOOLTIP_ITEM_STYLE,
-  CHART_TOOLTIP_LABEL_STYLE,
+  DashboardChartTooltip,
 } from "./chart-tooltip";
 import { DASH_CARD, DASH_LINK, DASH_SECTION_TITLE } from "./dashboard-chrome";
 import type {
   ActivityItem,
   GpaDistributionItem,
+  PendingLeaveItem,
   PublishedNoticeItem,
   UpcomingExamItem,
 } from "./types";
@@ -42,20 +41,65 @@ interface InstitutionalPulseRowProps {
   gpaDistribution: GpaDistributionItem[];
   configuredSubjectsCount: number;
   publishedNotices: PublishedNoticeItem[];
+  pendingLeaves?: PendingLeaveItem[];
   activity: ActivityItem[];
 }
 
 const emptySubscribe = () => () => {};
 
-const FALLBACK_GRADE_COLORS: Record<string, string> = {
-  "A+": "var(--chart-1)",
-  A: "var(--chart-3)",
-  "A-": "var(--chart-2)",
-  B: "var(--chart-6)",
-  C: "var(--chart-7)",
-  D: "var(--chart-4)",
-  F: "var(--chart-5)",
-};
+/**
+ * Restrained single-accent grade palette:
+ * Primary Indigo leads for distinction grades (A+, A), neutral slate steps hold
+ * mid-tier passing grades, and semantic red highlights failing results (F).
+ */
+function resolveGradeBarFill(grade: string): string {
+  switch (grade) {
+    case "A+":
+      return "var(--chart-1)";
+    case "A":
+      return "var(--primary-soft)";
+    case "F":
+      return "var(--chart-5)";
+    default:
+      return "var(--chart-8)";
+  }
+}
+
+interface GradeTooltipPayload {
+  payload?: GpaDistributionItem;
+}
+
+function GradeDistributionTooltip({
+  active,
+  payload,
+  total,
+}: {
+  active?: boolean;
+  payload?: GradeTooltipPayload[];
+  total: number;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const entry = payload[0]?.payload;
+  if (!entry) return null;
+  const pct = total > 0 ? Math.round((entry.count / total) * 100) : 0;
+
+  return (
+    <DashboardChartTooltip
+      title={`Grade ${entry.grade}`}
+      rows={[
+        {
+          label: "Students",
+          value: entry.count.toLocaleString(),
+          color: resolveGradeBarFill(entry.grade),
+        },
+        {
+          label: "Share",
+          value: `${pct}%`,
+        },
+      ]}
+    />
+  );
+}
 
 export function InstitutionalPulseRow({
   role,
@@ -66,6 +110,7 @@ export function InstitutionalPulseRow({
   gpaDistribution,
   configuredSubjectsCount,
   publishedNotices,
+  pendingLeaves = [],
   activity,
 }: InstitutionalPulseRowProps) {
   const mounted = useSyncExternalStore(
@@ -74,7 +119,10 @@ export function InstitutionalPulseRow({
     () => false
   );
   const prefersReducedMotion = useReducedMotion();
-  const [feedTab, setFeedTab] = useState<"notices" | "activity">(
+
+  const hasLeaves =
+    (role === "super_admin" || role === "admin") && pendingLeaves.length > 0;
+  const [feedTab, setFeedTab] = useState<"notices" | "activity" | "leaves">(
     publishedNotices.length > 0 ? "notices" : "activity"
   );
 
@@ -85,6 +133,8 @@ export function InstitutionalPulseRow({
   const canViewMarks = !validRole || isNavItemVisible(validRole, "/marks");
   const canViewNotices =
     !validRole || isNavItemVisible(validRole, "/administration/notice");
+  const canViewLeaves =
+    !validRole || isNavItemVisible(validRole, "/administration/teacher-shift");
 
   const getActivityHref = (item: ActivityItem): string | null => {
     const candidate =
@@ -102,41 +152,51 @@ export function InstitutionalPulseRow({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 items-stretch">
-      {/* 1. Grade Distribution */}
+      {/* 1. Grade Distribution (Asymmetrical 5-col lead) */}
       <section
         aria-label="Published grade distribution"
-        className={`${DASH_CARD} xl:col-span-4 p-4 sm:p-6 flex flex-col justify-between`}
+        className={cn(
+          DASH_CARD,
+          "xl:col-span-5 p-4 sm:p-6 flex flex-col justify-between"
+        )}
       >
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-3 mb-4 border-b border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-4 border-b border-border">
             <h2 className={DASH_SECTION_TITLE}>Grade distribution</h2>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {passRate !== null && passRate !== undefined && (
                 <Badge variant="success" className="tabular-nums">
                   {passRate}% pass
                 </Badge>
               )}
-              <Badge variant="neutral" className="tabular-nums">
-                {totalResultsPublished}
-              </Badge>
+              <span className="text-[13px] text-text-muted tabular-nums">
+                {totalResultsPublished.toLocaleString()} results
+              </span>
             </div>
           </div>
 
           {totalResultsPublished === 0 ? (
-            <div className="h-48 flex items-center justify-center text-center text-[14px] text-text-muted">
-              No results published yet.
+            <div className="h-52 flex flex-col items-center justify-center gap-1 text-center">
+              <p className="text-[14px] font-medium text-foreground">
+                No published results yet
+              </p>
+              <p className="text-[13px] text-text-muted">
+                Grade bars appear once exam results are published.
+              </p>
             </div>
           ) : !mounted ? (
-            <Skeleton className="h-48 w-full rounded-lg" />
+            <Skeleton className="h-52 w-full rounded-xl" />
           ) : (
-            <div className="h-48 w-full min-w-0">
-              <ResponsiveContainer width="100%" height={192} minWidth={0}>
+            <div className="h-52 w-full min-w-0">
+              <ResponsiveContainer width="100%" height={208} minWidth={0}>
                 <BarChart
                   data={gpaDistribution}
                   margin={{ top: 8, right: 6, left: 0, bottom: 0 }}
+                  barCategoryGap="24%"
                 >
                   <CartesianGrid
                     stroke="var(--border)"
+                    strokeOpacity={0.55}
                     strokeDasharray="3 3"
                     vertical={false}
                   />
@@ -155,24 +215,19 @@ export function InstitutionalPulseRow({
                   />
                   <RechartsTooltip
                     cursor={CHART_BAR_CURSOR}
-                    contentStyle={CHART_TOOLTIP_STYLE}
-                    itemStyle={CHART_TOOLTIP_ITEM_STYLE}
-                    labelStyle={CHART_TOOLTIP_LABEL_STYLE}
-                    formatter={(value) => [value ?? 0, "Students"]}
+                    content={
+                      <GradeDistributionTooltip total={totalResultsPublished} />
+                    }
                   />
                   <Bar
                     dataKey="count"
-                    radius={[6, 6, 0, 0]}
+                    radius={[5, 5, 0, 0]}
                     isAnimationActive={!prefersReducedMotion}
                   >
                     {gpaDistribution.map((entry) => (
                       <Cell
                         key={entry.grade}
-                        fill={
-                          entry.color && !entry.color.startsWith("#1E293B")
-                            ? entry.color
-                            : FALLBACK_GRADE_COLORS[entry.grade] || "var(--chart-1)"
-                        }
+                        fill={resolveGradeBarFill(entry.grade)}
                       />
                     ))}
                   </Bar>
@@ -182,86 +237,114 @@ export function InstitutionalPulseRow({
           )}
         </div>
 
-        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
+        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[13px]">
           <span className="text-text-muted tabular-nums">
-            {totalExams} exams · {configuredSubjectsCount} subjects
+            {totalExams} exam{totalExams === 1 ? "" : "s"} Â·{" "}
+            {configuredSubjectsCount} subject
+            {configuredSubjectsCount === 1 ? "" : "s"}
           </span>
           {canViewResults && (
-            <Link href="/results" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
+            <Link
+              href="/results"
+              className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+            >
               Results
             </Link>
           )}
         </div>
       </section>
 
-      {/* 2. Upcoming Examination Schedule */}
+      {/* 2. Upcoming Examination Schedule (3-col agenda) */}
       <section
         aria-label="Upcoming examination schedule"
-        className={`${DASH_CARD} xl:col-span-4 p-4 sm:p-6 flex flex-col justify-between`}
+        className={cn(
+          DASH_CARD,
+          "xl:col-span-3 p-4 sm:p-6 flex flex-col justify-between"
+        )}
       >
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-3 mb-3 border-b border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-3 border-b border-border">
             <h2 className={DASH_SECTION_TITLE}>Upcoming exams</h2>
             {canViewRoutines && (
-              <Link href="/administration/exam-schedule" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
-                Exam schedule
+              <Link
+                href="/exams?tab=schedule"
+                className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+              >
+                Schedule
               </Link>
             )}
           </div>
 
           {upcomingExams.length === 0 ? (
-            <div className="py-12 text-center text-[14px] text-text-muted">
-              No upcoming exams.
+            <div className="py-14 text-center space-y-1">
+              <p className="text-[14px] font-medium text-foreground">
+                No exams scheduled
+              </p>
+              <p className="text-[13px] text-text-muted">
+                Upcoming papers appear here automatically.
+              </p>
             </div>
           ) : (
             <div className="divide-y divide-border">
               {upcomingExams.slice(0, 5).map((e, i) => (
                 <div
                   key={`${e.date}-${e.className}-${e.subject}-${i}`}
-                  className="flex items-center justify-between gap-3 py-2.5 min-w-0"
+                  className="flex items-start justify-between gap-3 py-2.5 min-w-0"
                 >
                   <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-medium text-foreground truncate">
                       {e.subject}
                     </p>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5 text-[13px] text-text-muted tabular-nums">
-                      <Clock className="size-3.5 shrink-0" strokeWidth={1.75} />
-                      <span>{e.formattedDate}</span>
-                      {e.time && <span>· {e.time}</span>}
-                    </div>
+                    <p className="text-[12.5px] text-text-muted mt-0.5 truncate">
+                      {e.className}
+                    </p>
                   </div>
-                  <Badge variant="outline" className="shrink-0 max-w-[120px] truncate">
-                    {e.className}
-                  </Badge>
+                  <div className="text-right shrink-0 tabular-nums">
+                    <p className="text-[13px] font-semibold text-foreground whitespace-nowrap">
+                      {e.formattedDate}
+                    </p>
+                    {e.time && (
+                      <p className="inline-flex items-center gap-1 text-[13px] text-text-muted mt-0.5 whitespace-nowrap">
+                        <Clock className="size-3" strokeWidth={1.75} />
+                        <span>{e.time}</span>
+                      </p>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
+        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[13px]">
           <span className="text-text-muted tabular-nums">
-            {upcomingExams.length} upcoming
+            {upcomingExams.length} scheduled
           </span>
           {canViewMarks && (
-            <Link href="/marks" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
+            <Link
+              href="/marks"
+              className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+            >
               Enter marks
             </Link>
           )}
         </div>
       </section>
 
-      {/* 3. Published Notices & Activity */}
+      {/* 3. Published Notices, Activity & Leave Requests (4-col feed) */}
       <section
         aria-label="Notices and recent activity"
-        className={`${DASH_CARD} md:col-span-2 xl:col-span-4 p-4 sm:p-6 flex flex-col justify-between`}
+        className={cn(
+          DASH_CARD,
+          "md:col-span-2 xl:col-span-4 p-4 sm:p-6 flex flex-col justify-between"
+        )}
       >
         <div>
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-3 mb-3 border-b border-border">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 mb-3 border-b border-border">
             <div
               role="tablist"
               aria-label="Campus updates"
-              className="inline-flex rounded-lg border border-border-strong bg-background p-0.5"
+              className="flex items-center gap-4 -mb-3.5"
             >
               <button
                 type="button"
@@ -269,10 +352,10 @@ export function InstitutionalPulseRow({
                 aria-selected={feedTab === "notices"}
                 onClick={() => setFeedTab("notices")}
                 className={cn(
-                  "px-3 sm:px-2.5 min-h-9 sm:min-h-7.5 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
+                  "relative pb-3.5 pt-0.5 text-[14px] transition-colors cursor-pointer whitespace-nowrap min-h-11 sm:min-h-0 flex items-center",
                   feedTab === "notices"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                    ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary after:rounded-full"
+                    : "font-medium text-text-muted hover:text-foreground"
                 )}
               >
                 Notices
@@ -283,35 +366,66 @@ export function InstitutionalPulseRow({
                 aria-selected={feedTab === "activity"}
                 onClick={() => setFeedTab("activity")}
                 className={cn(
-                  "px-3 sm:px-2.5 min-h-9 sm:min-h-7.5 rounded-md text-[13px] transition-colors cursor-pointer whitespace-nowrap",
+                  "relative pb-3.5 pt-0.5 text-[14px] transition-colors cursor-pointer whitespace-nowrap min-h-11 sm:min-h-0 flex items-center",
                   feedTab === "activity"
-                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                    : "text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] font-medium"
+                    ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary after:rounded-full"
+                    : "font-medium text-text-muted hover:text-foreground"
                 )}
               >
                 Activity
               </button>
+              {hasLeaves && (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={feedTab === "leaves"}
+                  onClick={() => setFeedTab("leaves")}
+                  className={cn(
+                    "relative pb-3.5 pt-0.5 text-[14px] transition-colors cursor-pointer whitespace-nowrap min-h-11 sm:min-h-0 flex items-center gap-1.5 tabular-nums",
+                    feedTab === "leaves"
+                      ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary after:rounded-full"
+                      : "font-medium text-text-muted hover:text-foreground"
+                  )}
+                >
+                  <span>Leaves</span>
+                  <span className="text-[13px] text-[var(--warning-text)] font-semibold">
+                    {pendingLeaves.length}
+                  </span>
+                </button>
+              )}
             </div>
 
-            {canViewNotices && (
-              <Link href="/administration/notice" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
+            {canViewNotices && feedTab === "notices" && (
+              <Link
+                href="/administration/notice"
+                className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+              >
                 Notice board
+              </Link>
+            )}
+            {canViewLeaves && feedTab === "leaves" && (
+              <Link
+                href="/administration/teacher-shift"
+                className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+              >
+                Review
               </Link>
             )}
           </div>
 
           {feedTab === "notices" ? (
             publishedNotices.length === 0 ? (
-              <div className="py-12 text-center text-[14px] text-text-muted">
+              <div className="py-14 text-center text-[14px] text-text-muted">
                 No published notices yet.
               </div>
             ) : (
               <div className="divide-y divide-border">
                 {publishedNotices.slice(0, 5).map((n) => {
-                  const isUrgent = n.priority === "urgent" || n.priority === "high";
+                  const isUrgent =
+                    n.priority === "urgent" || n.priority === "high";
                   const inner = (
                     <div className="py-2.5 flex items-start justify-between gap-3 min-w-0">
-                      <div className="min-w-0 flex-1 space-y-1">
+                      <div className="min-w-0 flex-1 space-y-0.5">
                         <p
                           lang={hasBengaliScript(n.title) ? "bn" : undefined}
                           className={cn(
@@ -321,7 +435,7 @@ export function InstitutionalPulseRow({
                         >
                           {n.title}
                         </p>
-                        <p className="text-[13px] text-text-muted tabular-nums">
+                        <p className="text-[12.5px] text-text-muted tabular-nums">
                           {n.formattedDate}
                         </p>
                       </div>
@@ -336,7 +450,7 @@ export function InstitutionalPulseRow({
                     <Link
                       key={n.id}
                       href="/administration/notice"
-                      className="block rounded-lg px-1.5 -mx-1.5 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] transition-colors"
+                      className="block rounded-lg px-2 -mx-2 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] transition-colors"
                     >
                       {inner}
                     </Link>
@@ -346,8 +460,26 @@ export function InstitutionalPulseRow({
                 })}
               </div>
             )
+          ) : feedTab === "leaves" && hasLeaves ? (
+            <div className="divide-y divide-border">
+              {pendingLeaves.map((leave) => (
+                <div key={leave.id} className="py-2.5 space-y-0.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[14px] font-medium text-foreground truncate">
+                      {leave.teacherName}
+                    </p>
+                    <span className="text-[12.5px] text-text-muted tabular-nums shrink-0">
+                      {leave.startDate} â€“ {leave.endDate}
+                    </span>
+                  </div>
+                  <p className="text-[13px] text-text-secondary line-clamp-1">
+                    {leave.reason}
+                  </p>
+                </div>
+              ))}
+            </div>
           ) : activity.length === 0 ? (
-            <div className="py-12 text-center text-[14px] text-text-muted">
+            <div className="py-14 text-center text-[14px] text-text-muted">
               No recent activity.
             </div>
           ) : (
@@ -355,13 +487,13 @@ export function InstitutionalPulseRow({
               {activity.slice(0, 5).map((item) => {
                 const href = getActivityHref(item);
                 const inner = (
-                  <div className="py-2.5 min-w-0 space-y-1">
-                    <p className="text-[14px] font-medium text-foreground leading-snug line-clamp-2">
+                  <div className="py-2.5 min-w-0 space-y-0.5">
+                    <p className="text-[13.5px] font-medium text-foreground leading-snug line-clamp-2">
                       {item.description || item.title}
                     </p>
-                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[13px] text-text-muted tabular-nums">
-                      <span>{item.title}</span>
-                      <span>{item.formattedTime}</span>
+                    <div className="flex items-center justify-between gap-2 text-[12.5px] text-text-muted tabular-nums">
+                      <span className="truncate">{item.title}</span>
+                      <span className="shrink-0">{item.formattedTime}</span>
                     </div>
                   </div>
                 );
@@ -369,7 +501,7 @@ export function InstitutionalPulseRow({
                   <Link
                     key={item.id}
                     href={href}
-                    className="block rounded-lg px-1.5 -mx-1.5 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] transition-colors"
+                    className="block rounded-lg px-2 -mx-2 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] transition-colors"
                   >
                     {inner}
                   </Link>
@@ -381,13 +513,18 @@ export function InstitutionalPulseRow({
           )}
         </div>
 
-        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[13.5px]">
+        <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[13px]">
           <span className="text-text-muted tabular-nums">
             {feedTab === "notices"
               ? `${publishedNotices.length} notice${publishedNotices.length === 1 ? "" : "s"}`
-              : `${activity.length} update${activity.length === 1 ? "" : "s"}`}
+              : feedTab === "leaves"
+                ? `${pendingLeaves.length} pending request${pendingLeaves.length === 1 ? "" : "s"}`
+                : `${activity.length} update${activity.length === 1 ? "" : "s"}`}
           </span>
-          <Link href="/administration" className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}>
+          <Link
+            href="/administration"
+            className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+          >
             Administration
           </Link>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { Class, Section } from "@/lib/database.types";
 import { getDhakaDateString, getDhakaYearMonth } from "@/lib/date-utils";
@@ -11,6 +12,7 @@ import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
     Select,
     SelectContent,
@@ -33,7 +35,19 @@ import {
 } from "lucide-react";
 import type { AttendanceFilterState } from "./attendance-filters";
 import { AttendanceManualTab } from "./attendance-manual-tab";
-import { AttendanceReportTab } from "./attendance-report-tab";
+
+const AttendanceReportTab = dynamic(
+    () => import("./attendance-report-tab").then((m) => m.AttendanceReportTab),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="space-y-4">
+                <Skeleton className="h-24 w-full rounded-2xl" />
+                <Skeleton className="h-72 w-full rounded-2xl" />
+            </div>
+        ),
+    }
+);
 
 interface AttendanceClientProps {
     classes: Class[];

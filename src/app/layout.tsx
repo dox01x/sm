@@ -6,14 +6,17 @@ import { QueryProvider } from "@/components/providers/query-provider";
 import { SiteAppearanceSync } from "@/components/providers/site-appearance-sync";
 import { Toaster } from "@/components/ui/sonner";
 import { GlobalPrintPreviewHost } from "@/components/print/global-print-preview-host";
-import { APPEARANCE_FONT_VARIABLES } from "@/config/appearance-fonts";
+import {
+  APPEARANCE_FONT_VARIABLES,
+  getAppearanceGoogleFontHref,
+} from "@/config/appearance-fonts";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { formatInstitutionName } from "@/lib/utils";
 
 const googleSans = Google_Sans({
   subsets: ["latin"],
   weight: "variable",
-  style: ["normal", "italic"],
+  style: ["normal"],
   axes: ["GRAD"],
   variable: "--font-app-sans",
   display: "swap",
@@ -32,10 +35,11 @@ const googleSans = Google_Sans({
 
 const newsreader = Newsreader({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
+  weight: "variable",
+  style: ["normal"],
   variable: "--font-display-serif",
   display: "swap",
+  preload: false,
 });
 
 export const viewport: Viewport = {
@@ -97,6 +101,19 @@ export default async function RootLayout({
     site_font: branding.site_font,
     site_display_font: branding.site_display_font,
   };
+  const customFontHref = getAppearanceGoogleFontHref(
+    appearance.site_font,
+    appearance.site_display_font
+  );
+  let supabaseOrigin: string | null = null;
+  const rawSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
+  if (rawSupabaseUrl) {
+    try {
+      supabaseOrigin = new URL(rawSupabaseUrl).origin;
+    } catch {
+      supabaseOrigin = null;
+    }
+  }
 
   return (
     <html
@@ -105,8 +122,20 @@ export default async function RootLayout({
       data-site-theme={appearance.site_theme}
       data-site-font={appearance.site_font}
       data-site-display-font={appearance.site_display_font}
-      className={`${googleSans.variable} ${newsreader.variable} ${APPEARANCE_FONT_VARIABLES}`}
+      className={`${googleSans.variable} ${newsreader.variable}${APPEARANCE_FONT_VARIABLES ? ` ${APPEARANCE_FONT_VARIABLES}` : ""}`}
     >
+      <head>
+        {supabaseOrigin && (
+          <link rel="preconnect" href={supabaseOrigin} crossOrigin="anonymous" />
+        )}
+        {customFontHref && (
+          <>
+            <link rel="preconnect" href="https://fonts.googleapis.com" />
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+            <link rel="stylesheet" href={customFontHref} data-appearance-font="active" />
+          </>
+        )}
+      </head>
       <body
         className="font-sans antialiased"
         suppressHydrationWarning

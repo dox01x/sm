@@ -7,7 +7,6 @@ import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { toast } from "sonner";
 import { AlertCircle, ArrowLeft, Loader2, MailCheck } from "lucide-react";
 import {
@@ -17,7 +16,6 @@ import {
   GatewayAuthLayout,
   type InstitutionBrandingProps,
 } from "@/components/auth/auth-shell";
-import { EASE_CALM } from "@/components/auth/password-strength";
 import {
   GW_BTN_PRIMARY,
   GW_BTN_SECONDARY,
@@ -54,7 +52,6 @@ export function ForgotPasswordShell({
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
   const turnstileEnabled = isTurnstileClientEnabled();
 
-  const prefersReduced = useReducedMotion();
   const supabase = useMemo(() => createClient(), []);
 
   const form = useForm<ForgotPasswordValues>({
@@ -126,13 +123,6 @@ export function ForgotPasswordShell({
     }
   });
 
-  const motionInitial = prefersReduced ? { opacity: 1 } : { opacity: 0, y: 6 };
-  const motionAnimate = { opacity: 1, y: 0 };
-  const motionExit = prefersReduced ? { opacity: 1 } : { opacity: 0, y: -4 };
-  const motionTransition = prefersReduced
-    ? { duration: 0 }
-    : { duration: 0.2, ease: EASE_CALM };
-
   return (
     <GatewayAuthLayout
       audience="staff"
@@ -144,16 +134,8 @@ export function ForgotPasswordShell({
       institutionLogoUrl={institutionLogoUrl}
       establishedYear={establishedYear}
     >
-      <AnimatePresence mode="wait" initial={false}>
-        {submittedEmail ? (
-          <m.div
-            key="submitted"
-            initial={motionInitial}
-            animate={motionAnimate}
-            exit={motionExit}
-            transition={motionTransition}
-            className="space-y-5"
-          >
+      {submittedEmail ? (
+        <div key="submitted" className="space-y-5">
             <div className="flex size-11 items-center justify-center rounded-xl border border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]">
               <MailCheck className="size-5" aria-hidden="true" />
             </div>
@@ -179,22 +161,17 @@ export function ForgotPasswordShell({
                 onClick={() => {
                   setSubmittedEmail(null);
                   setServerError(null);
+                  setTurnstileToken(null);
+                  setTurnstileResetSignal((n) => n + 1);
                 }}
                 className={cn(GW_BTN_SECONDARY, "w-full cursor-pointer")}
               >
                 Use a different email
               </button>
             </div>
-          </m.div>
+          </div>
         ) : (
-          <m.div
-            key="request"
-            initial={motionInitial}
-            animate={motionAnimate}
-            exit={motionExit}
-            transition={motionTransition}
-            className="space-y-5"
-          >
+          <div key="request" className="space-y-5">
             <div>
               <h2 className="text-[19px] font-semibold leading-[1.375] text-foreground">
                 Send a reset link
@@ -276,9 +253,8 @@ export function ForgotPasswordShell({
                 <span>Back to sign in</span>
               </Link>
             </div>
-          </m.div>
+          </div>
         )}
-      </AnimatePresence>
     </GatewayAuthLayout>
   );
 }

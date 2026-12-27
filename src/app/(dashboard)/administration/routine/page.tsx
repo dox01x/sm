@@ -2,12 +2,18 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { createClient } from "@/lib/supabase/client";
-import { PrintPreviewModal } from "@/components/print/print-preview-modal";
-import { type SchoolInfo, formatInstitutionContactLine, wrapInPrintHtml, renderCompactHeader, renderDocTitle, renderSignatureBlocks, renderDocFooter } from "@/lib/print-document-builder";
+import { formatInstitutionContactLine } from "@/lib/institution-contact";
+import type { SchoolInfo } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+
+const PrintPreviewModal = dynamic(
+    () => import("@/components/print/print-preview-modal").then((m) => m.PrintPreviewModal),
+    { ssr: false }
+);
 import { formatTime12, getDhakaDayIndex } from "@/lib/date-utils";
 import { escapeHtml, sortByEnglishName, timesOverlap } from "@/lib/utils";
 import { generateDocumentCode } from "@/lib/document-codes";
@@ -573,7 +579,15 @@ export default function RoutinePage() {
         return warnings;
     }, [allRoutines, teachers, classes]);
 
-    const handlePrint = () => {
+    const handlePrint = async () => {
+        try {
+        const {
+            wrapInPrintHtml,
+            renderCompactHeader,
+            renderDocTitle,
+            renderSignatureBlocks,
+            renderDocFooter,
+        } = await import("@/lib/print-document-builder");
         const headerCells = periodSlots
             .map(
                 (slot) =>
@@ -660,18 +674,18 @@ export default function RoutinePage() {
             </table>
 
             ${renderSignatureBlocks([
-                { title: "Class Teacher" },
-                { title: "Academic In-Charge" },
-                {
-                    title: "Principal",
-                    name: schoolInfo?.principal_name || undefined,
-                }
-            ])}
+            { title: "Class Teacher" },
+            { title: "Academic In-Charge" },
+            {
+                title: "Principal",
+                name: schoolInfo?.principal_name || undefined,
+            }
+        ])}
 
             ${renderDocFooter({
-                docNo: generateDocumentCode("CRT"),
-                website: schoolInfo?.website || undefined,
-            })}
+            docNo: generateDocumentCode("CRT"),
+            website: schoolInfo?.website || undefined,
+        })}
         `;
 
         const html = wrapInPrintHtml({
@@ -688,6 +702,9 @@ export default function RoutinePage() {
             title: `Class Routine — ${viewMode === "class" ? `${selectedClassName} (${selectedSectionName})` : getName(teachers, selectedTeacher)}`,
             html,
         });
+        } catch {
+            toast.error("Failed to prepare routine for printing. Please try again.");
+        }
     };
 
     if (loading) {
@@ -869,229 +886,224 @@ export default function RoutinePage() {
             {/* TABLE GRID */}
             {hasSelection ? (
                 <>
-                {/* Mobile Day Switcher + Vertical Period Timeline */}
-                <div className="md:hidden no-print space-y-3">
-                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
-                        {workingDays.map((dayName, dayIdx) => {
-                            const active = Math.min(selectedMobileDay, workingDays.length - 1) === dayIdx;
-                            const dayCount = periodSlots.reduce((acc, s) => acc + findRoutinesForSlot(dayIdx, s).length, 0);
-                            return (
-                                <button
-                                    key={dayName}
-                                    type="button"
-                                    onClick={() => setSelectedMobileDay(dayIdx)}
-                                    className={`inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                                        active
-                                            ?"bg-primary text-primary-foreground border-primary"
-                                            : "bg-card text-text-secondary border-border hover:text-foreground"
-                                    }`}
-                                >
-                                    <span>{dayName.slice(0, 3)}</span>
-                                    {dayCount > 0 && (
-                                        <span className={`rounded-full px-1.5 py-0.5 text-[13px] font-mono tabular-nums ${active ? "bg-primary-foreground/20 text-primary-foreground" : "bg-surface-sunken text-muted-foreground"}`}>
-                                            {dayCount}
-                                        </span>
-                                    )}
-                                </button>
-                            );
-                        })}
-                    </div>
+                    {/* Mobile Day Switcher + Vertical Period Timeline */}
+                    <div className="md:hidden no-print space-y-3">
+                        <Select
+                            value={String(Math.min(selectedMobileDay, Math.max(0, workingDays.length - 1)))}
+                            onValueChange={(v) => setSelectedMobileDay(Number(v))}
+                        >
+                            <SelectTrigger
+                                aria-label="Filter routine by day"
+                                className="w-full h-11"
+                            >
+                                <SelectValue placeholder="Select day" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {workingDays.map((dayName, dayIdx) => {
+                                    const dayCount = periodSlots.reduce((acc, s) => acc + findRoutinesForSlot(dayIdx, s).length, 0);
+                                    return (
+                                        <SelectItem key={dayName} value={String(dayIdx)}>
+                                            {dayCount > 0 ? `${dayName} (${dayCount})` : dayName}
+                                        </SelectItem>
+                                    );
+                                })}
+                            </SelectContent>
+                        </Select>
 
-                    <div className="space-y-2.5">
-                        {(() => {
-                            const activeDay = Math.min(selectedMobileDay, Math.max(0, workingDays.length - 1));
-                            return periodSlots.map((slot) => {
-                                const entries = findRoutinesForSlot(activeDay, slot);
-                                const anyConflict = entries.some((e) => hasConflict(e));
-                                const anyWarning = !anyConflict && entries.some((e) => hasWarning(e));
+                        <div className="space-y-2.5">
+                            {(() => {
+                                const activeDay = Math.min(selectedMobileDay, Math.max(0, workingDays.length - 1));
+                                return periodSlots.map((slot) => {
+                                    const entries = findRoutinesForSlot(activeDay, slot);
+                                    const anyConflict = entries.some((e) => hasConflict(e));
+                                    const anyWarning = !anyConflict && entries.some((e) => hasWarning(e));
 
-                                return (
-                                    <div
-                                        key={slot.period}
-                                        className={`rounded-xl border p-3.5 space-y-2.5 bg-card ${
-                                            anyConflict
+                                    return (
+                                        <div
+                                            key={slot.period}
+                                            className={`rounded-xl border p-3.5 space-y-2.5 bg-card ${anyConflict
                                                 ? "border-[var(--danger-border)] bg-[var(--danger-bg)]/40"
                                                 : anyWarning
-                                                  ? "border-[var(--warning-border)] bg-[var(--warning-bg)]/40"
-                                                  : "border-border"
-                                        }`}
-                                    >
-                                        <div className="flex items-center justify-between gap-2">
-                                            <div className="flex items-center gap-2">
-                                                <Badge variant="secondary" className="font-mono text-[13px] tabular-nums">
-                                                    Period {slot.period}
-                                                </Badge>
-                                                <span className="text-xs font-mono text-text-muted tabular-nums">
-                                                    {formatTime12(slot.start)} – {formatTime12(slot.end)}
-                                                </span>
+                                                    ? "border-[var(--warning-border)] bg-[var(--warning-bg)]/40"
+                                                    : "border-border"
+                                                }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2">
+                                                    <Badge variant="secondary" className="font-mono text-[13px] tabular-nums">
+                                                        Period {slot.period}
+                                                    </Badge>
+                                                    <span className="text-xs font-mono text-text-muted tabular-nums">
+                                                        {formatTime12(slot.start)} – {formatTime12(slot.end)}
+                                                    </span>
+                                                </div>
+                                                <Button
+                                                    type="button"
+                                                    variant="ghost"
+                                                    size="xs"
+                                                    onClick={() => openCellDialog(activeDay, slot)}
+                                                    className="h-8 px-2 text-xs text-primary"
+                                                >
+                                                    <Plus className="size-3.5 mr-1" />
+                                                    Add
+                                                </Button>
                                             </div>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="xs"
-                                                onClick={() => openCellDialog(activeDay, slot)}
-                                                className="h-8 px-2 text-xs text-primary"
-                                            >
-                                                <Plus className="size-3.5 mr-1" />
-                                                Add
-                                            </Button>
-                                        </div>
 
-                                        {entries.length === 0 ? (
-                                            <button
-                                                type="button"
-                                                onClick={() => openCellDialog(activeDay, slot)}
-                                                className="w-full min-h-[44px] rounded-lg border border-dashed border-border text-xs text-text-muted hover:text-foreground hover:border-border-strong transition-colors cursor-pointer"
-                                            >
-                                                Tap to assign period
-                                            </button>
-                                        ) : (
-                                            <div className="space-y-2">
-                                                {entries.map((entry) => {
-                                                    const teacher = getTeacher(entry.teacher_id);
-                                                    const conflict = hasConflict(entry);
-                                                    const warning = !conflict && hasWarning(entry);
-                                                    return (
-                                                        <div
-                                                            key={entry.id}
-                                                            className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2.5"
-                                                        >
+                                            {entries.length === 0 ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openCellDialog(activeDay, slot)}
+                                                    className="w-full min-h-[44px] rounded-lg border border-dashed border-border text-xs text-text-muted hover:text-foreground hover:border-border-strong transition-colors cursor-pointer"
+                                                >
+                                                    Tap to assign period
+                                                </button>
+                                            ) : (
+                                                <div className="space-y-2">
+                                                    {entries.map((entry) => {
+                                                        const teacher = getTeacher(entry.teacher_id);
+                                                        const conflict = hasConflict(entry);
+                                                        const warning = !conflict && hasWarning(entry);
+                                                        return (
+                                                            <div
+                                                                key={entry.id}
+                                                                className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2.5"
+                                                            >
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => openCellDialog(activeDay, slot, entry.id)}
+                                                                    className="flex-1 text-left min-w-0 cursor-pointer"
+                                                                >
+                                                                    <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5">
+                                                                        {viewMode === "class"
+                                                                            ? getName(allSubjects, entry.subject_id)
+                                                                            : `${getName(classes, entry.class_id)} (${getName(allSections, entry.section_id)})`}
+                                                                        {conflict && <Warning className="size-3.5 text-[var(--danger-text)] shrink-0" />}
+                                                                        {warning && <Warning className="size-3.5 text-[var(--warning-text)] shrink-0" />}
+                                                                    </p>
+                                                                    <p className="text-xs text-text-muted truncate mt-0.5">
+                                                                        {viewMode === "class"
+                                                                            ? teacher?.name || "Unassigned"
+                                                                            : getName(allSubjects, entry.subject_id)}
+                                                                    </p>
+                                                                </button>
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="ghost"
+                                                                    size="icon-xs"
+                                                                    aria-label="Delete period"
+                                                                    onClick={() =>
+                                                                        setDeleteRoutineConfirm({
+                                                                            open: true,
+                                                                            id: entry.id,
+                                                                            loading: false,
+                                                                        })
+                                                                    }
+                                                                    className="size-9 text-text-muted hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] shrink-0"
+                                                                >
+                                                                    <Trash className="size-4" />
+                                                                </Button>
+                                                            </div>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                });
+                            })()}
+                        </div>
+                    </div>
+
+                    {/* Desktop Weekly Table Grid */}
+                    <div className="hidden md:block print:block routine-table-wrapper">
+                        <table className="routine-table">
+                            <thead>
+                                <tr>
+                                    <th className="day-header">Day</th>
+                                    {periodSlots.map((slot) => (
+                                        <th key={slot.period} className="period-header">
+                                            <div>Period {slot.period}</div>
+                                            <div data-regular="true" style={{ fontSize: 10, fontWeight: 450, opacity: 0.85 }}>{formatTime12(slot.start)} - {formatTime12(slot.end)}</div>
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {workingDays.map((dayName, dayIndex) => (
+                                    <tr key={dayIndex}>
+                                        <td className="day-cell"><span className="font-semibold text-xs">{dayName}</span></td>
+                                        {periodSlots.map((slot) => {
+                                            const entries = findRoutinesForSlot(dayIndex, slot);
+                                            const anyConflict = entries.some((e) => hasConflict(e));
+                                            const anyWarning = !anyConflict && entries.some((e) => hasWarning(e));
+
+                                            return (
+                                                <td
+                                                    key={slot.period}
+                                                    className={`period-cell ${entries.length > 0 ? "filled" : "empty"} ${anyConflict ? "conflict" : ""} ${anyWarning ? "warning" : ""}`}
+                                                >
+                                                    {entries.length > 0 ? (
+                                                        <div className="cell-content multi-cell">
+                                                            {entries.map((entry, idx) => {
+                                                                const conflict = hasConflict(entry);
+                                                                const warning = !conflict && hasWarning(entry);
+                                                                const teacher = getTeacher(entry.teacher_id);
+                                                                return (
+                                                                    <div key={entry.id} className={`multi-entry ${idx > 0 ? "multi-entry-border" : ""}`}>
+                                                                        {conflict && <Warning size={10} strokeWidth={1.5} className="text-[var(--danger-text)] absolute top-0 right-0 no-print" />}
+                                                                        {warning && <Warning size={10} strokeWidth={1.5} className="text-[var(--warning-text)] absolute top-0 right-0 no-print" />}
+                                                                        <button
+                                                                            type="button"
+                                                                            className="multi-entry-content text-left w-full"
+                                                                            onClick={() => openCellDialog(dayIndex, slot, entry.id)}
+                                                                        >
+                                                                            {viewMode === "class" ? (
+                                                                                <>
+                                                                                    <div className="subject-name">{getName(allSubjects, entry.subject_id)}</div>
+                                                                                    <div className="teacher-name">{teacher?.name || ""}</div>
+                                                                                    {teacher?.phone && <div className="teacher-phone">{teacher.phone}</div>}
+                                                                                </>
+                                                                            ) : (
+                                                                                <>
+                                                                                    <div className="subject-name">{getName(classes, entry.class_id)} — {getName(allSections, entry.section_id)}</div>
+                                                                                    <div className="teacher-name">{getName(allSubjects, entry.subject_id)}</div>
+                                                                                </>
+                                                                            )}
+                                                                        </button>
+                                                                        <button type="button" onClick={() => setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false })} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
+                                                                            <Trash size={12} strokeWidth={1.5} />
+                                                                        </button>
+                                                                    </div>
+                                                                );
+                                                            })}
                                                             <button
                                                                 type="button"
-                                                                onClick={() => openCellDialog(activeDay, slot, entry.id)}
-                                                                className="flex-1 text-left min-w-0 cursor-pointer"
+                                                                onClick={() => openCellDialog(dayIndex, slot)}
+                                                                className="add-more-btn no-print"
+                                                                title="Add another subject"
+                                                                aria-label="Add another subject"
                                                             >
-                                                                <p className="text-sm font-semibold text-foreground truncate flex items-center gap-1.5">
-                                                                    {viewMode === "class"
-                                                                        ? getName(allSubjects, entry.subject_id)
-                                                                        : `${getName(classes, entry.class_id)} (${getName(allSections, entry.section_id)})`}
-                                                                    {conflict && <Warning className="size-3.5 text-[var(--danger-text)] shrink-0" />}
-                                                                    {warning && <Warning className="size-3.5 text-[var(--warning-text)] shrink-0" />}
-                                                                </p>
-                                                                <p className="text-xs text-text-muted truncate mt-0.5">
-                                                                    {viewMode === "class"
-                                                                        ? teacher?.name || "Unassigned"
-                                                                        : getName(allSubjects, entry.subject_id)}
-                                                                </p>
+                                                                <Plus size={12} strokeWidth={2} />
                                                             </button>
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon-xs"
-                                                                aria-label="Delete period"
-                                                                onClick={() =>
-                                                                    setDeleteRoutineConfirm({
-                                                                        open: true,
-                                                                        id: entry.id,
-                                                                        loading: false,
-                                                                    })
-                                                                }
-                                                                className="size-9 text-text-muted hover:text-[var(--danger-text)] hover:bg-[var(--danger-bg)] shrink-0"
-                                                            >
-                                                                <Trash className="size-4" />
-                                                            </Button>
                                                         </div>
-                                                    );
-                                                })}
-                                            </div>
-                                        )}
-                                    </div>
-                                );
-                            });
-                        })()}
-                    </div>
-                </div>
-
-                {/* Desktop Weekly Table Grid */}
-                <div className="hidden md:block print:block routine-table-wrapper">
-                    <table className="routine-table">
-                        <thead>
-                            <tr>
-                                <th className="day-header">Day</th>
-                                {periodSlots.map((slot) => (
-                                    <th key={slot.period} className="period-header">
-                                        <div>Period {slot.period}</div>
-                                        <div data-regular="true" style={{ fontSize: 10, fontWeight: 450, opacity: 0.85 }}>{formatTime12(slot.start)} - {formatTime12(slot.end)}</div>
-                                    </th>
-                                ))}
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {workingDays.map((dayName, dayIndex) => (
-                                <tr key={dayIndex}>
-                                    <td className="day-cell"><span className="font-semibold text-xs">{dayName}</span></td>
-                                    {periodSlots.map((slot) => {
-                                        const entries = findRoutinesForSlot(dayIndex, slot);
-                                        const anyConflict = entries.some((e) => hasConflict(e));
-                                        const anyWarning = !anyConflict && entries.some((e) => hasWarning(e));
-
-                                        return (
-                                            <td
-                                                key={slot.period}
-                                                className={`period-cell ${entries.length > 0 ? "filled" : "empty"} ${anyConflict ? "conflict" : ""} ${anyWarning ? "warning" : ""}`}
-                                            >
-                                                {entries.length > 0 ? (
-                                                    <div className="cell-content multi-cell">
-                                                        {entries.map((entry, idx) => {
-                                                            const conflict = hasConflict(entry);
-                                                            const warning = !conflict && hasWarning(entry);
-                                                            const teacher = getTeacher(entry.teacher_id);
-                                                            return (
-                                                                <div key={entry.id} className={`multi-entry ${idx > 0 ? "multi-entry-border" : ""}`}>
-                                                                    {conflict && <Warning size={10} strokeWidth={1.5} className="text-[var(--danger-text)] absolute top-0 right-0 no-print" />}
-                                                                    {warning && <Warning size={10} strokeWidth={1.5} className="text-[var(--warning-text)] absolute top-0 right-0 no-print" />}
-                                                                    <button
-                                                                        type="button"
-                                                                        className="multi-entry-content text-left w-full"
-                                                                        onClick={() => openCellDialog(dayIndex, slot, entry.id)}
-                                                                    >
-                                                                        {viewMode === "class" ? (
-                                                                            <>
-                                                                                <div className="subject-name">{getName(allSubjects, entry.subject_id)}</div>
-                                                                                <div className="teacher-name">{teacher?.name || ""}</div>
-                                                                                {teacher?.phone && <div className="teacher-phone">{teacher.phone}</div>}
-                                                                            </>
-                                                                        ) : (
-                                                                            <>
-                                                                                <div className="subject-name">{getName(classes, entry.class_id)} — {getName(allSections, entry.section_id)}</div>
-                                                                                <div className="teacher-name">{getName(allSubjects, entry.subject_id)}</div>
-                                                                            </>
-                                                                        )}
-                                                                    </button>
-                                                                    <button type="button" onClick={() => setDeleteRoutineConfirm({ open: true, id: entry.id, loading: false })} className="delete-btn no-print" title="Delete period" aria-label="Delete period">
-                                                                        <Trash size={12} strokeWidth={1.5} />
-                                                                    </button>
-                                                                </div>
-                                                            );
-                                                        })}
+                                                    ) : (
                                                         <button
                                                             type="button"
                                                             onClick={() => openCellDialog(dayIndex, slot)}
-                                                            className="add-more-btn no-print"
-                                                            title="Add another subject"
-                                                            aria-label="Add another subject"
+                                                            aria-label={`Assign period ${slot.period} on ${dayName}`}
+                                                            className="empty-cell-btn"
                                                         >
-                                                            <Plus size={12} strokeWidth={2} />
+                                                            —
                                                         </button>
-                                                    </div>
-                                                ) : (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => openCellDialog(dayIndex, slot)}
-                                                        aria-label={`Assign period ${slot.period} on ${dayName}`}
-                                                        className="empty-cell-btn"
-                                                    >
-                                                        —
-                                                    </button>
-                                                )}
-                                            </td>
-                                        );
-                                    })}
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                                                    )}
+                                                </td>
+                                            );
+                                        })}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
 
                 </>
             ) : (

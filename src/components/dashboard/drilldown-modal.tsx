@@ -28,27 +28,27 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
     <Drawer open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DrawerContent side="right" size="sm">
         <DrawerHeader>
-          <DrawerTitle>Receipt</DrawerTitle>
+          <DrawerTitle>Payment receipt</DrawerTitle>
           <DrawerDescription className="tabular-nums">
-            #{transaction.receiptNumber}
+            Receipt #{transaction.receiptNumber}
           </DrawerDescription>
         </DrawerHeader>
 
         <DrawerBody className="space-y-5">
           <div className="pb-4 border-b border-border">
-            <p className="text-[13px] font-semibold text-text-muted">
+            <p className="text-[12.5px] font-medium text-text-muted">
               Amount paid
             </p>
             <p className="kpi-value text-[30px] text-[var(--success-text)] mt-1 tabular-nums">
               {formatTaka(transaction.amount)}
             </p>
-            <div className="mt-2.5 flex items-center gap-2">
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
               <Badge
                 variant={transaction.method === "ONLINE" ? "info" : "neutral"}
                 dot
-                className="text-[13px]"
+                className="text-[12.5px]"
               >
-                {transaction.method}
+                {transaction.method === "ONLINE" ? "Digital" : "Cash"}
               </Badge>
               <span className="text-[13px] text-text-muted tabular-nums">
                 {transaction.formattedDate}
@@ -56,40 +56,46 @@ export function DrilldownModal({ transaction, isOpen, onClose }: Props) {
             </div>
           </div>
 
-          <div className="divide-y divide-border border-b border-border">
+          <dl className="divide-y divide-border border-b border-border">
             <div className="flex justify-between items-start gap-4 py-3 text-[14px]">
-              <span className="text-text-muted shrink-0">Student name</span>
-              <span className="font-semibold text-foreground text-right break-words min-w-0">
+              <dt className="text-text-muted shrink-0">Student</dt>
+              <dd className="font-semibold text-foreground text-right break-words min-w-0">
                 {transaction.studentName}
-              </span>
+              </dd>
             </div>
             {transaction.roll && (
               <div className="flex justify-between items-start gap-4 py-3 text-[14px]">
-                <span className="text-text-muted shrink-0">Roll number</span>
-                <span className="font-medium text-foreground tabular-nums text-right break-words min-w-0">
+                <dt className="text-text-muted shrink-0">Roll number</dt>
+                <dd className="font-medium text-foreground tabular-nums text-right break-words min-w-0">
                   {transaction.roll}
-                </span>
+                </dd>
               </div>
             )}
             <div className="flex justify-between items-start gap-4 py-3 text-[14px]">
-              <span className="text-text-muted shrink-0">Class</span>
-              <span className="font-medium text-foreground text-right break-words min-w-0">
+              <dt className="text-text-muted shrink-0">Class</dt>
+              <dd className="font-medium text-foreground text-right break-words min-w-0">
                 {transaction.className}
-              </span>
+              </dd>
             </div>
             <div className="flex justify-between items-start gap-4 py-3 text-[14px]">
-              <span className="text-text-muted shrink-0">Fee type</span>
-              <span className="font-medium text-foreground capitalize text-right break-words min-w-0">
+              <dt className="text-text-muted shrink-0">Fee type</dt>
+              <dd className="font-medium text-foreground capitalize text-right break-words min-w-0">
                 {transaction.feeType}
-              </span>
+              </dd>
             </div>
             <div className="flex justify-between items-center gap-4 py-3 text-[14px]">
-              <span className="text-text-muted shrink-0">Status</span>
-              <Badge variant="success" dot className="text-[13px] capitalize shrink-0">
-                {transaction.status}
-              </Badge>
+              <dt className="text-text-muted shrink-0">Status</dt>
+              <dd>
+                <Badge
+                  variant="success"
+                  dot
+                  className="text-[12.5px] capitalize shrink-0"
+                >
+                  {transaction.status}
+                </Badge>
+              </dd>
             </div>
-          </div>
+          </dl>
         </DrawerBody>
 
         <DrawerFooter>

@@ -68,14 +68,27 @@ export async function GET(request: Request) {
     }
     const cumulativeMaxMonth = y < currentYearNum ? 12 : currentMonthNum;
 
-    // 1. Get Fee Structure for Tuition
-    const { data: rawFees, error: feeErr } = await supabase
-      .from('fee_structure')
-      .select('class_name, amount')
-      .match({ fee_type: 'tuition', is_active: true, academic_year: String(y) });
-    if (feeErr) throw feeErr;
+    // 1 & 2. Fetch Fee Structure and ALL students in parallel (eliminates sequential DB waterfall)
+    const [feeRes, studentsRes] = await Promise.all([
+      supabase
+        .from('fee_structure')
+        .select('class_name, amount')
+        .match({ fee_type: 'tuition', is_active: true, academic_year: String(y) }),
+      fetchAllPages<StudentRow>((from, to) =>
+        supabase
+          .from('students')
+          .select('id, name, roll, phone, status, fees_start_month, class_id, classes(name)')
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<{
+            data: StudentRow[] | null;
+            error: PostgrestError | null;
+          }>
+      ),
+    ]);
+    if (feeRes.error) throw feeRes.error;
+    if (studentsRes.error) throw studentsRes.error;
 
-    const allFees = (rawFees || []) as unknown as FeeStructureRow[];
+    const allFees = (feeRes.data || []) as unknown as FeeStructureRow[];
     const fees =
       className && className !== 'all'
         ? allFees.filter(
@@ -96,20 +109,10 @@ export async function GET(request: Request) {
       return normalized ? Number(normalized.amount) : undefined;
     };
 
-    // 2. Fetch ALL students via pagination (avoids silent 1,000-row truncation)
-    const { data: rawStudents, error: stdErr } = await fetchAllPages<StudentRow>((from, to) =>
-      supabase
-        .from('students')
-        .select('id, name, roll, phone, class_id, classes(name)')
-        .order('id', { ascending: true })
-        .range(from, to) as unknown as PromiseLike<{
-          data: StudentRow[] | null;
-          error: PostgrestError | null;
-        }>
-    );
-    if (stdErr) throw stdErr;
-
-    const students = rawStudents || [];
+    const students = (studentsRes.data || []).filter((s) => {
+      const st = String((s as { status?: string | null }).status || 'active').trim().toLowerCase();
+      return st === 'active';
+    });
     if (students.length === 0) return NextResponse.json({ success: true, data: [] });
 
     const studentsWithClassName = students
@@ -147,7 +150,7 @@ export async function GET(request: Request) {
         fetchAllPages<PaymentRecord>((from, to) =>
           supabase
             .from('tuition_payments')
-            .select('*')
+            .select('id, student_id, year, month, fee_type, fee_details, amount_due, amount_paid, discount, fine, status, note, void_reason, payment_date')
             .in('student_id', idChunk)
             .eq('year', y)
             .order('id', { ascending: true })
@@ -173,11 +176,15 @@ export async function GET(request: Request) {
 
     targetStudents.forEach((std) => {
       const scheduledFee = std.scheduledFee;
+      const startMonth = Math.max(1, Number((std as { fees_start_month?: number | null }).fees_start_month) || 1);
+      if (!isAllMonths && m < startMonth) return;
+      if (isAllMonths && startMonth > cumulativeMaxMonth) return;
       const stdPayments = paymentsByStudent.get(std.id) || [];
       const item = isAllMonths
         ? calculateStudentCumulativeOverdue({
             student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
             className: std.class_name,
+            startMonth,
             maxMonth: cumulativeMaxMonth,
             year: y,
             scheduledFee,

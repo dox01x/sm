@@ -5,6 +5,7 @@ import { printHtml } from '@/lib/print-utils';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,6 +16,7 @@ import { sanitizeInstitutionalPhone } from '@/lib/utils';
 import { generateDailyClosingHtml } from '@/lib/finance-receipt-template';
 import { Loader2, RefreshCw, Printer, Banknote, CreditCard, Smartphone, Receipt, TrendingDown, Users, CalendarDays, Sun, Lock, Unlock } from "lucide-react";
 import { createClient } from '@/lib/supabase/client';
+import { getCachedAccountantName } from '@/lib/cache/master-data-cache';
 import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -87,6 +89,7 @@ interface SchoolHeaderInfo {
   logo_url?: string;
   website?: string;
   principal_name?: string;
+  accountant_name?: string;
 }
 
 interface DailyClosingSignoff {
@@ -350,11 +353,14 @@ export default function DailyClosingPage() {
 
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
-      const { data: info } = await supabase
-        .from('school_info')
-        .select('name, address, phone, email, established_year, logo_url, website, principal_name')
-        .limit(1)
-        .maybeSingle();
+      const [{ data: info }, accountantName] = await Promise.all([
+        supabase
+          .from('school_info')
+          .select('name, address, phone, email, established_year, logo_url, website, principal_name')
+          .limit(1)
+          .maybeSingle(),
+        getCachedAccountantName(),
+      ]);
       if (!cancelled && info) {
         setSchoolInfo({
           name: info.name,
@@ -365,6 +371,7 @@ export default function DailyClosingPage() {
           logo_url: info.logo_url || undefined,
           website: info.website || undefined,
           principal_name: info.principal_name || undefined,
+          accountant_name: accountantName || undefined,
         });
       }
     };
@@ -430,15 +437,14 @@ export default function DailyClosingPage() {
       <Card className="bg-card border border-border">
         <CardContent className="p-4 flex flex-col md:flex-row items-stretch md:items-end gap-3">
           <div className="space-y-1.5 w-full md:max-w-xs">
-            <Label htmlFor="daily-closing-date" className="font-semibold text-muted-foreground px-0.5">Select Date</Label>
-            <Input
+            <Label htmlFor="daily-closing-date" className="font-semibold text-muted-foreground px-0.5">Select date</Label>
+            <DatePicker
               id="daily-closing-date"
               name="daily_closing_date"
               aria-label="Select closing date"
-              type="date"
               value={date}
-              onChange={(e) => {
-                const nextDate = e.target.value;
+              clearable={false}
+              onChange={(nextDate) => {
                 setDate(nextDate);
                 setDenomCounts(loadDenomCountsForDate(nextDate));
                 setSignoff(loadSignoffForDate(nextDate));
@@ -446,7 +452,6 @@ export default function DailyClosingPage() {
                   void loadData(nextDate);
                 }
               }}
-              className="border border-input font-medium text-foreground focus-visible:ring-1 focus-visible:ring-ring/30 shadow-none"
             />
           </div>
           <Button

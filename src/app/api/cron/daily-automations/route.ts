@@ -102,7 +102,7 @@ async function runDailyAutomations(req: NextRequest) {
       fetchAllPages<CronStudentRow>((from, to) =>
         supabase
           .from("students")
-          .select("id, name, roll, phone, residence_type, uses_transport, classes(name)")
+          .select("id, name, roll, phone, status, fees_start_month, residence_type, uses_transport, classes(name)")
           .order("id", { ascending: true })
           .range(from, to) as unknown as PromiseLike<{
             data: CronStudentRow[] | null;
@@ -213,10 +213,25 @@ async function runDailyAutomations(req: NextRequest) {
 
     const overdueTargets: Array<{ id: string; name: string; phone: string; amount: number }> = [];
     for (const st of students || []) {
+      const statusVal = String((st as { status?: string | null }).status || "active").trim().toLowerCase();
+      if (statusVal !== "active") continue;
+      const startMonth = Math.max(1, Number((st as { fees_start_month?: number | null }).fees_start_month) || 1);
+      if (month < startMonth) continue;
+
       const clsObj = Array.isArray(st.classes) ? st.classes[0] : st.classes;
       const clsName = (clsObj?.name || "").trim();
       const rate = resolveStudentMonthlyFee(st, clsName);
       if (rate <= 0) continue;
+
+      const isResidential = st.residence_type === "residential";
+      const usesTransport = Boolean(st.uses_transport);
+      const monthlyFeeMatcher = (ft: string) => {
+        const lower = ft.toLowerCase().trim();
+        if (lower === "tuition" || lower === "tuition fee") return true;
+        if ((lower === "hostel" || lower === "boarding") && isResidential) return true;
+        if (lower === "transport" && usesTransport) return true;
+        return false;
+      };
 
       const overdueInfo = calculateStudentOverdue({
         student: { id: st.id, name: st.name, roll: st.roll, phone: st.phone },
@@ -225,6 +240,7 @@ async function runDailyAutomations(req: NextRequest) {
         year,
         scheduledFee: rate,
         payments: paymentsByStudent.get(st.id) || [],
+        monthlyFeeMatcher,
       });
       if (!overdueInfo || overdueInfo.outstanding <= 0) continue;
 
@@ -263,13 +279,14 @@ async function runDailyAutomations(req: NextRequest) {
       }
     }
 
-    // 2. Low Attendance (<75% over trailing 30 days, min 5 marked days)
+    // 2. Low Attendance (<75% over trailing 30 days, min 5 marked days; approved leave LV excluded)
     const attCounts = new Map<string, { present: number; total: number }>();
     for (const row of recentAtt) {
       if (!row.student_id) continue;
+      const normStatus = (row.status || "").trim().toUpperCase();
+      if (normStatus === "LV" || normStatus === "LEAVE") continue;
       const cur = attCounts.get(row.student_id) || { present: 0, total: 0 };
       cur.total += 1;
-      const normStatus = (row.status || "").trim().toUpperCase();
       if (normStatus === "P" || normStatus === "PRESENT" || normStatus === "L" || normStatus === "LATE") {
         cur.present += 1;
       }
@@ -278,6 +295,8 @@ async function runDailyAutomations(req: NextRequest) {
 
     const lowAttTargets: Array<{ id: string; name: string; phone: string; rate: number }> = [];
     for (const st of students) {
+      const statusVal = String((st as { status?: string | null }).status || "active").trim().toLowerCase();
+      if (statusVal !== "active") continue;
       const stats = attCounts.get(st.id);
       if (!stats || stats.total < 5) continue;
       const rate = Math.round((stats.present / stats.total) * 100);

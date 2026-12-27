@@ -200,6 +200,16 @@ export async function DELETE(request: Request) {
         { status: 400 }
       );
     }
+    if (raw.reference_type === 'salary_reversal' || raw.reference_type === 'staff_salary_reversal') {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            'This income entry is an automated salary reversal linked to a voided payroll voucher and cannot be deleted.',
+        },
+        { status: 400 }
+      );
+    }
 
     const { error: delErr } = await supabase.from('income_entries').delete().eq('id', id);
     if (delErr) throw delErr;

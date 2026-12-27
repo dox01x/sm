@@ -18,6 +18,7 @@ import { generateYearlyReportHtml } from '@/lib/finance-receipt-template';
 import { printHtml } from '@/lib/print-utils';
 import { YearlyReport } from '@/types/finance';
 import { createClient } from '@/lib/supabase/client';
+import { getCachedAccountantName } from '@/lib/cache/master-data-cache';
 
 
 export default function YearlyReportPage() {
@@ -33,6 +34,7 @@ export default function YearlyReportPage() {
     logo_url?: string | null;
     website?: string | null;
     principal_name?: string | null;
+    accountant_name?: string | null;
   } | null>(null);
 
   const currentYear = getDhakaYearMonth().year;
@@ -89,11 +91,14 @@ export default function YearlyReportPage() {
   useEffect(() => {
     const fetchSchoolInfo = async () => {
       const supabase = createClient();
-      const { data, error } = await supabase
-        .from('school_info')
-        .select('name, address, phone, email, established_year, logo_url, website, principal_name')
-        .limit(1)
-        .maybeSingle();
+      const [{ data, error }, accountantName] = await Promise.all([
+        supabase
+          .from('school_info')
+          .select('name, address, phone, email, established_year, logo_url, website, principal_name')
+          .limit(1)
+          .maybeSingle(),
+        getCachedAccountantName(),
+      ]);
       if (error) {
         toast.error(error.message || "Failed to load institution metadata");
         return;
@@ -104,6 +109,7 @@ export default function YearlyReportPage() {
           name: data.name || INSTITUTION_DEFAULTS.name,
           address: data.address || INSTITUTION_DEFAULTS.address,
           phone: sanitizeInstitutionalPhone(data.phone),
+          accountant_name: accountantName || undefined,
         });
       }
     };

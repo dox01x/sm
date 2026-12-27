@@ -9,16 +9,14 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
 import { CLASS_COLUMNS } from '@/lib/supabase/select-columns';
-import { Loader2 as SpinnerGap, Search as MagnifyingGlass, AlertTriangle, CheckCircle2, ExternalLink as ArrowSquareOut, Bell, Printer } from "lucide-react";
+import { Loader2 as SpinnerGap, Search as MagnifyingGlass, AlertTriangle, CheckCircle2, ExternalLink as ArrowSquareOut, MessageSquare, Printer, FileText } from "lucide-react";
 import { formatTaka, getMonthName } from '@/lib/finance-utils';
 import { getDhakaYearMonth } from '@/lib/date-utils';
-import { getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
+import { getCachedAccountantName, getCachedSchoolInfo } from '@/lib/cache/master-data-cache';
 import { printHtml } from '@/lib/print-utils';
-import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/feedback/table-skeleton';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -54,16 +52,6 @@ function OverdueTuitionContent() {
   const [overdueList, setOverdueList] = useState<OverdueStudentItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [sendingReminders, setSendingReminders] = useState<string[]>([]);
-  const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
-  const [bulkReminding, setBulkReminding] = useState(false);
-  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false);
-  const [singleRemindTarget, setSingleRemindTarget] = useState<{
-    studentId: string;
-    studentName: string;
-    guardianPhone: string | null;
-    outstanding: number;
-  } | null>(null);
 
   const searchParams = useSearchParams();
   const currentYear = getDhakaYearMonth().year;
@@ -154,7 +142,6 @@ function OverdueTuitionContent() {
 
   // Auto-run the query on first load and filter changes with AbortController cleanup
   useEffect(() => {
-    setSelectedStudentIds([]);
     void loadOverdue();
     return () => {
       requestIdRef.current += 1;
@@ -163,123 +150,101 @@ function OverdueTuitionContent() {
     };
   }, [loadOverdue]);
 
-  const sendReminder = async (studentId: string | undefined, outstanding: number) => {
-    if (!studentId) return;
-    setSendingReminders(prev => [...prev, studentId]);
-    try {
-      const res = await fetch("/api/finance/tuition/overdue/remind", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          studentId,
-          outstanding,
-          monthName: month === 'all' ? 'All Months' : getMonthName(Number(month))
-        })
-      });
-      let data: { success?: boolean; error?: string } = {};
-      try {
-        data = (await res.json()) as { success?: boolean; error?: string };
-      } catch {
-        data = { success: false, error: `Server returned status ${res.status}` };
-      }
-      if (res.ok && data.success) {
-        toast.success("SMS reminder sent successfully.");
-      } else {
-        toast.error(data.error || `Failed to send SMS reminder (${res.status})`);
-      }
-    } catch {
-      toast.error("Failed to send reminder");
-    } finally {
-      setSendingReminders(prev => prev.filter(id => id !== studentId));
-    }
-  };
-
   const totalOutstanding = overdueList.reduce((s, item) => s + (item.outstanding || 0), 0);
 
-  const bulkTargetCount = (() => {
-    const targets = overdueList.filter((item) => {
-      const sid = item.student_info?.id || item.student_id || '';
-      if (!sid) return false;
-      return selectedStudentIds.length === 0 || selectedStudentIds.includes(sid);
-    });
-    return Math.min(targets.length, 200);
-  })();
+  const dueMessagesHref = `/administration/messages?tab=dues&class_name=${encodeURIComponent(selectedClass)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
 
-  const totalAllValidTargets = overdueList.filter(
-    (item) => Boolean(item.student_info?.id || item.student_id)
-  ).length;
+  const handlePrintStudentInvoice = async (item: OverdueStudentItem) => {
+    const [schoolInfo, accountantName, { generateFeeDemandInvoiceHtml }] = await Promise.all([
+      getCachedSchoolInfo(),
+      getCachedAccountantName(),
+      import('@/lib/print'),
+    ]);
+    const schoolWithSignatories = schoolInfo
+      ? { ...schoolInfo, accountant_name: accountantName || undefined }
+      : null;
+    const unpaidDetails = Array.isArray(
+      (item as OverdueStudentItem & {
+        unpaid_month_details?: Array<{ month: number; amount_due: number; amount_paid: number; balance: number }>;
+      }).unpaid_month_details
+    )
+      ? [
+          ...(item as OverdueStudentItem & {
+            unpaid_month_details: Array<{ month: number; amount_due: number; amount_paid: number; balance: number }>;
+          }).unpaid_month_details,
+        ].sort((a, b) => a.month - b.month)
+      : [];
+    const unpaidMonths = Array.isArray(item.unpaid_months) ? [...item.unpaid_months].sort((a, b) => a - b) : [];
+    const invoiceItems =
+      unpaidDetails.length > 0
+        ? unpaidDetails.map((d) => ({
+            description: 'Monthly Tuition Fee',
+            period: `${getMonthName(d.month)} ${year}`,
+            amountDue: Number(d.amount_due || 0),
+            amountPaid: Number(d.amount_paid || 0),
+            balance: Number(d.balance || 0),
+          }))
+        : unpaidMonths.length > 0
+          ? unpaidMonths.map((m, idx) => {
+              const perMonthBal =
+                idx === unpaidMonths.length - 1
+                  ? Math.round(
+                      (Number(item.outstanding || 0) -
+                        Math.floor((Number(item.outstanding || 0) / unpaidMonths.length) * 100) /
+                          100 *
+                          (unpaidMonths.length - 1)) *
+                        100
+                    ) / 100
+                  : Math.floor((Number(item.outstanding || 0) / unpaidMonths.length) * 100) / 100;
+              return {
+                description: 'Monthly Tuition Fee',
+                period: `${getMonthName(m)} ${year}`,
+                amountDue: perMonthBal,
+                amountPaid: 0,
+                balance: perMonthBal,
+              };
+            })
+          : [
+              {
+                description: 'Tuition & Academic Fees',
+                period: month === 'all' ? `Session ${year}` : `${getMonthName(Number(month))} ${year}`,
+                amountDue: Number(item.amount_due || 0),
+                amountPaid: Number(item.amount_paid || 0),
+                balance: Number(item.outstanding || 0),
+              },
+            ];
 
-  const handleBulkRemind = async () => {
-    const targets = overdueList.filter((item) => {
-      const sid = item.student_info?.id || item.student_id || '';
-      if (!sid) return false;
-      return selectedStudentIds.length === 0 || selectedStudentIds.includes(sid);
-    });
-    if (targets.length === 0) {
-      toast.info("No students with valid IDs to remind");
-      return;
-    }
-    const reminders = targets.slice(0, 200).map((item) => ({
-      studentId: (item.student_info?.id || item.student_id || '') as string,
-      outstanding: Number(item.outstanding || 0),
-      monthName: month === 'all' ? 'All Months' : (getMonthName(Number(month)) || month),
-    }));
-    setBulkReminding(true);
-    try {
-      const res = await fetch('/api/finance/tuition/overdue/remind', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reminders }),
-      });
-      const json = (await res.json()) as {
-        success?: boolean;
-        data?: { sentCount?: number; skippedCooldown?: number; skippedNoPhone?: number; failedCount?: number };
-        message?: string;
-        error?: string;
-      };
-      if (res.ok && json.success) {
-        const sent = json.data?.sentCount ?? 0;
-        const skipped = (json.data?.skippedCooldown ?? 0) + (json.data?.skippedNoPhone ?? 0);
-        toast.success(
-          json.message ||
-            `Sent ${sent} reminder SMS${skipped ? ` (${skipped} skipped)` : ''}`
-        );
-        setSelectedStudentIds([]);
-        setBulkConfirmOpen(false);
-      } else {
-        toast.error(json.error || "Failed to send bulk reminders");
-      }
-    } catch {
-      toast.error("Failed to trigger bulk reminders");
-    } finally {
-      setBulkReminding(false);
-    }
-  };
-
-  const toggleSelectAll = () => {
-    const allIds = overdueList
-      .map((item) => item.student_info?.id || item.student_id || '')
-      .filter(Boolean);
-    if (selectedStudentIds.length === allIds.length && allIds.length > 0) {
-      setSelectedStudentIds([]);
-    } else {
-      setSelectedStudentIds(allIds);
-    }
-  };
-
-  const toggleSelectStudent = (sid: string) => {
-    if (!sid) return;
-    setSelectedStudentIds((prev) =>
-      prev.includes(sid) ? prev.filter((id) => id !== sid) : [...prev, sid]
+    const html = generateFeeDemandInvoiceHtml(
+      {
+        academicYear: year,
+        student: {
+          name: item.student_info?.name || 'Student',
+          roll: item.student_info?.roll || null,
+          className: item.class_name,
+          guardianPhone: item.student_info?.phone || null,
+        },
+        items: invoiceItems,
+        totalDue: Number(item.amount_due || 0),
+        totalPaid: Number(item.amount_paid || 0),
+        balanceDue: Number(item.outstanding || 0),
+        daysOverdue: Number(item.days_overdue || 0),
+        school: schoolWithSignatories,
+      },
+      { school: schoolWithSignatories }
     );
+    printHtml(html);
   };
 
   const handlePrintReport = async () => {
     if (overdueList.length === 0) return;
-    const [schoolInfo, { generateOverdueReportHtml }] = await Promise.all([
+    const [schoolInfo, accountantName, { generateOverdueReportHtml }] = await Promise.all([
       getCachedSchoolInfo(),
+      getCachedAccountantName(),
       import('@/lib/print'),
     ]);
+    const schoolWithSignatories = schoolInfo
+      ? { ...schoolInfo, accountant_name: accountantName || undefined }
+      : null;
     const formatUnpaidPeriod = (months?: number[]) => {
       if (Array.isArray(months) && months.length > 0) {
         const sorted = [...months].sort((a, b) => a - b);
@@ -310,7 +275,7 @@ function OverdueTuitionContent() {
         totalStudents: overdueList.length,
         totalOutstanding,
       },
-      schoolInfo
+      schoolWithSignatories
     );
     printHtml(html);
   };
@@ -322,34 +287,18 @@ function OverdueTuitionContent() {
         title="Outstanding Dues"
         actions={
           overdueList.length > 0 ? (
-            <div className="flex flex-col sm:flex-row sm:items-start gap-2 w-full sm:w-auto">
-              <div className="flex flex-col items-stretch sm:items-end gap-0.5">
-                <Button
-                  type="button"
-                  variant="default"
-                  size="sm"
-                  disabled={bulkReminding || bulkTargetCount === 0}
-                  onClick={() => setBulkConfirmOpen(true)}
-                  title="Sends SMS reminders (standard SMS charges apply)"
-                  className="w-full sm:w-auto gap-1.5 min-h-[44px] sm:min-h-0"
-                >
-                  {bulkReminding ? (
-                    <SpinnerGap className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Bell className="h-4 w-4" />
-                  )}
-                  {selectedStudentIds.length > 0
-                    ? selectedStudentIds.length > 200
-                      ? `Remind First 200 of ${selectedStudentIds.length}`
-                      : `Remind Selected (${selectedStudentIds.length})`
-                    : overdueList.length > 200
-                      ? `Remind First 200 of ${overdueList.length}`
-                      : `Remind All (${overdueList.length})`}
-                </Button>
-                <span className="text-[13px] text-muted-foreground">
-                  Bulk SMS · Gateway charges apply
-                </span>
-              </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+              <Button
+                asChild
+                variant="default"
+                size="sm"
+                className="w-full sm:w-auto gap-1.5 min-h-[44px] sm:min-h-0"
+              >
+                <Link href={dueMessagesHref}>
+                  <MessageSquare className="h-4 w-4" />
+                  Send due messages
+                </Link>
+              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -358,7 +307,7 @@ function OverdueTuitionContent() {
                 className="w-full sm:w-auto gap-1.5 min-h-[44px] sm:min-h-0"
               >
                 <Printer className="h-4 w-4" />
-                Print Report
+                Print report
               </Button>
             </div>
           ) : undefined
@@ -510,26 +459,13 @@ function OverdueTuitionContent() {
                           type="button"
                           size="sm"
                           variant="outline"
-                          onClick={() => {
-                            if (!sid) return;
-                            setSingleRemindTarget({
-                              studentId: sid,
-                              studentName: item.student_info?.name || 'Unknown Student',
-                              guardianPhone: item.student_info?.phone || null,
-                              outstanding: Number(item.outstanding || 0),
-                            });
-                          }}
-                          disabled={!sid || sendingReminders.includes(sid)}
-                          className="min-h-[44px] px-3 border-border bg-card hover:bg-surface-hover text-foreground shadow-none gap-1.5"
+                          onClick={() => void handlePrintStudentInvoice(item)}
+                          className="min-h-[44px] px-2 border-border bg-card hover:bg-surface-hover text-foreground shadow-none gap-1"
                         >
-                          {sid && sendingReminders.includes(sid) ? (
-                            <SpinnerGap size={14} strokeWidth={2} className="animate-spin text-muted-foreground" />
-                          ) : (
-                            <Bell size={14} strokeWidth={2} />
-                          )}
-                          Remind
+                          <FileText size={14} strokeWidth={2} />
+                          Invoice
                         </Button>
-                        <Button asChild size="sm" variant="default" className="min-h-[44px] px-3 shadow-none gap-1.5">
+                        <Button asChild size="sm" variant="default" className="min-h-[44px] px-2 shadow-none gap-1">
                           <Link href={`/finance/tuition/collect?student_id=${encodeURIComponent(sid)}`}>
                             Collect <ArrowSquareOut className="w-3.5 h-3.5" />
                           </Link>
@@ -545,25 +481,13 @@ function OverdueTuitionContent() {
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-surface-sunken border-border hover:bg-surface-hover">
-                      <TableHead className="w-10 text-center">
-                        <div className="flex items-center justify-center">
-                          <Checkbox
-                            aria-label="Select all overdue students"
-                            checked={
-                              overdueList.length > 0 &&
-                              selectedStudentIds.length === overdueList.filter((i) => i.student_info?.id || i.student_id).length
-                            }
-                            onCheckedChange={() => toggleSelectAll()}
-                          />
-                        </div>
-                      </TableHead>
                       <TableHead >Student</TableHead>
                       <TableHead >Class</TableHead>
                       <TableHead className="text-right">Due</TableHead>
                       <TableHead className="text-right">Paid</TableHead>
                       <TableHead className="text-right">Outstanding</TableHead>
                       <TableHead className="text-right">Days</TableHead>
-                      <TableHead className="w-48"></TableHead>
+                      <TableHead className="w-40"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -571,16 +495,6 @@ function OverdueTuitionContent() {
                       const sid = item.student_info?.id || item.student_id || '';
                       return (
                         <TableRow key={sid || `overdue-row-${idx}`} className="group border-border hover:bg-[var(--surface-hover)]">
-                          <TableCell className="text-center">
-                            <div className="flex items-center justify-center">
-                              <Checkbox
-                                aria-label={`Select ${item.student_info?.name || 'student'}`}
-                                disabled={!sid}
-                                checked={Boolean(sid && selectedStudentIds.includes(sid))}
-                                onCheckedChange={() => toggleSelectStudent(sid)}
-                              />
-                            </div>
-                          </TableCell>
                           <TableCell>
                             <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">{item.student_info?.name || 'Unknown Student'}</p>
                             <p className="text-[13px] font-semibold text-text-muted">Roll: {item.student_info?.roll || 'N/A'}</p>
@@ -597,31 +511,19 @@ function OverdueTuitionContent() {
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right">
-                            <div className="flex items-center gap-2 justify-end">
+                            <div className="flex items-center gap-1.5 justify-end">
                               <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                onClick={() => {
-                                  if (!sid) return;
-                                  setSingleRemindTarget({
-                                    studentId: sid,
-                                    studentName: item.student_info?.name || 'Unknown Student',
-                                    guardianPhone: item.student_info?.phone || null,
-                                    outstanding: Number(item.outstanding || 0),
-                                  });
-                                }}
-                                disabled={!sid || sendingReminders.includes(sid)}
-                                className="h-8 px-3 rounded-lg border-border bg-card hover:bg-surface-hover text-foreground shadow-none text-[13px] gap-1.5"
+                                onClick={() => void handlePrintStudentInvoice(item)}
+                                className="h-8 px-2.5 rounded-lg border-border bg-card hover:bg-surface-hover text-foreground shadow-none text-[13px] gap-1"
+                                title="Print Fee Demand Invoice"
                               >
-                                {sid && sendingReminders.includes(sid) ? (
-                                  <SpinnerGap size={12} strokeWidth={2} className="animate-spin text-muted-foreground" />
-                                ) : (
-                                  <Bell size={12} strokeWidth={2} />
-                                )}
-                                Remind
+                                <FileText size={12} strokeWidth={2} />
+                                Invoice
                               </Button>
-                              <Button asChild size="sm" variant="outline" className="h-8 px-3 border-border bg-card hover:bg-surface-hover text-foreground shadow-none text-[13px] gap-1.5">
+                              <Button asChild size="sm" variant="outline" className="h-8 px-2.5 border-border bg-card hover:bg-surface-hover text-foreground shadow-none text-[13px] gap-1">
                                 <Link href={`/finance/tuition/collect?student_id=${encodeURIComponent(sid)}`}>
                                   Collect <ArrowSquareOut className="w-3 h-3" />
                                 </Link>
@@ -638,55 +540,6 @@ function OverdueTuitionContent() {
           )}
         </CardContent>
       </Card>
-      <ConfirmDialog
-        open={bulkConfirmOpen}
-        onOpenChange={(open) => {
-          if (!bulkReminding) setBulkConfirmOpen(open);
-        }}
-        title={`Send SMS Reminders to ${bulkTargetCount} Guardian${bulkTargetCount === 1 ? "" : "s"}?`}
-        description={
-          `Standard SMS gateway charges apply for each message sent.${
-            selectedStudentIds.length > 200
-              ? ` Note: Bulk dispatch is capped at 200 students per batch (${selectedStudentIds.length} selected).`
-              : selectedStudentIds.length === 0 && totalAllValidTargets > 200
-                ? ` Note: Bulk dispatch is capped at 200 students per batch (${totalAllValidTargets} overdue total).`
-                : ""
-          } Guardians on 24-hour cooldown or without a valid phone number will be skipped automatically.`
-        }
-        confirmLabel="Send SMS Reminders"
-        loading={bulkReminding}
-        onConfirm={() => {
-          void handleBulkRemind();
-        }}
-      />
-      <ConfirmDialog
-        open={Boolean(singleRemindTarget)}
-        onOpenChange={(open) => {
-          const isSendingCurrent = Boolean(
-            singleRemindTarget && sendingReminders.includes(singleRemindTarget.studentId)
-          );
-          if (!open && !isSendingCurrent) {
-            setSingleRemindTarget(null);
-          }
-        }}
-        title="Send SMS Payment Reminder?"
-        description={
-          singleRemindTarget
-            ? `Send an overdue fee reminder SMS for ${singleRemindTarget.studentName} (${singleRemindTarget.guardianPhone ? `Guardian phone: ${singleRemindTarget.guardianPhone}` : "No guardian phone on file"}) with an overdue balance of ${formatTaka(singleRemindTarget.outstanding)}. Standard SMS gateway charges apply.`
-            : ""
-        }
-        confirmLabel="Send SMS Reminder"
-        loading={Boolean(
-          singleRemindTarget && sendingReminders.includes(singleRemindTarget.studentId)
-        )}
-        onConfirm={() => {
-          if (!singleRemindTarget) return;
-          const target = singleRemindTarget;
-          void sendReminder(target.studentId, target.outstanding).finally(() => {
-            setSingleRemindTarget(null);
-          });
-        }}
-      />
     </div>
   );
 }

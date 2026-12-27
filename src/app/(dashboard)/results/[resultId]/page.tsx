@@ -25,6 +25,11 @@ import {
   type ExamRoutineConfigLike,
   type ExamScheduleDateLike,
 } from "@/lib/attendance/semester-attendance";
+import {
+  EXAM_SUBJECT_CONFIG_COLUMNS,
+  EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS,
+  SUBJECT_COLUMNS,
+} from "@/lib/supabase/select-columns";
 import type { Exam, ExamSubjectConfig, GradingRule, Mark, SchoolInfo, Student, Subject } from "@/lib/database.types";
 import { getCachedExams, getCachedGradingRules, getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { isBoardEvaluationClass } from "@/lib/class-normalization";
@@ -33,7 +38,10 @@ import {
   calculateSubjectGrade,
   DEFAULT_BOARD_SUBJECT_PAIRS,
   getGradeFromGpa,
+  resolveEffectiveExamComponents,
   resolveEffectiveExamSubjectMarks,
+  type BoardComponentKey,
+  type EffectiveExamComponents,
   type PairedSubjectGroup,
   type StudentSubjectCalculation,
   type SubjectPairConfig,
@@ -101,6 +109,10 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
   const [student, setStudent] = useState<StudentWithClassSection | null>(null);
   const [marks, setMarks] = useState<MarkWithRelations[]>([]);
+  const [classSubjects, setClassSubjects] = useState<Subject[]>([]);
+  const [studentOptionalAssignments, setStudentOptionalAssignments] = useState<Array<{ subject_id: string; academic_year: string }>>([]);
+  const [classHasAnyOptionalAssignments, setClassHasAnyOptionalAssignments] = useState<Set<string>>(new Set());
+  const [examAttendanceMap, setExamAttendanceMap] = useState<Map<string, "absent" | "expelled">>(new Map());
   const [examConfigs, setExamConfigs] = useState<ExamSubjectConfig[]>([]);
   const [schoolInfo, setSchoolInfo] = useState<SchoolInfo | null>(null);
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
@@ -139,40 +151,143 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
         if (st) {
           setStudent(st as unknown as StudentWithClassSection);
-          const { data: m, error: marksErr } = await supabase
-            .from("marks")
-            .select(
-              "id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total, created_at, subjects(name, full_marks, pass_marks, is_optional), exams(id, name, exam_type, term, created_at)"
-            )
-            .eq("student_id", resultId)
-            .order("created_at", { ascending: false });
+          const studentClassId = (st as { class_id?: string | null }).class_id || null;
+
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const untypedDb = supabase as unknown as { from: (t: string) => any };
+          const [marksRes, classSubsRes, optRes, classOptProbeRes, examAttRes] = await Promise.all([
+            fetchAllPages<MarkWithRelations>((from, to) =>
+              supabase
+                .from("marks")
+                .select(
+                  "id, student_id, subject_id, exam_id, academic_year, theory, mcq, practical, total, created_at, subjects(name, full_marks, pass_marks, is_optional), exams(id, name, exam_type, term, created_at)"
+                )
+                .eq("student_id", resultId)
+                .order("created_at", { ascending: false })
+                .order("id", { ascending: true })
+                .range(from, to) as unknown as PromiseLike<{
+                  data: MarkWithRelations[] | null;
+                  error: PostgrestError | null;
+                }>
+            ),
+            studentClassId
+              ? supabase
+                  .from("subjects")
+                  .select(SUBJECT_COLUMNS)
+                  .eq("class_id", studentClassId)
+                  .order("name")
+              : Promise.resolve({ data: [], error: null }),
+            untypedDb
+              .from("student_optional_subjects")
+              .select("subject_id, academic_year")
+              .eq("student_id", resultId),
+            studentClassId
+              ? fetchAllPages<{ academic_year?: string }>((from, to) =>
+                  untypedDb
+                    .from("student_optional_subjects")
+                    .select("academic_year, students!inner(class_id)")
+                    .eq("students.class_id", studentClassId)
+                    .order("id", { ascending: true })
+                    .range(from, to)
+                )
+              : Promise.resolve({ data: [], error: null }),
+            fetchAllPages<{ exam_id: string; subject_id: string; status: string }>((from, to) =>
+              untypedDb
+                .from("exam_attendance")
+                .select("exam_id, subject_id, status")
+                .eq("student_id", resultId)
+                .in("status", ["absent", "expelled"])
+                .order("id", { ascending: true })
+                .range(from, to)
+            ),
+          ]);
 
           if (cancelled) return;
-          if (marksErr) {
-            setLoadError(marksErr.message || "Failed to load student marks.");
+          if (marksRes.error) {
+            setLoadError(marksRes.error.message || "Failed to load student marks.");
             return;
           }
 
-          const markRows = (m || []) as unknown as MarkWithRelations[];
-          const uniqueExamIds = Array.from(
-            new Set(markRows.map((row) => row.exam_id).filter(Boolean))
+          const markRows = (marksRes.data || []) as unknown as MarkWithRelations[];
+          const loadedClassSubs = (classSubsRes.error ? [] : classSubsRes.data || []) as Subject[];
+          const loadedOptRows = (optRes.error ? [] : optRes.data || []) as Array<{
+            subject_id: string;
+            academic_year: string;
+          }>;
+          const classOptYears = new Set<string>(
+            ((classOptProbeRes.error ? [] : classOptProbeRes.data || []) as Array<{ academic_year?: string }>)
+              .map((r) => r.academic_year)
+              .filter((y): y is string => Boolean(y))
           );
+          const loadedAttMap = new Map<string, "absent" | "expelled">();
+          if (!examAttRes.error && examAttRes.data) {
+            for (const row of examAttRes.data) {
+              if (row.exam_id && row.subject_id && (row.status === "absent" || row.status === "expelled")) {
+                loadedAttMap.set(`${row.exam_id}::${row.subject_id}`, row.status);
+              }
+            }
+          }
+
+          // Include both exams present in marks AND paired MCT exams so missing MCT marks still evaluate combined configs
+          const examIdSet = new Set<string>(markRows.map((row) => row.exam_id).filter(Boolean));
+          if (requestedExamId) examIdSet.add(requestedExamId);
+          const requestedExamObj = requestedExamId
+            ? (eData || []).find((e) => e.id === requestedExamId) ?? null
+            : null;
+          for (const ex of eData || []) {
+            if (ex.exam_type === "mct" && ex.term != null) {
+              const hasMatchingSem =
+                markRows.some(
+                  (r) => r.exams?.exam_type === "semester" && r.exams?.term === ex.term
+                ) ||
+                Boolean(
+                  requestedExamObj &&
+                    requestedExamObj.exam_type === "semester" &&
+                    requestedExamObj.term === ex.term
+                );
+              if (hasMatchingSem) examIdSet.add(ex.id);
+            }
+          }
+          const uniqueExamIds = Array.from(examIdSet);
+          const classSubjectIds = loadedClassSubs.map((s) => s.id);
+
           let cfgRows: ExamSubjectConfig[] = [];
           if (uniqueExamIds.length > 0) {
-            const { data: cfgs, error: cfgErr } = await supabase
-              .from("exam_subject_config")
-              .select("*")
-              .in("exam_id", uniqueExamIds);
+            const fetchCfgs = async (cols: string) =>
+              fetchAllPages<ExamSubjectConfig>((from, to) => {
+                let q = supabase
+                  .from("exam_subject_config")
+                  .select(cols)
+                  .in("exam_id", uniqueExamIds)
+                  .order("id", { ascending: true })
+                  .range(from, to);
+                if (classSubjectIds.length > 0) {
+                  q = q.in("subject_id", classSubjectIds);
+                }
+                return q as unknown as PromiseLike<{
+                  data: ExamSubjectConfig[] | null;
+                  error: PostgrestError | null;
+                }>;
+              });
+
+            const primaryCfgs = await fetchCfgs(EXAM_SUBJECT_CONFIG_COLUMNS);
+            const resolvedCfgs = primaryCfgs.error
+              ? await fetchCfgs(EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS)
+              : primaryCfgs;
             if (cancelled) return;
-            if (cfgErr) {
-              setLoadError(cfgErr.message || "Failed to load exam subject configuration.");
+            if (resolvedCfgs.error) {
+              setLoadError(resolvedCfgs.error.message || "Failed to load exam subject configuration.");
               return;
             }
-            cfgRows = (cfgs || []) as unknown as ExamSubjectConfig[];
+            cfgRows = (resolvedCfgs.data || []) as unknown as ExamSubjectConfig[];
           }
 
           if (!cancelled) {
             setMarks(markRows);
+            setClassSubjects(loadedClassSubs);
+            setStudentOptionalAssignments(loadedOptRows);
+            setClassHasAnyOptionalAssignments(classOptYears);
+            setExamAttendanceMap(loadedAttMap);
             setExamConfigs(cfgRows);
           }
         }
@@ -188,7 +303,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [resultId, retryKey]);
+  }, [resultId, retryKey, requestedExamId]);
 
   const availableCohorts = useMemo<ExamCohortOption[]>(() => {
     const map = new Map<string, ExamCohortOption>();
@@ -208,12 +323,33 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         });
       }
     }
+    if (requestedExamId) {
+      const targetYear =
+        requestedYear ||
+        schoolInfo?.current_academic_year ||
+        String(new Date().getFullYear());
+      const reqKey = `${requestedExamId}::${targetYear}`;
+      if (!map.has(reqKey)) {
+        const reqExam = allExams.find((e) => e.id === requestedExamId);
+        if (reqExam) {
+          map.set(reqKey, {
+            key: reqKey,
+            examId: reqExam.id,
+            examName: reqExam.name,
+            examType: reqExam.exam_type || "standalone",
+            term: reqExam.term ?? null,
+            academicYear: targetYear,
+            createdAt: reqExam.created_at || "",
+          });
+        }
+      }
+    }
     return Array.from(map.values()).sort((a, b) => {
       const yearCmp = b.academicYear.localeCompare(a.academicYear);
       if (yearCmp !== 0) return yearCmp;
       return b.createdAt.localeCompare(a.createdAt);
     });
-  }, [marks, schoolInfo?.current_academic_year]);
+  }, [marks, allExams, requestedExamId, requestedYear, schoolInfo?.current_academic_year]);
 
   const effectiveCohortKey = useMemo(() => {
     if (selectedCohortKey && availableCohorts.some((c) => c.key === selectedCohortKey)) {
@@ -234,7 +370,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       if (currentYearMatch) return currentYearMatch.key;
     }
     return availableCohorts[0]?.key || "";
-  }, [selectedCohortKey, availableCohorts, requestedExamId, requestedYear, schoolInfo?.current_academic_year]);
+  }, [selectedCohortKey, availableCohorts, requestedExamId, requestedYear, schoolInfo]);
 
   const activeCohort = useMemo(
     () => availableCohorts.find((c) => c.key === effectiveCohortKey) || null,
@@ -286,33 +422,127 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     return map;
   }, [marks, activeCohort, schoolInfo?.current_academic_year]);
 
+  const pairedMctExam = useMemo(() => {
+    if (!activeCohort || activeCohort.examType !== "semester" || activeCohort.term == null) {
+      return null;
+    }
+    return (
+      allExams.find(
+        (e) => e.exam_type === "mct" && e.term === activeCohort.term
+      ) ?? null
+    );
+  }, [allExams, activeCohort]);
+
   const computedSubjects = useMemo(() => {
-    return filteredMarks.map((m) => {
-      const cfg = examConfigMap.get(`${m.exam_id}::${m.subject_id}`) || null;
-      const mctMark = pairedMctMarksBySubject.get(m.subject_id) || null;
-      const mctCfg = mctMark ? examConfigMap.get(`${mctMark.exam_id}::${m.subject_id}`) || null : null;
+    const markBySubjectId = new Map<string, MarkWithRelations>();
+    for (const m of filteredMarks) {
+      if (!markBySubjectId.has(m.subject_id)) {
+        markBySubjectId.set(m.subject_id, m);
+      }
+    }
+
+    // Build full applicable subject roster (including unentered mandatory subjects so absent subjects aren't omitted)
+    const studentGroup = student?.group_name || "None";
+    const cohortYear = activeCohort?.academicYear || schoolInfo?.current_academic_year || "";
+    const hasYearOptScope = classHasAnyOptionalAssignments.has(cohortYear);
+    const studentOptSet = new Set(
+      studentOptionalAssignments
+        .filter((a) => a.academic_year === cohortYear)
+        .map((a) => a.subject_id)
+    );
+
+    const examConfigsForCohort = activeCohort
+      ? examConfigs.filter((c) => c.exam_id === activeCohort.examId)
+      : [];
+    const configuredSubIds = new Set(examConfigsForCohort.map((c) => c.subject_id));
+
+    const scopedClassSubjects = classSubjects.filter((s) => {
+      if (configuredSubIds.size > 0 && !configuredSubIds.has(s.id)) {
+        return false;
+      }
+      if (s.group_name && s.group_name !== "Common" && s.group_name !== studentGroup) {
+        return false;
+      }
+      if (s.is_optional && hasYearOptScope) {
+        return studentOptSet.has(s.id);
+      }
+      return true;
+    });
+
+    const subjectOrder: Array<{
+      id: string;
+      name: string;
+      full_marks: number;
+      pass_marks: number;
+      is_optional: boolean;
+    }> =
+      scopedClassSubjects.length > 0
+        ? scopedClassSubjects.map((s) => ({
+            id: s.id,
+            name: s.name,
+            full_marks: s.full_marks,
+            pass_marks: s.pass_marks,
+            is_optional: Boolean(s.is_optional),
+          }))
+        : filteredMarks.map((m) => ({
+            id: m.subject_id,
+            name: m.subjects?.name || "Subject",
+            full_marks: Number(m.subjects?.full_marks ?? 0),
+            pass_marks: Number(m.subjects?.pass_marks ?? 0),
+            is_optional: Boolean(m.subjects?.is_optional),
+          }));
+
+    return subjectOrder.map((sub) => {
+      const m = markBySubjectId.get(sub.id) || null;
+      const examIdForCfg = activeCohort?.examId || m?.exam_id || "";
+      const cfg = examConfigMap.get(`${examIdForCfg}::${sub.id}`) || null;
+      const mctMark = pairedMctMarksBySubject.get(sub.id) || null;
+      const mctExamId = mctMark?.exam_id || pairedMctExam?.id || "";
+      const mctCfg = mctExamId ? examConfigMap.get(`${mctExamId}::${sub.id}`) || null : null;
+      const hasMctConfig = Boolean(mctCfg && Number(mctCfg.full_marks ?? 0) > 0);
       const isCombinedWithMct = Boolean(
-        activeCohort?.examType === "semester" && (mctMark || mctCfg)
+        activeCohort?.examType === "semester" && (mctMark || hasMctConfig)
       );
-      const rawFullMarks = Number(m.subjects?.full_marks ?? 0);
-      const rawPassMarks = Number(m.subjects?.pass_marks ?? 0);
+      const rawFullMarks = Number(sub.full_marks ?? 0);
+      const rawPassMarks = Number(sub.pass_marks ?? 0);
       const hasConfiguredFullMarks =
         rawFullMarks > 0 || (cfg !== null && Number(cfg.full_marks) > 0);
+      const fullSubObj = classSubjects.find((cs) => cs.id === sub.id) || null;
+      const rawSemFull =
+        cfg && Number(cfg.full_marks) > 0 ? Number(cfg.full_marks) : rawFullMarks;
+      const componentConfig: EffectiveExamComponents | undefined =
+        activeCohort?.examType !== "mct"
+          ? resolveEffectiveExamComponents({
+              subject: fullSubObj ?? { full_marks: rawFullMarks },
+              examConfig: cfg,
+              effectiveFullMarks: rawSemFull > 0 ? rawSemFull : 100,
+            })
+          : undefined;
       const effective = resolveEffectiveExamSubjectMarks({
         subject: {
           full_marks: rawFullMarks,
           pass_marks: rawPassMarks,
         },
-        exam: m.exams ? { exam_type: m.exams.exam_type as "mct" | "semester" | "final" } : null,
+        exam: activeCohort
+          ? { exam_type: activeCohort.examType as "mct" | "semester" | "final" }
+          : m?.exams
+            ? { exam_type: m.exams.exam_type as "mct" | "semester" | "final" }
+            : null,
         examConfig: cfg,
         pairedMctConfig: mctCfg,
         isCombinedWithMct,
       });
       const fullMarks = hasConfiguredFullMarks ? effective.fullMarks : 0;
       const passMarks = hasConfiguredFullMarks ? effective.passMarks : 0;
-      const rawSemesterTotal = Number(m.total) || 0;
+      const attStatus = examIdForCfg
+        ? examAttendanceMap.get(`${examIdForCfg}::${sub.id}`)
+        : undefined;
+      const isAbsentOrExpelled = attStatus === "absent" || attStatus === "expelled";
+      const rawSemesterTotal = isAbsentOrExpelled ? 0 : Number(m?.total ?? 0);
       let obtainedMarks = rawSemesterTotal;
-      if (isCombinedWithMct) {
+      if (isAbsentOrExpelled) {
+        obtainedMarks = 0;
+      } else if (isCombinedWithMct) {
         const mctW = mctCfg?.weight_percent ?? 100;
         const semW = cfg?.weight_percent ?? 100;
         const mctTotal = Number(mctMark?.total ?? 0);
@@ -322,30 +552,81 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       }
       const gradeRes =
         fullMarks > 0
-          ? calculateSubjectGrade(obtainedMarks, fullMarks, activeRules)
+          ? calculateSubjectGrade(obtainedMarks, fullMarks, activeRules, passMarks)
           : { grade: "—", gradePoint: 0, isPass: false, percentage: 0 };
-      const isPassed = fullMarks > 0 && gradeRes.isPass && obtainedMarks >= passMarks;
+      const isPassed = !isAbsentOrExpelled && fullMarks > 0 && gradeRes.isPass && obtainedMarks >= passMarks;
+
+      const syntheticRaw: MarkWithRelations = m ?? {
+        id: "",
+        student_id: resultId,
+        subject_id: sub.id,
+        exam_id: examIdForCfg,
+        academic_year: cohortYear,
+        theory: null,
+        mcq: null,
+        practical: null,
+        total: 0,
+        created_at: "",
+        subjects: {
+          name: sub.name,
+          full_marks: sub.full_marks,
+          pass_marks: sub.pass_marks,
+          is_optional: sub.is_optional,
+        },
+        exams: activeCohort
+          ? {
+              id: activeCohort.examId,
+              name: activeCohort.examName,
+              exam_type: activeCohort.examType,
+              term: activeCohort.term,
+              created_at: activeCohort.createdAt,
+            }
+          : null,
+      };
 
       return {
-        raw: m,
-        subjectId: m.subject_id,
-        subjectName: m.subjects?.name || "Subject",
+        raw: syntheticRaw,
+        subjectId: sub.id,
+        subjectName: sub.name,
         fullMarks,
         passMarks,
         obtainedMarks,
-        mctObtained: isCombinedWithMct ? Number(mctMark?.total ?? 0) : null,
+        mctObtained: isCombinedWithMct && !isAbsentOrExpelled ? Number(mctMark?.total ?? 0) : null,
         semesterObtained: isCombinedWithMct ? rawSemesterTotal : null,
-        theory: m.theory,
-        mcq: m.mcq,
-        practical: m.practical,
+        rawPaperObtained: rawSemesterTotal,
+        theory: isAbsentOrExpelled ? null : (m?.theory ?? null),
+        mcq: isAbsentOrExpelled ? null : (m?.mcq ?? null),
+        practical: isAbsentOrExpelled ? null : (m?.practical ?? null),
+        componentConfig,
+        isAbsentOrExpelled,
         grade: fullMarks > 0 ? (isPassed ? gradeRes.grade : "F") : "—",
         gradePoint: fullMarks > 0 ? (isPassed ? gradeRes.gradePoint : 0) : 0,
         isPassed,
-        isOptional: Boolean(m.subjects?.is_optional),
+        isOptional: sub.is_optional,
         percentage: gradeRes.percentage,
       };
     });
-  }, [filteredMarks, examConfigMap, activeRules, pairedMctMarksBySubject, activeCohort]);
+  }, [
+    filteredMarks,
+    classSubjects,
+    student?.group_name,
+    activeCohort,
+    schoolInfo?.current_academic_year,
+    classHasAnyOptionalAssignments,
+    studentOptionalAssignments,
+    examConfigs,
+    examConfigMap,
+    activeRules,
+    pairedMctMarksBySubject,
+    pairedMctExam,
+    examAttendanceMap,
+    resultId,
+  ]);
+
+  const hasAnyCombinedMct = useMemo(
+    () => computedSubjects.some((s) => s.mctObtained !== null),
+    [computedSubjects]
+  );
 
   const isBoardStandardActive = useMemo(() => {
     if (!schoolInfo || schoolInfo.board_evaluation_mode !== "board_standard") return false;
@@ -372,12 +653,12 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       name: s.subjectName,
       full_marks: s.fullMarks,
       pass_marks: s.passMarks,
-      has_theory: s.theory !== null,
-      has_mcq: s.mcq !== null,
-      has_practical: s.practical !== null,
-      theory_marks: 0,
-      mcq_marks: 0,
-      practical_marks: 0,
+      has_theory: s.componentConfig?.hasTheory ?? s.theory !== null,
+      has_mcq: s.componentConfig?.hasMcq ?? s.mcq !== null,
+      has_practical: s.componentConfig?.hasPractical ?? s.practical !== null,
+      theory_marks: s.componentConfig?.theoryMarks ?? 0,
+      mcq_marks: s.componentConfig?.mcqMarks ?? 0,
+      practical_marks: s.componentConfig?.practicalMarks ?? 0,
       is_optional: s.isOptional,
       group_name: student.group_name || null,
       created_at: "",
@@ -400,8 +681,12 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       grade: s.grade,
       gradePoint: s.gradePoint,
       effectiveFullMarks: s.fullMarks,
+      effectivePassMarks: s.passMarks,
       weightedObtained: s.obtainedMarks,
       weightedFull: s.fullMarks,
+      semesterObtained: s.rawPaperObtained,
+      componentConfig: s.componentConfig,
+      isAbsentOrExpelled: s.isAbsentOrExpelled,
     }));
 
     const pairs =
@@ -412,9 +697,45 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       subjectCalcs,
       applicableSubjects,
       pairs,
-      activeRules
+      activeRules,
+      { enforceComponentPass: Boolean(schoolInfo?.detailed_marks) }
     );
-  }, [isBoardStandardActive, student, computedSubjects, schoolInfo?.board_subject_pairs, activeRules]);
+  }, [isBoardStandardActive, student, computedSubjects, schoolInfo?.board_subject_pairs, schoolInfo?.detailed_marks, activeRules]);
+
+  // Reflect Board Standard component-level pass/fail (CQ/MCQ/Practical) back into displayed subject rows
+  const displaySubjects = useMemo(() => {
+    if (!boardSummary) {
+      return computedSubjects.map((s) => ({
+        ...s,
+        failedComponents: undefined as BoardComponentKey[] | undefined,
+      }));
+    }
+    const boardBySubjectId = new Map(
+      boardSummary.subjects.map((bs) => [bs.subject.id, bs])
+    );
+    return computedSubjects.map((s) => {
+      const bs = boardBySubjectId.get(s.subjectId);
+      if (!bs) return { ...s, failedComponents: undefined as BoardComponentKey[] | undefined };
+      const failedComps = bs.failedComponents;
+      if (failedComps && failedComps.length > 0 && !bs.isPaired) {
+        return {
+          ...s,
+          grade: "F",
+          gradePoint: 0,
+          isPassed: false,
+          failedComponents: failedComps,
+        };
+      }
+      return {
+        ...s,
+        failedComponents: failedComps,
+      };
+    });
+  }, [computedSubjects, boardSummary]);
+
+  const showDetailedCols = Boolean(
+    schoolInfo?.detailed_marks && activeCohort?.examType !== "mct"
+  );
 
   if (loading) {
     return <div className="py-16 text-center text-muted-foreground">Loading marksheet...</div>;
@@ -454,9 +775,9 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     );
   }
 
-  const rawTotalMarks = computedSubjects.reduce((acc, s) => acc + s.obtainedMarks, 0);
-  const rawTotalMax = computedSubjects.reduce((acc, s) => acc + s.fullMarks, 0);
-  const rawPercentage = rawTotalMax > 0 ? (rawTotalMarks / rawTotalMax) * 100 : 0;
+  const rawTotalMarks = Math.round(computedSubjects.reduce((acc, s) => acc + s.obtainedMarks, 0) * 100 + 0.0001) / 100;
+  const rawTotalMax = Math.round(computedSubjects.reduce((acc, s) => acc + s.fullMarks, 0) * 100 + 0.0001) / 100;
+  const rawPercentage = rawTotalMax > 0 ? Math.round(((rawTotalMarks / rawTotalMax) * 100) * 100 + 0.0001) / 100 : 0;
 
   const mandatorySubjects = computedSubjects.filter((s) => !s.isOptional);
   const optionalSubjects = computedSubjects.filter((s) => s.isOptional);
@@ -469,7 +790,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       (sum, s) => sum + Math.max(0, s.gradePoint - 2),
       0
     );
-    rawGpa = Math.min(5, Math.round(((baseTotalGp + optionalBonus) / mandatorySubjects.length) * 100) / 100);
+    rawGpa = Math.min(5, Math.round((((baseTotalGp + optionalBonus) / mandatorySubjects.length) * 100) + 0.0001) / 100);
   }
   const rawOverallGrade = hasMandatoryFail ? "F" : getGradeFromGpa(rawGpa);
 
@@ -513,7 +834,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     const usePairs = Boolean(boardSummary && pairedSubjects.length > 0);
     const handledIds = new Set<string>();
 
-    computedSubjects.forEach((s) => {
+    displaySubjects.forEach((s) => {
       if (handledIds.has(s.subjectId)) return;
       const pair = usePairs
         ? pairedSubjects.find(
@@ -522,9 +843,9 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         : undefined;
 
       if (pair) {
-        const p1 = computedSubjects.find((sub) => sub.subjectId === pair.paper1Subject.id);
-        const p2 = computedSubjects.find((sub) => sub.subjectId === pair.paper2Subject.id);
-        const papers = [p1, p2].filter((p): p is (typeof computedSubjects)[number] => Boolean(p));
+        const p1 = displaySubjects.find((sub) => sub.subjectId === pair.paper1Subject.id);
+        const p2 = displaySubjects.find((sub) => sub.subjectId === pair.paper2Subject.id);
+        const papers = [p1, p2].filter((p): p is (typeof displaySubjects)[number] => Boolean(p));
         papers.forEach((paper, pIdx) => {
           handledIds.add(paper.subjectId);
           subjectRows.push({
@@ -532,6 +853,10 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
             fullMarks: paper.fullMarks,
             passMarks: paper.passMarks,
             obtainedMarks: paper.obtainedMarks,
+            theory: paper.theory,
+            mcq: paper.mcq,
+            practical: paper.practical,
+            failedComponents: pair.failedComponents,
             mctObtained: hasPairedMct ? paper.mctObtained : null,
             semesterObtained: hasPairedMct ? paper.semesterObtained : null,
             grade: paper.grade,
@@ -555,6 +880,10 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
           fullMarks: s.fullMarks,
           passMarks: s.passMarks,
           obtainedMarks: s.obtainedMarks,
+          theory: s.theory,
+          mcq: s.mcq,
+          practical: s.practical,
+          failedComponents: s.failedComponents,
           mctObtained: hasPairedMct ? s.mctObtained : null,
           semesterObtained: hasPairedMct ? s.semesterObtained : null,
           grade: s.grade,
@@ -644,6 +973,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         sessionYear,
         examName,
         hasMct: hasPairedMct,
+        showDetailedMarks: showDetailedCols,
         mctLabel: "MCT",
         semesterLabel: "Semester",
         totalObtained: totalMarks,
@@ -669,7 +999,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
     <div className="space-y-6 w-full max-w-full min-w-0">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border no-print">
         <div>
-          <h1 className="gw-display text-[28px] sm:text-[34px] leading-[1.1] text-foreground">Official Academic Transcript</h1>
+          <h1 className="gw-display text-[28px] sm:text-[34px] leading-[1.1] text-foreground">Official academic transcript</h1>
           {activeCohort && (
             <p className="text-[14px] text-text-muted mt-1.5">
               {activeCohort.examName} ({activeCohort.academicYear})
@@ -680,7 +1010,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
           {availableCohorts.length > 1 && (
             <div className="col-span-2 sm:w-auto">
               <Select value={effectiveCohortKey} onValueChange={setSelectedCohortKey}>
-                <SelectTrigger className="w-full sm:w-[230px]">
+                <SelectTrigger aria-label="Select examination cohort" className="w-full sm:w-[230px]">
                   <SelectValue placeholder="Select examination" />
                 </SelectTrigger>
                 <SelectContent>
@@ -693,22 +1023,30 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
               </Select>
             </div>
           )}
-          <Button onClick={() => void handlePrintMarksheet()} variant="outline" size="sm" className="w-full sm:w-auto min-w-0 gap-1.5 min-h-[44px] sm:min-h-0">
-            <Printer className="w-4 h-4" /> Print Marksheet
+          <Button type="button" onClick={() => void handlePrintMarksheet()} variant="outline" size="sm" className="w-full sm:w-auto min-w-0 gap-1.5 min-h-[44px] sm:min-h-0">
+            <Printer className="w-4 h-4" /> Print marksheet
           </Button>
           <Button asChild variant="outline" size="sm" className="w-full sm:w-auto min-w-0 min-h-[44px] sm:min-h-0">
-            <Link href="/results">
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> All Results
+            <Link
+              href={
+                activeCohort?.examId
+                  ? `/results?examId=${encodeURIComponent(activeCohort.examId)}${
+                      student.class_id ? `&classId=${encodeURIComponent(student.class_id)}` : ""
+                    }`
+                  : "/results"
+              }
+            >
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> All results
             </Link>
           </Button>
         </div>
       </div>
 
       {boardSummary && (
-        <div className="max-w-3xl mx-auto flex items-center gap-2.5 p-3 rounded-lg bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success-text)] text-xs no-print">
+        <div className="max-w-3xl mx-auto flex items-center gap-2.5 p-3 rounded-2xl bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success-text)] text-xs no-print">
           <GraduationCap className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
           <div>
-            <span className="font-semibold">Board Standard Active (Dakhil):</span>{" "}
+            <span className="font-semibold">Board standard active (Dakhil):</span>{" "}
             <span>
               Paired subjects are evaluated jointly (Full 200 / Pass 66). Overall GPA and Grade reflect combined board courses.
             </span>
@@ -718,7 +1056,7 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
       <Card className="w-full max-w-3xl mx-auto min-w-0 overflow-hidden border border-border p-4 sm:p-8 bg-card">
         <div className="text-center pb-5 sm:pb-6 border-b border-border">
-          <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--link)]">Academic Transcript</h2>
+          <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-[var(--link)]">Academic transcript</h2>
           {activeCohort && (
             <p className="text-xs text-muted-foreground">
               {activeCohort.examName} • Session {activeCohort.academicYear}
@@ -728,13 +1066,13 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 py-4 text-xs">
           <div>
-            <p><span className="text-muted-foreground">Student Name:</span> <strong className="text-foreground">{student.name}</strong></p>
-            <p className="mt-1"><span className="text-muted-foreground">Roll Number:</span> <strong className="font-sans tabular-nums text-foreground">{student.roll || "—"}</strong></p>
+            <p><span className="text-muted-foreground">Student name:</span> <strong className="text-foreground">{student.name}</strong></p>
+            <p className="mt-1"><span className="text-muted-foreground">Roll number:</span> <strong className="font-sans tabular-nums text-foreground">{student.roll || "—"}</strong></p>
           </div>
           <div className="sm:text-right">
             <p><span className="text-muted-foreground">Class:</span> <strong className="text-foreground">{student.classes?.name || "—"}{student.sections?.name ? ` (${student.sections.name})` : ""}</strong></p>
             <p className="mt-1">
-              <span className="text-muted-foreground">Total Obtained:</span>{" "}
+              <span className="text-muted-foreground">Total obtained:</span>{" "}
               <strong className="font-sans tabular-nums text-primary">{totalMarks} / {totalMax > 0 ? totalMax : "—"} ({percentage.toFixed(1)}%)</strong>
               <span className="mx-1.5 text-muted-foreground">&bull;</span>
               <span className="text-muted-foreground">GPA:</span>{" "}
@@ -745,18 +1083,23 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
         {/* Mobile Subject Breakdown Cards */}
         <div className="sm:hidden mt-4 border border-border rounded-lg divide-y divide-border/60">
-          {computedSubjects.length === 0 ? (
+          {displaySubjects.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">
               No marks recorded for the selected examination.
             </div>
           ) : (
-            computedSubjects.map((s, idx) => (
-              <div key={idx} className="p-3 space-y-1.5 text-xs">
+            displaySubjects.map((s) => (
+              <div key={s.subjectId} className="p-3 space-y-1.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="font-semibold text-foreground">
                     {s.subjectName}
                     {s.isOptional && (
                       <span className="ml-1 text-[13px] font-normal text-muted-foreground">(Optional)</span>
+                    )}
+                    {s.failedComponents && s.failedComponents.length > 0 && (
+                      <span className="ml-1.5 text-[13px] font-medium text-[var(--danger-text)]">
+                        (Failed {s.failedComponents.join(", ")})
+                      </span>
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0 tabular-nums">
@@ -765,7 +1108,11 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground tabular-nums">
-                  <span>Full: {s.fullMarks > 0 ? s.fullMarks : "—"} • T: {s.theory ?? "—"} • M: {s.mcq ?? "—"} • P: {s.practical ?? "—"}</span>
+                  <span>
+                    Full: {s.fullMarks > 0 ? s.fullMarks : "—"}
+                    {hasAnyCombinedMct ? ` • MCT: ${s.mctObtained ?? "—"} • Sem: ${s.semesterObtained ?? "—"}` : ""}
+                    {showDetailedCols ? ` • CQ: ${s.theory ?? "—"} • MCQ: ${s.mcq ?? "—"} • Prac: ${s.practical ?? "—"}` : ""}
+                  </span>
                   <span className="font-semibold text-foreground">Total: {s.obtainedMarks}</span>
                 </div>
               </div>
@@ -779,35 +1126,63 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
             <thead className="bg-surface-sunken/85 text-text-muted text-[13px] font-medium border-b border-border">
               <tr>
                 <th className="p-3">Subject</th>
-                <th className="p-3 text-center">Full Marks</th>
-                <th className="p-3 text-center">Theory</th>
-                <th className="p-3 text-center">MCQ</th>
-                <th className="p-3 text-center">Practical</th>
+                <th className="p-3 text-center">Full marks</th>
+                {hasAnyCombinedMct && (
+                  <>
+                    <th className="p-3 text-center">MCT</th>
+                    <th className="p-3 text-center">Semester</th>
+                  </>
+                )}
+                {showDetailedCols && (
+                  <>
+                    <th className="p-3 text-center">CQ</th>
+                    <th className="p-3 text-center">MCQ</th>
+                    <th className="p-3 text-center">Practical</th>
+                  </>
+                )}
                 <th className="p-3 text-center">Total</th>
                 <th className="p-3 text-center">Grade</th>
                 <th className="p-3 text-center">GP</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/40">
-              {computedSubjects.length === 0 ? (
+              {displaySubjects.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                  <td
+                    colSpan={5 + (hasAnyCombinedMct ? 2 : 0) + (showDetailedCols ? 3 : 0)}
+                    className="p-8 text-center text-muted-foreground"
+                  >
                     No marks recorded for the selected examination.
                   </td>
                 </tr>
               ) : (
-                computedSubjects.map((s, idx) => (
-                  <tr key={idx}>
+                displaySubjects.map((s) => (
+                  <tr key={s.subjectId}>
                     <td className="p-3 font-medium">
                       {s.subjectName}
                       {s.isOptional && (
                         <span className="ml-1 text-[13px] text-muted-foreground">(Optional)</span>
                       )}
+                      {s.failedComponents && s.failedComponents.length > 0 && (
+                        <span className="ml-1.5 text-xs font-medium text-[var(--danger-text)]">
+                          (Failed {s.failedComponents.join(", ")})
+                        </span>
+                      )}
                     </td>
                     <td className="p-3 text-center font-sans tabular-nums text-muted-foreground">{s.fullMarks > 0 ? s.fullMarks : "—"}</td>
-                    <td className="p-3 text-center font-sans tabular-nums">{s.theory ?? "—"}</td>
-                    <td className="p-3 text-center font-sans tabular-nums">{s.mcq ?? "—"}</td>
-                    <td className="p-3 text-center font-sans tabular-nums">{s.practical ?? "—"}</td>
+                    {hasAnyCombinedMct && (
+                      <>
+                        <td className="p-3 text-center font-sans tabular-nums">{s.mctObtained ?? "—"}</td>
+                        <td className="p-3 text-center font-sans tabular-nums">{s.semesterObtained ?? "—"}</td>
+                      </>
+                    )}
+                    {showDetailedCols && (
+                      <>
+                        <td className="p-3 text-center font-sans tabular-nums">{s.theory ?? "—"}</td>
+                        <td className="p-3 text-center font-sans tabular-nums">{s.mcq ?? "—"}</td>
+                        <td className="p-3 text-center font-sans tabular-nums">{s.practical ?? "—"}</td>
+                      </>
+                    )}
                     <td className="p-3 text-center font-sans tabular-nums font-semibold text-primary">{s.obtainedMarks}</td>
                     <td className={`p-3 text-center font-semibold ${!s.isPassed ? "text-[var(--danger-text)]" : ""}`}>{s.grade}</td>
                     <td className="p-3 text-center font-sans tabular-nums font-semibold">{s.gradePoint.toFixed(2)}</td>

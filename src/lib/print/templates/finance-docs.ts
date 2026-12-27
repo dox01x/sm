@@ -1,8 +1,7 @@
 /**
  * Unified Institutional Print Engine — Finance Document Templates
- * Standardized templates for Tuition Receipts (Standard, Dual Copy, POS Slip),
- * Salary Slips, Daily Cash Closing Statements, Monthly/Yearly Financial Statements,
- * Overdue Tuition Reports, and Fee Structure Schedules.
+ * Authentic institutional layouts matching the Result Card (Marksheet) alignment,
+ * hairline monochrome borders, dedicated period columns, and zero visual clutter.
  */
 
 import { escapeHtml, sanitizeLogoUrl } from "@/lib/utils";
@@ -20,6 +19,7 @@ import {
   formatCurrency,
   formatFeeLabel,
   getMonthName,
+  isPaymentVoid,
 } from "@/lib/finance-utils";
 import { isMonthlyFee, isPerExamFee } from "@/lib/finance/due-calculator";
 import {
@@ -67,7 +67,7 @@ const FEE_HEAD_LABELS: Record<string, string> = {
   admission_fee: "Admission Fee",
   session: "Session Fee",
   session_fee: "Session Fee",
-  arrears: "Previous Outstanding Arrears",
+  arrears: "Previous Arrears",
   sports: "Sports Fee",
   sports_fee: "Sports Fee",
   library: "Library Fee",
@@ -75,13 +75,15 @@ const FEE_HEAD_LABELS: Record<string, string> = {
   book: "Books & Stationery Fee",
   books: "Books & Stationery Fee",
   hostel: "Hostel Fee",
+  boarding: "Boarding Fee",
   transport: "Transport Fee",
   multiple: "Consolidated Fees",
-  other: "Other Institutional Fee",
+  other: "Other Fee",
 };
 
 /**
- * Standardizes fee-head display title & subtitle identically across print templates and live receipt previews.
+ * Resolves a fee item into clean separate Particulars title and Period / Details text
+ * (without redundant "Period:" prefixes) for multi-column invoice tables.
  */
 export function formatFeeItemLabel(
   item: Pick<FeeDetailItem, "type" | "month" | "year" | "exam_name" | "description">,
@@ -99,18 +101,26 @@ export function formatFeeItemLabel(
   let subtitle = "";
 
   if (item.description && item.description.trim()) {
-    subtitle = item.description.trim();
-  } else if (normalizedKey === "arrears") {
-    subtitle = resolvedYear ? `Academic Session ${resolvedYear}` : "Past Dues";
-  } else if (item.exam_name && item.exam_name.trim()) {
-    subtitle = `Exam: ${item.exam_name.trim()}`;
-  } else if (item.month) {
-    const monthStr = getMonthName(item.month);
-    subtitle = `Period: ${monthStr}${resolvedYear ? ` ${resolvedYear}` : ""}`.trim();
-  } else if (fallback?.month_name) {
-    subtitle = `Period: ${fallback.month_name}${resolvedYear ? ` ${resolvedYear}` : ""}`.trim();
-  } else if (resolvedYear) {
-    subtitle = `Session ${resolvedYear}`;
+    const desc = item.description.trim();
+    // Avoid duplicating title when description matches the fee title (e.g. "Tuition Fee")
+    if (desc.toLowerCase() !== title.toLowerCase()) {
+      subtitle = desc;
+    }
+  }
+
+  if (!subtitle) {
+    if (normalizedKey === "arrears") {
+      subtitle = resolvedYear ? `Session ${resolvedYear}` : "Past Dues";
+    } else if (item.exam_name && item.exam_name.trim()) {
+      subtitle = item.exam_name.trim();
+    } else if (item.month) {
+      const monthStr = getMonthName(item.month);
+      subtitle = `${monthStr}${resolvedYear ? ` ${resolvedYear}` : ""}`.trim();
+    } else if (fallback?.month_name) {
+      subtitle = `${fallback.month_name}${resolvedYear ? ` ${resolvedYear}` : ""}`.trim();
+    } else if (resolvedYear) {
+      subtitle = `Session ${resolvedYear}`;
+    }
   }
 
   return { title, subtitle };
@@ -144,15 +154,15 @@ export function generateTuitionReceiptHtml(
       phone: "",
     }) as SchoolInfo;
 
-  const netPayable =
-    Number(data.amount_due) + Number(data.fine || 0) - Number(data.discount || 0);
+  const fineAmt = Number(data.fine || 0);
+  const discountAmt = Number(data.discount || 0);
+  const netPayable = Number(data.amount_due) + fineAmt - discountAmt;
   const amountPaid = Number(data.amount_paid);
   const remainingDue = Math.max(0, netPayable - amountPaid);
   const isPaid = remainingDue <= 0;
   const isPartial = remainingDue > 0 && amountPaid > 0;
-  const isVoid = data.status === "void";
-  const hasAdjustmentOrBalance =
-    Number(data.fine || 0) > 0 || Number(data.discount || 0) > 0 || remainingDue > 0;
+  const isVoid = data.status === "void" || data.status === "refunded";
+  const hasAdjustments = fineAmt > 0 || discountAmt > 0;
 
   const statusText = isVoid ? "VOIDED" : isPaid ? "PAID" : isPartial ? "PARTIAL" : "DUE";
 
@@ -160,20 +170,22 @@ export function generateTuitionReceiptHtml(
     data.fee_details && data.fee_details.length > 0
       ? data.fee_details
       : [
-        {
-          type: data.fee_type || "tuition",
-          amount: data.amount_due,
-          year: data.year,
-        },
-      ];
+          {
+            type: data.fee_type || "tuition",
+            amount: data.amount_due,
+            year: data.year,
+          },
+        ];
 
-  const formattedDate = new Date(data.payment_date).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  const formattedDate = data.payment_date
+    ? new Date(data.payment_date).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
 
-  // POS Thermal Receipt Format (80mm roll width)
+  // ── 80mm Thermal POS Receipt ──
   if (format === "pos") {
     const posRows = feeItems
       .map((f) => {
@@ -182,12 +194,12 @@ export function generateTuitionReceiptHtml(
           year: data.year,
         });
         return `
-          <tr>
-            <td style="padding: 2.5px 0; vertical-align: top;">
-              <div data-emphasis="true" style="color: #111827;">${escapeHtml(title)}</div>
-              ${subtitle ? `<div style="font-size: 7.2pt; color: #475569;">${escapeHtml(subtitle)}</div>` : ""}
+          <tr style="border-bottom: 0.4pt dotted var(--p-hair);">
+            <td style="padding: 3px 2px 3px 0; vertical-align: top;">
+              <div data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(title)}</div>
+              ${subtitle ? `<div style="font-size: 7pt; color: var(--p-ink-3);">${escapeHtml(subtitle)}</div>` : ""}
             </td>
-            <td class="pd-num" data-emphasis="true" style="text-align: right; padding: 2.5px 0; white-space: nowrap; vertical-align: top;">${formatCurrency(f.amount, false)}</td>
+            <td class="pd-num" data-emphasis="true" style="text-align: right; padding: 3px 0; white-space: nowrap; vertical-align: top;">${formatCurrency(f.amount, false)}</td>
           </tr>
         `;
       })
@@ -196,30 +208,31 @@ export function generateTuitionReceiptHtml(
     const posContactLine = formatInstitutionContactLine(school);
     const posLogoUrl = sanitizeLogoUrl(school.logo_url);
     const posContent = `
-      <div style="width: 100%; margin: 0 auto; padding: 1mm 1mm; font-family: var(--p-font-sans); font-size: 8.8pt; color: var(--p-ink); background: transparent; font-variant-numeric: tabular-nums;">
-        <div style="text-align: center; border-bottom: 0.75pt dashed var(--p-rule); padding-bottom: 2.5mm; margin-bottom: 2.5mm;">
-          ${posLogoUrl ? `<img src="${escapeHtml(posLogoUrl)}" alt="" style="width: 10mm; height: 10mm; object-fit: contain; margin: 0 auto 1.2mm; display: block;" />` : ""}
-          <h2 style="font-family: var(--p-font-sans); font-size: 13pt; font-weight: 700; margin: 0 0 1mm; line-height: 1.15; color: var(--p-ink);">${escapeHtml(school.name || INSTITUTION_DEFAULTS.name)}</h2>
-          ${school.address ? `<p style="font-size: 7.4pt; color: var(--p-ink-2); margin: 0; line-height: 1.3;">${escapeHtml(school.address)}</p>` : ""}
-          ${posContactLine ? `<p style="font-size: 7pt; color: var(--p-ink-2); margin: 0.6mm 0 0; line-height: 1.3;">${escapeHtml(posContactLine)}</p>` : ""}
-          <div class="pd-section-title" style="font-size: 9pt; margin-top: 1.8mm; text-transform: uppercase; letter-spacing: 0.06em; color: var(--p-ink);">
-            Fee Receipt (${escapeHtml(statusText)})${options.isReprint ? ` <span style="font-size: 7pt; border: 0.5pt solid #111; padding: 0 1mm; margin-left: 1mm;">REPRINT</span>` : ""}
+      <div style="width: 100%; margin: 0 auto; padding: 1.5mm 1mm; font-family: var(--p-font-sans); font-size: 8.6pt; color: var(--p-ink); background: transparent; font-variant-numeric: tabular-nums;">
+        <div style="text-align: center; border-bottom: 0.9pt solid var(--p-rule); padding-bottom: 2.2mm; margin-bottom: 2.2mm;">
+          ${posLogoUrl ? `<img src="${escapeHtml(posLogoUrl)}" alt="" style="width: 10mm; height: 10mm; object-fit: contain; margin: 0 auto 1mm; display: block;" />` : ""}
+          <h2 style="font-family: var(--p-font-sans); font-size: 12pt; margin: 0 0 0.8mm; line-height: 1.15; color: var(--p-ink); text-transform: uppercase;">${escapeHtml(school.name || INSTITUTION_DEFAULTS.name)}</h2>
+          ${school.address ? `<p style="font-size: 7.2pt; color: var(--p-ink-2); margin: 0; line-height: 1.3;">${escapeHtml(school.address)}</p>` : ""}
+          ${posContactLine ? `<p style="font-size: 6.8pt; color: var(--p-ink-2); margin: 0.5mm 0 0; line-height: 1.3;">${escapeHtml(posContactLine)}</p>` : ""}
+          <div class="pd-section-title" style="font-size: 8.5pt; margin-top: 1.8mm; text-transform: uppercase; letter-spacing: 0.05em; color: var(--p-ink);">
+            Money Receipt (${escapeHtml(statusText)})${options.isReprint ? ` &bull; REPRINT` : ""}
           </div>
         </div>
 
-        <div style="font-size: 8pt; line-height: 1.45; border-bottom: 0.75pt dashed var(--p-hair); padding-bottom: 2mm; margin-bottom: 2mm;">
-          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="flex-shrink:0;">Receipt No:</span><strong class="pd-mono" style="text-align:right; word-break:break-all;">${escapeHtml(data.receipt_number)}</strong></div>
-          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="flex-shrink:0;">Date:</span><span class="pd-num" style="text-align:right;">${escapeHtml(formattedDate)}</span></div>
-          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="flex-shrink:0;">Student:</span><strong data-emphasis="true" style="text-align:right;">${escapeHtml(data.student.name)}</strong></div>
-          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="flex-shrink:0;">Class &amp; Roll:</span><span style="text-align:right;">${escapeHtml(data.student.class_name)}${data.student.section ? ` (${escapeHtml(data.student.section)})` : ""} • <strong class="pd-num">${escapeHtml(data.student.roll || "—")}</strong></span></div>
-          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="flex-shrink:0;">Method:</span><span style="text-align:right;">${escapeHtml(formatPaymentMethodLabel(data.payment_method))}</span></div>
+        <div style="font-size: 7.9pt; line-height: 1.48; border-bottom: 0.75pt dashed var(--p-hair); padding-bottom: 2mm; margin-bottom: 2mm;">
+          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="color: var(--p-ink-2); flex-shrink:0;">Receipt No</span><strong class="pd-mono" style="text-align:right; word-break:break-all;">${escapeHtml(data.receipt_number)}</strong></div>
+          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="color: var(--p-ink-2); flex-shrink:0;">Date</span><span class="pd-num" style="text-align:right;">${escapeHtml(formattedDate)}</span></div>
+          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="color: var(--p-ink-2); flex-shrink:0;">Student</span><strong data-emphasis="true" style="text-align:right;">${escapeHtml(data.student.name)}</strong></div>
+          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="color: var(--p-ink-2); flex-shrink:0;">Class &amp; Roll</span><span style="text-align:right;">${escapeHtml(data.student.class_name)}${data.student.section ? ` (${escapeHtml(data.student.section)})` : ""} &bull; <strong class="pd-num">${escapeHtml(data.student.roll || "—")}</strong></span></div>
+          ${data.student.student_id ? `<div style="display:flex; justify-content:space-between; gap:2mm;"><span style="color: var(--p-ink-2); flex-shrink:0;">Student ID</span><span class="pd-mono" style="text-align:right;">${escapeHtml(data.student.student_id)}</span></div>` : ""}
+          <div style="display:flex; justify-content:space-between; gap:2mm;"><span style="color: var(--p-ink-2); flex-shrink:0;">Method</span><span style="text-align:right;">${escapeHtml(formatPaymentMethodLabel(data.payment_method))}</span></div>
         </div>
 
-        <table style="width: 100%; font-size: 8pt; border-collapse: collapse; margin-bottom: 2mm;">
+        <table style="width: 100%; font-size: 7.9pt; border-collapse: collapse; margin-bottom: 2mm;">
           <thead style="display: table-header-group;">
-            <tr style="border-bottom: 0.75pt solid var(--p-rule); break-inside: avoid; page-break-inside: avoid;">
-              <th style="text-align: left; padding: 1mm 0; font-size: 7.5pt; text-transform: uppercase;">Particulars</th>
-              <th style="text-align: right; padding: 1mm 0; font-size: 7.5pt; text-transform: uppercase;">Amount (BDT)</th>
+            <tr style="border-bottom: 0.8pt solid var(--p-rule); break-inside: avoid; page-break-inside: avoid;">
+              <th style="text-align: left; padding: 1mm 0; font-size: 7.2pt; text-transform: uppercase;">Particulars</th>
+              <th style="text-align: right; padding: 1mm 0; font-size: 7.2pt; text-transform: uppercase;">Amount (BDT)</th>
             </tr>
           </thead>
           <tbody>
@@ -227,23 +240,26 @@ export function generateTuitionReceiptHtml(
           </tbody>
         </table>
 
-        <div style="border-top: 0.75pt dashed var(--p-hair); padding-top: 1.8mm; font-size: 8.2pt; line-height: 1.45;">
-          ${hasAdjustmentOrBalance ? `<div style="display:flex; justify-content:space-between;"><span>Subtotal:</span><span class="pd-num">${formatTaka(data.amount_due)}</span></div>` : ""}
-          ${Number(data.fine) > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Late Fine:</span><span class="pd-num">+${formatTaka(data.fine)}</span></div>` : ""}
-          ${Number(data.discount) > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Discount:</span><span class="pd-num">-${formatTaka(data.discount)}</span></div>` : ""}
-          ${hasAdjustmentOrBalance ? `<div style="display:flex; justify-content:space-between; border-top: 0.5pt dotted var(--p-hair); padding-top: 1mm; margin-top: 0.8mm;" data-emphasis="true"><span>Net Payable:</span><span class="pd-num">${formatTaka(netPayable)}</span></div>` : ""}
-          <div style="display:flex; justify-content:space-between; font-size: 9.8pt; padding: 1mm 0;" data-emphasis="true"><span>${hasAdjustmentOrBalance ? "AMOUNT PAID:" : "TOTAL PAID:"}</span><span class="pd-num">${formatTaka(amountPaid)}</span></div>
-          ${remainingDue > 0 ? `<div style="display:flex; justify-content:space-between; color: #B91C1C;" data-emphasis="true"><span>Remaining Due:</span><span class="pd-num">${formatTaka(remainingDue)}</span></div>` : ""}
+        <div style="border-top: 0.75pt dashed var(--p-rule); padding-top: 1.6mm; font-size: 8pt; line-height: 1.48;">
+          ${hasAdjustments ? `<div style="display:flex; justify-content:space-between;"><span>Subtotal</span><span class="pd-num">${formatTaka(data.amount_due)}</span></div>` : ""}
+          ${fineAmt > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Late Fine</span><span class="pd-num">+${formatTaka(fineAmt)}</span></div>` : ""}
+          ${discountAmt > 0 ? `<div style="display:flex; justify-content:space-between;"><span>Discount</span><span class="pd-num">-${formatTaka(discountAmt)}</span></div>` : ""}
+          ${hasAdjustments || remainingDue > 0 ? `<div style="display:flex; justify-content:space-between; border-top: 0.4pt dotted var(--p-hair); padding-top: 0.8mm; margin-top: 0.6mm;" data-emphasis="true"><span>${hasAdjustments ? "Net Payable" : "Total Payable"}</span><span class="pd-num">${formatTaka(netPayable)}</span></div>` : ""}
+          <div style="display:flex; justify-content:space-between; align-items: baseline; font-size: 9.8pt; padding: 1.2mm 0; margin-top: 1mm; border-top: 0.9pt solid var(--p-rule); border-bottom: 0.9pt solid var(--p-rule);" data-heading="true">
+            <span>${hasAdjustments || remainingDue > 0 ? "AMOUNT PAID" : "TOTAL PAID"}</span>
+            <span class="pd-num">${formatTaka(amountPaid)}</span>
+          </div>
+          ${remainingDue > 0 ? `<div style="display:flex; justify-content:space-between; color: var(--p-danger); padding-top: 1mm;" data-emphasis="true"><span>Remaining Due</span><span class="pd-num">${formatTaka(remainingDue)}</span></div>` : ""}
         </div>
 
-        <div style="font-size: 7.4pt; margin-top: 1.8mm; border-top: 0.5pt dotted var(--p-hair); padding-top: 1.5mm; color: var(--p-ink-2);">
-          <strong>In Words:</strong> ${escapeHtml(amountInWords(amountPaid))}
+        <div style="font-size: 7.2pt; margin-top: 1.8mm; color: var(--p-ink-2); line-height: 1.35;">
+          <strong data-emphasis="true">In Words:</strong> ${escapeHtml(amountInWords(amountPaid))}
         </div>
 
-        ${data.note ? `<div style="font-size: 7.2pt; margin-top: 1mm; color: var(--p-ink-3);"><strong>Remarks:</strong> ${escapeHtml(data.note)}</div>` : ""}
+        ${data.note ? `<div style="font-size: 7pt; margin-top: 1mm; color: var(--p-ink-3);"><strong data-emphasis="true">Remarks:</strong> ${escapeHtml(data.note)}</div>` : ""}
 
-        <div style="margin-top: 3mm; padding-top: 2mm; border-top: 0.75pt dashed var(--p-hair); text-align: center;">
-          ${renderQrSvg(data.receipt_number, "Verify", { sizeMm: 16, hideCodeText: true })}
+        <div style="margin-top: 2.8mm; padding-top: 2mm; border-top: 0.75pt dashed var(--p-hair); text-align: center;">
+          ${renderQrSvg(data.receipt_number, "", { sizeMm: 14, hideCodeText: true })}
         </div>
       </div>
     `;
@@ -259,15 +275,7 @@ export function generateTuitionReceiptHtml(
     });
   }
 
-  // Full / Dual A4 Receipt Builder
-  const stampClass = isVoid
-    ? "pd-status-stamp--void"
-    : isPaid
-      ? "pd-status-stamp--paid"
-      : isPartial
-        ? "pd-status-stamp--partial"
-        : "pd-status-stamp--due";
-
+  // ── Full / Dual A4 Result-Card-Aligned Institutional Money Receipt ──
   const renderSingleReceiptBody = (copyLabel: string, isCompactDual = false) => {
     const tableRowsHtml = feeItems
       .map((f, i) => {
@@ -277,58 +285,88 @@ export function generateTuitionReceiptHtml(
         });
         return `
           <tr>
-            <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${i + 1}</td>
-            <td>
-              <div data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(title)}</div>
-              ${subtitle ? `<div style="font-size: ${isCompactDual ? "6.8pt" : "7.5pt"}; color: var(--p-ink-3);">${escapeHtml(subtitle)}</div>` : ""}
-            </td>
-            <td class="pd-text-right pd-num" data-emphasis="true" style="white-space: nowrap;">${formatCurrency(f.amount, false)}</td>
+            <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${String(i + 1).padStart(2, "0")}</td>
+            <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(title)}</td>
+            <td style="color: var(--p-ink-2);">${escapeHtml(subtitle || "—")}</td>
+            <td class="pd-text-right pd-num" data-emphasis="true" style="white-space: nowrap; color: var(--p-ink);">${formatCurrency(f.amount, false)}</td>
           </tr>
         `;
       })
       .join("");
 
-    const summaryRowsHtml = `
-      ${hasAdjustmentOrBalance ? `
-        <div class="pd-summary-row">
+    const statusColorStyle = isVoid || remainingDue > 0 ? ` style="color: var(--p-danger);"` : "";
+
+    const bioRowsHtml = `
+      <tr>
+        <td class="pd-inv-bio-label">Student Name</td>
+        <td colspan="3" class="pd-inv-bio-val pd-inv-bio-name" data-emphasis="true">: ${escapeHtml(data.student?.name || "—")}</td>
+      </tr>
+      <tr>
+        <td class="pd-inv-bio-label">Class</td>
+        <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(data.student?.class_name || "—")}</td>
+        <td class="pd-inv-bio-label">Roll No.</td>
+        <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(data.student?.roll || "—")}</td>
+      </tr>
+      <tr>
+        <td class="pd-inv-bio-label">Section</td>
+        <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(data.student?.section || "—")}</td>
+        <td class="pd-inv-bio-label">Student ID</td>
+        <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-mono" data-emphasis="true">: ${escapeHtml(data.student?.student_id || "—")}</td>
+      </tr>
+      <tr>
+        <td class="pd-inv-bio-label">Session</td>
+        <td class="pd-inv-bio-val pd-num" data-emphasis="true">: ${escapeHtml(String(data.year || new Date().getFullYear()))}</td>
+        <td class="pd-inv-bio-label">Date</td>
+        <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(formattedDate)}</td>
+      </tr>
+      <tr>
+        <td class="pd-inv-bio-label">Payment Method</td>
+        <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(formatPaymentMethodLabel(data.payment_method))}</td>
+        <td class="pd-inv-bio-label">Status</td>
+        <td class="pd-inv-bio-val pd-inv-bio-val--nowrap" data-emphasis="true">: <span${statusColorStyle}>${escapeHtml(statusText)}</span></td>
+      </tr>
+    `;
+
+    const totalsRowsHtml = `
+      ${hasAdjustments ? `
+        <div class="pd-inv-total-row">
           <span>Subtotal</span>
           <span class="pd-num">${formatTaka(data.amount_due)}</span>
         </div>
       ` : ""}
-      ${Number(data.fine) > 0 ? `
-        <div class="pd-summary-row">
+      ${fineAmt > 0 ? `
+        <div class="pd-inv-total-row">
           <span>Late Fine</span>
-          <span class="pd-num">+${formatTaka(data.fine)}</span>
+          <span class="pd-num">+${formatTaka(fineAmt)}</span>
         </div>
       ` : ""}
-      ${Number(data.discount) > 0 ? `
-        <div class="pd-summary-row" data-emphasis="true" style="color: #157A4A;">
+      ${discountAmt > 0 ? `
+        <div class="pd-inv-total-row">
           <span>Discount</span>
-          <span class="pd-num">-${formatTaka(data.discount)}</span>
+          <span class="pd-num">-${formatTaka(discountAmt)}</span>
         </div>
       ` : ""}
-      ${hasAdjustmentOrBalance ? `
-        <div class="pd-summary-row pd-net-payable" data-emphasis="true">
-          <span>Net Payable</span>
+      ${hasAdjustments || remainingDue > 0 ? `
+        <div class="pd-inv-total-row" style="color: var(--p-ink);" data-emphasis="true">
+          <span>${hasAdjustments ? "Net Payable" : "Total Payable"}</span>
           <span class="pd-num">${formatTaka(netPayable)}</span>
         </div>
       ` : ""}
-      <div class="pd-summary-row pd-amount-paid" data-emphasis="true" style="${isCompactDual ? "font-size: 9.5pt; padding-top: 1mm;" : ""}">
-        <span>${hasAdjustmentOrBalance ? "Amount Paid" : "Total Paid"}</span>
+      <div class="pd-inv-total-row pd-inv-total-row--paid" data-emphasis="true">
+        <span>${hasAdjustments || remainingDue > 0 ? "Amount Paid" : "Total Paid"}</span>
         <span class="pd-num">${formatTaka(amountPaid)}</span>
       </div>
       ${remainingDue > 0 ? `
-        <div class="pd-summary-row pd-remaining-due">
+        <div class="pd-inv-total-row pd-inv-total-row--due" data-emphasis="true">
           <span>Remaining Due</span>
           <span class="pd-num">${formatTaka(remainingDue)}</span>
         </div>
       ` : ""}
     `;
 
-    // Balanced compact vertical rhythm for dual-copy WITHOUT any max-height / overflow: hidden clipping
     const outerAttrs = isCompactDual
-      ? `class="pd-receipt-compact" style="padding: 2.2mm 3.2mm;"`
-      : `style="position: relative; padding: 1mm 2mm; background: transparent;"`;
+      ? `class="pd-receipt-compact pd-inv-sheet pd-inv-sheet--compact" style="padding: 1mm 1mm; background: transparent;"`
+      : `class="pd-inv-sheet" style="padding: 0.5mm 1mm; background: transparent;"`;
 
     return `
       <div ${outerAttrs}>
@@ -336,51 +374,30 @@ export function generateTuitionReceiptHtml(
         <div class="pd-doc-content">
           ${renderCompactHeader(school)}
 
-          <div class="pd-title-wrap" style="margin-top: ${isCompactDual ? "0.4mm" : "1mm"}; margin-bottom: ${isCompactDual ? "1.6mm" : "3mm"};">
+          <div class="pd-title-wrap" style="margin-top: ${isCompactDual ? "0.6mm" : "1mm"}; margin-bottom: ${isCompactDual ? "1.6mm" : "3mm"};">
             <h2 class="pd-doc-title pd-section-title" style="${isCompactDual ? "font-size: 10pt;" : ""}">MONEY RECEIPT</h2>
           </div>
 
-          <div class="pd-meta-row" style="${isCompactDual ? "font-size: 8pt; margin-bottom: 1.8mm;" : ""}">
-            <div><strong>RECEIPT NO:</strong> ${escapeHtml(data.receipt_number)}${copyLabel ? ` &nbsp;|&nbsp; <strong>COPY:</strong> ${escapeHtml(options.isReprint ? `${copyLabel} (REPRINT)` : copyLabel)}` : options.isReprint ? " &nbsp;|&nbsp; <strong>REPRINT</strong>" : ""}</div>
-            <div><strong>DATE:</strong> ${escapeHtml(formattedDate)}</div>
-            <div><strong>CLASS:</strong> ${escapeHtml(data.student?.class_name || "—")}${data.student?.section ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.student.section)}` : ""}</div>
+          <div class="pd-meta-row" style="${isCompactDual ? "font-size: 7.8pt; margin-bottom: 1.6mm;" : "margin-bottom: 2.8mm;"}">
+            <div><strong>RECEIPT NO:</strong> <span class="pd-mono">${escapeHtml(data.receipt_number)}</span>${options.isReprint && !copyLabel ? ` &nbsp;|&nbsp; <strong>REPRINT</strong>` : ""}</div>
+            ${copyLabel ? `<div><strong>COPY:</strong> ${escapeHtml(options.isReprint ? `${copyLabel} (REPRINT)` : copyLabel)}</div>` : ""}
           </div>
 
-          <div class="pd-info-grid pd-minimal-strip" style="grid-template-columns: ${data.student?.student_id ? "1.6fr 0.45fr 0.88fr 0.86fr 0.92fr 0.56fr" : "1.7fr 0.55fr 0.86fr 0.98fr 0.65fr"}; margin-bottom: ${isCompactDual ? "1.6mm" : "3.5mm"}; padding: ${isCompactDual ? "1.2mm 0" : "2mm 0"};">
-            <div class="pd-info-item">
-              <span class="pd-info-label">Student Name</span>
-              <span class="pd-info-value" data-emphasis="true">${escapeHtml(data.student?.name || "—")}</span>
-            </div>
-            <div class="pd-info-item">
-              <span class="pd-info-label">Roll</span>
-              <span class="pd-info-value pd-num" data-emphasis="true">${escapeHtml(data.student?.roll || data.student?.student_id || "—")}</span>
-            </div>
-            ${data.student?.student_id ? `
-            <div class="pd-info-item">
-              <span class="pd-info-label">Student ID</span>
-              <span class="pd-info-value pd-mono">${escapeHtml(data.student.student_id)}</span>
-            </div>
-            ` : ""}
-            <div class="pd-info-item">
-              <span class="pd-info-label">Academic Year</span>
-              <span class="pd-info-value pd-num">${escapeHtml(String(data.year || new Date().getFullYear()))}</span>
-            </div>
-            <div class="pd-info-item">
-              <span class="pd-info-label">Payment Method</span>
-              <span class="pd-info-value">${escapeHtml(formatPaymentMethodLabel(data.payment_method))}</span>
-            </div>
-            <div class="pd-info-item">
-              <span class="pd-info-label">Status</span>
-              <span class="pd-info-value"><span class="pd-status-stamp ${stampClass}" style="font-size: 7pt; padding: 0.25mm 1.6mm;">${escapeHtml(statusText)}</span></span>
-            </div>
+          <div class="pd-inv-bio-card">
+            <table class="pd-inv-bio-table">
+              <tbody>
+                ${bioRowsHtml}
+              </tbody>
+            </table>
           </div>
 
-          <table class="pd-table" style="margin-bottom: ${isCompactDual ? "1.6mm" : "3mm"};">
+          <table class="pd-inv-table">
             <thead>
               <tr>
                 <th class="pd-text-center" style="width: 28px;">#</th>
-                <th>Description</th>
-                <th class="pd-text-right" style="width: 115px;">Amount (BDT)</th>
+                <th>Particulars</th>
+                <th style="width: 34%;">Details</th>
+                <th class="pd-text-right" style="width: 112px;">Amount (BDT)</th>
               </tr>
             </thead>
             <tbody>
@@ -388,62 +405,45 @@ export function generateTuitionReceiptHtml(
             </tbody>
           </table>
 
-          ${isCompactDual ? `
-            <div style="display: flex; gap: 3mm; align-items: stretch; margin-bottom: 1.5mm;">
-              <div style="flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 1.2mm;">
-                <div class="pd-words-box" style="margin-bottom: 0; padding: 1mm 2.2mm;">
-                  <div class="pd-words-label" style="font-size: 6.4pt;">Amount in Words</div>
-                  <div class="pd-words-text" data-emphasis="true" style="font-size: 7.8pt;">${escapeHtml(amountInWords(amountPaid))}</div>
-                  ${data.note ? `
-                    <div style="font-size: 6.9pt; color: var(--p-ink-2); margin-top: 0.8mm; padding-top: 0.6mm; border-top: 0.35pt dashed var(--p-hair);">
-                      <span>Remarks:</span> ${escapeHtml(data.note)}
-                    </div>
-                  ` : ""}
-                </div>
+          <div class="pd-inv-footer-grid">
+            <div class="pd-inv-words-cell">
+              <div style="font-size: ${isCompactDual ? "7.4pt" : "8.4pt"}; color: var(--p-ink-2); line-height: 1.4;">
+                <span>In Words:</span> <span data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(amountInWords(amountPaid))}</span>
               </div>
-              <div class="pd-summary-box" style="width: 66mm; padding: 1mm 2mm; font-size: 7.8pt; gap: 0.6mm;">
-                ${summaryRowsHtml}
-              </div>
-            </div>
-          ` : `
-            <div class="pd-summary-section">
-              <div class="pd-summary-box">
-                ${summaryRowsHtml}
-              </div>
-            </div>
-
-            <div class="pd-words-box">
-              <div class="pd-words-label">Amount in Words</div>
-              <div class="pd-words-text" data-emphasis="true">${escapeHtml(amountInWords(amountPaid))}</div>
               ${data.note ? `
-                <div style="font-family: var(--p-font-sans); font-size: 8.2pt; color: var(--p-ink-2); margin-top: 1.4mm; padding-top: 1mm; border-top: 0.35pt dashed var(--p-hair);">
+                <div style="font-size: ${isCompactDual ? "7pt" : "8pt"}; color: var(--p-ink-3); line-height: 1.35;">
                   <span>Remarks:</span> ${escapeHtml(data.note)}
                 </div>
               ` : ""}
             </div>
-          `}
-
-          <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: ${isCompactDual ? "1.8mm" : "6mm"};">
-            <div>
-              ${renderQrSvg(data.receipt_number, "Verify", { sizeMm: isCompactDual ? 12 : 16, hideCodeText: true })}
+            <div class="pd-inv-totals-cell">
+              ${totalsRowsHtml}
             </div>
-            <div style="flex: 1; max-width: 140mm; margin-left: 4mm;">
+          </div>
+
+          <div class="pd-inv-auth-row">
+            <div style="flex-shrink: 0;">
+              ${renderQrSvg(data.receipt_number, "", { sizeMm: isCompactDual ? 12 : 14.5, hideCodeText: true })}
+            </div>
+            <div style="flex: 1; max-width: 120mm;">
               ${renderSignatureBlocks([
-      { title: "Received By" },
-      { title: "Accountant" },
-      {
-        title: "Principal",
-        name: school?.principal_name || undefined,
-      },
-    ])}
+                {
+                  title: "Accountant",
+                  name: school?.accountant_name || undefined,
+                },
+                {
+                  title: "Principal",
+                  name: school?.principal_name || undefined,
+                },
+              ])}
             </div>
           </div>
 
           ${renderDocFooter({
-      docNo: data.receipt_number,
-      website: school?.website || undefined,
-      hidePageText: isCompactDual,
-    })}
+            docNo: data.receipt_number,
+            website: school?.website || undefined,
+            hidePageText: isCompactDual,
+          })}
         </div>
       </div>
     `;
@@ -464,7 +464,7 @@ export function generateTuitionReceiptHtml(
       pageBody = `
         <div style="display: flex; flex-direction: column; justify-content: space-between; min-height: 274mm; gap: 3mm;">
           <div style="display: flex; flex-direction: column; justify-content: space-between;">${renderSingleReceiptBody("STUDENT COPY", true)}</div>
-          <div class="pd-cut-divider" style="margin: 1mm 0;">
+          <div class="pd-cut-divider" style="margin: 0.8mm 0;">
             <div class="pd-cut-line"></div>
             <div class="pd-cut-badge" style="font-size: 7.2pt;">
               &#9986; <span>Cut Along Line</span>
@@ -485,12 +485,375 @@ export function generateTuitionReceiptHtml(
     theme: "minimal",
     minimalVariant: format === "dual" ? "compact" : "document",
     school,
-    extraCss: format === "dual" ? `@page { size: A4 portrait; margin: 7mm 9mm; }` : "",
+    extraCss: format === "dual" ? `@page { size: A4 portrait; margin: 6.5mm 9mm; }` : "",
   });
 }
 
+/* ==========================================================================
+   Official Tuition Fee Invoice / Payment Demand Notice
+   ========================================================================== */
+
+export interface FeeDemandInvoiceItem {
+  description: string;
+  period?: string | null;
+  amountDue: number;
+  amountPaid?: number;
+  balance: number;
+}
+
+export interface FeeDemandInvoiceData {
+  invoiceNumber?: string;
+  issueDate?: string;
+  dueDate?: string;
+  academicYear: string | number;
+  student: {
+    name: string;
+    roll?: string | number | null;
+    studentId?: string | null;
+    className: string;
+    section?: string | null;
+    guardianPhone?: string | null;
+  };
+  items: FeeDemandInvoiceItem[];
+  totalDue: number;
+  totalPaid: number;
+  balanceDue: number;
+  daysOverdue?: number;
+  note?: string | null;
+  school?: SchoolInfo | null;
+}
+
 /**
- * Generate HTML for Salary Payslip
+ * Generate HTML for an official Student Fee Demand Invoice (A4 Portrait)
+ */
+export function generateFeeDemandInvoiceHtml(
+  data: FeeDemandInvoiceData,
+  options: { school?: SchoolInfo | null } = {}
+): string {
+  const school = (data.school ||
+    options.school || {
+      name: INSTITUTION_DEFAULTS.name,
+      address: INSTITUTION_DEFAULTS.address,
+      phone: "",
+    }) as SchoolInfo;
+
+  const yearStr = String(data.academicYear || new Date().getFullYear());
+  const invoiceNo =
+    data.invoiceNumber || generateDocumentCode("INV", { year: yearStr });
+  const issueDate =
+    data.issueDate ||
+    new Date().toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  const dueDate = data.dueDate || "Within 7 Days";
+  const isOverdue = Number(data.daysOverdue || 0) > 0;
+  const statusLabel = isOverdue ? "OVERDUE" : "DUE";
+
+  const rowsHtml = (data.items || [])
+    .map(
+      (item, idx) => `
+      <tr>
+        <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${String(idx + 1).padStart(2, "0")}</td>
+        <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(item.description)}</td>
+        <td style="color: var(--p-ink-2);">${escapeHtml(item.period || "—")}</td>
+        <td class="pd-text-right pd-num">${formatCurrency(item.amountDue, false)}</td>
+        <td class="pd-text-right pd-num" style="color: var(--p-ink-2);">${formatCurrency(item.amountPaid ?? 0, false)}</td>
+        <td class="pd-text-right pd-num" data-emphasis="true" style="color: var(--p-danger);">${formatCurrency(item.balance, false)}</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const body = `
+    <div class="pd-inv-sheet">
+      <div class="pd-doc-content">
+        ${renderFullHeader(school)}
+        ${renderDocTitle("TUITION FEE INVOICE")}
+
+        <div class="pd-meta-row">
+          <div><strong>INVOICE NO:</strong> <span class="pd-mono">${escapeHtml(invoiceNo)}</span></div>
+        </div>
+
+        <div class="pd-inv-bio-card">
+          <table class="pd-inv-bio-table">
+            <tbody>
+              <tr>
+                <td class="pd-inv-bio-label">Student Name</td>
+                <td colspan="3" class="pd-inv-bio-val pd-inv-bio-name" data-emphasis="true">: ${escapeHtml(data.student.name)}</td>
+              </tr>
+              <tr>
+                <td class="pd-inv-bio-label">Class</td>
+                <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(data.student.className)}</td>
+                <td class="pd-inv-bio-label">Roll No.</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(String(data.student.roll ?? "—"))}</td>
+              </tr>
+              <tr>
+                <td class="pd-inv-bio-label">Section</td>
+                <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(data.student.section || "—")}</td>
+                <td class="pd-inv-bio-label">Student ID</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-mono" data-emphasis="true">: ${escapeHtml(data.student.studentId || "—")}</td>
+              </tr>
+              <tr>
+                <td class="pd-inv-bio-label">Session</td>
+                <td class="pd-inv-bio-val pd-num" data-emphasis="true">: ${escapeHtml(yearStr)}</td>
+                <td class="pd-inv-bio-label">Date</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(issueDate)}</td>
+              </tr>
+              <tr>
+                <td class="pd-inv-bio-label">Due Date</td>
+                <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(dueDate)}</td>
+                <td class="pd-inv-bio-label">Status</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap" data-emphasis="true">: <span style="color: var(--p-danger);">${escapeHtml(statusLabel)}</span></td>
+              </tr>
+              ${data.student.guardianPhone ? `
+              <tr>
+                <td class="pd-inv-bio-label">Guardian Phone</td>
+                <td colspan="3" class="pd-inv-bio-val pd-num" data-emphasis="true">: ${escapeHtml(data.student.guardianPhone)}</td>
+              </tr>
+              ` : ""}
+            </tbody>
+          </table>
+        </div>
+
+        <table class="pd-inv-table">
+          <thead>
+            <tr>
+              <th class="pd-text-center" style="width: 28px;">#</th>
+              <th>Particulars</th>
+              <th>Details</th>
+              <th class="pd-text-right" style="width: 82px;">Billed</th>
+              <th class="pd-text-right" style="width: 76px;">Paid</th>
+              <th class="pd-text-right" style="width: 92px;">Balance (BDT)</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml}
+          </tbody>
+        </table>
+
+        <div class="pd-inv-footer-grid">
+          <div class="pd-inv-words-cell">
+            <div style="font-size: 8.4pt; color: var(--p-ink-2); line-height: 1.4;">
+              <span>In Words:</span> <span data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(amountInWords(data.balanceDue))}</span>
+            </div>
+            <div style="font-size: 7.6pt; color: var(--p-ink-3); line-height: 1.35;">
+              Please settle dues at the Accounts Office during school hours. Disregard if already paid.${data.note ? ` Note: ${escapeHtml(data.note)}` : ""}
+            </div>
+          </div>
+          <div class="pd-inv-totals-cell">
+            <div class="pd-inv-total-row">
+              <span>Total Billed</span>
+              <span class="pd-num">${formatTaka(data.totalDue)}</span>
+            </div>
+            ${data.totalPaid > 0 ? `
+              <div class="pd-inv-total-row">
+                <span>Paid to Date</span>
+                <span class="pd-num">-${formatTaka(data.totalPaid)}</span>
+              </div>
+            ` : ""}
+            <div class="pd-inv-total-row pd-inv-total-row--paid pd-inv-total-row--due" data-emphasis="true">
+              <span>Balance Due</span>
+              <span class="pd-num">${formatTaka(data.balanceDue)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pd-inv-auth-row">
+          <div style="flex-shrink: 0;">
+            ${renderQrSvg(invoiceNo, "", { sizeMm: 14.5, hideCodeText: true })}
+          </div>
+          <div style="flex: 1; max-width: 140mm;">
+            ${renderSignatureBlocks([
+              {
+                title: "Accountant",
+                name: school?.accountant_name || undefined,
+              },
+              {
+                title: "Principal",
+                name: school?.principal_name || undefined,
+              },
+            ])}
+          </div>
+        </div>
+
+        ${renderDocFooter({
+          docNo: invoiceNo,
+          website: school?.website || undefined,
+        })}
+      </div>
+    </div>
+  `;
+
+  return wrapInPrintHtml({
+    title: `Fee_Invoice_${invoiceNo}`,
+    body,
+    orientation: "portrait",
+    theme: "minimal",
+    minimalVariant: "document",
+    school,
+  });
+}
+
+/* ==========================================================================
+   Payment Voucher (Debit) & Credit Receipt (Income)
+   ========================================================================== */
+
+export interface LedgerVoucherData {
+  voucherType: "expense" | "income";
+  voucherNumber?: string;
+  date: string;
+  category: string;
+  description: string;
+  party?: string | null;
+  paymentMethod: string;
+  amount: number;
+  note?: string | null;
+  school?: SchoolInfo | null;
+}
+
+/**
+ * Generate HTML for an individual Payment Voucher (Expense) or Credit Receipt (Income)
+ */
+export function generateLedgerVoucherHtml(
+  data: LedgerVoucherData,
+  options: { school?: SchoolInfo | null } = {}
+): string {
+  const school = (data.school ||
+    options.school || {
+      name: INSTITUTION_DEFAULTS.name,
+      address: INSTITUTION_DEFAULTS.address,
+      phone: "",
+    }) as SchoolInfo;
+
+  const isExpense = data.voucherType === "expense";
+  const yearStr = data.date ? data.date.slice(0, 4) : String(new Date().getFullYear());
+  const voucherNo =
+    data.voucherNumber ||
+    generateDocumentCode(isExpense ? "PV" : "CR", { year: yearStr });
+  const formattedDate = data.date
+    ? new Date(data.date).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";
+  const categoryLabel = (data.category || "other")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+  const docTitle = isExpense ? "PAYMENT VOUCHER" : "CREDIT RECEIPT";
+
+  const body = `
+    <div class="pd-inv-sheet">
+      <div class="pd-doc-content">
+        ${renderFullHeader(school)}
+        ${renderDocTitle(docTitle)}
+
+        <div class="pd-meta-row">
+          <div><strong>VOUCHER NO:</strong> <span class="pd-mono">${escapeHtml(voucherNo)}</span></div>
+          <div><strong>DATE:</strong> <span class="pd-num">${escapeHtml(formattedDate)}</span></div>
+          <div><strong>TYPE:</strong> ${isExpense ? "DEBIT VOUCHER" : "INCOME RECEIPT"}</div>
+        </div>
+
+        <div class="pd-inv-bio-card">
+          <table class="pd-inv-bio-table">
+            <tbody>
+              <tr>
+                <td class="pd-inv-bio-label">${isExpense ? "Paid To" : "Received From"}</td>
+                <td class="pd-inv-bio-val pd-inv-bio-name" data-emphasis="true">: ${escapeHtml(data.party?.trim() || (isExpense ? "General Vendor" : "General Contributor"))}</td>
+                <td class="pd-inv-bio-label">Account Head</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap" data-emphasis="true">: ${escapeHtml(categoryLabel)}</td>
+              </tr>
+              <tr>
+                <td class="pd-inv-bio-label">Payment Method</td>
+                <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(formatPaymentMethodLabel(data.paymentMethod))}</td>
+                <td class="pd-inv-bio-label">Voucher Date</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(formattedDate)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <table class="pd-inv-table">
+          <thead>
+            <tr>
+              <th class="pd-text-center" style="width: 28px;">#</th>
+              <th style="width: 28%;">Account Head</th>
+              <th>Particulars</th>
+              <th class="pd-text-right" style="width: 112px;">Amount (BDT)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="pd-text-center pd-num" style="color: var(--p-ink-3);">01</td>
+              <td data-emphasis="true">${escapeHtml(categoryLabel)}</td>
+              <td>${escapeHtml(data.description)}</td>
+              <td class="pd-text-right pd-num" data-emphasis="true">${formatCurrency(data.amount, false)}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="pd-inv-footer-grid">
+          <div class="pd-inv-words-cell">
+            <div style="font-size: 8.4pt; color: var(--p-ink-2); line-height: 1.4;">
+              <span>In Words:</span> <span data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(amountInWords(data.amount))}</span>
+            </div>
+            ${data.note ? `
+              <div style="font-size: 8pt; color: var(--p-ink-3);">
+                <span>Remarks:</span> ${escapeHtml(data.note)}
+              </div>
+            ` : ""}
+          </div>
+          <div class="pd-inv-totals-cell">
+            <div class="pd-inv-total-row pd-inv-total-row--paid" data-emphasis="true">
+              <span>${isExpense ? "Total Paid" : "Total Received"}</span>
+              <span class="pd-num">${formatTaka(data.amount)}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="pd-inv-auth-row">
+          <div style="flex-shrink: 0;">
+            ${renderQrSvg(voucherNo, "", { sizeMm: 14.5, hideCodeText: true })}
+          </div>
+          <div style="flex: 1; max-width: 145mm;">
+            ${renderSignatureBlocks([
+              { title: "Prepared By" },
+              {
+                title: "Accountant",
+                name: school?.accountant_name || undefined,
+              },
+              { title: isExpense ? "Approved By" : "Principal", name: school?.principal_name || undefined },
+              { title: isExpense ? "Receiver's Sign" : "Payer's Sign" },
+            ])}
+          </div>
+        </div>
+
+        ${renderDocFooter({
+          docNo: voucherNo,
+          website: school?.website || undefined,
+        })}
+      </div>
+    </div>
+  `;
+
+  return wrapInPrintHtml({
+    title: `${isExpense ? "Payment_Voucher" : "Credit_Receipt"}_${voucherNo}`,
+    body,
+    orientation: "portrait",
+    theme: "minimal",
+    minimalVariant: "document",
+    school,
+  });
+}
+
+/* ==========================================================================
+   Two-Column Institutional Salary Payslip
+   ========================================================================== */
+
+/**
+ * Generate HTML for Salary Payslip (1:1 aligned with Institutional Money Receipt)
  */
 export function generateSalarySlipHtml(
   data: SalarySlipData,
@@ -503,143 +866,184 @@ export function generateSalarySlipHtml(
       phone: "",
     }) as SchoolInfo;
 
-  const allowancesRows = (data.allowances || [])
-    .map(
-      (a) => `
-    <tr>
-      <td style="padding-left: 5mm; color: var(--p-ink-2);">${escapeHtml(a.label)}</td>
-      <td class="pd-text-right pd-num" data-emphasis="true">+${formatTaka(a.amount)}</td>
-    </tr>
-  `
-    )
-    .join("");
-
-  const deductionsRows = (data.deductions || [])
-    .map(
-      (d) => `
-    <tr>
-      <td style="padding-left: 5mm; color: #B91C1C;">${escapeHtml(d.label)}</td>
-      <td class="pd-text-right pd-num" data-emphasis="true" style="color: #B91C1C;">-${formatTaka(d.amount)}</td>
-    </tr>
-  `
-    )
-    .join("");
-
-  const totalDeductions = (data.deductions || []).reduce(
+  const allowancesList = data.allowances || [];
+  const deductionsList = data.deductions || [];
+  const totalDeductions = deductionsList.reduce(
     (acc, curr) => acc + Number(curr.amount || 0),
     0
   );
+  const hasMultipleParts = allowancesList.length > 0 || deductionsList.length > 0;
+  const isCancelled = isPaymentVoid(data);
+  const statusText = isCancelled ? "CANCELLED" : "PAID";
+  const statusColorStyle = isCancelled ? ` style="color: var(--p-danger);"` : "";
 
-  const formattedDate = new Date(data.payment_date).toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+  const formatComponentLabel = (raw: string) =>
+    raw
+      .replace(/_/g, " ")
+      .trim()
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+
+  const lineItems = [
+    {
+      label: "Basic Salary",
+      category: "Basic",
+      amount: Number(data.basic_salary || 0),
+      isDeduction: false,
+    },
+    ...allowancesList.map((a) => ({
+      label: formatComponentLabel(a.label),
+      category: "Allowance",
+      amount: Number(a.amount || 0),
+      isDeduction: false,
+    })),
+    ...deductionsList.map((d) => ({
+      label: formatComponentLabel(d.label),
+      category: "Deduction",
+      amount: Number(d.amount || 0),
+      isDeduction: true,
+    })),
+  ];
+
+  const tableRowsHtml = lineItems
+    .map(
+      (item, idx) => `
+      <tr>
+        <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${String(idx + 1).padStart(2, "0")}</td>
+        <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(item.label)}</td>
+        <td style="color: var(--p-ink-2);">${escapeHtml(item.category)}</td>
+        <td class="pd-text-right pd-num" data-emphasis="true" style="white-space: nowrap; color: ${item.isDeduction ? "var(--p-danger)" : "var(--p-ink)"};">${item.isDeduction ? `-${formatCurrency(item.amount, false)}` : formatCurrency(item.amount, false)}</td>
+      </tr>
+    `
+    )
+    .join("");
+
+  const formattedDate = data.payment_date
+    ? new Date(data.payment_date).toLocaleDateString("en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "Asia/Dhaka",
+      })
+    : "—";
+
+  const copyLabel = options.copyLabel || "";
 
   const body = `
-    <div style="position: relative;">
+    <div class="pd-inv-sheet" style="padding: 0.5mm 1mm; background: transparent;">
       <div class="pd-doc-content">
-        ${renderFullHeader(school)}
+        ${renderCompactHeader(school)}
 
-        ${renderDocTitle("SALARY PAYSLIP")}
-
-        <div class="pd-meta-row">
-          <div><strong>SLIP NO:</strong> ${escapeHtml(data.slip_number)}</div>
-          <div><strong>MONTH &amp; YEAR:</strong> ${escapeHtml(data.month_name)} ${data.year}</div>
-          <div><strong>DISBURSAL DATE:</strong> ${escapeHtml(formattedDate)}</div>
-          <div><strong>METHOD:</strong> ${escapeHtml(formatPaymentMethodLabel(data.payment_method || "bank"))}</div>
+        <div class="pd-title-wrap" style="margin-top: 1mm; margin-bottom: 3mm;">
+          <h2 class="pd-doc-title pd-section-title">${isCancelled ? "SALARY PAYSLIP (CANCELLED)" : "SALARY PAYSLIP"}</h2>
         </div>
 
-        <div class="pd-info-grid pd-info-grid-4 pd-minimal-strip">
-          <div class="pd-info-item">
-            <span class="pd-info-label">Employee Name</span>
-            <span class="pd-info-value" data-emphasis="true">${escapeHtml(data.staff?.name || "—")}</span>
-          </div>
-          <div class="pd-info-item">
-            <span class="pd-info-label">Designation</span>
-            <span class="pd-info-value">${escapeHtml(data.staff?.designation || "Staff")}</span>
-          </div>
-          <div class="pd-info-item">
-            <span class="pd-info-label">Phone</span>
-            <span class="pd-info-value pd-num">${escapeHtml(data.staff?.phone || "—")}</span>
-          </div>
-          <div class="pd-info-item">
-            <span class="pd-info-label">Status</span>
-            <span class="pd-info-value"><span class="pd-status-stamp pd-status-stamp--paid" style="font-size: 7pt; padding: 0.25mm 1.6mm;">PAID</span></span>
-          </div>
+        <div class="pd-meta-row" style="margin-bottom: 2.8mm;">
+          <div><strong>SLIP NO:</strong> <span class="pd-mono">${escapeHtml(data.slip_number)}</span>${options.isReprint && !copyLabel ? ` &nbsp;|&nbsp; <strong>REPRINT</strong>` : ""}</div>
+          ${copyLabel ? `<div><strong>COPY:</strong> ${escapeHtml(options.isReprint ? `${copyLabel} (REPRINT)` : copyLabel)}</div>` : ""}
         </div>
 
-        <table class="pd-table" style="margin-bottom: 4mm;">
+        <div class="pd-inv-bio-card">
+          <table class="pd-inv-bio-table">
+            <tbody>
+              <tr>
+                <td class="pd-inv-bio-label">Employee Name</td>
+                <td colspan="3" class="pd-inv-bio-val pd-inv-bio-name" data-emphasis="true">: ${escapeHtml(data.staff?.name || "—")}</td>
+              </tr>
+              <tr>
+                <td class="pd-inv-bio-label">Designation</td>
+                <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(data.staff?.designation || "Staff")}</td>
+                <td class="pd-inv-bio-label">Pay Period</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(data.month_name)} ${data.year}</td>
+              </tr>
+              <tr>
+                <td class="pd-inv-bio-label">Phone</td>
+                <td class="pd-inv-bio-val pd-num" data-emphasis="true">: ${escapeHtml(data.staff?.phone || "—")}</td>
+                <td class="pd-inv-bio-label">Date</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(formattedDate)}</td>
+              </tr>
+              <tr>
+                <td class="pd-inv-bio-label">Payment Method</td>
+                <td class="pd-inv-bio-val" data-emphasis="true">: ${escapeHtml(formatPaymentMethodLabel(data.payment_method || "bank"))}</td>
+                <td class="pd-inv-bio-label">Status</td>
+                <td class="pd-inv-bio-val pd-inv-bio-val--nowrap" data-emphasis="true">: <span${statusColorStyle}>${escapeHtml(statusText)}</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <table class="pd-inv-table">
           <thead>
             <tr>
-              <th>Description</th>
-              <th class="pd-text-right" style="width: 140px;">Amount (BDT)</th>
+              <th class="pd-text-center" style="width: 28px;">#</th>
+              <th>Particulars</th>
+              <th style="width: 30%;">Category</th>
+              <th class="pd-text-right" style="width: 112px;">Amount (BDT)</th>
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td data-emphasis="true" style="color: var(--p-ink);">Basic Salary</td>
-              <td class="pd-text-right pd-num" data-emphasis="true">${formatTaka(data.basic_salary)}</td>
-            </tr>
-            ${allowancesRows ? `
-              <tr class="pd-total-row">
-                <td colspan="2" style="font-size: 8.5pt; text-transform: uppercase; color: var(--p-ink-2); padding: 1.2mm 2.5mm;">Allowances</td>
-              </tr>
-              ${allowancesRows}
-            ` : ""}
-            ${deductionsRows ? `
-              <tr class="pd-total-row">
-                <td colspan="2" style="font-size: 8.5pt; text-transform: uppercase; color: #B91C1C; padding: 1.2mm 2.5mm;">Deductions</td>
-              </tr>
-              ${deductionsRows}
-            ` : ""}
+            ${tableRowsHtml}
           </tbody>
         </table>
 
-        <div class="pd-summary-section">
-          <div class="pd-summary-box">
-            ${totalDeductions > 0 ? `
-              <div class="pd-summary-row">
+        <div class="pd-inv-footer-grid">
+          <div class="pd-inv-words-cell">
+            <div style="font-size: 8.4pt; color: var(--p-ink-2); line-height: 1.4;">
+              <span>In Words:</span> <span data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(amountInWords(data.net_salary))}</span>
+            </div>
+            ${data.note ? `
+              <div style="font-size: 8pt; color: var(--p-ink-3); line-height: 1.35; margin-top: 2px;">
+                <span>Remarks:</span> ${escapeHtml(data.note)}
+              </div>
+            ` : ""}
+            ${isCancelled && data.cancel_reason ? `
+              <div style="font-size: 7.8pt; color: var(--p-danger); line-height: 1.35; margin-top: 2px;">
+                <span>Cancellation Reason:</span> <span data-emphasis="true">${escapeHtml(data.cancel_reason)}</span>
+              </div>
+            ` : ""}
+          </div>
+          <div class="pd-inv-totals-cell">
+            ${hasMultipleParts ? `
+              <div class="pd-inv-total-row">
                 <span>Gross Earnings</span>
                 <span class="pd-num">${formatTaka(data.gross_salary)}</span>
               </div>
-              <div class="pd-summary-row" style="color: #B91C1C;">
+            ` : ""}
+            ${totalDeductions > 0 ? `
+              <div class="pd-inv-total-row" style="color: var(--p-danger);">
                 <span>Total Deductions</span>
                 <span class="pd-num">-${formatTaka(totalDeductions)}</span>
               </div>
             ` : ""}
-            <div class="pd-summary-row pd-amount-paid">
+            <div class="pd-inv-total-row pd-inv-total-row--paid" data-emphasis="true">
               <span>Net Pay</span>
               <span class="pd-num">${formatTaka(data.net_salary)}</span>
             </div>
           </div>
         </div>
 
-        <div class="pd-words-box">
-          <div class="pd-words-label">Amount in Words</div>
-          <div class="pd-words-text" data-emphasis="true">${escapeHtml(amountInWords(data.net_salary))}</div>
-        </div>
-
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 8mm;">
-          <div>
-            ${renderQrSvg(data.slip_number, "Verify", { sizeMm: 16, hideCodeText: true })}
+        <div class="pd-inv-auth-row">
+          <div style="flex-shrink: 0;">
+            ${renderQrSvg(data.slip_number, "", { sizeMm: 14.5, hideCodeText: true })}
           </div>
-          <div style="flex: 1; max-width: 140mm;">
+          <div style="flex: 1; max-width: 138mm;">
             ${renderSignatureBlocks([
-    { title: "Employee Signature" },
-    { title: "Accountant" },
-    {
-      title: "Principal",
-      name: school?.principal_name || undefined,
-    },
-  ])}
+              { title: "Employee Signature" },
+              {
+                title: "Accountant",
+                name: school?.accountant_name || undefined,
+              },
+              {
+                title: "Principal",
+                name: school?.principal_name || undefined,
+              },
+            ])}
           </div>
         </div>
 
         ${renderDocFooter({
-    docNo: data.slip_number,
-    website: school?.website || undefined,
-  })}
+          docNo: data.slip_number,
+          website: school?.website || undefined,
+        })}
       </div>
     </div>
   `;
@@ -724,7 +1128,7 @@ export function generateDailyClosingHtml(
     .map(
       (p, i) => `
     <tr>
-      <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${i + 1}</td>
+      <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${String(i + 1).padStart(2, "0")}</td>
       <td data-emphasis="true">${escapeHtml(p.student)}</td>
       <td>${escapeHtml(p.class || "—")}</td>
       <td class="pd-mono">${escapeHtml(p.receipt)}</td>
@@ -739,10 +1143,10 @@ export function generateDailyClosingHtml(
     .map(
       (e, i) => `
     <tr>
-      <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${i + 1}</td>
+      <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${String(i + 1).padStart(2, "0")}</td>
       <td data-emphasis="true" style="text-transform: capitalize;">${escapeHtml(e.category.replace(/_/g, " "))}</td>
       <td>${escapeHtml(e.description)}</td>
-      <td class="pd-text-right pd-num" data-emphasis="true" style="color: #B91C1C;">-${formatTaka(e.amount)}</td>
+      <td class="pd-text-right pd-num" data-emphasis="true" style="color: var(--p-danger);">-${formatTaka(e.amount)}</td>
     </tr>
   `
     )
@@ -752,10 +1156,10 @@ export function generateDailyClosingHtml(
     .map(
       (s, i) => `
     <tr>
-      <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${i + 1}</td>
+      <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${String(i + 1).padStart(2, "0")}</td>
       <td data-emphasis="true">${escapeHtml(s.staff || "—")}</td>
       <td class="pd-mono">${escapeHtml(s.slip || "—")}</td>
-      <td class="pd-text-right pd-num" data-emphasis="true" style="color: #B91C1C;">-${formatTaka(s.amount)}</td>
+      <td class="pd-text-right pd-num" data-emphasis="true" style="color: var(--p-danger);">-${formatTaka(s.amount)}</td>
     </tr>
   `
     )
@@ -764,6 +1168,7 @@ export function generateDailyClosingHtml(
   const cashIncome = Number(data.method_breakdown?.cash?.income || 0);
   const bankIncome = Number(data.method_breakdown?.bank?.income || 0);
   const mobileIncome = Number(data.method_breakdown?.mobile_banking?.income || 0);
+  const totalOutflows = Number(data.total_expense || 0) + Number(data.salary_paid || 0);
 
   const formattedDate = new Date(data.date).toLocaleDateString("en-GB", {
     weekday: "short",
@@ -773,10 +1178,9 @@ export function generateDailyClosingHtml(
   });
 
   const body = `
-    <div style="position: relative;">
+    <div class="pd-inv-sheet">
       <div class="pd-doc-content">
         ${renderCompactHeader(school)}
-
         ${renderDocTitle("DAILY CASH CLOSING STATEMENT")}
 
         <div class="pd-meta-row">
@@ -786,30 +1190,34 @@ export function generateDailyClosingHtml(
           <div><strong>CASH IN HAND:</strong> ${formatTaka(data.net_cash_in_hand)}</div>
         </div>
 
-        <div class="pd-info-grid pd-minimal-strip" style="grid-template-columns: 1fr 1fr 1.35fr;">
-          <div class="pd-info-item">
-            <span class="pd-info-label">Fee Collections</span>
-            <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 12pt;">${formatTaka(data.tuition_collected)}</span>
-            <span style="font-size: 7.8pt; color: var(--p-ink-3);">${data.tuition_count} receipt(s)</span>
-          </div>
-          <div class="pd-info-item">
-            <span class="pd-info-label">Total Outflows</span>
-            <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 12pt; color: #B91C1C;">${formatTaka(Number(data.total_expense || 0) + Number(data.salary_paid || 0))}</span>
-            <span style="font-size: 7.8pt; color: var(--p-ink-3);"><span style="white-space: nowrap;">Expenses: ${formatTaka(data.total_expense || 0)}</span>${Number(data.salary_paid || 0) > 0 ? ` &bull; <span style="white-space: nowrap;">Payroll: ${formatTaka(data.salary_paid)}</span>` : ""}</span>
-          </div>
-          <div class="pd-info-item">
-            <span class="pd-info-label">Cash in Hand</span>
-            <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 12pt; color: var(--p-ink);">${formatZeroSafeSignedTaka(data.net_cash_in_hand, true)}</span>
-            <span style="font-size: 7.8pt; color: var(--p-ink-3);"><span style="white-space: nowrap;">Cash: ${formatTaka(cashIncome)}</span> &bull; <span style="white-space: nowrap;">Bank: ${formatTaka(bankIncome)}</span> &bull; <span style="white-space: nowrap;">Mobile: ${formatTaka(mobileIncome)}</span></span>
-          </div>
-        </div>
+        <table class="pd-inv-summary-strip">
+          <tbody>
+            <tr>
+              <td>
+                <div class="pd-inv-summary-label">Fee Collections</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true">${formatTaka(data.tuition_collected)}</div>
+                <div class="pd-inv-summary-sub">${data.tuition_count} receipt(s) &bull; Cash ${formatTaka(cashIncome)}</div>
+              </td>
+              <td>
+                <div class="pd-inv-summary-label">Total Outflows</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true" style="color: var(--p-danger);">${formatTaka(totalOutflows)}</div>
+                <div class="pd-inv-summary-sub">Expenses: ${formatTaka(data.total_expense || 0)}${Number(data.salary_paid || 0) > 0 ? ` &bull; Payroll: ${formatTaka(data.salary_paid)}` : ""}</div>
+              </td>
+              <td>
+                <div class="pd-inv-summary-label">Net Cash in Drawer</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true">${formatZeroSafeSignedTaka(data.net_cash_in_hand, true)}</div>
+                <div class="pd-inv-summary-sub">Bank: ${formatTaka(bankIncome)} &bull; Mobile: ${formatTaka(mobileIncome)}</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
         ${tuitionRows ? `
           <div style="margin-bottom: 4mm;">
-            <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2mm;">
+            <div class="pd-section-title" style="font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 1.6mm;">
               Fee Collections
             </div>
-            <table class="pd-table">
+            <table class="pd-inv-table">
               <thead>
                 <tr>
                   <th class="pd-text-center" style="width: 28px;">#</th>
@@ -817,7 +1225,7 @@ export function generateDailyClosingHtml(
                   <th>Class</th>
                   <th>Receipt No</th>
                   <th>Method</th>
-                  <th class="pd-text-right" style="width: 115px;">Amount (BDT)</th>
+                  <th class="pd-text-right" style="width: 112px;">Amount (BDT)</th>
                 </tr>
               </thead>
               <tbody>${tuitionRows}</tbody>
@@ -827,16 +1235,16 @@ export function generateDailyClosingHtml(
 
         ${salaryRows ? `
           <div style="margin-bottom: 4mm;">
-            <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2mm; color: #B91C1C;">
+            <div class="pd-section-title" style="font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 1.6mm;">
               Salary Disbursements (${data.salary_payments?.length || 0})
             </div>
-            <table class="pd-table">
+            <table class="pd-inv-table">
               <thead>
                 <tr>
                   <th class="pd-text-center" style="width: 28px;">#</th>
                   <th>Staff Name</th>
                   <th>Slip No</th>
-                  <th class="pd-text-right" style="width: 115px;">Amount (BDT)</th>
+                  <th class="pd-text-right" style="width: 112px;">Amount (BDT)</th>
                 </tr>
               </thead>
               <tbody>${salaryRows}</tbody>
@@ -846,16 +1254,16 @@ export function generateDailyClosingHtml(
 
         ${expenseRows ? `
           <div style="margin-bottom: 4mm;">
-            <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2mm; color: #B91C1C;">
+            <div class="pd-section-title" style="font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 1.6mm;">
               Expenses (${data.expenses?.length || 0})
             </div>
-            <table class="pd-table">
+            <table class="pd-inv-table">
               <thead>
                 <tr>
                   <th class="pd-text-center" style="width: 28px;">#</th>
                   <th>Category</th>
                   <th>Description</th>
-                  <th class="pd-text-right" style="width: 115px;">Amount (BDT)</th>
+                  <th class="pd-text-right" style="width: 112px;">Amount (BDT)</th>
                 </tr>
               </thead>
               <tbody>${expenseRows}</tbody>
@@ -865,10 +1273,10 @@ export function generateDailyClosingHtml(
 
         ${data.cash_denomination && data.cash_denomination.total_counted > 0 ? `
           <div style="margin-bottom: 4mm;">
-            <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2mm;">
+            <div class="pd-section-title" style="font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 1.6mm;">
               Physical Cash Verification
             </div>
-            <table class="pd-table">
+            <table class="pd-inv-table">
               <thead>
                 <tr>
                   <th>Denomination (BDT)</th>
@@ -884,32 +1292,37 @@ export function generateDailyClosingHtml(
                     <td class="pd-text-right pd-num">${formatCurrency(b.subtotal, false)}</td>
                   </tr>
                 `).join("")}
+              </tbody>
+              <tfoot>
                 <tr class="pd-total-row">
                   <td colspan="2" style="text-align: right;">Physical Cash Counted</td>
                   <td class="pd-text-right pd-num">${formatTaka(data.cash_denomination.total_counted)}</td>
                 </tr>
                 <tr>
                   <td colspan="2" data-emphasis="true" style="text-align: right;">Cash Drawer Variance (Counted - System)</td>
-                  <td class="pd-text-right pd-num" data-emphasis="true" style="${data.cash_denomination.variance !== 0 ? "color: #B91C1C;" : ""}">${formatZeroSafeSignedTaka(data.cash_denomination.variance, true)}</td>
+                  <td class="pd-text-right pd-num" data-emphasis="true" style="${data.cash_denomination.variance !== 0 ? "color: var(--p-danger);" : ""}">${formatZeroSafeSignedTaka(data.cash_denomination.variance, true)}</td>
                 </tr>
-              </tbody>
+              </tfoot>
             </table>
           </div>
         ` : ""}
 
         ${renderSignatureBlocks([
-    { title: "Cashier" },
-    { title: "Accountant" },
-    {
-      title: "Principal",
-      name: school?.principal_name || undefined,
-    },
-  ])}
+          { title: "Cashier" },
+          {
+            title: "Accountant",
+            name: school?.accountant_name || undefined,
+          },
+          {
+            title: "Principal",
+            name: school?.principal_name || undefined,
+          },
+        ])}
 
         ${renderDocFooter({
-    docNo: generateDocumentCode("DCL", { year: data.date }),
-    website: school?.website || undefined,
-  })}
+          docNo: generateDocumentCode("DCL", { year: data.date }),
+          website: school?.website || undefined,
+        })}
       </div>
     </div>
   `;
@@ -970,7 +1383,7 @@ export function generateMonthlyReportHtml(
       (e) => `
     <tr>
       <td style="text-transform: capitalize;">${escapeHtml(e.category.replace(/_/g, " "))}</td>
-      <td class="pd-text-right pd-num" data-emphasis="true" style="color: #B91C1C;">-${formatTaka(e.amount)}</td>
+      <td class="pd-text-right pd-num" data-emphasis="true" style="color: var(--p-danger);">-${formatTaka(e.amount)}</td>
     </tr>
   `
     )
@@ -986,10 +1399,9 @@ export function generateMonthlyReportHtml(
   );
 
   const body = `
-    <div style="position: relative;">
+    <div class="pd-inv-sheet">
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
-
         ${renderDocTitle("MONTHLY FINANCIAL STATEMENT")}
 
         <div class="pd-meta-row">
@@ -999,12 +1411,36 @@ export function generateMonthlyReportHtml(
           <div><strong>NET BALANCE:</strong> ${formatTaka(data.net_balance)}</div>
         </div>
 
+        <table class="pd-inv-summary-strip">
+          <tbody>
+            <tr>
+              <td>
+                <div class="pd-inv-summary-label">Tuition Collection</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true">${formatTaka(data.tuition_summary?.total_collected || 0)}</div>
+                <div class="pd-inv-summary-sub">Expected: ${formatTaka(data.tuition_summary?.total_due || 0)} &bull; ${data.tuition_summary?.collection_rate || 0}%</div>
+              </td>
+              <td>
+                <div class="pd-inv-summary-label">Payroll Disbursed</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true">${formatTaka(data.salary_summary?.total_paid || 0)}</div>
+                <div class="pd-inv-summary-sub">${data.salary_summary?.total_teachers || 0} Teachers &bull; ${data.salary_summary?.total_staff || 0} Staff</div>
+              </td>
+              <td>
+                <div class="pd-inv-summary-label">Net Balance</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true" style="${data.net_balance < 0 ? "color: var(--p-danger);" : ""}">
+                  ${formatZeroSafeSignedTaka(data.net_balance, true)}
+                </div>
+                <div class="pd-inv-summary-sub">${data.net_balance >= 0 ? "Surplus" : "Deficit"}</div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-bottom: 4mm;">
           <div>
-            <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 9.5pt; text-transform: uppercase; margin-bottom: 2mm;">
+            <div class="pd-section-title" style="font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 1.6mm;">
               Income
             </div>
-            <table class="pd-table">
+            <table class="pd-inv-table">
               <thead>
                 <tr>
                   <th>Category</th>
@@ -1013,19 +1449,21 @@ export function generateMonthlyReportHtml(
               </thead>
               <tbody>
                 ${incomeRows || '<tr><td colspan="2" style="text-align:center; color: var(--p-ink-3);">No income records</td></tr>'}
+              </tbody>
+              <tfoot>
                 <tr class="pd-total-row">
                   <td>Total Income</td>
                   <td class="pd-text-right pd-num">${formatTaka(totalIncome)}</td>
                 </tr>
-              </tbody>
+              </tfoot>
             </table>
           </div>
 
           <div>
-            <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 9.5pt; text-transform: uppercase; margin-bottom: 2mm; color: #B91C1C;">
+            <div class="pd-section-title" style="font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 1.6mm;">
               Expenses
             </div>
-            <table class="pd-table">
+            <table class="pd-inv-table">
               <thead>
                 <tr>
                   <th>Category</th>
@@ -1034,51 +1472,33 @@ export function generateMonthlyReportHtml(
               </thead>
               <tbody>
                 ${expenseRows || '<tr><td colspan="2" style="text-align:center; color: var(--p-ink-3);">No expense records</td></tr>'}
-                <tr class="pd-total-row">
-                  <td style="color: #B91C1C;">Total Expense</td>
-                  <td class="pd-text-right pd-num" style="color: #B91C1C;">-${formatTaka(totalExpense)}</td>
-                </tr>
               </tbody>
+              <tfoot>
+                <tr class="pd-total-row">
+                  <td style="color: var(--p-danger);">Total Expense</td>
+                  <td class="pd-text-right pd-num" style="color: var(--p-danger);">-${formatTaka(totalExpense)}</td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </div>
 
-        <div class="pd-info-grid pd-info-grid-3 pd-minimal-strip">
-          <div class="pd-info-item">
-            <span class="pd-info-label">Tuition Collection</span>
-            <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 11.5pt;">${formatTaka(data.tuition_summary?.total_collected || 0)}</span>
-            <span style="font-size: 7.8pt; color: var(--p-ink-3);">
-              Due: ${formatTaka(data.tuition_summary?.total_due || 0)} &bull; ${data.tuition_summary?.collection_rate || 0}%
-            </span>
-          </div>
-          <div class="pd-info-item">
-            <span class="pd-info-label">Payroll Disbursed</span>
-            <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 11.5pt;">${formatTaka(data.salary_summary?.total_paid || 0)}</span>
-            <span style="font-size: 7.8pt; color: var(--p-ink-3);">
-              ${data.salary_summary?.total_teachers || 0} Faculty &bull; ${data.salary_summary?.total_staff || 0} Staff
-            </span>
-          </div>
-          <div class="pd-info-item">
-            <span class="pd-info-label">Net Balance</span>
-            <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 12.5pt; color: ${data.net_balance >= 0 ? "#157A4A" : "#B91C1C"};">
-              ${formatZeroSafeSignedTaka(data.net_balance, true)}
-            </span>
-          </div>
-        </div>
-
         ${renderSignatureBlocks([
-    { title: "Accounts Officer" },
-    { title: "Auditor" },
-    {
-      title: "Principal",
-      name: school?.principal_name || undefined,
-    },
-  ])}
+          {
+            title: "Accounts Officer",
+            name: school?.accountant_name || undefined,
+          },
+          { title: "Auditor" },
+          {
+            title: "Principal",
+            name: school?.principal_name || undefined,
+          },
+        ])}
 
         ${renderDocFooter({
-    docNo: generateDocumentCode("MFS", { year: data.year }),
-    website: school?.website || undefined,
-  })}
+          docNo: generateDocumentCode("MFS", { year: data.year }),
+          website: school?.website || undefined,
+        })}
       </div>
     </div>
   `;
@@ -1092,6 +1512,10 @@ export function generateMonthlyReportHtml(
     school,
   });
 }
+
+/* ==========================================================================
+   Annual Financial Statement & Audit Report
+   ========================================================================== */
 
 /**
  * Generate HTML for Annual Financial Statement & Audit Report
@@ -1113,8 +1537,8 @@ export function generateYearlyReportHtml(
     <tr>
       <td data-emphasis="true">${getMonthName(m.month)}</td>
       <td class="pd-text-right pd-num">${Number(m.income || 0) === 0 ? formatCurrency(0, false) : `+${formatCurrency(m.income, false)}`}</td>
-      <td class="pd-text-right pd-num" style="${Number(m.expense || 0) > 0 ? "color: #B91C1C;" : ""}">${Number(m.expense || 0) === 0 ? formatCurrency(0, false) : `-${formatCurrency(m.expense, false)}`}</td>
-      <td class="pd-text-right pd-num" data-emphasis="true" style="${m.balance < 0 ? "color: #B91C1C;" : ""}">
+      <td class="pd-text-right pd-num" style="${Number(m.expense || 0) > 0 ? "color: var(--p-danger);" : ""}">${Number(m.expense || 0) === 0 ? formatCurrency(0, false) : `-${formatCurrency(m.expense, false)}`}</td>
+      <td class="pd-text-right pd-num" data-emphasis="true" style="${m.balance < 0 ? "color: var(--p-danger);" : ""}">
         ${Number(m.balance || 0) === 0 ? formatCurrency(0, false) : `${m.balance > 0 ? "+" : "-"}${formatCurrency(Math.abs(m.balance), false)}`}
       </td>
     </tr>
@@ -1125,10 +1549,9 @@ export function generateYearlyReportHtml(
   const closingBalance = Number(data.start_balance || 0) + Number(data.net_balance || 0);
 
   const body = `
-    <div style="position: relative;">
+    <div class="pd-inv-sheet">
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
-
         ${renderDocTitle("ANNUAL FINANCIAL STATEMENT")}
 
         <div class="pd-meta-row">
@@ -1138,20 +1561,32 @@ export function generateYearlyReportHtml(
           <div><strong>NET BALANCE:</strong> ${formatTaka(data.net_balance)}</div>
         </div>
 
-        <div class="pd-info-grid pd-info-grid-2 pd-minimal-strip">
-          <div class="pd-info-item">
-            <span class="pd-info-label">Opening Balance</span>
-            <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 12pt;">${formatTaka(data.start_balance)}</span>
-          </div>
-          <div class="pd-info-item">
-            <span class="pd-info-label">Closing Balance (After Annual Net)</span>
-            <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 12pt; color: ${closingBalance < 0 ? "#B91C1C" : "#157A4A"};">
-              ${formatZeroSafeSignedTaka(closingBalance, false)}
-            </span>
-          </div>
-        </div>
+        <table class="pd-inv-summary-strip">
+          <tbody>
+            <tr>
+              <td>
+                <div class="pd-inv-summary-label">Opening Balance</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true">${formatTaka(data.start_balance)}</div>
+              </td>
+              <td>
+                <div class="pd-inv-summary-label">Total Inflow</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true">${formatTaka(data.total_income)}</div>
+              </td>
+              <td>
+                <div class="pd-inv-summary-label">Total Outflow</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true" style="color: var(--p-danger);">${formatTaka(data.total_expense)}</div>
+              </td>
+              <td>
+                <div class="pd-inv-summary-label">Closing Balance</div>
+                <div class="pd-inv-summary-val pd-num" data-emphasis="true" style="${closingBalance < 0 ? "color: var(--p-danger);" : ""}">
+                  ${formatZeroSafeSignedTaka(closingBalance, false)}
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
 
-        <table class="pd-table" style="margin-bottom: 4mm;">
+        <table class="pd-inv-table" style="margin-bottom: 4mm;">
           <thead>
             <tr>
               <th>Month</th>
@@ -1162,30 +1597,35 @@ export function generateYearlyReportHtml(
           </thead>
           <tbody>
             ${monthRows}
+          </tbody>
+          <tfoot>
             <tr class="pd-total-row">
               <td>ANNUAL TOTAL</td>
               <td class="pd-text-right pd-num">${formatZeroSafeSignedTaka(data.total_income, true)}</td>
-              <td class="pd-text-right pd-num" style="${Number(data.total_expense || 0) > 0 ? "color: #B91C1C;" : ""}">${Number(data.total_expense || 0) === 0 ? formatTaka(0) : `-${formatTaka(data.total_expense)}`}</td>
-              <td class="pd-text-right pd-num" style="${data.net_balance < 0 ? "color: #B91C1C;" : ""}">
+              <td class="pd-text-right pd-num" style="${Number(data.total_expense || 0) > 0 ? "color: var(--p-danger);" : ""}">${Number(data.total_expense || 0) === 0 ? formatTaka(0) : `-${formatTaka(data.total_expense)}`}</td>
+              <td class="pd-text-right pd-num" style="${data.net_balance < 0 ? "color: var(--p-danger);" : ""}">
                 ${formatZeroSafeSignedTaka(data.net_balance, true)}
               </td>
             </tr>
-          </tbody>
+          </tfoot>
         </table>
 
         ${renderSignatureBlocks([
-    { title: "Accounts Officer" },
-    { title: "Auditor" },
-    {
-      title: "Principal",
-      name: school?.principal_name || undefined,
-    },
-  ])}
+          {
+            title: "Accounts Officer",
+            name: school?.accountant_name || undefined,
+          },
+          { title: "Auditor" },
+          {
+            title: "Principal",
+            name: school?.principal_name || undefined,
+          },
+        ])}
 
         ${renderDocFooter({
-    docNo: generateDocumentCode("AFS", { year: data.year }),
-    website: school?.website || undefined,
-  })}
+          docNo: generateDocumentCode("AFS", { year: data.year }),
+          website: school?.website || undefined,
+        })}
       </div>
     </div>
   `;
@@ -1201,7 +1641,7 @@ export function generateYearlyReportHtml(
 }
 
 /* ==========================================================================
-   Overdue Tuition & Outstanding Dues Report
+   Overdue Tuition & Outstanding Dues Register
    ========================================================================== */
 
 export interface OverdueReportRow {
@@ -1274,14 +1714,14 @@ export function generateOverdueReportHtml(
           <td style="font-size: 8.2pt; color: var(--p-ink-2);">${escapeHtml(monthsText)}</td>
           <td class="pd-text-right pd-num">${formatCurrency(r.totalDue, false)}</td>
           <td class="pd-text-right pd-num">${formatCurrency(r.totalPaid ?? Math.max(0, r.totalDue - r.balanceDue), false)}</td>
-          <td class="pd-text-right pd-num" data-emphasis="true" style="color: #B91C1C;">${formatCurrency(r.balanceDue, false)}</td>
+          <td class="pd-text-right pd-num" data-emphasis="true" style="color: var(--p-danger);">${formatCurrency(r.balanceDue, false)}</td>
         </tr>
       `;
     })
     .join("");
 
   const body = `
-    <div style="position: relative;">
+    <div class="pd-inv-sheet">
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
         ${renderDocTitle(meta.title || "OVERDUE TUITION REGISTER")}
@@ -1293,16 +1733,16 @@ export function generateOverdueReportHtml(
           <div><strong>STUDENTS WITH DUES:</strong> ${totalStudents}</div>
         </div>
 
-        <table class="pd-table" style="font-size: 8.5pt; margin-top: 2mm;">
+        <table class="pd-inv-table" style="font-size: 8.4pt; margin-bottom: 4mm;">
           <thead>
             <tr>
-              <th class="pd-text-center" style="width: 26px;">#</th>
-              <th class="pd-text-center" style="width: 44px;">Roll</th>
+              <th class="pd-text-center" style="width: 24px;">#</th>
+              <th class="pd-text-center" style="width: 40px;">Roll</th>
               <th>Student Name</th>
               <th>Class</th>
               <th>Guardian Phone</th>
               <th>Unpaid Period</th>
-              <th class="pd-text-right">Total Due (BDT)</th>
+              <th class="pd-text-right">Due (BDT)</th>
               <th class="pd-text-right">Paid (BDT)</th>
               <th class="pd-text-right">Balance (BDT)</th>
             </tr>
@@ -1316,26 +1756,29 @@ export function generateOverdueReportHtml(
                 <td colspan="6" style="text-align: right; text-transform: uppercase;">Total (${totalStudents} Students)</td>
                 <td class="pd-text-right pd-num">${formatTaka(totalDueSum)}</td>
                 <td class="pd-text-right pd-num">${formatTaka(totalPaidSum)}</td>
-                <td class="pd-text-right pd-num" style="color: #B91C1C;">${formatTaka(totalOutstanding)}</td>
+                <td class="pd-text-right pd-num" style="color: var(--p-danger);">${formatTaka(totalOutstanding)}</td>
               </tr>
             </tfoot>
           ` : ""}
         </table>
 
         ${renderSignatureBlocks([
-    { title: "Prepared By" },
-    { title: "Accountant" },
-    {
-      title: "Principal",
-      name: school?.principal_name || undefined,
-    },
-  ])}
+          { title: "Prepared By" },
+          {
+            title: "Accountant",
+            name: school?.accountant_name || undefined,
+          },
+          {
+            title: "Principal",
+            name: school?.principal_name || undefined,
+          },
+        ])}
 
         ${renderDocFooter({
-    docNo: generateDocumentCode("OVR", { year: yearStr }),
-    timestamp: dateStr,
-    website: school?.website || undefined,
-  })}
+          docNo: generateDocumentCode("OVR", { year: yearStr }),
+          timestamp: dateStr,
+          website: school?.website || undefined,
+        })}
       </div>
     </div>
   `;
@@ -1379,9 +1822,9 @@ export function generateFeeStructureHtml(
   const list = Array.isArray(rows) ? rows : [];
   const yearStr = String(
     options.academicYear ||
-    list[0]?.academicYear ||
-    school?.current_academic_year ||
-    new Date().getFullYear()
+      list[0]?.academicYear ||
+      school?.current_academic_year ||
+      new Date().getFullYear()
   );
   const dateStr = new Date().toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -1389,7 +1832,6 @@ export function generateFeeStructureHtml(
     year: "numeric",
   });
 
-  // Group rows by class for crisp institutional presentation
   const grouped = new Map<string, FeeStructurePrintRow[]>();
   for (const row of list) {
     const key = row.className || "General";
@@ -1424,7 +1866,7 @@ export function generateFeeStructureHtml(
       tbodyParts.push(`
         <tr>
           <td class="pd-text-center pd-num" style="width: 28px; color: var(--p-ink-3);">${rowIndex}</td>
-          ${idx === 0 ? `<td rowspan="${items.length}" data-emphasis="true" style="vertical-align: middle; background: rgba(248, 250, 252, 0.72);">${escapeHtml(className)}</td>` : ""}
+          ${idx === 0 ? `<td rowspan="${items.length}" data-emphasis="true" style="vertical-align: middle; background: var(--p-fill);">${escapeHtml(className)}</td>` : ""}
           <td data-emphasis="true">${escapeHtml(labelText)}</td>
           <td class="pd-text-center" style="font-size: 8.2pt; color: var(--p-ink-2);">${freqLabel}</td>
           <td style="font-size: 8.2pt; color: var(--p-ink-2);">${escapeHtml(noteText)}</td>
@@ -1440,9 +1882,9 @@ export function generateFeeStructureHtml(
       ].filter(Boolean);
       if (summaryParts.length > 0) {
         tbodyParts.push(`
-          <tr class="pd-total-row" style="background: rgba(241, 245, 249, 0.72);">
-            <td colspan="6" style="text-align: right; font-size: 8.2pt; color: var(--p-ink-2);">
-              ${escapeHtml(className)} Summary — <span class="pd-num" data-emphasis="true" style="color: var(--p-ink);">${summaryParts.join(" &bull; ")}</span>
+          <tr class="pd-total-row">
+            <td colspan="6" style="text-align: right; font-size: 8.2pt; color: var(--p-ink-2); background: var(--p-fill) !important;">
+              ${escapeHtml(className)} Summary &mdash; <span class="pd-num" data-emphasis="true" style="color: var(--p-ink);">${summaryParts.join(" &bull; ")}</span>
             </td>
           </tr>
         `);
@@ -1451,7 +1893,7 @@ export function generateFeeStructureHtml(
   }
 
   const body = `
-    <div style="position: relative;">
+    <div class="pd-inv-sheet">
       <div class="pd-doc-content">
         ${renderFullHeader(school)}
         ${renderDocTitle(options.title || "FEE STRUCTURE")}
@@ -1463,15 +1905,15 @@ export function generateFeeStructureHtml(
           <div><strong>DATE:</strong> ${escapeHtml(dateStr)}</div>
         </div>
 
-        <table class="pd-table" style="font-size: 9pt;">
+        <table class="pd-inv-table" style="font-size: 9pt; margin-bottom: 4mm;">
           <thead>
             <tr>
               <th class="pd-text-center" style="width: 28px;">#</th>
-              <th style="width: 95px;">Class</th>
-              <th style="width: 150px;">Fee Head</th>
-              <th class="pd-text-center" style="width: 80px;">Frequency</th>
+              <th style="width: 96px;">Class</th>
+              <th style="width: 152px;">Fee Head</th>
+              <th class="pd-text-center" style="width: 82px;">Frequency</th>
               <th>Notes</th>
-              <th class="pd-text-right" style="width: 115px;">Amount (BDT)</th>
+              <th class="pd-text-right" style="width: 112px;">Amount (BDT)</th>
             </tr>
           </thead>
           <tbody>
@@ -1480,18 +1922,21 @@ export function generateFeeStructureHtml(
         </table>
 
         ${renderSignatureBlocks([
-    { title: "Accountant" },
-    {
-      title: "Principal",
-      name: school?.principal_name || undefined,
-    },
-  ])}
+          {
+            title: "Accountant",
+            name: school?.accountant_name || undefined,
+          },
+          {
+            title: "Principal",
+            name: school?.principal_name || undefined,
+          },
+        ])}
 
         ${renderDocFooter({
-    docNo: generateDocumentCode("FSC", { year: yearStr }),
-    timestamp: dateStr,
-    website: school?.website || undefined,
-  })}
+          docNo: generateDocumentCode("FSC", { year: yearStr }),
+          timestamp: dateStr,
+          website: school?.website || undefined,
+        })}
       </div>
     </div>
   `;

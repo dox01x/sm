@@ -271,41 +271,31 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center rounded-lg p-0.5 bg-surface-sunken">
-                <button
-                  type="button"
-                  onClick={() => setTypeFilter("all")}
-                  className={`h-8 sm:h-7.5 text-xs font-medium px-2.5 rounded-md transition-colors cursor-pointer ${
-                    typeFilter === "all"
-                      ?"bg-card text-foreground border border-border font-semibold"
-                      : "text-text-secondary hover:text-foreground"
-                  }`}
+              <Select
+                value={typeFilter}
+                onValueChange={(v) =>
+                  setTypeFilter(v as "all" | "near_fail" | "marginal_pass")
+                }
+              >
+                <SelectTrigger
+                  aria-label="Filter borderline incidents by type"
+                  size="sm"
+                  className="w-full sm:w-[184px] h-9 sm:h-8"
                 >
-                  All ({radar.borderlineRecords.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTypeFilter("near_fail")}
-                  className={`h-8 sm:h-7.5 text-xs font-medium px-2.5 rounded-md transition-colors cursor-pointer ${
-                    typeFilter === "near_fail"
-                      ?"bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)] font-semibold"
-                      : "text-[var(--danger-text)] hover:bg-[var(--danger-bg)]/60"
-                  }`}
-                >
-                  Near Fail ({radar.nearFailCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTypeFilter("marginal_pass")}
-                  className={`h-8 sm:h-7.5 text-xs font-medium px-2.5 rounded-md transition-colors cursor-pointer ${
-                    typeFilter === "marginal_pass"
-                      ?"bg-[var(--warning-bg)] text-[var(--warning-text)] border border-[var(--warning-border)] font-semibold"
-                      : "text-[var(--warning-text)] hover:bg-[var(--warning-bg)]/60"
-                  }`}
-                >
-                  Marginal Pass ({radar.marginalPassCount})
-                </button>
-              </div>
+                  <SelectValue placeholder="All incidents" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">
+                    All incidents ({radar.borderlineRecords.length})
+                  </SelectItem>
+                  <SelectItem value="near_fail">
+                    Near fail ({radar.nearFailCount})
+                  </SelectItem>
+                  <SelectItem value="marginal_pass">
+                    Marginal pass ({radar.marginalPassCount})
+                  </SelectItem>
+                </SelectContent>
+              </Select>
 
               <div className="relative w-full sm:w-56">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />

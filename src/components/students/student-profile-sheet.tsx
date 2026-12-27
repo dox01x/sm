@@ -9,13 +9,24 @@ import { issueCertificateSerial } from "@/lib/certificates";
 import { generateDocumentCode } from "@/lib/document-codes";
 import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { PrintPreviewModal } from "@/components/print/print-preview-modal";
-import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
+import {
+    AttendanceCalendar,
+    type AcademicCalendarEventItem,
+} from "@/components/attendance/attendance-calendar";
 import { StatCardGroup, StatCardItem } from "@/components/ui/stat-card-group";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import dynamic from "next/dynamic";
 const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
@@ -23,21 +34,37 @@ const StudentTrendChart = dynamic(() => import("./student-trend-chart"), {
     loading: () => <div className="h-64 rounded-lg bg-skeleton animate-pulse" />,
 });
 import { DASH_CARD } from "@/components/dashboard/dashboard-chrome";
-import { Pencil, Printer, Trash2, MoveRight, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, Loader2, School, FileText, Award, CreditCard, GraduationCap, ExternalLink } from "lucide-react";
+import { Pencil, Printer, Trash2, MoveRight, MoreHorizontal, TrendingUp, TrendingDown, Minus, ArrowUp, ArrowDown, School, CreditCard, GraduationCap, ExternalLink, UserCheck, UserMinus } from "lucide-react";
 import type { SchoolInfo } from "@/lib/print-document-builder";
 import {
     DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { formatTaka, isPaymentVoid } from "@/lib/finance-utils";
 import { formatDhakaDate, getDhakaDateString } from "@/lib/date-utils";
+import {
+    STUDENT_COLUMNS,
+    STUDENT_EXTENDED_COLUMNS,
+    STUDENT_WITH_STATUS_COLUMNS,
+} from "@/lib/supabase/select-columns";
+import {
+    getStudentStatusMeta,
+    normalizeStudentStatus,
+    type StudentStatus,
+} from "@/lib/students/status";
 
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     studentId: string | null;
+    refreshKey?: number;
     onStudentUpdated?: () => void;
     onRequestEdit?: (student: Student) => void;
     onRequestTransfer?: (student: Student) => void;
+    onRequestStatusChange?: (student: Student, status: StudentStatus) => void;
     onRequestDelete?: (student: Student) => void;
 };
 
@@ -94,18 +121,22 @@ export function StudentProfileSheet({
     open,
     onOpenChange,
     studentId,
+    refreshKey = 0,
     onRequestEdit,
     onRequestTransfer,
+    onRequestStatusChange,
     onRequestDelete,
 }: Props) {
     const supabase = useMemo(() => createClient(), []);
     const [loading, setLoading] = useState(false);
+    const [photoFailed, setPhotoFailed] = useState(false);
     const [student, setStudent] = useState<Student | null>(null);
     const [classes, setClasses] = useState<Class[]>([]);
     const [sections, setSections] = useState<Section[]>([]);
     const [results, setResults] = useState<Result[]>([]);
     const [exams, setExams] = useState<Exam[]>([]);
     const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+    const [calendarEvents, setCalendarEvents] = useState<AcademicCalendarEventItem[]>([]);
     const [fees, setFees] = useState<StudentFeeRow[]>([]);
     const [feeStructures, setFeeStructures] = useState<{ fee_type: string; amount: number }[]>([]);
     const [subjectMarks, setSubjectMarks] = useState<SubjectMark[]>([]);
@@ -134,88 +165,183 @@ export function StudentProfileSheet({
         let cancelled = false;
 
         void (async () => {
-            // Check if in-memory cached profile exists
-            const cached = studentProfileCache.get(studentId);
-            if (cached) {
-                setStudent(cached.student);
-                setResults(cached.results);
-                setAttendance(cached.attendance);
-                setFees(cached.fees);
-                setSubjectMarks(cached.subjectMarks);
+            try {
+                // Check if in-memory cached profile exists
+                const cached = studentProfileCache.get(studentId);
+                if (cached) {
+                    setStudent(cached.student);
+                    setResults(cached.results);
+                    setAttendance(cached.attendance);
+                    setFees(cached.fees);
+                    setSubjectMarks(cached.subjectMarks);
 
-                const masterSnapshot = getCachedMasterDataSnapshot();
-                if (masterSnapshot) {
-                    setClasses(masterSnapshot.classes);
-                    setSections(masterSnapshot.sections);
-                    setExams(masterSnapshot.exams);
-                    if (masterSnapshot.schoolInfo) setSchoolInfo(masterSnapshot.schoolInfo);
-                    const sClass = masterSnapshot.classes.find((c) => c.id === cached.student.class_id);
-                    if (sClass) {
-                        const matchedFeeStructs = masterSnapshot.feeStructures.filter(
-                            (f) => f.class_name === sClass.name || matchesClassName(f.class_name, sClass.name)
+                    const masterSnapshot = getCachedMasterDataSnapshot();
+                    if (masterSnapshot) {
+                        setClasses(masterSnapshot.classes);
+                        setSections(masterSnapshot.sections);
+                        setExams(masterSnapshot.exams);
+                        setCalendarEvents(masterSnapshot.calendarEvents || []);
+                        if (masterSnapshot.schoolInfo) setSchoolInfo(masterSnapshot.schoolInfo);
+                        const sClass = masterSnapshot.classes.find((c) => c.id === cached.student.class_id);
+                        if (sClass) {
+                            const matchedFeeStructs = masterSnapshot.feeStructures.filter(
+                                (f) => f.class_name === sClass.name || matchesClassName(f.class_name, sClass.name)
+                            );
+                            setFeeStructures(matchedFeeStructs);
+                        }
+                    }
+                    setLoading(false);
+                } else {
+                    setStudent(null);
+                    setResults([]);
+                    setAttendance([]);
+                    setFees([]);
+                    setSubjectMarks([]);
+                    setLoading(true);
+                }
+
+                setPhotoFailed(false);
+                const fetchStudentRow = async () => {
+                    const isMissingCol = (err: { code?: string; message?: string } | null) =>
+                        Boolean(
+                            err &&
+                                (err.code === "42703" ||
+                                    err.code === "PGRST204" ||
+                                    /column .* does not exist|schema cache/i.test(err.message || ""))
                         );
-                        setFeeStructures(matchedFeeStructs);
+                    let res = await supabase
+                        .from("students")
+                        .select(STUDENT_EXTENDED_COLUMNS)
+                        .eq("id", studentId)
+                        .maybeSingle();
+                    if (isMissingCol(res.error)) {
+                        res = await supabase
+                            .from("students")
+                            .select(STUDENT_WITH_STATUS_COLUMNS)
+                            .eq("id", studentId)
+                            .maybeSingle();
+                    }
+                    if (isMissingCol(res.error)) {
+                        res = await supabase
+                            .from("students")
+                            .select(STUDENT_COLUMNS)
+                            .eq("id", studentId)
+                            .maybeSingle();
+                    }
+                    return res;
+                };
+
+                const [studentRes, resultRes, attendanceRes, feeRes, marksRes, masterData] = await Promise.all([
+                    fetchStudentRow(),
+                    supabase.from("results").select("id,student_id,exam_id,academic_year,total_marks,total_full_marks,percentage,gpa,grade,created_at").eq("student_id", studentId).order("created_at"),
+                    supabase.from("attendance_records").select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at").eq("student_id", studentId).lte("att_date", getDhakaDateString()).order("att_date", { ascending: false }).limit(300),
+                    supabase.from("tuition_payments").select("id,receipt_number,amount_due,amount_paid,discount,fine,payment_date,fee_type,status,note,void_reason").eq("student_id", studentId).order("payment_date", { ascending: false }),
+                    supabase.from("marks").select("student_id,subject_id,exam_id,total,subjects(name,pass_marks,full_marks)").eq("student_id", studentId).order("created_at"),
+                    getMasterData(supabase),
+                ]);
+
+                if (cancelled) return;
+                if (studentRes.error || !studentRes.data) {
+                    setStudent(null);
+                    return;
+                }
+
+                const fetchedStudent = studentRes.data;
+                const processedMarks = mapSubjectMarks(marksRes.data, masterData.examConfigs, masterData.exams);
+
+                // Merge institutional calendar events with class exam schedules (best-effort)
+                let mergedEvents = masterData.calendarEvents;
+                if (fetchedStudent.class_id) {
+                    try {
+                        const { data: schedRows } = await supabase
+                            .from("exam_schedules")
+                            .select("id, exam_date, start_time, end_time, exams(name), subjects(name)")
+                            .eq("class_id", fetchedStudent.class_id)
+                            .order("exam_date", { ascending: true })
+                            .limit(120);
+                        if (schedRows && schedRows.length > 0) {
+                            const seen = new Set(
+                                mergedEvents.map(
+                                    (ev) => `${ev.start_date.slice(0, 10)}:${ev.title.trim().toLowerCase()}`
+                                )
+                            );
+                            const extra: AcademicCalendarEventItem[] = [];
+                            for (const row of schedRows) {
+                                const d = (row.exam_date || "").slice(0, 10);
+                                if (!d) continue;
+                                const exObj = Array.isArray(row.exams) ? row.exams[0] : row.exams;
+                                const subObj = Array.isArray(row.subjects) ? row.subjects[0] : row.subjects;
+                                const title =
+                                    [subObj?.name, exObj?.name].filter(Boolean).join(" Â· ") ||
+                                    "Scheduled examination";
+                                const key = `${d}:${title.trim().toLowerCase()}`;
+                                if (seen.has(key)) continue;
+                                seen.add(key);
+                                extra.push({
+                                    id: `sheet-exam-${row.id}`,
+                                    title,
+                                    category: "Exam",
+                                    start_date: d,
+                                    end_date: d,
+                                    is_all_day: !row.start_time,
+                                    start_time: row.start_time ?? null,
+                                    end_time: row.end_time ?? null,
+                                    color: "#3B49DF",
+                                    description: exObj?.name ? `Class examination schedule (${exObj.name})` : null,
+                                });
+                            }
+                            mergedEvents = [...mergedEvents, ...extra];
+                        }
+                    } catch {
+                        // Keep base calendar events if exam schedule fetch fails
                     }
                 }
-                setLoading(false);
-            } else {
-                setLoading(true);
+
+                if (cancelled) return;
+
+                // Save to profile cache
+                studentProfileCache.set(studentId, {
+                    student: fetchedStudent,
+                    results: resultRes.data || [],
+                    attendance: attendanceRes.data || [],
+                    fees: feeRes.data || [],
+                    subjectMarks: processedMarks,
+                    timestamp: Date.now(),
+                });
+
+                setStudent(fetchedStudent);
+                setClasses(masterData.classes);
+                setSections(masterData.sections);
+                setExams(masterData.exams);
+                setCalendarEvents(mergedEvents);
+                if (masterData.schoolInfo) setSchoolInfo(masterData.schoolInfo);
+
+                const studentClass = masterData.classes.find((c) => c.id === fetchedStudent.class_id);
+                if (studentClass) {
+                    const matchedFeeStructs = masterData.feeStructures.filter(
+                        (f) => f.class_name === studentClass.name || matchesClassName(f.class_name, studentClass.name)
+                    );
+                    setFeeStructures(matchedFeeStructs);
+                }
+
+                setResults(resultRes.data || []);
+                setAttendance(attendanceRes.data || []);
+                setFees(feeRes.data || []);
+                setSubjectMarks(processedMarks);
+            } catch (err) {
+                console.error("[StudentProfileSheet] Failed to load student profile:", err);
+                if (!cancelled && !studentProfileCache.get(studentId)) {
+                    setStudent(null);
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
             }
-
-            const [studentRes, resultRes, attendanceRes, feeRes, marksRes, masterData] = await Promise.all([
-                supabase.from("students").select("id,student_id,class_id,section_id,roll,name,gender,father_name,mother_name,date_of_birth,phone,guardian_email,address,blood_group,group_name,photo_url,residence_type,uses_transport,transport_route,pickup_point,vehicle_no,dormitory_info,created_at").eq("id", studentId).maybeSingle(),
-                supabase.from("results").select("id,student_id,exam_id,academic_year,total_marks,total_full_marks,percentage,gpa,grade,created_at").eq("student_id", studentId).order("created_at"),
-                supabase.from("attendance_records").select("id,student_id,class_id,section_id,att_date,status,source,created_at,updated_at").eq("student_id", studentId).lte("att_date", getDhakaDateString()).order("att_date", { ascending: false }).limit(300),
-                supabase.from("tuition_payments").select("id,receipt_number,amount_due,amount_paid,discount,fine,payment_date,fee_type,status,note,void_reason").eq("student_id", studentId).order("payment_date", { ascending: false }),
-                supabase.from("marks").select("student_id,subject_id,exam_id,total,subjects(name,pass_marks,full_marks)").eq("student_id", studentId).order("created_at"),
-                getMasterData(supabase),
-            ]);
-
-            if (cancelled) return;
-            if (studentRes.error || !studentRes.data) {
-                setLoading(false);
-                return;
-            }
-
-            const fetchedStudent = studentRes.data;
-            const processedMarks = mapSubjectMarks(marksRes.data, masterData.examConfigs, masterData.exams);
-
-            // Save to profile cache
-            studentProfileCache.set(studentId, {
-                student: fetchedStudent,
-                results: resultRes.data || [],
-                attendance: attendanceRes.data || [],
-                fees: feeRes.data || [],
-                subjectMarks: processedMarks,
-                timestamp: Date.now(),
-            });
-
-            setStudent(fetchedStudent);
-            setClasses(masterData.classes);
-            setSections(masterData.sections);
-            setExams(masterData.exams);
-            if (masterData.schoolInfo) setSchoolInfo(masterData.schoolInfo);
-
-            const studentClass = masterData.classes.find((c) => c.id === fetchedStudent.class_id);
-            if (studentClass) {
-                const matchedFeeStructs = masterData.feeStructures.filter(
-                    (f) => f.class_name === studentClass.name || matchesClassName(f.class_name, studentClass.name)
-                );
-                setFeeStructures(matchedFeeStructs);
-            }
-
-            setResults(resultRes.data || []);
-            setAttendance(attendanceRes.data || []);
-            setFees(feeRes.data || []);
-            setSubjectMarks(processedMarks);
-
-            setLoading(false);
         })();
 
         return () => {
             cancelled = true;
         };
-    }, [open, studentId, supabase]);
+    }, [open, studentId, refreshKey, supabase]);
 
     const currentClass = classes.find((c) => c.id === student?.class_id);
     const currentSection = sections.find((s) => s.id === student?.section_id);
@@ -223,52 +349,37 @@ export function StudentProfileSheet({
     const attendanceSummary = useMemo(() => {
         let present = 0;
         let absent = 0;
-        const monthly: Record<string, { present: number; absent: number }> = {};
+        let late = 0;
+        let leave = 0;
+        const monthly: Record<string, { present: number; absent: number; late: number; leave: number }> = {};
         for (const row of attendance) {
-            if (row.status === "P") present += 1;
-            if (row.status === "A") absent += 1;
+            const raw = (row.status || "").toUpperCase().trim();
             const month = row.att_date.slice(0, 7);
-            if (!monthly[month]) monthly[month] = { present: 0, absent: 0 };
-            if (row.status === "P") monthly[month].present += 1;
-            if (row.status === "A") monthly[month].absent += 1;
+            if (!monthly[month]) monthly[month] = { present: 0, absent: 0, late: 0, leave: 0 };
+            if (raw === "P" || raw === "PRESENT") {
+                present += 1;
+                monthly[month].present += 1;
+            } else if (raw === "A" || raw === "ABSENT") {
+                absent += 1;
+                monthly[month].absent += 1;
+            } else if (raw === "L" || raw === "LATE") {
+                late += 1;
+                monthly[month].late += 1;
+            } else if (raw === "LV" || raw === "LEAVE") {
+                leave += 1;
+                monthly[month].leave += 1;
+            }
         }
-        const total = present + absent;
+        const total = present + absent + late;
         return {
             present,
             absent,
-            percentage: total ? Math.round((present / total) * 100) : 0,
+            late,
+            leave,
+            total,
+            percentage: total ? Math.round(((present + late) / total) * 100) : 0,
             monthly,
         };
-    }, [attendance]);
-
-    const attendanceHeatmapData: HeatCalendarDatum[] = useMemo(() => {
-        return attendance.map((row) => {
-            const raw = (row.status || "").toUpperCase().trim();
-            let status: HeatCalendarDatum["status"] = "none";
-            let label = "No record";
-            let value = 0;
-
-            if (raw === "P" || raw === "PRESENT") {
-                status = "present";
-                label = "Present";
-                value = 100;
-            } else if (raw === "L" || raw === "LATE") {
-                status = "late";
-                label = "Late";
-                value = 50;
-            } else if (raw === "A" || raw === "ABSENT") {
-                status = "absent";
-                label = "Absent";
-                value = 0;
-            }
-
-            return {
-                date: row.att_date.slice(0, 10),
-                value,
-                status,
-                label,
-            };
-        });
     }, [attendance]);
 
     const currentGpa = useMemo(() => {
@@ -600,11 +711,11 @@ export function StudentProfileSheet({
                 .map((comp) => {
                     const pctSign = comp.changePercentage > 0 ? "+" : "";
                     const markSign = comp.changeTotalMarks > 0 ? "+" : "";
-                    const arrow = comp.direction === "up" ? "▲" : comp.direction === "down" ? "▼" : "●";
+                    const arrow = comp.direction === "up" ? "â–²" : comp.direction === "down" ? "â–¼" : "â—";
 
                     return `
                         <tr>
-                            <td style="text-align: left;"><strong>${escapeHtml(comp.fromExam)}</strong> → <strong>${escapeHtml(comp.toExam)}</strong></td>
+                            <td style="text-align: left;"><strong>${escapeHtml(comp.fromExam)}</strong> â†’ <strong>${escapeHtml(comp.toExam)}</strong></td>
                             <td class="pd-num">${comp.fromPercentage.toFixed(2)}%</td>
                             <td class="pd-num">${comp.toPercentage.toFixed(2)}%</td>
                             <td class="pd-text-center" data-emphasis="true">${arrow} ${pctSign}${comp.changePercentage.toFixed(2)}%</td>
@@ -644,11 +755,11 @@ export function StudentProfileSheet({
                 .map((row) => {
                     const cellsHTML = row.marksByExam
                         .map((m) => {
-                            if (m.total <= 0) return `<td class="pd-text-center" style="color: var(--p-ink-3);">—</td>`;
+                            if (m.total <= 0) return `<td class="pd-text-center" style="color: var(--p-ink-3);">â€”</td>`;
                             let changeBadge = "";
                             if (m.change !== null) {
                                 const sign = m.change > 0 ? "+" : "";
-                                const arrow = m.change > 0 ? "▲" : m.change < 0 ? "▼" : "●";
+                                const arrow = m.change > 0 ? "â–²" : m.change < 0 ? "â–¼" : "â—";
                                 changeBadge = `<div data-emphasis="true" style="font-size: 7.5pt; color: var(--p-ink-2);">${arrow} ${sign}${m.change.toFixed(1)}</div>`;
                             }
                             return `<td class="pd-text-center"><strong>${m.total}</strong>${changeBadge}</td>`;
@@ -711,12 +822,13 @@ export function StudentProfileSheet({
         const metaRowHtml = `
             <div class="pd-meta-row">
                 <div><strong>STUDENT:</strong> ${escapeHtml(student.name)} &nbsp;|&nbsp; <strong>ROLL:</strong> ${escapeHtml(student.roll)}</div>
-                <div><strong>CLASS:</strong> ${escapeHtml(currentClass?.name || "—")} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(currentSection?.name || "—")}</div>
+                <div><strong>CLASS:</strong> ${escapeHtml(currentClass?.name || "â€”")} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(currentSection?.name || "â€”")}</div>
                 <div><strong>STUDENT ID:</strong> ${escapeHtml(student.student_id || student.roll)}</div>
                 <div><strong>SESSION:</strong> ${escapeHtml(academicYear)}</div>
             </div>
         `;
 
+        const printStatusMeta = getStudentStatusMeta(student.status);
         const statTableHtml = `
             <table class="pd-table" style="margin-bottom: 5mm; text-align: center;">
                 <tbody>
@@ -724,13 +836,13 @@ export function StudentProfileSheet({
                         <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Current GPA</td>
                         <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Attendance Rate</td>
                         <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Exams Evaluated</td>
-                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Current Status</td>
+                        <td data-emphasis="true" style="width: 25%; font-size: 8.5pt; color: var(--p-ink-2);">Enrollment Status</td>
                     </tr>
                     <tr>
                         <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${currentGpa}</td>
                         <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${attendanceSummary.percentage}%</td>
                         <td class="pd-stat-num" style="font-size: 13pt; color: var(--p-ink);">${results.length}</td>
-                        <td data-emphasis="true" style="font-size: 12pt; color: #157A4A;">ACTIVE</td>
+                        <td data-emphasis="true" style="font-size: 12pt; color: ${printStatusMeta.printColor};">${escapeHtml(printStatusMeta.label.toUpperCase())}</td>
                     </tr>
                 </tbody>
             </table>
@@ -769,7 +881,7 @@ export function StudentProfileSheet({
 
         setPrintPreview({
             open: true,
-            title: `Academic Report — ${student.name}`,
+            title: `Academic Report â€” ${student.name}`,
             html,
             landscape: false,
         });
@@ -784,8 +896,8 @@ export function StudentProfileSheet({
             name: student.name,
             roll: student.roll,
             studentId: student.student_id || undefined,
-            className: currentClass?.name || "—",
-            sectionName: currentSection?.name || "—",
+            className: currentClass?.name || "â€”",
+            sectionName: currentSection?.name || "â€”",
             bloodGroup: student.blood_group || undefined,
             guardianName: student.father_name || student.mother_name || undefined,
             emergencyPhone: student.phone || undefined,
@@ -795,79 +907,7 @@ export function StudentProfileSheet({
         }, schoolInfo);
         setPrintPreview({
             open: true,
-            title: `Student ID Card (CR80) — ${student.name}`,
-            html,
-            landscape: false,
-        });
-    };
-
-    const handlePrintTestimonial = async () => {
-        if (!student) return;
-        const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
-        const [serialNumber, { generateTestimonialHtml }] = await Promise.all([
-            issueCertificateSerial({
-                certificateType: "TESTIMONIAL",
-                studentId: student.id,
-                studentName: student.name,
-                studentRoll: student.roll,
-                className: currentClass?.name ?? null,
-                academicYear,
-            }),
-            import("@/lib/print-document-builder"),
-        ]);
-        const html = generateTestimonialHtml({
-            studentName: student.name,
-            gender: student.gender || undefined,
-            fatherName: student.father_name || undefined,
-            motherName: student.mother_name || undefined,
-            address: student.address || undefined,
-            roll: student.roll,
-            studentId: student.student_id || undefined,
-            className: currentClass?.name || "—",
-            sectionName: currentSection?.name || undefined,
-            academicYear,
-            dateOfBirth: student.date_of_birth || undefined,
-        }, schoolInfo, { serialNumber });
-        setPrintPreview({
-            open: true,
-            title: `Testimonial — ${student.name}`,
-            html,
-            landscape: false,
-        });
-    };
-
-    const handlePrintTransferCertificate = async () => {
-        if (!student) return;
-        const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
-        const duesCleared = financialStats.pendingDue <= 0;
-        const [serialNumber, { generateTransferCertificateHtml }] = await Promise.all([
-            issueCertificateSerial({
-                certificateType: "TC",
-                studentId: student.id,
-                studentName: student.name,
-                studentRoll: student.roll,
-                className: currentClass?.name ?? null,
-                academicYear,
-                metadata: { duesCleared },
-            }),
-            import("@/lib/print-document-builder"),
-        ]);
-        const html = generateTransferCertificateHtml({
-            studentName: student.name,
-            fatherName: student.father_name || undefined,
-            motherName: student.mother_name || undefined,
-            roll: student.roll,
-            studentId: student.student_id || undefined,
-            admissionNo: student.student_id || `ADM-${student.roll}`,
-            lastClass: currentClass?.name || "—",
-            sectionName: currentSection?.name || undefined,
-            dateOfBirth: student.date_of_birth || undefined,
-            academicYear,
-            duesCleared,
-        }, schoolInfo, { serialNumber });
-        setPrintPreview({
-            open: true,
-            title: `Transfer Certificate — ${student.name}`,
+            title: `Student ID Card (CR80) â€” ${student.name}`,
             html,
             landscape: false,
         });
@@ -890,45 +930,13 @@ export function StudentProfileSheet({
             fatherPhone: student.phone || undefined,
             emergencyContact: student.phone || undefined,
             presentAddress: student.address || undefined,
-            permanentAddress: student.address || undefined,
+            permanentAddress: student.permanent_address || student.address || undefined,
         }, schoolInfo);
         setPrintPreview({
             open: true,
-            title: `Admission Form — ${student.name}`,
+            title: `Admission Form â€” ${student.name}`,
             html,
             landscape: false,
-        });
-    };
-
-    const handlePrintHonorCertificate = async () => {
-        if (!student) return;
-        const academicYear = schoolInfo?.current_academic_year || String(new Date().getFullYear());
-        const achievement = `Outstanding Academic Excellence & Exemplary Discipline (GPA: ${currentGpa})`;
-        const [serialNumber, { generateHonorCertificateHtml }] = await Promise.all([
-            issueCertificateSerial({
-                certificateType: "MERIT",
-                studentId: student.id,
-                studentName: student.name,
-                studentRoll: student.roll,
-                className: currentClass?.name ?? null,
-                academicYear,
-                metadata: { achievement },
-            }),
-            import("@/lib/print-document-builder"),
-        ]);
-        const html = generateHonorCertificateHtml({
-            studentName: student.name,
-            className: currentClass?.name || "—",
-            sectionName: currentSection?.name || undefined,
-            roll: student.roll,
-            achievement,
-            academicYear,
-        }, schoolInfo, { serialNumber });
-        setPrintPreview({
-            open: true,
-            title: `Honor Certificate — ${student.name}`,
-            html,
-            landscape: true,
         });
     };
 
@@ -986,7 +994,7 @@ export function StudentProfileSheet({
                 academicYear,
                 studentName: student.name,
                 fatherName: student.father_name || undefined,
-                className: currentClass?.name || "—",
+                className: currentClass?.name || "â€”",
                 sectionName: currentSection?.name || undefined,
                 roll: student.roll,
                 studentId: student.student_id || student.roll,
@@ -997,7 +1005,7 @@ export function StudentProfileSheet({
         );
         setPrintPreview({
             open: true,
-            title: `Admit Card — ${student.name}`,
+            title: `Admit Card â€” ${student.name}`,
             html,
             landscape: false,
         });
@@ -1011,7 +1019,7 @@ export function StudentProfileSheet({
 
         return (
             <Badge variant="secondary" className={`border font-semibold px-2.5 py-1 ${isUp ?"bg-[var(--success-bg)] border-[var(--success-border)] text-[var(--success-text)]" : isDown ?"bg-[var(--danger-bg)] border-[var(--danger-border)] text-[var(--danger-text)]" :"bg-[var(--surface-sunken)] border-border text-muted-foreground"}`} >
-                {isUp ? "▲ " : isDown ? "▼ " : "● "}
+                {isUp ? "â–² " : isDown ? "â–¼ " : "â— "}
                 {formatted}
             </Badge>
         );
@@ -1027,13 +1035,34 @@ export function StudentProfileSheet({
         }}>
             <DrawerContent side="right" size="xl" className="bg-background">
                 <DrawerHeader className="bg-card">
-                    <DrawerTitle>Student Profile</DrawerTitle>
+                    <DrawerTitle>Student profile</DrawerTitle>
                     <DrawerDescription>Results, attendance, fees, and details.</DrawerDescription>
                 </DrawerHeader>
                 {loading ? (
-                    <DrawerBody className="flex items-center justify-center p-8 text-sm text-text-muted">
-                        <Loader2 className="animate-spin mr-2.5 h-5 w-5 text-primary" />
-                        <span>Loading profile…</span>
+                    <DrawerBody className="space-y-5">
+                        <div className={`${DASH_CARD} p-5 sm:p-6 space-y-4`}>
+                            <div className="flex items-start gap-4">
+                                <Skeleton className="size-14 rounded-xl shrink-0" />
+                                <div className="flex-1 space-y-2">
+                                    <Skeleton className="h-6 w-48 rounded-md" />
+                                    <Skeleton className="h-4 w-56 rounded-md" />
+                                    <div className="flex gap-2 pt-1">
+                                        <Skeleton className="h-6 w-16 rounded-md" />
+                                        <Skeleton className="h-6 w-24 rounded-md" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex gap-2">
+                                <Skeleton className="h-9 w-28 rounded-lg" />
+                                <Skeleton className="h-9 w-28 rounded-lg" />
+                                <Skeleton className="h-9 w-28 rounded-lg" />
+                            </div>
+                        </div>
+                        <Skeleton className="h-10 w-80 max-w-full rounded-lg" />
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <Skeleton className="h-64 w-full rounded-2xl" />
+                            <Skeleton className="h-64 w-full rounded-2xl" />
+                        </div>
                     </DrawerBody>
                 ) : !student ? (
                     <DrawerBody className="flex items-center justify-center">
@@ -1046,28 +1075,54 @@ export function StudentProfileSheet({
                 ) : (
                     <DrawerBody className="space-y-5 sm:space-y-6">
                         {/* Profile Header Card */}
+                        {(() => {
+                            const status = normalizeStudentStatus(student.status);
+                            const statusMeta = getStudentStatusMeta(status);
+                            return (
                         <div className={`${DASH_CARD} p-5 sm:p-6`}>
                             <div className="flex flex-col gap-4">
                                 <div className="flex items-start gap-4 min-w-0">
-                                    <div className="h-14 w-14 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] border border-primary/20 flex items-center justify-center text-xl font-semibold shrink-0">
-                                        {student.name.charAt(0).toUpperCase()}
-                                    </div>
+                                    {student.photo_url && !photoFailed ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img
+                                            src={student.photo_url}
+                                            alt={student.name}
+                                            onError={() => setPhotoFailed(true)}
+                                            className="size-14 rounded-xl object-cover border border-border bg-card shrink-0"
+                                        />
+                                    ) : (
+                                        <div className="size-14 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] border border-primary/20 flex items-center justify-center text-xl font-semibold shrink-0">
+                                            {student.name.charAt(0).toUpperCase()}
+                                        </div>
+                                    )}
                                     <div className="min-w-0 flex-1">
-                                        <h2 className="gw-display text-[22px] sm:text-[24px] text-foreground leading-tight break-words">{student.name}</h2>
+                                        <div className="flex flex-wrap items-start justify-between gap-2">
+                                            <h2 className="gw-display text-[22px] sm:text-[24px] text-foreground leading-tight break-words">{student.name}</h2>
+                                            <Link
+                                                href={`/students/${student.id}`}
+                                                className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--link)] hover:underline shrink-0 pt-0.5"
+                                            >
+                                                <span>Full page</span>
+                                                <ExternalLink className="size-3.5" strokeWidth={1.75} />
+                                            </Link>
+                                        </div>
                                         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-text-secondary tabular-nums">
                                             <span className="font-semibold text-foreground">Roll {student.roll}</span>
-                                            <span aria-hidden="true">·</span>
-                                            <span>{currentClass?.name || "—"}</span>
-                                            <span aria-hidden="true">·</span>
-                                            <span>{currentSection?.name || "—"}</span>
+                                            <span aria-hidden="true">Â·</span>
+                                            <span>{currentClass?.name || "â€”"}</span>
+                                            <span aria-hidden="true">Â·</span>
+                                            <span>{currentSection?.name || "â€”"}</span>
                                             {student.student_id && (
                                                 <span className="inline-flex items-center gap-2 whitespace-nowrap">
-                                                    <span aria-hidden="true">·</span>
+                                                    <span aria-hidden="true">Â·</span>
                                                     <span>{student.student_id}</span>
                                                 </span>
                                             )}
                                         </div>
                                         <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                                            <Badge variant={statusMeta.badgeVariant} dot>
+                                                {statusMeta.label}
+                                            </Badge>
                                             <Badge variant="neutral">
                                                 {student.residence_type === "residential"
                                                     ? "Residential"
@@ -1085,82 +1140,108 @@ export function StudentProfileSheet({
                                     </div>
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+                                    <Button type="button" size="sm" className="h-9 gap-1.5 rounded-lg font-semibold" onClick={() => onRequestEdit?.(student)}>
+                                        <Pencil className="size-3.5" strokeWidth={1.75} />
+                                        <span>Edit profile</span>
+                                    </Button>
                                     <DropdownMenu
                                         align="end"
                                         buttonSize="sm"
-                                        triggerClassName="gap-1.5 rounded-lg border-border-strong bg-card"
+                                        triggerClassName="h-9 gap-1.5 rounded-lg border-border-strong bg-card"
                                         options={[
                                             {
-                                                label: "Examination Admit Card",
+                                                label: "Examination admit card",
                                                 onClick: () => setTimeout(() => void handlePrintAdmitCard(), 100),
-                                                Icon: <GraduationCap className="h-4 w-4" />,
+                                                Icon: <GraduationCap className="size-4" />,
                                             },
                                             {
-                                                label: "Student ID Card (CR80)",
+                                                label: "Student ID card (CR80)",
                                                 onClick: () => setTimeout(handlePrintIdCard, 100),
-                                                Icon: <CreditCard className="h-4 w-4" />,
+                                                Icon: <CreditCard className="size-4" />,
                                             },
                                             {
-                                                label: "Testimonial",
-                                                onClick: () => setTimeout(() => void handlePrintTestimonial(), 100),
-                                                Icon: <FileText className="h-4 w-4" />,
-                                            },
-                                            {
-                                                label: "Transfer Certificate (TC)",
-                                                onClick: () => setTimeout(() => void handlePrintTransferCertificate(), 100),
-                                                Icon: <MoveRight className="h-4 w-4" />,
-                                            },
-                                            {
-                                                label: "Admission Form (Archival)",
+                                                label: "Admission form (archival)",
                                                 onClick: () => setTimeout(handlePrintAdmissionForm, 100),
-                                                Icon: <School className="h-4 w-4" />,
+                                                Icon: <School className="size-4" />,
                                             },
                                             {
-                                                label: "Certificate of Merit",
-                                                onClick: () => setTimeout(() => void handlePrintHonorCertificate(), 100),
-                                                Icon: <Award className="h-4 w-4" />,
-                                            },
-                                            {
-                                                label: "Academic Progress Report",
+                                                label: "Academic progress report",
                                                 onClick: () => setTimeout(() => handlePrintReport(selectedCategoryTab), 100),
-                                                Icon: <Printer className="h-4 w-4" />,
+                                                Icon: <Printer className="size-4" />,
                                             },
                                         ]}
                                     >
                                         <span className="inline-flex items-center gap-1.5">
-                                            <Printer className="h-4 w-4 shrink-0" strokeWidth={1.75} />
-                                            <span>Print documents</span>
+                                            <Printer className="size-3.5 shrink-0" strokeWidth={1.75} />
+                                            <span>Print</span>
                                         </span>
                                     </DropdownMenu>
-                                    <Button asChild size="sm" variant="outline" className="gap-1.5 rounded-lg border-border-strong bg-card">
-                                        <Link href={`/students/${student.id}`}>
-                                            <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
-                                            <span>Open full page</span>
-                                        </Link>
-                                    </Button>
-                                    <Button size="sm" variant="outline" className="gap-1.5 rounded-lg border-border-strong bg-card" onClick={() => onRequestTransfer?.(student)}>
-                                        <MoveRight className="h-4 w-4" strokeWidth={1.75} />
-                                        Transfer
-                                    </Button>
-                                    <Button size="sm" className="gap-1.5 rounded-lg font-semibold" onClick={() => onRequestEdit?.(student)}>
-                                        <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                                        Edit profile
-                                    </Button>
-                                    {onRequestDelete && (
+                                    {onRequestStatusChange && (
                                         <Button
+                                            type="button"
                                             size="sm"
                                             variant="outline"
-                                            className="gap-1.5 rounded-lg text-[var(--danger-text)] border-[var(--danger-border)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger-text)]"
-                                            onClick={() => onRequestDelete(student)}
-                                            aria-label="Delete student"
+                                            className="h-9 gap-1.5 rounded-lg border-border-strong bg-card"
+                                            onClick={() =>
+                                                onRequestStatusChange(
+                                                    student,
+                                                    status === "active" ? "inactive" : "active"
+                                                )
+                                            }
                                         >
-                                            <Trash2 className="h-4 w-4" strokeWidth={1.75} />
-                                            <span className="sr-only sm:not-sr-only">Delete</span>
+                                            {status === "active" ? (
+                                                <>
+                                                    <UserMinus className="size-3.5" strokeWidth={1.75} />
+                                                    <span>Mark inactive</span>
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <UserCheck className="size-3.5" strokeWidth={1.75} />
+                                                    <span>Reactivate</span>
+                                                </>
+                                            )}
                                         </Button>
+                                    )}
+                                    {(onRequestTransfer || onRequestDelete) && (
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <Button
+                                                    type="button"
+                                                    size="icon-sm"
+                                                    variant="outline"
+                                                    aria-label="More profile actions"
+                                                    className="size-9 rounded-lg border-border-strong bg-card text-text-secondary hover:text-foreground"
+                                                >
+                                                    <MoreHorizontal className="size-4" strokeWidth={1.75} />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end" className="w-48">
+                                                {onRequestTransfer && (
+                                                    <DropdownMenuItem onSelect={() => onRequestTransfer(student)}>
+                                                        <MoveRight className="size-4" />
+                                                        <span>Transfer class</span>
+                                                    </DropdownMenuItem>
+                                                )}
+                                                {onRequestDelete && (
+                                                    <>
+                                                        {onRequestTransfer && <DropdownMenuSeparator />}
+                                                        <DropdownMenuItem
+                                                            variant="destructive"
+                                                            onSelect={() => onRequestDelete(student)}
+                                                        >
+                                                            <Trash2 className="size-4" />
+                                                            <span>Delete permanently</span>
+                                                        </DropdownMenuItem>
+                                                    </>
+                                                )}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
                                     )}
                                 </div>
                             </div>
                         </div>
+                            );
+                        })()}
 
                         <Tabs defaultValue="overview" className="space-y-5">
                             <TabsList className="w-full justify-start overflow-x-auto no-scrollbar">
@@ -1181,31 +1262,31 @@ export function StudentProfileSheet({
                                         <div className="divide-y divide-border/60">
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Gender</span>
-                                                <span className="text-[14px] text-foreground font-medium">{student.gender || "—"}</span>
+                                                <span className="text-[14px] text-foreground font-medium">{student.gender || "â€”"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Date of birth</span>
-                                                <span className="text-[14px] text-foreground font-medium tabular-nums">{student.date_of_birth || "—"}</span>
+                                                <span className="text-[14px] text-foreground font-medium tabular-nums">{student.date_of_birth || "â€”"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Father&apos;s name</span>
-                                                <span className="text-[14px] text-foreground font-medium">{student.father_name || "—"}</span>
+                                                <span className="text-[14px] text-foreground font-medium">{student.father_name || "â€”"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Mother&apos;s name</span>
-                                                <span className="text-[14px] text-foreground font-medium">{student.mother_name || "—"}</span>
+                                                <span className="text-[14px] text-foreground font-medium">{student.mother_name || "â€”"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Contact phone</span>
-                                                <span className="text-[14px] text-foreground font-medium tabular-nums">{student.phone || "—"}</span>
+                                                <span className="text-[14px] text-foreground font-medium tabular-nums">{student.phone || "â€”"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Guardian email</span>
-                                                <span className="text-[14px] text-foreground font-medium break-all">{student.guardian_email || "—"}</span>
+                                                <span className="text-[14px] text-foreground font-medium break-all">{student.guardian_email || "â€”"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Blood group</span>
-                                                <span className="text-[14px] text-foreground font-medium">{student.blood_group || "—"}</span>
+                                                <span className="text-[14px] text-foreground font-medium">{student.blood_group || "â€”"}</span>
                                             </div>
                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Address</span>
@@ -1233,7 +1314,7 @@ export function StudentProfileSheet({
                                             {student.residence_type === "residential" ? (
                                                 <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                     <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Hostel details</span>
-                                                    <span className="text-[14px] text-foreground font-medium">{student.dormitory_info || "—"}</span>
+                                                    <span className="text-[14px] text-foreground font-medium">{student.dormitory_info || "â€”"}</span>
                                                 </div>
                                             ) : (
                                                 <>
@@ -1247,15 +1328,15 @@ export function StudentProfileSheet({
                                                         <>
                                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Route</span>
-                                                                <span className="text-[14px] text-foreground font-medium">{student.transport_route || "—"}</span>
+                                                                <span className="text-[14px] text-foreground font-medium">{student.transport_route || "â€”"}</span>
                                                             </div>
                                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Pickup point</span>
-                                                                <span className="text-[14px] text-foreground font-medium">{student.pickup_point || "—"}</span>
+                                                                <span className="text-[14px] text-foreground font-medium">{student.pickup_point || "â€”"}</span>
                                                             </div>
                                                             <div className="flex flex-col sm:flex-row sm:items-baseline py-2.5">
                                                                 <span className="w-full sm:w-40 text-[13.5px] text-text-muted shrink-0 font-medium">Vehicle</span>
-                                                                <span className="text-[14px] text-foreground font-medium">{student.vehicle_no || "—"}</span>
+                                                                <span className="text-[14px] text-foreground font-medium">{student.vehicle_no || "â€”"}</span>
                                                             </div>
                                                         </>
                                                     )}
@@ -1268,15 +1349,25 @@ export function StudentProfileSheet({
                                 {/* 2-Segment KPI Strip */}
                                 <StatCardGroup columns={2}>
                                     <StatCardItem
-                                        label="Attendance Rate"
-                                        value={attendanceSummary.percentage}
-                                        unit="%"
-                                        delta={`${attendanceSummary.present}/${attendanceSummary.present + attendanceSummary.absent} days`}
-                                        deltaDirection={attendanceSummary.percentage >= 75 ? "up" : "down"}
+                                        label="Attendance rate"
+                                        value={attendanceSummary.total === 0 ? "â€”" : attendanceSummary.percentage}
+                                        unit={attendanceSummary.total === 0 ? undefined : "%"}
+                                        delta={
+                                            attendanceSummary.total > 0
+                                                ? `${attendanceSummary.present + attendanceSummary.late}/${attendanceSummary.total} days`
+                                                : "No records"
+                                        }
+                                        deltaDirection={
+                                            attendanceSummary.total === 0
+                                                ? "flat"
+                                                : attendanceSummary.percentage >= 75
+                                                    ? "up"
+                                                    : "down"
+                                        }
                                         goodDirection="up"
                                     />
                                     <StatCardItem
-                                        label="Current Cumulative GPA"
+                                        label="Current cumulative GPA"
                                         value={currentGpa}
                                         delta={results.length > 0 ? `${results.length} exam${results.length === 1 ? "" : "s"}` : "No exams"}
                                         goodDirection="neutral"
@@ -1286,36 +1377,27 @@ export function StudentProfileSheet({
 
                             <TabsContent value="academic" className="space-y-4">
                                 {/* Action & Filter Bar for Academic Tab */}
-                                <div className="flex items-center justify-between flex-wrap gap-3 bg-surface-sunken p-3.5 rounded-lg">
-                                    <div className="flex items-center gap-1.5 bg-background p-1 rounded-lg border border-border overflow-x-auto no-scrollbar max-w-full sm:flex-wrap">
-                                        <Button
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+                                    <Select
+                                        value={selectedCategoryTab}
+                                        onValueChange={(v) => setSelectedCategoryTab(v as ExamCategory | "all")}
+                                    >
+                                        <SelectTrigger
+                                            aria-label="Filter examination category"
                                             size="sm"
-                                            variant={selectedCategoryTab === "all" ? "default" : "ghost"}
-                                            className="min-h-0 h-8 px-3 shrink-0 whitespace-nowrap"
-                                            onClick={() => setSelectedCategoryTab("all")}
+                                            className="w-full sm:w-[210px]"
                                         >
-                                            All Examinations
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant={selectedCategoryTab === "mct" ? "default" : "ghost"}
-                                            className="min-h-0 h-8 px-3 shrink-0 whitespace-nowrap"
-                                            onClick={() => setSelectedCategoryTab("mct")}
-                                        >
-                                            MCT vs MCT
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant={selectedCategoryTab === "semesterAndStandalone" ? "default" : "ghost"}
-                                            className="min-h-0 h-8 px-3 shrink-0 whitespace-nowrap"
-                                            onClick={() => setSelectedCategoryTab("semesterAndStandalone")}
-                                        >
-                                            Semester vs Semester vs Standalone
-                                        </Button>
-                                    </div>
-                                    <Button size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="w-full sm:w-auto min-h-0 h-9 sm:h-8.5 gap-1.5">
+                                            <SelectValue placeholder="All examinations" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All examinations</SelectItem>
+                                            <SelectItem value="mct">MCT vs MCT</SelectItem>
+                                            <SelectItem value="semesterAndStandalone">Semester &amp; standalone</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <Button type="button" size="sm" onClick={() => handlePrintReport(selectedCategoryTab)} className="w-full sm:w-auto min-h-0 h-9 gap-1.5">
                                         <Printer className="h-4 w-4" />
-                                        Print
+                                        Print report
                                     </Button>
                                 </div>
 
@@ -1323,7 +1405,7 @@ export function StudentProfileSheet({
                                 <Card>
                                     <CardHeader>
                                         <CardTitle className="text-sm">
-                                            Performance Trend ({selectedCategoryTab === "all" ? "All Exams" : selectedCategoryTab === "mct" ? "MCT Exams" : "Semester & Standalone Exams"})
+                                            Performance trend ({selectedCategoryTab === "all" ? "All exams" : selectedCategoryTab === "mct" ? "MCT exams" : "Semester & standalone"})
                                         </CardTitle>
                                     </CardHeader>
                                     <CardContent className="h-64">
@@ -1334,34 +1416,30 @@ export function StudentProfileSheet({
                                 {/* Categorized Exam Comparisons */}
                                 <Card>
                                     <CardHeader>
-                                        <div className="flex items-center justify-between flex-wrap gap-2">
-                                            <CardTitle className="text-sm flex items-center gap-2">
-                                                <TrendingUp size={16} strokeWidth={1.5} className="text-primary" />
-                                                Exam Performance Comparisons
-                                            </CardTitle>
-                                        </div>
+                                        <CardTitle className="text-sm">
+                                            Exam performance comparisons
+                                        </CardTitle>
                                     </CardHeader>
                                     <CardContent className="space-y-4">
                                         {/* MCT vs MCT Comparison */}
                                         {(selectedCategoryTab === "all" || selectedCategoryTab === "mct") && categorizedComparisons.mct.length > 0 && (
                                             <div className="space-y-2">
-                                                <h3 className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                                                    <span className="h-2 w-2 rounded-full bg-foreground"></span>
-                                                    MCT vs MCT Comparison
+                                                <h3 className="text-[13px] font-semibold text-text-muted">
+                                                    MCT vs MCT comparison
                                                 </h3>
                                                 <div className="grid gap-2">
                                                     {categorizedComparisons.mct.map((comp, idx) => (
-                                                        <div key={idx} className="rounded-lg bg-surface-sunken p-3.5 flex items-center justify-between flex-wrap gap-3">
-                                                            <div className="flex items-center gap-3">
+                                                        <div key={idx} className="rounded-lg border border-border bg-background/60 p-3.5 flex items-center justify-between flex-wrap gap-3">
+                                                            <div className="flex items-center gap-3 tabular-nums">
                                                                 <div className="text-center min-w-[80px]">
                                                                     <p className="text-xs text-muted-foreground font-medium">{comp.fromExam}</p>
                                                                     <p className="text-base font-semibold">{comp.fromPercentage.toFixed(2)}%</p>
                                                                     <p className="text-[13px] text-muted-foreground">({comp.fromTotalMarks} marks)</p>
                                                                 </div>
                                                                 <div className="flex items-center px-1">
-                                                                    {comp.direction === "up" && <ArrowUp size={18} className="text-[var(--success-text)]" />}
-                                                                    {comp.direction === "down" && <ArrowDown size={18} className="text-[var(--danger-text)]" />}
-                                                                    {comp.direction === "same" && <Minus size={18} className="text-text-disabled" />}
+                                                                    {comp.direction === "up" && <ArrowUp className="size-4 text-[var(--success-text)]" strokeWidth={1.75} />}
+                                                                    {comp.direction === "down" && <ArrowDown className="size-4 text-[var(--danger-text)]" strokeWidth={1.75} />}
+                                                                    {comp.direction === "same" && <Minus className="size-4 text-text-disabled" strokeWidth={1.75} />}
                                                                 </div>
                                                                 <div className="text-center min-w-[80px]">
                                                                     <p className="text-xs text-muted-foreground font-medium">{comp.toExam}</p>
@@ -1369,10 +1447,10 @@ export function StudentProfileSheet({
                                                                     <p className="text-[13px] text-muted-foreground">({comp.toTotalMarks} marks)</p>
                                                                 </div>
                                                             </div>
-                                                            <div className="flex items-center gap-2">
+                                                            <div className="flex items-center gap-2 tabular-nums">
                                                                 {formatDeltaBadge(comp.changePercentage, "%")}
                                                                 <span className="font-medium text-xs text-muted-foreground">
-                                                                    {comp.changeTotalMarks > 0 ? "+" : ""}{comp.changeTotalMarks.toFixed(2)} Marks
+                                                                    {comp.changeTotalMarks > 0 ? "+" : ""}{comp.changeTotalMarks.toFixed(2)} marks
                                                                 </span>
                                                             </div>
                                                         </div>
@@ -1384,23 +1462,22 @@ export function StudentProfileSheet({
                                         {/* Semester vs Semester vs Standalone Comparison */}
                                         {(selectedCategoryTab === "all" || selectedCategoryTab === "semesterAndStandalone") && categorizedComparisons.semesterAndStandalone.length > 0 && (
                                             <div className="space-y-2 pt-1">
-                                                <h3 className="text-xs font-semibold text-text-muted flex items-center gap-1.5">
-                                                    <span className="h-2 w-2 rounded-full bg-text-muted"></span>
-                                                    Semester vs Semester vs Standalone Comparison
+                                                <h3 className="text-[13px] font-semibold text-text-muted">
+                                                    Semester &amp; standalone comparison
                                                 </h3>
                                                 <div className="grid gap-2">
                                                     {categorizedComparisons.semesterAndStandalone.map((comp, idx) => (
-                                                        <div key={idx} className="rounded-lg bg-surface-sunken p-3.5 flex items-center justify-between flex-wrap gap-3">
-                                                            <div className="flex items-center gap-3">
+                                                        <div key={idx} className="rounded-lg border border-border bg-background/60 p-3.5 flex items-center justify-between flex-wrap gap-3">
+                                                            <div className="flex items-center gap-3 tabular-nums">
                                                                 <div className="text-center min-w-[80px]">
                                                                     <p className="text-xs text-muted-foreground font-medium">{comp.fromExam}</p>
                                                                     <p className="text-base font-semibold">{comp.fromPercentage.toFixed(2)}%</p>
                                                                     <p className="text-[13px] text-muted-foreground">({comp.fromTotalMarks} marks)</p>
                                                                 </div>
                                                                 <div className="flex items-center px-1">
-                                                                    {comp.direction === "up" && <ArrowUp size={18} className="text-[var(--success-text)]" />}
-                                                                    {comp.direction === "down" && <ArrowDown size={18} className="text-[var(--danger-text)]" />}
-                                                                    {comp.direction === "same" && <Minus size={18} className="text-text-disabled" />}
+                                                                    {comp.direction === "up" && <ArrowUp className="size-4 text-[var(--success-text)]" strokeWidth={1.75} />}
+                                                                    {comp.direction === "down" && <ArrowDown className="size-4 text-[var(--danger-text)]" strokeWidth={1.75} />}
+                                                                    {comp.direction === "same" && <Minus className="size-4 text-text-disabled" strokeWidth={1.75} />}
                                                                 </div>
                                                                 <div className="text-center min-w-[80px]">
                                                                     <p className="text-xs text-muted-foreground font-medium">{comp.toExam}</p>
@@ -1408,10 +1485,10 @@ export function StudentProfileSheet({
                                                                     <p className="text-[13px] text-muted-foreground">({comp.toTotalMarks} marks)</p>
                                                                 </div>
                                                             </div>
-                                                            <div className="flex items-center gap-2">
+                                                            <div className="flex items-center gap-2 tabular-nums">
                                                                 {formatDeltaBadge(comp.changePercentage, "%")}
                                                                 <span className="font-medium text-xs text-muted-foreground">
-                                                                    {comp.changeTotalMarks > 0 ? "+" : ""}{comp.changeTotalMarks.toFixed(2)} Marks
+                                                                    {comp.changeTotalMarks > 0 ? "+" : ""}{comp.changeTotalMarks.toFixed(2)} marks
                                                                 </span>
                                                             </div>
                                                         </div>
@@ -1439,7 +1516,7 @@ export function StudentProfileSheet({
                                 {subjectTrend.orderedExams.length > 0 && subjectTrend.rows.length > 0 && (
                                     <Card>
                                         <CardHeader>
-                                            <CardTitle className="text-sm">Subject-wise Marks & Differences Across Exams</CardTitle>
+                                            <CardTitle className="text-sm">Subject marks across exams</CardTitle>
                                         </CardHeader>
                                         <CardContent>
                                             {(() => {
@@ -1488,7 +1565,7 @@ export function StudentProfileSheet({
                                                                                         )}
                                                                                     </div>
                                                                                 ) : (
-                                                                                    <span className="text-muted-foreground text-xs">—</span>
+                                                                                    <span className="text-muted-foreground text-xs">â€”</span>
                                                                                 )}
                                                                             </TableCell>
                                                                         ))}
@@ -1505,7 +1582,7 @@ export function StudentProfileSheet({
 
                                 {/* Exam History */}
                                 <Card>
-                                    <CardHeader><CardTitle className="text-sm">Exam History</CardTitle></CardHeader>
+                                    <CardHeader><CardTitle className="text-sm">Exam history</CardTitle></CardHeader>
                                     <CardContent className="space-y-3">
                                         {results.length === 0 && <p className="text-sm text-muted-foreground">No exam records.</p>}
                                         {results.map((r) => (
@@ -1538,42 +1615,44 @@ export function StudentProfileSheet({
                                         value={attendanceSummary.absent}
                                         goodDirection="down"
                                         deltaDirection={
-                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                            attendanceSummary.total === 0
                                                 ? "flat"
                                                 : attendanceSummary.absent > 0
                                                     ? "up"
                                                     : "down"
                                         }
                                         delta={
-                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                            attendanceSummary.total === 0
                                                 ? "No records yet"
-                                                : attendanceSummary.absent > 0
-                                                    ? "Missed days"
-                                                    : "Zero absences"
+                                                : attendanceSummary.late > 0
+                                                    ? `${attendanceSummary.late} late arrival${attendanceSummary.late === 1 ? "" : "s"}`
+                                                    : attendanceSummary.absent > 0
+                                                        ? "Missed days"
+                                                        : "Zero absences"
                                         }
                                     />
                                     <StatCardItem
-                                        label="Attendance Rate"
+                                        label="Attendance rate"
                                         value={
-                                            attendanceSummary.present + attendanceSummary.absent === 0
-                                                ? "—"
+                                            attendanceSummary.total === 0
+                                                ? "â€”"
                                                 : attendanceSummary.percentage
                                         }
                                         unit={
-                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                            attendanceSummary.total === 0
                                                 ? undefined
                                                 : "%"
                                         }
                                         goodDirection="up"
                                         deltaDirection={
-                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                            attendanceSummary.total === 0
                                                 ? "flat"
                                                 : attendanceSummary.percentage >= 75
                                                     ? "up"
                                                     : "down"
                                         }
                                         delta={
-                                            attendanceSummary.present + attendanceSummary.absent === 0
+                                            attendanceSummary.total === 0
                                                 ? "No records yet"
                                                 : attendanceSummary.percentage >= 75
                                                     ? "On track"
@@ -1583,17 +1662,17 @@ export function StudentProfileSheet({
                                 </StatCardGroup>
                                 <Card>
                                     <CardContent className="p-5">
-                                        <HeatCalendar
-                                            data={attendanceHeatmapData}
-                                            mode="status"
-                                            weeks={16}
-                                            title="Attendance Activity"
-                                            subtitle="Daily presence across the last 16 weeks"
+                                        <AttendanceCalendar
+                                            records={attendance}
+                                            events={calendarEvents}
+                                            title="Attendance & academic calendar"
+                                            compact
+                                            calendarHref="/administration/calendar"
                                         />
                                     </CardContent>
                                 </Card>
                                 <Card>
-                                    <CardHeader><CardTitle className="text-sm">Monthly Breakdown</CardTitle></CardHeader>
+                                    <CardHeader><CardTitle className="text-sm">Monthly breakdown</CardTitle></CardHeader>
                                     <CardContent className="space-y-3">
                                         {Object.keys(attendanceSummary.monthly).length === 0 ? (
                                             <p className="text-sm text-text-muted py-3 text-center">No attendance records found for this student.</p>
@@ -1605,6 +1684,18 @@ export function StudentProfileSheet({
                                                         <span className="text-[var(--success-text)]">P: {v.present}</span>
                                                         <span className="text-border-strong mx-2">|</span>
                                                         <span className="text-[var(--danger-text)]">A: {v.absent}</span>
+                                                        {v.late > 0 && (
+                                                            <>
+                                                                <span className="text-border-strong mx-2">|</span>
+                                                                <span className="text-[var(--warning-text)]">L: {v.late}</span>
+                                                            </>
+                                                        )}
+                                                        {v.leave > 0 && (
+                                                            <>
+                                                                <span className="text-border-strong mx-2">|</span>
+                                                                <span className="text-[var(--info-text)]">LV: {v.leave}</span>
+                                                            </>
+                                                        )}
                                                     </span>
                                                 </div>
                                             ))
@@ -1616,61 +1707,61 @@ export function StudentProfileSheet({
                             <TabsContent value="fees" className="space-y-4">
                                 <Card>
                                     <CardHeader className="flex flex-row items-center justify-between pb-2">
-                                        <CardTitle className="text-sm font-semibold">Financial Summary ({new Date().getFullYear()})</CardTitle>
+                                        <CardTitle className="text-sm font-semibold">
+                                            Financial summary ({schoolInfo?.current_academic_year || new Date().getFullYear()})
+                                        </CardTitle>
                                         <Button
+                                            asChild
                                             size="sm"
-                                            className="h-8 bg-primary text-primary-foreground hover:bg-primary-hover"
-                                            onClick={() => {
-                                                if (student) {
-                                                    window.location.href = `/finance/tuition/collect?student_id=${student.id}`;
-                                                }
-                                            }}
+                                            className="h-9 bg-primary text-primary-foreground hover:bg-primary-hover"
                                         >
-                                            Collect Fees
+                                            <Link href={`/finance/tuition/collect?student_id=${student.id}`}>
+                                                Collect fees
+                                            </Link>
                                         </Button>
                                     </CardHeader>
                                     <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                                        <div className="rounded-lg border border-border bg-surface p-3.5">
-                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Annual Fee</p>
-                                            <p className="text-lg font-semibold font-mono text-foreground">{formatTaka(financialStats.annualAssigned)}</p>
+                                        <div className="rounded-lg border border-border bg-background/60 p-3.5">
+                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Annual fee</p>
+                                            <p className="text-lg font-semibold font-mono text-foreground tabular-nums">{formatTaka(financialStats.annualAssigned)}</p>
                                         </div>
-                                        <div className="rounded-lg border border-border bg-surface p-3.5">
-                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Total Paid</p>
+                                        <div className="rounded-lg border border-border bg-background/60 p-3.5">
+                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Total paid</p>
                                             <p className="text-lg font-semibold text-[var(--success-text)] tabular-nums">{formatTaka(financialStats.totalPaid)}</p>
                                         </div>
-                                        <div className="rounded-lg border border-border bg-surface p-3.5">
-                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Total Discount</p>
+                                        <div className="rounded-lg border border-border bg-background/60 p-3.5">
+                                            <p className="text-[13px] font-semibold text-muted-foreground mb-1">Total discount</p>
                                             <p className="text-lg font-semibold text-[var(--warning-text)] tabular-nums">{formatTaka(financialStats.totalDiscount)}</p>
                                         </div>
                                         <div className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] p-3.5">
-                                            <p className="text-[13px] font-semibold text-[var(--danger-text)] mb-1">Pending Due</p>
+                                            <p className="text-[13px] font-semibold text-[var(--danger-text)] mb-1">Pending due</p>
                                             <p className="text-lg font-semibold font-mono text-[var(--danger-text)] tabular-nums">{formatTaka(financialStats.pendingDue)}</p>
                                         </div>
                                     </CardContent>
                                 </Card>
 
                                 <Card>
-                                    <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold">Fee Payment History ({fees.length})</CardTitle></CardHeader>
+                                    <CardHeader className="pb-3"><CardTitle className="text-sm font-semibold">Fee payment history ({fees.length})</CardTitle></CardHeader>
                                     <CardContent className="space-y-3">
                                         {fees.length === 0 && <p className="text-sm text-muted-foreground py-4 text-center">No payment history found for this student.</p>}
                                         {fees.map((f) => {
                                             const isVoid = isPaymentVoid(f);
                                             return (
-                                                <div key={f.id || f.receipt_number} className={`flex items-center justify-between border-b border-border pb-3 last:border-0 last:pb-0 ${isVoid ? 'opacity-50 line-through' : ''}`}>
+                                                <div key={f.id || f.receipt_number} className={`flex items-center justify-between border-b border-border pb-3 last:border-0 last:pb-0 ${isVoid ? 'opacity-65' : ''}`}>
                                                     <div>
                                                         <div className="flex items-center gap-2">
-                                                            <p className="text-sm font-semibold text-foreground">{f.fee_type}</p>
+                                                            <p className={`text-sm font-semibold text-foreground ${isVoid ? 'line-through' : ''}`}>{f.fee_type}</p>
                                                             {isVoid ? (
-                                                                <Badge variant="outline" className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px] font-semibold px-1.5 h-4">VOIDED</Badge>
+                                                                <Badge variant="destructive" className="h-5 px-2 text-[13px]">Void</Badge>
                                                             ) : (
-                                                                <Badge className="bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] text-[13px] font-semibold px-1.5 h-4">PAID</Badge>
+                                                                <Badge variant="success" className="h-5 px-2 text-[13px]">Paid</Badge>
                                                             )}
                                                         </div>
-                                                        <p className="text-xs text-muted-foreground font-mono mt-0.5">{f.receipt_number}</p>
+                                                        <p className="text-xs text-muted-foreground font-mono mt-0.5 tabular-nums">{f.receipt_number}</p>
                                                     </div>
                                                     <div className="text-right text-sm">
-                                                        <p className="font-mono font-semibold text-foreground">{formatTaka(f.amount_paid)}</p>
-                                                        <p className="text-xs text-muted-foreground mt-0.5">{formatDhakaDate(f.payment_date)}</p>
+                                                        <p className={`font-mono font-semibold tabular-nums ${isVoid ? 'line-through text-text-muted' : 'text-foreground'}`}>{formatTaka(f.amount_paid)}</p>
+                                                        <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">{formatDhakaDate(f.payment_date)}</p>
                                                     </div>
                                                 </div>
                                             );

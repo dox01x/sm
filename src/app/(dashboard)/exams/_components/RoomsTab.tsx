@@ -46,6 +46,7 @@ import {
   Trash2,
   Pencil,
   DoorOpen,
+  Wand2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -86,6 +87,15 @@ export function RoomsTab() {
   const [loading, setLoading] = useState(true);
 
   const [roomDialogOpen, setRoomDialogOpen] = useState(false);
+  const [batchDialogOpen, setBatchDialogOpen] = useState(false);
+  const [batchForm, setBatchForm] = useState({
+    prefix: "Room ",
+    startNumber: "101",
+    count: "6",
+    tablesCount: "20",
+    seatsPerTable: "2",
+    columnsCount: "3",
+  });
   const [submitting, setSubmitting] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearch = useDebounce(searchQuery, 300);
@@ -330,6 +340,26 @@ export function RoomsTab() {
 
     setDeleting(true);
     try {
+      const [seatRes, dutyRes] = await Promise.all([
+        supabase
+          .from("exam_seat_plans")
+          .select("id", { count: "exact", head: true })
+          .eq("room_id", room.id),
+        supabase
+          .from("exam_duties")
+          .select("id", { count: "exact", head: true })
+          .eq("room_id", room.id),
+      ]);
+      const linkedSeats = seatRes.count ?? 0;
+      const linkedDuties = dutyRes.count ?? 0;
+      if (linkedSeats > 0 || linkedDuties > 0) {
+        toast.error(
+          `Cannot delete "${room.name}": referenced by ${linkedSeats} seat plan(s) and ${linkedDuties} exam duty assignment(s). Clear them first.`
+        );
+        setConfirmDeleteState({ open: false, room: null });
+        return;
+      }
+
       const { error } = await supabase.from("rooms").delete().eq("id", room.id);
       if (error) throw error;
       toast.success(`Room "${room.name}" deleted`);
@@ -339,6 +369,98 @@ export function RoomsTab() {
       toast.error(err instanceof Error ? err.message : "Failed to delete room");
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleBatchAddRooms = async () => {
+    const startNo = Number.parseInt(batchForm.startNumber, 10);
+    const count = Number.parseInt(batchForm.count, 10);
+    const parsedTables = Number.parseInt(batchForm.tablesCount, 10);
+    const parsedSeats = Number.parseInt(batchForm.seatsPerTable, 10);
+    const parsedCols = Number.parseInt(batchForm.columnsCount, 10);
+    const tables = Number.isFinite(parsedTables) ? Math.max(0, parsedTables) : 20;
+    const seats = Number.isFinite(parsedSeats) ? Math.max(1, parsedSeats) : 2;
+    const cols = Number.isFinite(parsedCols) ? Math.max(1, Math.min(8, parsedCols)) : 3;
+    if (!Number.isFinite(startNo) || !Number.isFinite(count) || count < 1 || count > 30) {
+      toast.error("Enter a valid starting room number and count (1â€“30)");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const existingNames = new Set(rooms.map((r) => r.name.trim().toLowerCase()));
+      const baseOrder = rooms.reduce(
+        (max, r) => Math.max(max, Number(r.order_index ?? 0)),
+        0
+      );
+      const payloads: Array<{
+        name: string;
+        capacity: number;
+        tables_count: number;
+        seats_per_table: number;
+        columns_count: number;
+        door_position: DoorPosition;
+        order_index: number;
+      }> = [];
+
+      for (let i = 0; i < count; i++) {
+        const roomName = `${batchForm.prefix}${startNo + i}`.trim();
+        if (existingNames.has(roomName.toLowerCase())) continue;
+        payloads.push({
+          name: roomName,
+          capacity: tables * seats,
+          tables_count: tables,
+          seats_per_table: seats,
+          columns_count: cols,
+          door_position: "front_left",
+          order_index: baseOrder + payloads.length + 1,
+        });
+      }
+
+      if (payloads.length === 0) {
+        toast.info("All rooms in that range already exist.");
+        setBatchDialogOpen(false);
+        return;
+      }
+
+      const { error } = await supabase.from("rooms").insert(payloads);
+      if (error) {
+        if (error.code === "23505") {
+          toast.error("One or more room names already exist. Refresh and try a different range.");
+          void loadData();
+          return;
+        }
+        if (!isMissingLayoutColumnError(error)) throw error;
+        const legacyPayloads = payloads.map(({ columns_count: _c, door_position: _d, ...rest }) => rest);
+        const { data: insertedFallback, error: fbErr } = await supabase
+          .from("rooms")
+          .insert(legacyPayloads)
+          .select("id");
+        if (fbErr) {
+          if (fbErr.code === "23505") {
+            toast.error("One or more room names already exist. Refresh and try a different range.");
+            void loadData();
+            return;
+          }
+          throw fbErr;
+        }
+        for (const row of insertedFallback ?? []) {
+          if (row.id) {
+            writeCachedRoomLayout(row.id, {
+              columns_count: cols,
+              door_position: "front_left",
+            });
+          }
+        }
+      }
+
+      toast.success(`Added ${payloads.length} room${payloads.length === 1 ? "" : "s"}`);
+      setBatchDialogOpen(false);
+      void loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Failed to batch add rooms");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -371,6 +493,11 @@ export function RoomsTab() {
             variant: "default",
             onClick: openAddRoom,
           }}
+          secondaryAction={{
+            label: "Batch add rooms",
+            variant: "outline",
+            onClick: () => setBatchDialogOpen(true),
+          }}
         />
       ) : (
         <section
@@ -401,6 +528,18 @@ export function RoomsTab() {
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
               </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-label="Batch add rooms"
+                onClick={() => setBatchDialogOpen(true)}
+                className="h-11 sm:h-10 px-3 rounded-lg border-border-strong bg-card gap-1.5 shrink-0"
+              >
+                <Wand2 className="size-4 text-primary" strokeWidth={1.75} />
+                <span className="hidden sm:inline">Batch add</span>
+              </Button>
 
               <Button
                 type="button"
@@ -466,15 +605,15 @@ export function RoomsTab() {
                             {room.name}
                           </TableCell>
                           <TableCell className="text-center tabular-nums text-[13.5px] text-foreground">
-                            {room.tables_count ?? "—"}
+                            {room.tables_count ?? "â€”"}
                           </TableCell>
                           <TableCell className="text-center tabular-nums text-[13.5px] text-foreground">
-                            {room.seats_per_table ?? "—"}
+                            {room.seats_per_table ?? "â€”"}
                           </TableCell>
                           <TableCell className="text-center tabular-nums text-[13px] text-text-muted">
                             {room.tables_count > 0
-                              ? `${room.rows_count} rows × ${room.columns_count} cols`
-                              : "—"}
+                              ? `${room.rows_count} rows Ã— ${room.columns_count} cols`
+                              : "â€”"}
                           </TableCell>
                           <TableCell className="text-center text-[13px] text-text-secondary">
                             {DOOR_LABELS[room.door_position] || "Front left"}
@@ -543,7 +682,7 @@ export function RoomsTab() {
                           </div>
                           <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
                             {room.tables_count > 0
-                              ? `${room.tables_count} benches × ${room.seats_per_table} seats · ${room.rows_count}×${room.columns_count} grid`
+                              ? `${room.tables_count} benches Ã— ${room.seats_per_table} seats Â· ${room.rows_count}Ã—${room.columns_count} grid`
                               : "Manual capacity"}
                           </p>
                         </div>
@@ -561,7 +700,7 @@ export function RoomsTab() {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-9 px-2.5 text-text-secondary"
+                            className="h-11 sm:h-9 px-3 sm:px-2.5 text-text-secondary"
                             onClick={() => openEditRoom(room)}
                           >
                             <Pencil className="size-3.5 mr-1" /> Edit
@@ -570,7 +709,7 @@ export function RoomsTab() {
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="h-9 px-2.5 text-destructive hover:bg-destructive/10"
+                            className="h-11 sm:h-9 px-3 sm:px-2.5 text-destructive hover:bg-destructive/10"
                             onClick={() =>
                               setConfirmDeleteState({ open: true, room })
                             }
@@ -706,7 +845,7 @@ export function RoomsTab() {
                 />
                 {roomForm.tables_count > 0 && (
                   <span className="text-[13px] text-text-muted tabular-nums">
-                    Calculated: {roomForm.tables_count} ×{" "}
+                    Calculated: {roomForm.tables_count} Ã—{" "}
                     {roomForm.seats_per_table}
                   </span>
                 )}
@@ -845,7 +984,7 @@ export function RoomsTab() {
                 </span>
                 <span>
                   {totalPreviewBenches > 0
-                    ? `${roomForm.rows_count} rows × ${roomForm.columns_count} cols · ${DOOR_LABELS[roomForm.door_position]} door`
+                    ? `${roomForm.rows_count} rows Ã— ${roomForm.columns_count} cols Â· ${DOOR_LABELS[roomForm.door_position]} door`
                     : `${DOOR_LABELS[roomForm.door_position]} door`}
                 </span>
               </div>
@@ -861,7 +1000,7 @@ export function RoomsTab() {
                     roomForm.door_position === "front_right") && (
                       <div
                         className={cn(
-                          "flex items-center text-[11.5px] font-medium text-primary",
+                          "flex items-center text-[13px] font-medium text-primary",
                           roomForm.door_position === "front_right"
                             ? "justify-end"
                             : "justify-start"
@@ -896,7 +1035,7 @@ export function RoomsTab() {
                     roomForm.door_position === "back_right") && (
                       <div
                         className={cn(
-                          "flex items-center text-[11.5px] font-medium text-primary",
+                          "flex items-center text-[13px] font-medium text-primary",
                           roomForm.door_position === "back_right"
                             ? "justify-end"
                             : "justify-start"
@@ -939,6 +1078,101 @@ export function RoomsTab() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Batch Add Rooms Dialog */}
+      <Dialog open={batchDialogOpen} onOpenChange={setBatchDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-[17px] font-semibold">
+              Batch add exam rooms
+            </DialogTitle>
+            <DialogDescription className="text-[13.5px]">
+              Create multiple numbered rooms with identical bench layouts in one step.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3 py-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="batch-room-prefix" className="text-[13px]">Prefix</Label>
+              <Input
+                id="batch-room-prefix"
+                value={batchForm.prefix}
+                onChange={(e) => setBatchForm((p) => ({ ...p, prefix: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="batch-room-start" className="text-[13px]">Start number</Label>
+              <Input
+                id="batch-room-start"
+                type="number"
+                value={batchForm.startNumber}
+                onChange={(e) => setBatchForm((p) => ({ ...p, startNumber: e.target.value }))}
+                className="tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="batch-room-count" className="text-[13px]">Rooms to create</Label>
+              <Input
+                id="batch-room-count"
+                type="number"
+                min="1"
+                max="30"
+                value={batchForm.count}
+                onChange={(e) => setBatchForm((p) => ({ ...p, count: e.target.value }))}
+                className="tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="batch-room-benches" className="text-[13px]">Benches / room</Label>
+              <Input
+                id="batch-room-benches"
+                type="number"
+                min="1"
+                value={batchForm.tablesCount}
+                onChange={(e) => setBatchForm((p) => ({ ...p, tablesCount: e.target.value }))}
+                className="tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="batch-room-seats" className="text-[13px]">Seats / bench</Label>
+              <Input
+                id="batch-room-seats"
+                type="number"
+                min="1"
+                max="6"
+                value={batchForm.seatsPerTable}
+                onChange={(e) => setBatchForm((p) => ({ ...p, seatsPerTable: e.target.value }))}
+                className="tabular-nums"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="batch-room-cols" className="text-[13px]">Columns</Label>
+              <Input
+                id="batch-room-cols"
+                type="number"
+                min="1"
+                max="8"
+                value={batchForm.columnsCount}
+                onChange={(e) => setBatchForm((p) => ({ ...p, columnsCount: e.target.value }))}
+                className="tabular-nums"
+              />
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <DialogClose asChild>
+              <Button type="button" variant="outline" className="border-border-strong">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              type="button"
+              disabled={submitting}
+              onClick={() => void handleBatchAddRooms()}
+            >
+              {submitting ? "Creating rooms..." : "Create rooms"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

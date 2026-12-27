@@ -287,11 +287,12 @@ export async function POST(request: Request) {
           );
         }
         const fType = item.type.toLowerCase().trim();
-        const scheduledRate = feeRateMap.get(fType);
+        const isAdHocFee = fType === 'arrears' || fType === 'other';
+        const scheduledRate = isAdHocFee ? undefined : feeRateMap.get(fType);
 
         let key = '';
         let alreadyPaid = 0;
-        if (item.type !== 'arrears') {
+        if (!isAdHocFee) {
           if (item.month) {
             key = `${fType}__${item.month}__${parsedYear}`;
           } else if (item.exam_name) {
@@ -304,7 +305,7 @@ export async function POST(request: Request) {
 
         // If scheduled rate is known and already paid is >= scheduled rate, block payment
         if (
-          item.type !== 'arrears' &&
+          !isAdHocFee &&
           scheduledRate !== undefined &&
           scheduledRate > 0 &&
           alreadyPaid >= scheduledRate
@@ -440,15 +441,18 @@ export async function POST(request: Request) {
         tuitionResult = rpcData as InsertedTuitionRow;
       } else if (rpcError && !isMissingRpcError(rpcError)) {
         if (idempotencyKey) await releaseIdempotencyLock(lockDb, idempotencyKey, idempLockToken);
-        const status = rpcError.code === '23505' ? 409 : rpcError.code === 'P0002' ? 404 : 500;
-        const fallbackMsg =
-          status === 409
+        const isLockedClosing = rpcError.code === '22023';
+        const status =
+          rpcError.code === '23505' || isLockedClosing ? 409 : rpcError.code === 'P0002' ? 404 : 500;
+        const fallbackMsg = isLockedClosing
+          ? 'Daily cash register is locked for this date. Unlock it from Daily Cash Closing before recording payments.'
+          : status === 409
             ? 'Duplicate Payment conflict detected'
             : status === 404
               ? 'Student not found'
               : 'Failed to record tuition payment';
         return NextResponse.json(
-          { success: false, error: sanitizeApiError(rpcError, fallbackMsg) },
+          { success: false, error: isLockedClosing ? fallbackMsg : sanitizeApiError(rpcError, fallbackMsg) },
           { status }
         );
       } else {
@@ -620,6 +624,59 @@ export async function POST(request: Request) {
           },
           'tuition/collect'
         );
+      }
+
+      // Reconcile matching student_fee_dues rows so generated dues stay in sync with counter collections
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const duesDb = supabase as unknown as { from: (t: string) => any };
+        const { data: openDues } = await duesDb
+          .from('student_fee_dues')
+          .select('id, fee_type_code, month, year, net_amount, paid_amount, status')
+          .eq('student_id', student_id)
+          .eq('year', parsedYear)
+          .in('status', ['due', 'partial'])
+          .order('month', { ascending: true });
+
+        if (Array.isArray(openDues) && openDues.length > 0) {
+          let remainingCredit = parsedAmountPaid + parsedDiscount;
+          for (const due of openDues as Array<{
+            id: string;
+            fee_type_code: string;
+            month: number | null;
+            net_amount: number;
+            paid_amount: number;
+          }>) {
+            if (remainingCredit <= 0.005) break;
+            const matchesItem = validatedFeeDetails.some((fd) => {
+              const fdType = String(fd.type || '').toLowerCase().trim();
+              const dueType = String(due.fee_type_code || '').toLowerCase().trim();
+              const typeMatches =
+                fdType === dueType ||
+                (dueType === 'tuition' && (fdType === 'tuition' || fdType === 'tuition fee'));
+              const monthMatches = due.month == null || Number(fd.month) === Number(due.month);
+              return typeMatches && monthMatches;
+            });
+            if (!matchesItem) continue;
+
+            const currentPaid = Number(due.paid_amount || 0);
+            const netAmt = Number(due.net_amount || 0);
+            const owed = Math.max(0, roundCurrency(netAmt - currentPaid));
+            if (owed <= 0) continue;
+
+            const applied = Math.min(owed, roundCurrency(remainingCredit));
+            const nextPaid = roundCurrency(currentPaid + applied);
+            const nextStatus = nextPaid >= netAmt - 0.005 ? 'paid' : 'partial';
+            remainingCredit = roundCurrency(remainingCredit - applied);
+
+            await duesDb
+              .from('student_fee_dues')
+              .update({ paid_amount: nextPaid, status: nextStatus })
+              .eq('id', due.id);
+          }
+        }
+      } catch {
+        // Non-blocking: student_fee_dues may not exist in older fixtures
       }
 
       // 12. SMS Confirmation (Fire-and-forget)

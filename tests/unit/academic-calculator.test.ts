@@ -177,6 +177,36 @@ export function runComprehensiveTests() {
     `Combined 80+20 with custom Semester pass_marks=40 must resolve full=100, pass=40 directly, got ${JSON.stringify(combinedCustomPass)}`
   );
 
+  // Stale uncombined Semester pass_marks (26 or 26.40 = 33% of 80) must auto-heal to 33.00 when paired with 20 MCT
+  for (const stalePass of [26, 26.4]) {
+    const healed = resolveEffectiveExamSubjectMarks({
+      subject: { full_marks: 100, pass_marks: 33 },
+      exam: { exam_type: "semester" },
+      examConfig: { full_marks: 80, pass_marks: stalePass, weight_percent: 100 },
+      pairedMctConfig: { full_marks: 20, weight_percent: 100 },
+      isCombinedWithMct: true,
+      applyWeight: true,
+    });
+    assert(
+      healed.fullMarks === 100 && healed.passMarks === 33,
+      `Combined 80+20 with stale pass_marks=${stalePass} must auto-heal to pass=33, got ${JSON.stringify(healed)}`
+    );
+  }
+
+  // Scores below 33 out of 100 MUST NEVER pass even if a stale passMarks=26 is passed
+  for (const failingScore of [0, 20, 26, 28, 32, 32.5, 32.99]) {
+    const res = calculateSubjectGrade(failingScore, 100, undefined, 26);
+    assert(
+      !res.isPass && res.grade === "F" && res.gradePoint === 0,
+      `${failingScore}/100 (< 33%) must ALWAYS be F (0.00), got ${JSON.stringify(res)}`
+    );
+  }
+  const pass33 = calculateSubjectGrade(33, 100, undefined, 33);
+  assert(
+    pass33.isPass && pass33.grade === "D" && pass33.gradePoint === 1.0,
+    `33/100 must pass as D (1.00), got ${JSON.stringify(pass33)}`
+  );
+
   // Explicit per-exam Theory/MCQ/Practical breakdown overrides subject defaults
   const explicitComps = resolveEffectiveExamComponents({
     subject: { full_marks: 100, has_theory: true, has_mcq: false, has_practical: false, theory_marks: 100, mcq_marks: 0, practical_marks: 0 },
@@ -263,22 +293,42 @@ export function runComprehensiveTests() {
   );
   assert(finalSummary.displayGpa === 4.5, `Expected weighted displayGpa 4.50, got ${finalSummary.displayGpa}`);
 
-  // 0.00 (25%) + 0.00 (25%) + 5.00 (50%) = 2.50 -> Grade C (when 1st & 2nd semester had 0 earned GPA)
+  // Earned Term GPA contributes at its weight even when a semester had a failed subject:
+  // 3.50 (25%) + 3.19 (25%) + 4.00 (50%) = 0.875 + 0.7975 + 2.00 = 3.6725 -> 3.67 (Grade A-)
+  const finalWithFailedSemGpa = calculateStudentFinalSummary(
+    mockStudent("std-earned-fail", "Student Failed One Subject", "39"),
+    [s1, s2, s3],
+    {
+      1: { ...summaryFail, gpa: 3.5, baseGpa: 3.5, displayGpa: 0.0, grade: "F", totalMarks: 722.4, totalFullMarks: 1400 },
+      2: { ...summary1, gpa: 3.19, baseGpa: 3.19, displayGpa: 3.19, grade: "B", totalMarks: 825.8, totalFullMarks: 1400 },
+      3: { ...summary1, gpa: 4.0, baseGpa: 4.0, displayGpa: 4.0, grade: "A", totalMarks: 989.2, totalFullMarks: 1400 },
+    },
+    { 1: 0.25, 2: 0.25, 3: 0.5 }
+  );
+  assert(
+    finalWithFailedSemGpa.displayGpa === 3.67 &&
+      finalWithFailedSemGpa.grade === "A-" &&
+      finalWithFailedSemGpa.semesterBreakdown?.[0]?.gpa === 3.5 &&
+      finalWithFailedSemGpa.totalMarks === 881.65,
+    `Expected weighted Final GPA 3.67 / Grade A- / 881.65 marks, got GPA=${finalWithFailedSemGpa.displayGpa} grade=${finalWithFailedSemGpa.grade} marks=${finalWithFailedSemGpa.totalMarks}`
+  );
+
+  // 3.33 (25%) + 0.00 (25%) + 5.00 (50%) = 3.3325 -> 3.33 (Grade B)
   const finalPartialTerms = calculateStudentFinalSummary(
     mockStudent("std-partial", "Mujahidul Islam", "40"),
     [s1, s2, s3],
     {
-      1: { ...summaryFail, gpa: 0.0, baseGpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
+      1: { ...summaryFail, gpa: 3.33, baseGpa: 3.33, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
       2: { ...summaryFail, gpa: 0.0, baseGpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 600 },
       3: { ...summary1, gpa: 5.0, baseGpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 590.4, totalFullMarks: 600 },
     },
     { 1: 0.25, 2: 0.25, 3: 0.5 }
   );
   assert(
-    finalPartialTerms.displayGpa === 2.5 &&
-      finalPartialTerms.grade === "C" &&
+    finalPartialTerms.displayGpa === 3.33 &&
+      finalPartialTerms.grade === "B" &&
       finalPartialTerms.totalMarks === 295.2,
-    `Expected weighted Final GPA 2.50 / Grade C / 295.20 marks, got GPA=${finalPartialTerms.displayGpa} grade=${finalPartialTerms.grade} marks=${finalPartialTerms.totalMarks}`
+    `Expected weighted Final GPA 3.33 / Grade B / 295.20 marks, got GPA=${finalPartialTerms.displayGpa} grade=${finalPartialTerms.grade} marks=${finalPartialTerms.totalMarks}`
   );
 
   // Failed previous term with earned GPA 0.80 (Grade F) MUST still contribute 25% (0.20) to Final GPA:

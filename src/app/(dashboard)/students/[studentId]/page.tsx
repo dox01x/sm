@@ -11,21 +11,21 @@ import {
   Clock,
   School,
   Bus,
-  Home,
-  MapPin,
   Printer,
   CreditCard,
-  FileText,
-  MoveRight,
   GraduationCap,
   AlertCircle,
   RotateCcw,
   CalendarCheck,
   BarChart3,
   Pencil,
+  UserCheck,
+  UserMinus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   SURFACE_ALERT_DANGER,
@@ -35,7 +35,10 @@ import { KpiStrip, type KpiStripItem } from "@/components/ui/kpi-strip";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { HeatCalendar, type HeatCalendarDatum } from "@/components/ui/heat-calendar";
+import {
+  AttendanceCalendar,
+  type AcademicCalendarEventItem,
+} from "@/components/attendance/attendance-calendar";
 import {
   Credenza,
   CredenzaContent,
@@ -73,6 +76,18 @@ import {
   roundCurrency,
 } from "@/lib/finance-utils";
 import { useUserRole } from "@/lib/hooks/use-user-role";
+import { updateStudentStatusAction } from "@/features/students/actions";
+import {
+  fetchAcademicCalendarEventsSafe,
+  studentProfileCache,
+} from "@/lib/students/prefetch-profile";
+import {
+  getStudentStatusMeta,
+  normalizeStudentStatus,
+  STUDENT_STATUSES,
+  STUDENT_STATUS_META,
+  type StudentStatus,
+} from "@/lib/students/status";
 import { escapeHtml, formatDate } from "@/lib/utils";
 import type { Student } from "@/types/student";
 import { toast } from "sonner";
@@ -122,6 +137,7 @@ export default function StudentDetailPage({
   const [marks, setMarks] = useState<StudentMarkRow[]>([]);
   const [results, setResults] = useState<Result[]>([]);
   const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<AcademicCalendarEventItem[]>([]);
   const [feeStructures, setFeeStructures] = useState<FeeStructureRow[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
 
@@ -129,7 +145,12 @@ export default function StudentDetailPage({
   const [admitModalOpen, setAdmitModalOpen] = useState(false);
   const [selectedAdmitExamId, setSelectedAdmitExamId] = useState<string>("");
   const [printingAdmit, setPrintingAdmit] = useState(false);
-  const [issuingCert, setIssuingCert] = useState(false);
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const [statusUpdating, setStatusUpdating] = useState(false);
+  const [statusConfirm, setStatusConfirm] = useState<{
+    open: boolean;
+    nextStatus: StudentStatus;
+  }>({ open: false, nextStatus: "inactive" });
   const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string; landscape?: boolean }>({
     open: false,
     title: "",
@@ -142,10 +163,29 @@ export default function StudentDetailPage({
     async function loadData() {
       try {
         setLoading(true);
+        setPhotoFailed(false);
         setLoadError(null);
         setSubLoadError(null);
+        // Guard against malformed/non-UUID URL params before firing parallel queries
+        if (
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+            studentId
+          )
+        ) {
+          setStudent(null);
+          return;
+        }
         const supabase = createClient();
-        const [{ data: s, error: studentErr }, sInfo, examList] = await Promise.all([
+        const [
+          { data: s, error: studentErr },
+          sInfo,
+          examList,
+          { data: p, error: payErr },
+          { data: m, error: marksErr },
+          { data: att, error: attErr },
+          { data: resRows, error: resErr },
+          baseCalEvents,
+        ] = await Promise.all([
           supabase
             .from("students")
             .select("*, classes(id, name), sections(id, name)")
@@ -153,6 +193,29 @@ export default function StudentDetailPage({
             .maybeSingle(),
           getCachedSchoolInfo(),
           getCachedExams(),
+          supabase
+            .from("tuition_payments")
+            .select("id, receipt_number, year, month, fee_details, amount_due, amount_paid, discount, fine, payment_date, fee_type, status, void_reason, note")
+            .eq("student_id", studentId)
+            .order("payment_date", { ascending: false }),
+          supabase
+            .from("marks")
+            .select("id, total, exam_id, subjects(name), exams(name)")
+            .eq("student_id", studentId)
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("attendance_records")
+            .select("id, student_id, class_id, section_id, att_date, status, source, created_at, updated_at")
+            .eq("student_id", studentId)
+            .lte("att_date", getDhakaDateString())
+            .order("att_date", { ascending: false })
+            .limit(300),
+          supabase
+            .from("results")
+            .select("id, student_id, exam_id, academic_year, total_marks, total_full_marks, percentage, gpa, grade, created_at")
+            .eq("student_id", studentId)
+            .order("created_at", { ascending: false }),
+          fetchAcademicCalendarEventsSafe(supabase),
         ]);
 
         if (cancelled) return;
@@ -179,35 +242,7 @@ export default function StudentDetailPage({
             sInfo?.current_academic_year || String(new Date().getFullYear());
           const className = (s.classes as { name?: string } | null)?.name || "";
 
-          const [
-            { data: p, error: payErr },
-            { data: m, error: marksErr },
-            { data: att, error: attErr },
-            { data: resRows, error: resErr },
-            feeRes,
-          ] = await Promise.all([
-            supabase
-              .from("tuition_payments")
-              .select("id, receipt_number, year, month, fee_details, amount_due, amount_paid, discount, fine, payment_date, fee_type, status, void_reason, note")
-              .eq("student_id", studentId)
-              .order("payment_date", { ascending: false }),
-            supabase
-              .from("marks")
-              .select("id, total, exam_id, subjects(name), exams(name)")
-              .eq("student_id", studentId)
-              .order("created_at", { ascending: false }),
-            supabase
-              .from("attendance_records")
-              .select("id, student_id, class_id, section_id, att_date, status, source, created_at, updated_at")
-              .eq("student_id", studentId)
-              .lte("att_date", getDhakaDateString())
-              .order("att_date", { ascending: false })
-              .limit(300),
-            supabase
-              .from("results")
-              .select("id, student_id, exam_id, academic_year, total_marks, total_full_marks, percentage, gpa, grade, created_at")
-              .eq("student_id", studentId)
-              .order("created_at", { ascending: false }),
+          const [feeRes, examSchedRes] = await Promise.all([
             className
               ? supabase
                   .from("fee_structure")
@@ -215,6 +250,14 @@ export default function StudentDetailPage({
                   .eq("academic_year", activeYear)
                   .eq("is_active", true)
               : Promise.resolve({ data: [] as FeeStructureRow[], error: null }),
+            s.class_id
+              ? supabase
+                  .from("exam_schedules")
+                  .select("id, exam_date, start_time, end_time, exams(name), subjects(name)")
+                  .eq("class_id", s.class_id)
+                  .order("exam_date", { ascending: true })
+                  .limit(120)
+              : Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null }),
           ]);
 
           if (cancelled) return;
@@ -243,6 +286,43 @@ export default function StudentDetailPage({
           setAttendance((att || []) as AttendanceRecord[]);
           setResults((resRows || []) as Result[]);
           setFeeStructures(matchedClassFees);
+
+          const seenKeys = new Set(
+            baseCalEvents.map(
+              (ev) => `${ev.start_date.slice(0, 10)}:${ev.title.trim().toLowerCase()}`
+            )
+          );
+          const scheduleEvents: AcademicCalendarEventItem[] = [];
+          for (const row of (examSchedRes?.data ?? []) as Array<{
+            id: string;
+            exam_date?: string | null;
+            start_time?: string | null;
+            end_time?: string | null;
+            exams?: { name?: string | null } | Array<{ name?: string | null }> | null;
+            subjects?: { name?: string | null } | Array<{ name?: string | null }> | null;
+          }>) {
+            const d = (row.exam_date || "").slice(0, 10);
+            if (!d) continue;
+            const exObj = Array.isArray(row.exams) ? row.exams[0] : row.exams;
+            const subObj = Array.isArray(row.subjects) ? row.subjects[0] : row.subjects;
+            const title = [subObj?.name, exObj?.name].filter(Boolean).join(" · ") || "Scheduled examination";
+            const key = `${d}:${title.trim().toLowerCase()}`;
+            if (seenKeys.has(key)) continue;
+            seenKeys.add(key);
+            scheduleEvents.push({
+              id: `exam-sched-${row.id}`,
+              title,
+              category: "Exam",
+              start_date: d,
+              end_date: d,
+              is_all_day: !row.start_time,
+              start_time: row.start_time ?? null,
+              end_time: row.end_time ?? null,
+              color: "#3B49DF",
+              description: exObj?.name ? `Class examination schedule (${exObj.name})` : null,
+            });
+          }
+          setCalendarEvents([...baseCalEvents, ...scheduleEvents]);
         }
       } catch (err: unknown) {
         if (!cancelled) {
@@ -290,9 +370,13 @@ export default function StudentDetailPage({
 
     const summary = computeStudentPaymentSummary(activePayments, monthlyRate, academicYearNum);
 
+    const billingStartMonth = Math.min(
+      12,
+      Math.max(1, Number(student?.fees_start_month) || 1)
+    );
     let monthlyDueToDate = 0;
     let monthlyPaidToDate = 0;
-    for (let m = 1; m <= effectiveCurrentMonth; m++) {
+    for (let m = billingStartMonth; m <= effectiveCurrentMonth; m++) {
       monthlyDueToDate = roundCurrency(monthlyDueToDate + monthlyRate);
       if (summary.paidMonths.includes(m)) {
         monthlyPaidToDate = roundCurrency(monthlyPaidToDate + monthlyRate);
@@ -332,11 +416,12 @@ export default function StudentDetailPage({
     let present = 0;
     let absent = 0;
     let late = 0;
-    const monthly: Record<string, { present: number; absent: number; late: number }> = {};
+    let leave = 0;
+    const monthly: Record<string, { present: number; absent: number; late: number; leave: number }> = {};
     for (const row of attendance) {
       const raw = (row.status || "").toUpperCase().trim();
       const month = (row.att_date || "").slice(0, 7);
-      if (month && !monthly[month]) monthly[month] = { present: 0, absent: 0, late: 0 };
+      if (month && !monthly[month]) monthly[month] = { present: 0, absent: 0, late: 0, leave: 0 };
       if (raw === "P" || raw === "PRESENT") {
         present += 1;
         if (month) monthly[month].present += 1;
@@ -346,6 +431,9 @@ export default function StudentDetailPage({
       } else if (raw === "L" || raw === "LATE") {
         late += 1;
         if (month) monthly[month].late += 1;
+      } else if (raw === "LV" || raw === "LEAVE") {
+        leave += 1;
+        if (month) monthly[month].leave += 1;
       }
     }
     const total = present + absent + late;
@@ -353,47 +441,34 @@ export default function StudentDetailPage({
       present,
       absent,
       late,
+      leave,
       total,
       percentage: total ? Math.round(((present + late) / total) * 100) : 0,
       monthly,
     };
   }, [attendance]);
 
-  const attendanceHeatmapData: HeatCalendarDatum[] = useMemo(() => {
-    return attendance.map((row) => {
-      const raw = (row.status || "").toUpperCase().trim();
-      let status: HeatCalendarDatum["status"] = "none";
-      let label = "No record";
-      let value = 0;
-
-      if (raw === "P" || raw === "PRESENT") {
-        status = "present";
-        label = "Present";
-        value = 100;
-      } else if (raw === "L" || raw === "LATE") {
-        status = "late";
-        label = "Late";
-        value = 50;
-      } else if (raw === "A" || raw === "ABSENT") {
-        status = "absent";
-        label = "Absent";
-        value = 0;
-      }
-
-      return {
-        date: (row.att_date || "").slice(0, 10),
-        value,
-        status,
-        label,
-      };
-    });
-  }, [attendance]);
-
   if (loading || roleLoading) {
     return (
       <div className="space-y-6">
-        <div className="h-8 w-48 bg-skeleton animate-pulse rounded-md" />
-        <div className="h-48 bg-skeleton animate-pulse rounded-lg" />
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-5 border-b border-border">
+          <div className="flex items-center gap-4">
+            <Skeleton className="size-14 rounded-2xl shrink-0" />
+            <div className="space-y-2">
+              <Skeleton className="h-7 w-52 rounded-md" />
+              <Skeleton className="h-4 w-64 rounded-md" />
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-10 w-32 rounded-lg" />
+            <Skeleton className="h-10 w-36 rounded-lg" />
+          </div>
+        </div>
+        <Skeleton className="h-10 w-96 max-w-full rounded-lg" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <Skeleton className="h-72 w-full rounded-2xl" />
+          <Skeleton className="h-72 w-full rounded-2xl" />
+        </div>
       </div>
     );
   }
@@ -578,99 +653,6 @@ export default function StudentDetailPage({
     });
   };
 
-  const handlePrintTestimonial = async () => {
-    if (issuingCert) return;
-    setIssuingCert(true);
-    try {
-      const [serialNumber, { generateTestimonialHtml }] = await Promise.all([
-        issueCertificateSerial({
-          certificateType: "TESTIMONIAL",
-          studentId: student.id,
-          studentName: student.name,
-          studentRoll: student.roll,
-          className: student.classes?.name || null,
-          academicYear: currentYear,
-        }),
-        import("@/lib/print-document-builder"),
-      ]);
-
-      const html = generateTestimonialHtml(
-        {
-          studentName: student.name,
-          gender: student.gender || undefined,
-          fatherName: student.father_name || undefined,
-          motherName: student.mother_name || undefined,
-          address: student.address || undefined,
-          roll: student.roll,
-          studentId: student.student_id || undefined,
-          className: student.classes?.name || "—",
-          sectionName: student.sections?.name || undefined,
-          academicYear: currentYear,
-          dateOfBirth: student.date_of_birth || undefined,
-        },
-        printSchool,
-        serialNumber ? { serialNumber } : undefined
-      );
-      setPrintPreview({
-        open: true,
-        title: `Testimonial — ${student.name}`,
-        html,
-        landscape: false,
-      });
-    } catch {
-      toast.error("Failed to generate testimonial.");
-    } finally {
-      setIssuingCert(false);
-    }
-  };
-
-  const handlePrintTransferCertificate = async () => {
-    if (issuingCert) return;
-    setIssuingCert(true);
-    try {
-      const [serialNumber, { generateTransferCertificateHtml }] = await Promise.all([
-        issueCertificateSerial({
-          certificateType: "TC",
-          studentId: student.id,
-          studentName: student.name,
-          studentRoll: student.roll,
-          className: student.classes?.name || null,
-          academicYear: currentYear,
-          metadata: { duesCleared: pendingDue <= 0, pendingDue },
-        }),
-        import("@/lib/print-document-builder"),
-      ]);
-
-      const html = generateTransferCertificateHtml(
-        {
-          studentName: student.name,
-          fatherName: student.father_name || undefined,
-          motherName: student.mother_name || undefined,
-          roll: student.roll,
-          studentId: student.student_id || undefined,
-          admissionNo: student.student_id || `ADM-${student.roll}`,
-          lastClass: student.classes?.name || "—",
-          sectionName: student.sections?.name || undefined,
-          dateOfBirth: student.date_of_birth || undefined,
-          academicYear: currentYear,
-          duesCleared: pendingDue <= 0,
-        },
-        printSchool,
-        serialNumber ? { serialNumber } : undefined
-      );
-      setPrintPreview({
-        open: true,
-        title: `Transfer Certificate — ${student.name}`,
-        html,
-        landscape: false,
-      });
-    } catch {
-      toast.error("Failed to generate transfer certificate.");
-    } finally {
-      setIssuingCert(false);
-    }
-  };
-
   const handlePrintAdmissionForm = async () => {
     const { generateAdmissionFormHtml } = await import("@/lib/print-document-builder");
     const html = generateAdmissionFormHtml(
@@ -686,7 +668,7 @@ export default function StudentDetailPage({
         fatherPhone: student.phone || undefined,
         emergencyContact: student.phone || undefined,
         presentAddress: student.address || undefined,
-        permanentAddress: student.address || undefined,
+        permanentAddress: student.permanent_address || student.address || undefined,
       },
       printSchool
     );
@@ -742,9 +724,9 @@ export default function StudentDetailPage({
           ${renderDocTitle("STUDENT ACADEMIC PROGRESS REPORT")}
 
           <div class="pd-meta-row">
-            <div><strong>STUDENT:</strong> ${escapeHtml(student.name)} &nbsp;|&nbsp; <strong>ROLL:</strong> ${escapeHtml(student.roll || "—")}</div>
+            <div><strong>STUDENT:</strong> ${escapeHtml(student.name)} &nbsp;|&nbsp; <strong>ROLL:</strong> ${escapeHtml(student.roll || "—")} &nbsp;|&nbsp; <strong>STATUS:</strong> ${escapeHtml(getStudentStatusMeta(student.status).label)}</div>
             <div><strong>CLASS:</strong> ${escapeHtml(student.classes?.name || "—")} &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(student.sections?.name || "—")}</div>
-            <div><strong>ATTENDANCE:</strong> ${attendanceSummary.total > 0 ? `${attendanceSummary.percentage}% (${attendanceSummary.present}P / ${attendanceSummary.absent}A)` : "No records"}</div>
+            <div><strong>ATTENDANCE:</strong> ${attendanceSummary.total > 0 ? `${attendanceSummary.percentage}% (${attendanceSummary.present}P / ${attendanceSummary.absent}A${attendanceSummary.late > 0 ? ` / ${attendanceSummary.late}L` : ""}${attendanceSummary.leave > 0 ? ` / ${attendanceSummary.leave}LV` : ""})` : "No records"}</div>
             <div><strong>SESSION:</strong> ${escapeHtml(currentYear)}</div>
           </div>
 
@@ -809,47 +791,6 @@ export default function StudentDetailPage({
     });
   };
 
-  const handlePrintHonorCertificate = async () => {
-    if (issuingCert) return;
-    setIssuingCert(true);
-    try {
-      const [serialNumber, { generateHonorCertificateHtml }] = await Promise.all([
-        issueCertificateSerial({
-          certificateType: "MERIT",
-          studentId: student.id,
-          studentName: student.name,
-          studentRoll: student.roll,
-          className: student.classes?.name || null,
-          academicYear: currentYear,
-        }),
-        import("@/lib/print-document-builder"),
-      ]);
-
-      const html = generateHonorCertificateHtml(
-        {
-          studentName: student.name,
-          className: student.classes?.name || "—",
-          sectionName: student.sections?.name || undefined,
-          roll: student.roll,
-          achievement: "Outstanding Academic Excellence & Exemplary Discipline",
-          academicYear: currentYear,
-        },
-        printSchool,
-        serialNumber ? { serialNumber } : undefined
-      );
-      setPrintPreview({
-        open: true,
-        title: `Honor Certificate — ${student.name}`,
-        html,
-        landscape: true,
-      });
-    } catch {
-      toast.error("Failed to generate honor certificate.");
-    } finally {
-      setIssuingCert(false);
-    }
-  };
-
   const attendanceKpiItems: KpiStripItem[] = [
     {
       id: "att-present",
@@ -907,6 +848,45 @@ export default function StudentDetailPage({
     },
   ];
 
+  const normalizedStatus = normalizeStudentStatus(student.status);
+  const statusMeta = getStudentStatusMeta(normalizedStatus);
+  const canManageStatus =
+    role === "super_admin" ||
+    role === "admin" ||
+    (role === "class_teacher" &&
+      hasClassAccess(student.class_id, student.section_id || undefined));
+
+  const executeStatusUpdate = async (nextStatus: StudentStatus) => {
+    setStatusUpdating(true);
+    try {
+      const res = await updateStudentStatusAction({
+        student_id: student.id,
+        status: nextStatus,
+      });
+      if (res.success) {
+        studentProfileCache.delete(student.id);
+        setStudent((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+        toast.success(
+          res.message ??
+            `${student.name} marked as ${STUDENT_STATUS_META[nextStatus].label}`
+        );
+      } else {
+        toast.error(res.message ?? "Failed to update student status");
+      }
+    } finally {
+      setStatusUpdating(false);
+    }
+  };
+
+  const handleSelectStatus = (nextStatus: StudentStatus) => {
+    if (nextStatus === normalizedStatus) return;
+    if (nextStatus === "active") {
+      void executeStatusUpdate("active");
+      return;
+    }
+    setStatusConfirm({ open: true, nextStatus });
+  };
+
   return (
     <div className="space-y-6">
       {subLoadError && (
@@ -933,15 +913,25 @@ export default function StudentDetailPage({
       <PageHeader
         className="mb-0"
         leading={
-          <div className="size-15 rounded-2xl bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center font-semibold text-2xl border border-primary/20">
-            {student.name ? student.name.charAt(0).toUpperCase() : "S"}
-          </div>
+          student.photo_url && !photoFailed ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={student.photo_url}
+              alt={student.name}
+              onError={() => setPhotoFailed(true)}
+              className="size-14 rounded-2xl object-cover border border-border bg-card shrink-0"
+            />
+          ) : (
+            <div className="size-14 rounded-2xl bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center font-semibold text-2xl border border-primary/20 shrink-0">
+              {student.name ? student.name.charAt(0).toUpperCase() : "S"}
+            </div>
+          )
         }
         title={student.name}
         badge={
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant="outline" className="capitalize">
-              {student.status || "Active"}
+            <Badge variant={statusMeta.badgeVariant} dot>
+              {statusMeta.label}
             </Badge>
             <Badge variant="neutral">
               {student.residence_type === "residential" ? (
@@ -966,14 +956,40 @@ export default function StudentDetailPage({
           </div>
         }
         meta={
-          <span>
-            Roll <span className="font-semibold text-foreground">{student.roll || student.roll_number}</span> ·{" "}
-            <span className="font-semibold text-foreground">{student.classes?.name || "N/A"}</span> ({student.sections?.name || "N/A"})
+          <span className="tabular-nums">
+            Roll <span className="font-semibold text-foreground">{student.roll || student.roll_number}</span>
+            {student.student_id ? (
+              <>
+                {" "}· <span className="font-medium text-foreground">{student.student_id}</span>
+              </>
+            ) : null}{" "}
+            · <span className="font-semibold text-foreground">{student.classes?.name || "N/A"}</span> ({student.sections?.name || "N/A"})
           </span>
         }
         actionsClassName="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full xl:w-auto"
         actions={
           <>
+            {canManageStatus && (
+              <Select
+                value={normalizedStatus}
+                disabled={statusUpdating}
+                onValueChange={(val) => handleSelectStatus(val as StudentStatus)}
+              >
+                <SelectTrigger
+                  aria-label="Change enrollment status"
+                  className={`${SURFACE_MASTHEAD_OUTLINE} w-full sm:w-[152px] text-[13.5px] font-medium`}
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STUDENT_STATUSES.map((st) => (
+                    <SelectItem key={st} value={st}>
+                      {STUDENT_STATUS_META[st].label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <DropdownMenu
               align="end"
               buttonSize="sm"
@@ -981,42 +997,24 @@ export default function StudentDetailPage({
               triggerClassName={`${SURFACE_MASTHEAD_OUTLINE} w-full sm:w-auto justify-center`}
               options={[
                 {
-                  label: "Academic Progress Report",
+                  label: "Academic progress report",
                   onClick: () => void handlePrintProgressReport(),
                   Icon: <BarChart3 className="h-4 w-4" />,
                 },
                 {
-                  label: "Examination Admit Card",
+                  label: "Examination admit card",
                   onClick: handleOpenAdmitModal,
                   Icon: <GraduationCap className="h-4 w-4" />,
                 },
                 {
-                  label: "Student ID Card (CR80)",
+                  label: "Student ID card (CR80)",
                   onClick: () => void handlePrintIdCard(),
                   Icon: <CreditCard className="h-4 w-4" />,
                 },
                 {
-                  label: issuingCert ? "Testimonial (Issuing...)" : "Testimonial",
-                  onClick: () => void handlePrintTestimonial(),
-                  disabled: issuingCert,
-                  Icon: <FileText className="h-4 w-4" />,
-                },
-                {
-                  label: issuingCert ? "Transfer Certificate (Issuing...)" : "Transfer Certificate (TC)",
-                  onClick: () => void handlePrintTransferCertificate(),
-                  disabled: issuingCert,
-                  Icon: <MoveRight className="h-4 w-4" />,
-                },
-                {
-                  label: "Admission Form (Archival)",
+                  label: "Admission form (archival)",
                   onClick: () => void handlePrintAdmissionForm(),
                   Icon: <School className="h-4 w-4" />,
-                },
-                {
-                  label: issuingCert ? "Certificate of Merit (Issuing...)" : "Certificate of Merit",
-                  onClick: () => void handlePrintHonorCertificate(),
-                  disabled: issuingCert,
-                  Icon: <Award className="h-4 w-4" />,
                 },
               ]}
             >
@@ -1027,14 +1025,14 @@ export default function StudentDetailPage({
             </DropdownMenu>
             <Button asChild variant="outline" size="sm" className={`${SURFACE_MASTHEAD_OUTLINE} w-full sm:w-auto min-w-0 px-2.5 sm:px-3`}>
               <Link
-                href={`/students?classId=${encodeURIComponent(student.class_id || "")}&q=${encodeURIComponent(student.roll || student.name || "")}`}
+                href={`/students?classId=${encodeURIComponent(student.class_id || "")}&status=${encodeURIComponent(normalizedStatus)}&q=${encodeURIComponent(student.roll || student.name || "")}`}
               >
                 <Pencil className="w-4 h-4" strokeWidth={1.75} />
                 <span>Edit in directory</span>
               </Link>
             </Button>
             <Button asChild variant="outline" size="sm" className={`${SURFACE_MASTHEAD_OUTLINE} w-full sm:w-auto min-w-0 px-2.5 sm:px-3`}>
-              <Link href="/students">
+              <Link href={`/students${normalizedStatus !== "active" ? `?status=${encodeURIComponent(normalizedStatus)}` : ""}`}>
                 <ArrowLeft className="w-4 h-4" strokeWidth={1.75} />
                 <span>All students</span>
               </Link>
@@ -1042,6 +1040,34 @@ export default function StudentDetailPage({
           </>
         }
       />
+
+      {normalizedStatus !== "active" && (
+        <div
+          role="status"
+          className="rounded-2xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start sm:items-center gap-2.5 text-[13.5px] text-[var(--warning-text)]">
+            <UserMinus className="size-4 shrink-0 mt-0.5 sm:mt-0" strokeWidth={1.75} />
+            <span>
+              <strong className="font-semibold">{statusMeta.label} record:</strong>{" "}
+              {statusMeta.description}
+            </span>
+          </div>
+          {canManageStatus && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={statusUpdating}
+              onClick={() => handleSelectStatus("active")}
+              className="h-9 rounded-lg border-border-strong bg-card gap-1.5"
+            >
+              <UserCheck className="size-3.5" strokeWidth={1.75} />
+              <span>Reactivate student</span>
+            </Button>
+          )}
+        </div>
+      )}
 
       <Tabs defaultValue="profile" className="space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar">
@@ -1090,26 +1116,62 @@ export default function StudentDetailPage({
                 </div>
                 <div>
                   <span className="text-text-muted text-[13px] block">Blood group</span>
-                  <span className="font-medium text-[var(--danger-text)]">{student.blood_group || "—"}</span>
+                  <span className="font-semibold text-foreground">{student.blood_group || "—"}</span>
                 </div>
+                <div>
+                  <span className="text-text-muted text-[13px] block">Guardian email</span>
+                  <span className="font-medium break-all">{student.guardian_email || "—"}</span>
+                </div>
+                <div>
+                  <span className="text-text-muted text-[13px] block">Academic group</span>
+                  <span className="font-medium">
+                    {student.group_name && student.group_name !== "None" ? student.group_name : "General"}
+                  </span>
+                </div>
+                {student.programme && (
+                  <div>
+                    <span className="text-text-muted text-[13px] block">Programme</span>
+                    <span className="font-medium">{student.programme}</span>
+                  </div>
+                )}
+                {student.shift && (
+                  <div>
+                    <span className="text-text-muted text-[13px] block">Shift</span>
+                    <span className="font-medium">{student.shift}</span>
+                  </div>
+                )}
                 <div className="sm:col-span-2">
-                  <span className="text-text-muted text-[13px] flex items-center gap-1 mb-1">
-                    <MapPin size={12} className="text-primary" /> Full address
+                  <span className="text-text-muted text-[13px] block mb-1">
+                    Present address
                   </span>
                   <span className="font-medium leading-relaxed">{student.address || "No address provided"}</span>
                 </div>
+                {student.permanent_address &&
+                  student.permanent_address !== student.address && (
+                    <div className="sm:col-span-2">
+                      <span className="text-text-muted text-[13px] block mb-1">
+                        Permanent address
+                      </span>
+                      <span className="font-medium leading-relaxed">
+                        {student.permanent_address}
+                      </span>
+                    </div>
+                  )}
               </CardContent>
             </Card>
 
             {/* Residence & Transport Details Card */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Home size={16} className="text-primary" strokeWidth={1.75} />
-                  Residence &amp; transport details
-                </CardTitle>
+                <CardTitle>Residence &amp; transport details</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 text-sm">
+                <div className="flex items-center justify-between border-b border-border pb-3">
+                  <span className="text-text-muted">Enrollment status</span>
+                  <Badge variant={statusMeta.badgeVariant} dot>
+                    {statusMeta.label}
+                  </Badge>
+                </div>
                 <div className="flex items-center justify-between border-b border-border pb-3">
                   <span className="text-text-muted">Residence type</span>
                   <Badge variant="outline" className="capitalize">
@@ -1124,7 +1186,7 @@ export default function StudentDetailPage({
                 {student.residence_type === "residential" ? (
                   <div className="space-y-1.5">
                     <span className="text-text-muted text-[13px]">Hostel details</span>
-                    <p className="font-medium bg-surface-sunken p-3 rounded-lg">
+                    <p className="font-medium border border-border bg-background/60 p-3 rounded-lg">
                       {student.dormitory_info || "No dormitory info provided"}
                     </p>
                   </div>
@@ -1133,11 +1195,11 @@ export default function StudentDetailPage({
                     <div className="flex items-center justify-between">
                       <span className="text-text-muted">School transport service</span>
                       <Badge variant={student.uses_transport ? "success" : "neutral"}>
-                        {student.uses_transport ? "Active (Yes)" : "Not used (No)"}
+                        {student.uses_transport ? "Enrolled" : "Not used"}
                       </Badge>
                     </div>
                     {student.uses_transport && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-surface-sunken p-3 rounded-lg text-xs">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border border-border bg-background/60 p-3 rounded-lg text-xs">
                         <div>
                           <span className="text-text-muted text-[13px] font-semibold block">Route</span>
                           <span className="font-semibold">{student.transport_route || "—"}</span>
@@ -1159,7 +1221,50 @@ export default function StudentDetailPage({
           </div>
         </TabsContent>
 
-        <TabsContent value="academic">
+        <TabsContent value="academic" className="space-y-4">
+          {results.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Examination results summary</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="divide-y divide-border/80">
+                  {results.map((r) => {
+                    const examName =
+                      exams.find((e) => e.id === r.exam_id)?.name || "Examination";
+                    return (
+                      <div
+                        key={r.id}
+                        className="py-3 flex flex-wrap items-center justify-between gap-3 text-sm"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold text-foreground">{examName}</span>
+                          <span className="text-[13px] text-text-muted block tabular-nums">
+                            Session {r.academic_year || currentYear} · {Number(r.total_marks || 0)} / {Number(r.total_full_marks || 0)} marks ({Number(r.percentage || 0).toFixed(1)}%)
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Badge variant="neutral" className="tabular-nums">
+                            GPA {Number(r.gpa || 0).toFixed(2)}
+                          </Badge>
+                          <Badge
+                            variant={
+                              String(r.grade || "").toUpperCase() === "F"
+                                ? "destructive"
+                                : "success"
+                            }
+                          >
+                            {r.grade || "—"}
+                          </Badge>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle>Marks &amp; performance history</CardTitle>
@@ -1191,12 +1296,11 @@ export default function StudentDetailPage({
 
           <Card>
             <CardContent className="p-5 sm:p-6">
-              <HeatCalendar
-                data={attendanceHeatmapData}
-                mode="status"
-                weeks={16}
-                title="Attendance activity"
-                subtitle="Daily presence across the last 16 weeks"
+              <AttendanceCalendar
+                records={attendance}
+                events={calendarEvents}
+                title="Attendance & academic calendar"
+                calendarHref="/administration/calendar"
               />
             </CardContent>
           </Card>
@@ -1230,6 +1334,12 @@ export default function StudentDetailPage({
                               <span className="text-[var(--warning-text)]">L: {v.late}</span>
                             </>
                           )}
+                          {v.leave > 0 && (
+                            <>
+                              <span className="text-border-strong mx-2">|</span>
+                              <span className="text-[var(--info-text)]">LV: {v.leave}</span>
+                            </>
+                          )}
                         </span>
                       </div>
                     ))
@@ -1251,6 +1361,7 @@ export default function StudentDetailPage({
                     const st = (rec.status || "").toUpperCase().trim();
                     const isPresent = st === "P" || st === "PRESENT";
                     const isLate = st === "L" || st === "LATE";
+                    const isLeave = st === "LV" || st === "LEAVE";
                     return (
                       <div
                         key={rec.id}
@@ -1260,9 +1371,23 @@ export default function StudentDetailPage({
                           {formatDhakaDate(rec.att_date)}
                         </span>
                         <Badge
-                          variant={isPresent ? "success" : isLate ? "warning" : "destructive"}
+                          variant={
+                            isPresent
+                              ? "success"
+                              : isLate
+                                ? "warning"
+                                : isLeave
+                                  ? "info"
+                                  : "destructive"
+                          }
                         >
-                          {isPresent ? "Present" : isLate ? "Late" : "Absent"}
+                          {isPresent
+                            ? "Present"
+                            : isLate
+                              ? "Late"
+                              : isLeave
+                                ? "Leave"
+                                : "Absent"}
                         </Badge>
                       </div>
                     );
@@ -1300,20 +1425,37 @@ export default function StudentDetailPage({
                 <p className="text-sm text-text-muted py-6 text-center">No fee payments found for this student.</p>
               ) : (
                 <div className="divide-y divide-border/80">
-                  {payments.map((p) => (
-                    <div key={p.id} className="py-3 flex items-center justify-between gap-3 text-sm">
-                      <div className="min-w-0">
-                        <span className="font-mono font-semibold text-foreground">Receipt #{p.receipt_number}</span>
-                        <span className="text-[13px] text-text-muted block">{formatDate(p.payment_date)}</span>
+                  {payments.map((p) => {
+                    const voided = isPaymentVoid(p);
+                    return (
+                      <div key={p.id} className="py-3 flex items-center justify-between gap-3 text-sm">
+                        <div className="min-w-0">
+                          <span className="font-mono font-semibold text-foreground">Receipt #{p.receipt_number}</span>
+                          <span className="text-[13px] text-text-muted block">
+                            {formatDate(p.payment_date)}
+                            {voided && p.void_reason ? ` · Voided: ${p.void_reason}` : ""}
+                          </span>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <span
+                            className={`font-mono font-semibold tabular-nums block ${
+                              voided
+                                ? "line-through text-text-muted"
+                                : "text-[var(--success-text)]"
+                            }`}
+                          >
+                            {formatCurrency(p.amount_paid)}
+                          </span>
+                          <Badge
+                            variant={voided ? "destructive" : "outline"}
+                            className="text-[13px] capitalize"
+                          >
+                            {voided ? "Void" : p.status || "Paid"}
+                          </Badge>
+                        </div>
                       </div>
-                      <div className="shrink-0 text-right">
-                        <span className="font-mono font-semibold text-[var(--success-text)] tabular-nums block">{formatCurrency(p.amount_paid)}</span>
-                        <Badge variant="outline" className="text-[13px]">
-                          {p.status || "Paid"}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>
@@ -1325,7 +1467,7 @@ export default function StudentDetailPage({
       <Credenza open={admitModalOpen} onOpenChange={setAdmitModalOpen}>
         <CredenzaContent className="sm:max-w-md">
           <CredenzaHeader>
-            <CredenzaTitle>Select Examination for Admit Card</CredenzaTitle>
+            <CredenzaTitle>Select examination for admit card</CredenzaTitle>
             <CredenzaDescription>
               Choose the examination term to load its official schedule, room numbers, and timings.
             </CredenzaDescription>
@@ -1356,11 +1498,26 @@ export default function StudentDetailPage({
               className="gap-1.5"
             >
               <Printer className="h-4 w-4" />
-              {printingAdmit ? "Preparing..." : "Print Admit Card"}
+              {printingAdmit ? "Preparing..." : "Print admit card"}
             </Button>
           </CredenzaFooter>
         </CredenzaContent>
       </Credenza>
+
+      <ConfirmDialog
+        open={statusConfirm.open}
+        onOpenChange={(open) =>
+          setStatusConfirm((prev) => ({ ...prev, open }))
+        }
+        title={`Mark "${student.name}" as ${STUDENT_STATUS_META[statusConfirm.nextStatus].label}?`}
+        description={`${STUDENT_STATUS_META[statusConfirm.nextStatus].description} You can reactivate this student at any time.`}
+        confirmLabel={`Mark ${STUDENT_STATUS_META[statusConfirm.nextStatus].label.toLowerCase()}`}
+        variant={statusConfirm.nextStatus === "inactive" ? "destructive" : "default"}
+        onConfirm={async () => {
+          await executeStatusUpdate(statusConfirm.nextStatus);
+          setStatusConfirm((prev) => ({ ...prev, open: false }));
+        }}
+      />
 
       <PrintPreviewModal
         open={printPreview.open}

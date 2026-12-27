@@ -2,21 +2,19 @@ import { NextResponse } from "next/server";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { APP_ROLES } from "@/lib/schemas/api";
 import {
-  calculateDateRangeBounds,
-  fetchStudentRoster,
-  getAcademicMetrics,
-  getAttendanceMetrics,
-  getAttentionAlerts,
-  getFinanceMetrics,
-  type AcademicMetrics,
-  type AttendanceMetrics,
-  type DashboardFilters,
-  type FinanceMetrics,
+  getLightweightNotificationAlertsResult,
+  type NotificationAlertItem,
   type UserRoleContext,
 } from "@/lib/dashboard/dashboard-service";
 import type { UserRole } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
+
+const ALERTS_CACHE_TTL_MS = 60_000; // 60 seconds per-user isolate cache
+const alertsCache = new Map<
+  string,
+  { alerts: NotificationAlertItem[]; expiresAt: number }
+>();
 
 export async function GET() {
   try {
@@ -25,10 +23,21 @@ export async function GET() {
     const { user, supabase, role: resolvedRole } = auth;
 
     const role = resolvedRole as UserRole;
+    const cacheKey = `${user.id}:${role}`;
+    const cached = alertsCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return NextResponse.json({ success: true, alerts: cached.alerts });
+    }
+
     let assignments: { class_id: string; section_id: string }[] = [];
+    let assignmentLookupFailed = false;
     if (role === "class_teacher") {
       const assignedRes = await getAssignedClasses(supabase, user.id);
-      assignments = assignedRes.data;
+      if (assignedRes.error) {
+        assignmentLookupFailed = true;
+      } else {
+        assignments = assignedRes.data;
+      }
     }
 
     const roleContext: UserRoleContext = {
@@ -37,36 +46,21 @@ export async function GET() {
       assignedClasses: assignments,
     };
 
-    const filters: DashboardFilters = { range: "30d" };
-    const bounds = calculateDateRangeBounds("30d");
-
-    const needsFinance = role === "super_admin" || role === "admin" || role === "accountant";
-    const needsAttendance = role === "super_admin" || role === "admin" || role === "class_teacher";
-    const needsAcademic = role === "super_admin" || role === "admin" || role === "exam_controller";
-
-    const rosterPromise = needsFinance
-      ? fetchStudentRoster(supabase, filters, roleContext)
-      : undefined;
-
-    const [financeMetrics, attendanceMetrics, academicMetrics] = await Promise.all([
-      needsFinance
-        ? getFinanceMetrics(supabase, bounds, filters, roleContext, rosterPromise)
-        : Promise.resolve(null as unknown as FinanceMetrics),
-      needsAttendance
-        ? getAttendanceMetrics(supabase, bounds, filters, roleContext)
-        : Promise.resolve(null as unknown as AttendanceMetrics),
-      needsAcademic
-        ? getAcademicMetrics(supabase, bounds, roleContext)
-        : Promise.resolve(null as unknown as AcademicMetrics),
-    ]);
-
-    const alerts = await getAttentionAlerts(
+    const { alerts, hadError } = await getLightweightNotificationAlertsResult(
       supabase,
-      financeMetrics,
-      attendanceMetrics,
-      academicMetrics,
       roleContext
     );
+
+    // Only cache clean results so transient DB errors never get pinned for 60s
+    if (!hadError && !assignmentLookupFailed) {
+      if (alertsCache.size > 200) {
+        alertsCache.clear();
+      }
+      alertsCache.set(cacheKey, {
+        alerts,
+        expiresAt: Date.now() + ALERTS_CACHE_TTL_MS,
+      });
+    }
 
     return NextResponse.json({ success: true, alerts });
   } catch (err: unknown) {

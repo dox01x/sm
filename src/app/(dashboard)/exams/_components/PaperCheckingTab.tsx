@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { getDhakaDateString, formatDhakaDate } from "@/lib/date-utils";
@@ -14,7 +15,7 @@ import {
   amountInWords,
 } from "@/lib/print-document-builder";
 import { useDebounce } from "@/lib/hooks/use-debounce";
-import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { getCachedSchoolInfo, invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { cn, compareEnglishNames, escapeHtml, sortByEnglishName } from "@/lib/utils";
 import { generateDocumentCode } from "@/lib/document-codes";
 import {
@@ -43,6 +44,7 @@ import {
   TableFooter,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -216,6 +218,8 @@ export function PaperCheckingTab({
   const debouncedSearch = useDebounce(searchQuery, 300);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [selectedDistIds, setSelectedDistIds] = useState<Set<string>>(new Set());
+  const [batchUpdating, setBatchUpdating] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState<PaperDistFormData>(createEmptyForm);
@@ -325,6 +329,7 @@ export function PaperCheckingTab({
   };
 
   const supabase = useMemo(() => createClient(), []);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const load = async () => {
@@ -424,11 +429,13 @@ export function PaperCheckingTab({
           cachedSchool.include_oral_in_bill !== undefined &&
           cachedSchool.include_oral_in_bill !== null
         ) {
-          if (
-            typeof window !== "undefined" &&
-            localStorage.getItem("include_oral_in_paper_bill") === null
-          ) {
-            setIncludeOralInBill(Boolean(cachedSchool.include_oral_in_bill));
+          const dbOralFlag = Boolean(cachedSchool.include_oral_in_bill);
+          setIncludeOralInBill(dbOralFlag);
+          if (typeof window !== "undefined") {
+            localStorage.setItem(
+              "include_oral_in_paper_bill",
+              JSON.stringify(dbOralFlag)
+            );
           }
         }
         if (
@@ -436,11 +443,12 @@ export function PaperCheckingTab({
           Array.isArray(cachedSchool.oral_subject_names) &&
           cachedSchool.oral_subject_names.length > 0
         ) {
-          if (
-            typeof window !== "undefined" &&
-            !localStorage.getItem("oral_subject_names")
-          ) {
-            setOralSubjectNames(cachedSchool.oral_subject_names);
+          setOralSubjectNames(cachedSchool.oral_subject_names);
+          if (typeof window !== "undefined") {
+            localStorage.setItem(
+              "oral_subject_names",
+              JSON.stringify(cachedSchool.oral_subject_names)
+            );
           }
         }
       }
@@ -481,6 +489,7 @@ export function PaperCheckingTab({
           ),
         }))
       );
+      invalidateMasterCache("classes");
       setClassRatesModalOpen(false);
       toast.success("Class-wise checking & rechecking rates saved");
     } catch (err: unknown) {
@@ -530,7 +539,7 @@ export function PaperCheckingTab({
     setEditingClassRates(initialMap);
     setEditingClassRecheckRates(initialRecheckMap);
     setClassRatesModalOpen(true);
-  }, [classes]);
+  }, [classes, setEditingClassRates, setEditingClassRecheckRates, setClassRatesModalOpen]);
 
   const loadDistributions = useCallback(
     async (examId: string, silent = false) => {
@@ -703,14 +712,21 @@ export function PaperCheckingTab({
 
   const getRoutineTeacherId = useCallback(
     (classId: string, sectionId: string | null, subjectId: string) => {
-      if (!sectionId) return "";
-      return routineTeacherMap.get(`${classId}||${sectionId}||${subjectId}`) || "";
+      if (sectionId) {
+        const exact = routineTeacherMap.get(`${classId}||${sectionId}||${subjectId}`);
+        if (exact) return exact;
+      }
+      // Fallback to class-level subject teacher when sectionId is null or not mapped
+      const classFallback = routines.find(
+        (r) => r.class_id === classId && r.subject_id === subjectId && r.teacher_id
+      );
+      return classFallback?.teacher_id || "";
     },
-    [routineTeacherMap]
+    [routineTeacherMap, routines]
   );
 
   const getClassName = useCallback(
-    (id: string) => classMap.get(id)?.name || "—",
+    (id: string) => classMap.get(id)?.name || "â€”",
     [classMap]
   );
   const getSectionName = useCallback(
@@ -729,23 +745,23 @@ export function PaperCheckingTab({
     [getClassName, getSectionName]
   );
   const getSubjectName = useCallback(
-    (id: string) => subjectMap.get(id)?.name || "—",
+    (id: string) => subjectMap.get(id)?.name || "â€”",
     [subjectMap]
   );
   const getTeacherName = useCallback(
-    (id: string) => teacherMap.get(id)?.name || "—",
+    (id: string) => teacherMap.get(id)?.name || "â€”",
     [teacherMap]
   );
   const getTeacherDesignation = useCallback(
-    (id: string) => teacherMap.get(id)?.designation || "—",
+    (id: string) => teacherMap.get(id)?.designation || "â€”",
     [teacherMap]
   );
 
   const formatDate = useCallback((d: string | null | undefined) => {
     const clean = normalizePaperDate(d);
-    if (!clean) return "—";
+    if (!clean) return "â€”";
     const formatted = formatDhakaDate(clean);
-    return formatted === "-" ? "—" : formatted;
+    return formatted === "-" ? "â€”" : formatted;
   }, []);
 
   const displayRows = useMemo(() => {
@@ -1017,11 +1033,28 @@ export function PaperCheckingTab({
 
   const handleBulkDistribute = async () => {
     if (!selectedExam) return;
-    const unassigned = displayRows.filter(
+    const todayStr = getDhakaDateString();
+    const allUnassigned = displayRows.filter(
       (d) => d.status === "pending_distribution"
     );
+    // When viewing "All dates", never blindly distribute future exams (exam_date > today)
+    const unassigned =
+      selectedDate === "all"
+        ? allUnassigned.filter((u) => {
+            const sched = schedules.find(
+              (s) => s.class_id === u.class_id && s.subject_id === u.subject_id
+            );
+            return !sched?.exam_date || sched.exam_date <= todayStr;
+          })
+        : allUnassigned;
+    const skippedFutureCount = allUnassigned.length - unassigned.length;
+
     if (unassigned.length === 0) {
-      toast.info("All scheduled papers are already distributed.");
+      toast.info(
+        skippedFutureCount > 0
+          ? `All completed exams are distributed (${skippedFutureCount} future exam paper(s) skipped).`
+          : "All scheduled papers are already distributed."
+      );
       return;
     }
     if (teachers.length === 0) {
@@ -1066,8 +1099,27 @@ export function PaperCheckingTab({
         );
       });
 
-      const todayStr = getDhakaDateString();
-      const inserts = unassigned.map((u) => {
+      let skippedEmptySections = 0;
+      const inserts: Array<{
+        exam_id: string;
+        class_id: string;
+        section_id: string | null;
+        subject_id: string;
+        teacher_id: string;
+        total_copies: number;
+        date_given: string;
+        date_received_from_hall: string;
+        status: string;
+      }> = [];
+
+      for (const u of unassigned) {
+        const copies = u.section_id
+          ? (countByClassSection.get(`${u.class_id}:${u.section_id}`) ?? 0)
+          : (countByClass.get(u.class_id) ?? 0);
+        if (copies <= 0) {
+          skippedEmptySections++;
+          continue;
+        }
         const routineTeacherId = getRoutineTeacherId(
           u.class_id,
           u.section_id,
@@ -1095,34 +1147,45 @@ export function PaperCheckingTab({
           });
           chosenTeacherId = candidates[0]?.id || teachers[0].id;
         }
-        const copies = u.section_id
-          ? (countByClassSection.get(`${u.class_id}:${u.section_id}`) ?? 0)
-          : (countByClass.get(u.class_id) ?? 0);
         loadByTeacher.set(
           chosenTeacherId,
           (loadByTeacher.get(chosenTeacherId) ?? 0) + copies
         );
-        return {
+        inserts.push({
           exam_id: selectedExam,
           class_id: u.class_id,
           section_id: u.section_id || null,
           subject_id: u.subject_id,
           teacher_id: chosenTeacherId,
-          total_copies: Math.max(1, copies),
+          total_copies: copies,
           date_given: todayStr,
           date_received_from_hall: todayStr,
           status: "pending",
-        };
-      });
+        });
+      }
+
+      if (inserts.length === 0) {
+        toast.info(
+          skippedEmptySections > 0
+            ? `No papers distributed (${skippedEmptySections} section(s) have 0 enrolled students).`
+            : "No eligible papers to distribute."
+        );
+        return;
+      }
 
       const { error: insErr } = await supabase
         .from("exam_paper_distributions")
         .insert(inserts);
       if (insErr) throw insErr;
+      const notes: string[] = [];
+      if (skippedFutureCount > 0) notes.push(`${skippedFutureCount} future skipped`);
+      if (skippedEmptySections > 0) notes.push(`${skippedEmptySections} empty section(s) skipped`);
       toast.success(
-        `Bulk distributed ${inserts.length} pending subject paper(s).`
+        `Bulk distributed ${inserts.length} completed subject paper(s)` +
+          (notes.length > 0 ? ` (${notes.join(", ")}).` : ".")
       );
       await loadDistributions(selectedExam, true);
+      void queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] });
     } catch {
       toast.error("Failed to bulk distribute papers");
     } finally {
@@ -1233,21 +1296,17 @@ export function PaperCheckingTab({
             d.subject_id === form.subject_id
         );
         if (duplicate) {
-          const { error } = await supabase
-            .from("exam_paper_distributions")
-            .update(record)
-            .eq("id", duplicate.id);
-          saveError = error;
-          if (error) toast.error("Failed to update existing distribution");
-          else toast.success("Existing distribution updated");
-        } else {
-          const { error } = await supabase
-            .from("exam_paper_distributions")
-            .insert(record);
-          saveError = error;
-          if (error) toast.error("Failed to add distribution");
-          else toast.success("Distribution added");
+          toast.error(
+            "A paper distribution already exists for this class, section, and subject. Use Edit on the existing row to update it."
+          );
+          return;
         }
+        const { error } = await supabase
+          .from("exam_paper_distributions")
+          .insert(record);
+        saveError = error;
+        if (error) toast.error("Failed to add distribution");
+        else toast.success("Distribution added");
       }
       if (!saveError) {
         setDialogOpen(false);
@@ -1258,6 +1317,107 @@ export function PaperCheckingTab({
       toast.error("Failed to save distribution. Please try again.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Clear stale multi-select IDs whenever exam or active filters change (prevents cross-exam mutation)
+  useEffect(() => {
+    setSelectedDistIds(new Set());
+  }, [selectedExam, selectedDate, selectedStatus, debouncedSearch]);
+
+  const toggleRowSelection = (id: string) => {
+    setSelectedDistIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleBatchPaperAction = async (action: "received" | "given" | "returned") => {
+    if (selectedDistIds.size === 0 || !selectedExam) return;
+    const visibleById = new Map(
+      filteredDisplayRows
+        .filter((r) => r.status !== "pending_distribution")
+        .map((r) => [r.id, r])
+    );
+    const targetRows = Array.from(selectedDistIds)
+      .map((id) => visibleById.get(id))
+      .filter((r): r is Distribution => Boolean(r));
+
+    if (targetRows.length === 0) {
+      setSelectedDistIds(new Set());
+      toast.info("No visible bundles selected.");
+      return;
+    }
+
+    const todayStr = getDhakaDateString();
+    const eligibleRows = targetRows.filter((row) => {
+      if (action === "received") return !normalizePaperDate(row.date_received_from_hall);
+      if (action === "given") {
+        // Never overwrite already-set historical date_given or returned bundles
+        return row.status !== "returned" && !normalizePaperDate(row.date_given);
+      }
+      return row.status !== "returned";
+    });
+
+    if (eligibleRows.length === 0) {
+      setSelectedDistIds(new Set());
+      toast.info("All selected bundles are already in or past that stage.");
+      return;
+    }
+
+    setBatchUpdating(true);
+    try {
+      if (action === "received") {
+        const { error } = await supabase
+          .from("exam_paper_distributions")
+          .update({ date_received_from_hall: todayStr })
+          .in("id", eligibleRows.map((r) => r.id));
+        if (error) throw error;
+      } else if (action === "given") {
+        const { error } = await supabase
+          .from("exam_paper_distributions")
+          .update({ date_given: todayStr })
+          .in("id", eligibleRows.map((r) => r.id));
+        if (error) throw error;
+      } else {
+        const needGivenBackfillIds = eligibleRows
+          .filter((r) => !normalizePaperDate(r.date_given))
+          .map((r) => r.id);
+        const alreadyGivenIds = eligibleRows
+          .filter((r) => Boolean(normalizePaperDate(r.date_given)))
+          .map((r) => r.id);
+        if (needGivenBackfillIds.length > 0) {
+          const { error } = await supabase
+            .from("exam_paper_distributions")
+            .update({ date_given: todayStr, date_returned: todayStr, status: "returned" })
+            .in("id", needGivenBackfillIds);
+          if (error) throw error;
+        }
+        if (alreadyGivenIds.length > 0) {
+          const { error } = await supabase
+            .from("exam_paper_distributions")
+            .update({ date_returned: todayStr, status: "returned" })
+            .in("id", alreadyGivenIds);
+          if (error) throw error;
+        }
+      }
+
+      const label =
+        action === "received"
+          ? "marked received from hall"
+          : action === "given"
+            ? "marked given to examiner"
+            : "marked returned";
+      toast.success(`${eligibleRows.length} paper bundle(s) ${label}`);
+      setSelectedDistIds(new Set());
+      await loadDistributions(selectedExam, true);
+      void queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] });
+    } catch {
+      toast.error("Failed to update selected paper bundles");
+    } finally {
+      setBatchUpdating(false);
     }
   };
 
@@ -1494,8 +1654,8 @@ export function PaperCheckingTab({
 
       const className = cls?.name
         ? `${cls.name}${sec?.name ? ` (${sec.name})` : ""}`
-        : "—";
-      const subjectName = sub?.name || "—";
+        : "â€”";
+      const subjectName = sub?.name || "â€”";
       const copies = Number(d.total_copies) || 0;
       const mainRate = Number(cls?.paper_checking_rate) || 0;
       const mainAmount = copies * mainRate;
@@ -1749,10 +1909,10 @@ export function PaperCheckingTab({
               item.copies
             }</td>
             <td${!isRecheck ? ' data-emphasis="true"' : ""} style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
-          !isRecheck ? `${formatBillCurrency(item.mainAmount)}` : `—`
+          !isRecheck ? `${formatBillCurrency(item.mainAmount)}` : `â€”`
         }</td>
             <td${isRecheck ? ' data-emphasis="true"' : ""} style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
-          isRecheck ? `${formatBillCurrency(item.recheckAmount)}` : `—`
+          isRecheck ? `${formatBillCurrency(item.recheckAmount)}` : `â€”`
         }</td>
             <td data-emphasis="true" style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${formatBillCurrency(
               item.totalAmount
@@ -1970,7 +2130,7 @@ export function PaperCheckingTab({
             <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
               teacherData.totalCopies
             }</td>
-            <td style="text-align: right; color: var(--p-ink-2);">—</td>
+            <td style="text-align: right; color: var(--p-ink-2);">â€”</td>
             <td data-emphasis="true" style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 11pt;">${formatBillCurrency(
               teacherData.totalAmount
             )}</td>
@@ -2036,7 +2196,7 @@ export function PaperCheckingTab({
       const teacherId = isVirtual
         ? getRoutineTeacherId(d.class_id, d.section_id, d.subject_id)
         : d.teacher_id;
-      const teacherName = teacherId ? getTeacherName(teacherId) : "—";
+      const teacherName = teacherId ? getTeacherName(teacherId) : "â€”";
       const teacherPhone = teacherId
         ? teachers.find((t) => t.id === teacherId)?.phone || ""
         : "";
@@ -2064,11 +2224,11 @@ export function PaperCheckingTab({
         }</td>
         <td style="text-align:center;font-size:8.5pt;">${
           isVirtual || d.date_given === "1970-01-01"
-            ? "—"
+            ? "â€”"
             : formatDate(d.date_given)
         }</td>
         <td style="text-align:center;font-size:8.5pt;">${
-          !isVirtual && d.date_returned ? formatDate(d.date_returned) : "—"
+          !isVirtual && d.date_returned ? formatDate(d.date_returned) : "â€”"
         }</td>
       </tr>`;
     });
@@ -2230,6 +2390,34 @@ export function PaperCheckingTab({
                 </div>
               )}
 
+              {selectedExam && sortedDisplayRows.length > 0 && (
+                <Select
+                  value={selectedStatus}
+                  onValueChange={setSelectedStatus}
+                >
+                  <SelectTrigger
+                    aria-label="Filter distributions by status"
+                    className="w-full sm:w-[196px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums shrink-0"
+                  >
+                    <SelectValue placeholder="All statuses" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">
+                      All statuses ({sortedDisplayRows.length})
+                    </SelectItem>
+                    <SelectItem value="pending">
+                      Pending ({stats.pending})
+                    </SelectItem>
+                    <SelectItem value="returned">
+                      Returned ({stats.returned})
+                    </SelectItem>
+                    <SelectItem value="unassigned">
+                      Not distributed ({stats.unassigned})
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+
               <div className="w-full lg:w-auto lg:ml-auto flex flex-col sm:flex-row gap-2">
                 {selectedExam && sortedDisplayRows.length > 0 && (
                   <DropdownMenu
@@ -2294,68 +2482,6 @@ export function PaperCheckingTab({
                 )}
               </div>
             </div>
-
-            {selectedExam && sortedDisplayRows.length > 0 && (
-              <div className="flex items-center gap-1.5 pt-3 border-t border-border overflow-x-auto no-scrollbar sm:flex-wrap">
-                <Button
-                  type="button"
-                  variant={selectedStatus === "all" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setSelectedStatus("all")}
-                  className={cn(
-                    "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 tabular-nums",
-                    selectedStatus !== "all" && "border-border-strong bg-card"
-                  )}
-                >
-                  All ({sortedDisplayRows.length})
-                </Button>
-                <Button
-                  type="button"
-                  variant={selectedStatus === "pending" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setSelectedStatus("pending")}
-                  className={cn(
-                    "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
-                    selectedStatus !== "pending" &&
-                      "border-border-strong bg-card"
-                  )}
-                >
-                  <Clock className="size-3.5 shrink-0" />
-                  <span>Pending ({stats.pending})</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant={
-                    selectedStatus === "returned" ? "default" : "outline"
-                  }
-                  size="sm"
-                  onClick={() => setSelectedStatus("returned")}
-                  className={cn(
-                    "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
-                    selectedStatus !== "returned" &&
-                      "border-border-strong bg-card"
-                  )}
-                >
-                  <CheckCircle className="size-3.5 shrink-0" />
-                  <span>Returned ({stats.returned})</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant={
-                    selectedStatus === "unassigned" ? "default" : "outline"
-                  }
-                  size="sm"
-                  onClick={() => setSelectedStatus("unassigned")}
-                  className={cn(
-                    "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 tabular-nums",
-                    selectedStatus !== "unassigned" &&
-                      "border-border-strong bg-card"
-                  )}
-                >
-                  Not distributed ({stats.unassigned})
-                </Button>
-              </div>
-            )}
             </div>
           )}
 
@@ -2458,11 +2584,83 @@ export function PaperCheckingTab({
                   </div>
                 ) : (
                   <>
+                    {/* Batch Multi-Select Action Strip */}
+                    {selectedDistIds.size > 0 && (
+                      <div className="px-4 sm:px-5 py-2.5 border-b border-border bg-[var(--accent)]/50 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[13px] font-semibold text-foreground tabular-nums">
+                          {selectedDistIds.size} bundle{selectedDistIds.size === 1 ? "" : "s"} selected
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={batchUpdating}
+                            onClick={() => void handleBatchPaperAction("received")}
+                            className="bg-card border-border-strong"
+                          >
+                            Mark received
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="outline"
+                            disabled={batchUpdating}
+                            onClick={() => void handleBatchPaperAction("given")}
+                            className="bg-card border-border-strong"
+                          >
+                            Mark given
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            disabled={batchUpdating}
+                            onClick={() => void handleBatchPaperAction("returned")}
+                          >
+                            Mark returned
+                          </Button>
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="ghost"
+                            disabled={batchUpdating}
+                            onClick={() => setSelectedDistIds(new Set())}
+                          >
+                            Clear
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Desktop Table */}
                     <div className="hidden md:block w-full max-w-full overflow-x-auto thin-scrollbar">
                       <Table variant="plain" className="w-full">
                         <TableHeader>
                           <TableRow className="border-b border-border-strong hover:bg-transparent">
+                            <TableHead className="w-10 text-center px-2">
+                              {(() => {
+                                const selectableIds = filteredDisplayRows
+                                  .filter((r) => r.status !== "pending_distribution")
+                                  .map((r) => r.id);
+                                const allChecked =
+                                  selectableIds.length > 0 &&
+                                  selectableIds.every((id) => selectedDistIds.has(id));
+                                return (
+                                  <Checkbox
+                                    aria-label="Select all visible paper bundles"
+                                    disabled={selectableIds.length === 0}
+                                    checked={allChecked}
+                                    onCheckedChange={(checked) => {
+                                      if (checked) {
+                                        setSelectedDistIds(new Set(selectableIds));
+                                      } else {
+                                        setSelectedDistIds(new Set());
+                                      }
+                                    }}
+                                  />
+                                );
+                              })()}
+                            </TableHead>
                             <TableHead className="w-10 text-center px-2">
                               #
                             </TableHead>
@@ -2498,6 +2696,15 @@ export function PaperCheckingTab({
                                 key={d.id}
                                 className="group/row hover:bg-surface-hover transition-colors"
                               >
+                                <TableCell className="text-center px-2">
+                                  {!isVirtual ? (
+                                    <Checkbox
+                                      aria-label={`Select ${getSubjectName(d.subject_id)}`}
+                                      checked={selectedDistIds.has(d.id)}
+                                      onCheckedChange={() => toggleRowSelection(d.id)}
+                                    />
+                                  ) : null}
+                                </TableCell>
                                 <TableCell className="text-[13px] text-center text-text-muted tabular-nums px-2">
                                   {idx + 1}
                                 </TableCell>
@@ -2516,7 +2723,7 @@ export function PaperCheckingTab({
                                       </span>
                                     </div>
                                   ) : isVirtual ? (
-                                    <span className="text-text-muted">—</span>
+                                    <span className="text-text-muted">â€”</span>
                                   ) : (
                                     <Button
                                       type="button"
@@ -2550,7 +2757,7 @@ export function PaperCheckingTab({
                                           <div className="font-semibold text-foreground">
                                             {getTeacherName(teacherId)}
                                           </div>
-                                          {desig && desig !== "—" && (
+                                          {desig && desig !== "â€”" && (
                                             <div className="text-[12.5px] text-text-muted">
                                               {desig}
                                             </div>
@@ -2559,7 +2766,7 @@ export function PaperCheckingTab({
                                       );
                                     }
                                     return (
-                                      <span className="text-text-muted">—</span>
+                                      <span className="text-text-muted">â€”</span>
                                     );
                                   })()}
                                 </TableCell>
@@ -2573,7 +2780,7 @@ export function PaperCheckingTab({
                                         const desig = getTeacherDesignation(
                                           d.recheck_teacher_id
                                         );
-                                        return desig && desig !== "—" ? (
+                                        return desig && desig !== "â€”" ? (
                                           <div className="text-[12.5px] text-text-muted">
                                             {desig}
                                           </div>
@@ -2581,12 +2788,12 @@ export function PaperCheckingTab({
                                       })()}
                                     </div>
                                   ) : (
-                                    <span className="text-text-muted">—</span>
+                                    <span className="text-text-muted">â€”</span>
                                   )}
                                 </TableCell>
                                 <TableCell className="text-[13.5px] text-center tabular-nums font-semibold px-1">
                                   {isVirtual ? (
-                                    <span className="text-text-muted">—</span>
+                                    <span className="text-text-muted">â€”</span>
                                   ) : (
                                     d.total_copies
                                   )}
@@ -2597,7 +2804,7 @@ export function PaperCheckingTab({
                                   d.date_given !== "1970-01-01" ? (
                                     formatDate(d.date_given)
                                   ) : isVirtual ? (
-                                    <span className="text-text-muted">—</span>
+                                    <span className="text-text-muted">â€”</span>
                                   ) : (
                                     <Button
                                       type="button"
@@ -2618,7 +2825,7 @@ export function PaperCheckingTab({
                                       {formatDate(d.date_returned)}
                                     </span>
                                   ) : isVirtual ? (
-                                    <span className="text-text-muted">—</span>
+                                    <span className="text-text-muted">â€”</span>
                                   ) : (
                                     <Button
                                       type="button"
@@ -2649,7 +2856,7 @@ export function PaperCheckingTab({
                                   )}
                                 </TableCell>
                                 <TableCell className="text-[13px] text-text-muted max-w-[110px] truncate px-2">
-                                  {d.notes || "—"}
+                                  {d.notes || "â€”"}
                                 </TableCell>
                                 <TableCell className="text-center px-1 sticky right-0 bg-card group-hover/row:bg-[var(--primary-pale)] dark:group-hover/row:bg-[var(--accent)] transition-colors z-10 border-l border-border">
                                   {!isVirtual ? (
@@ -2735,7 +2942,7 @@ export function PaperCheckingTab({
 
                             <div className="grid grid-cols-2 gap-2 text-[13px] bg-background border border-border p-3 rounded-xl">
                               <div>
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Examiner
                                 </span>
                                 <span className="font-semibold text-foreground">
@@ -2749,65 +2956,65 @@ export function PaperCheckingTab({
                                       : d.teacher_id;
                                     return teacherId
                                       ? getTeacherName(teacherId)
-                                      : "—";
+                                      : "â€”";
                                   })()}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Rechecker
                                 </span>
                                 <span className="font-semibold text-[var(--link)]">
                                   {d.recheck_teacher_id
                                     ? getTeacherName(d.recheck_teacher_id)
-                                    : "—"}
+                                    : "â€”"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Copies
                                 </span>
                                 <span className="font-semibold tabular-nums text-foreground">
-                                  {isVirtual ? "—" : d.total_copies}
+                                  {isVirtual ? "â€”" : d.total_copies}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Status
                                 </span>
                                 <span>
                                   {isVirtual
-                                    ? "—"
+                                    ? "â€”"
                                     : d.status === "returned"
                                       ? "Returned"
                                       : "Pending"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Hall received
                                 </span>
                                 <span className="tabular-nums text-foreground">
                                   {!isVirtual && d.date_received_from_hall
                                     ? formatDate(d.date_received_from_hall)
-                                    : "—"}
+                                    : "â€”"}
                                 </span>
                               </div>
                               <div>
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Given / Returned
                                 </span>
                                 <span className="tabular-nums text-foreground">
                                   {isVirtual
-                                    ? "—"
+                                    ? "â€”"
                                     : `${
                                         normalizePaperDate(d.date_given)
                                           ? formatDate(d.date_given)
-                                          : "—"
+                                          : "â€”"
                                       } / ${
                                         normalizePaperDate(d.date_returned)
                                           ? formatDate(d.date_returned)
-                                          : "—"
+                                          : "â€”"
                                       }`}
                                 </span>
                               </div>
@@ -2815,7 +3022,7 @@ export function PaperCheckingTab({
 
                             {d.notes && (
                               <div className="text-[13px] text-text-muted bg-background border border-border p-2.5 rounded-lg">
-                                <span className="font-semibold text-[12px] text-text-muted block mb-0.5">
+                                <span className="font-semibold text-[13px] text-text-muted block mb-0.5">
                                   Remarks
                                 </span>
                                 {d.notes}
@@ -2987,16 +3194,23 @@ export function PaperCheckingTab({
               )}
 
               {selectedExam && (
-                <SegmentedControl<"all" | "returned">
-                  ariaLabel="Filter bill by script status"
-                  size="sm"
+                <Select
                   value={remunerationStatusFilter}
-                  onValueChange={setRemunerationStatusFilter}
-                  options={[
-                    { value: "all", label: "All assigned" },
-                    { value: "returned", label: "Returned only" },
-                  ]}
-                />
+                  onValueChange={(v) =>
+                    setRemunerationStatusFilter(v as "all" | "returned")
+                  }
+                >
+                  <SelectTrigger
+                    aria-label="Filter bill by script status"
+                    className="w-full sm:w-[164px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium shrink-0"
+                  >
+                    <SelectValue placeholder="All assigned" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All assigned</SelectItem>
+                    <SelectItem value="returned">Returned only</SelectItem>
+                  </SelectContent>
+                </Select>
               )}
             </div>
 
@@ -3113,7 +3327,7 @@ export function PaperCheckingTab({
                                 >
                                   <div className="min-w-0">
                                     <div className="font-semibold text-foreground truncate">
-                                      {item.className} · {item.subjectName}
+                                      {item.className} Â· {item.subjectName}
                                     </div>
                                     <div className="flex items-center gap-1.5 mt-0.5 text-[12.5px] text-text-muted tabular-nums">
                                       <Badge
@@ -3259,28 +3473,28 @@ export function PaperCheckingTab({
                                           ? `BDT ${formatBillCurrency(
                                               item.mainRate
                                             )}`
-                                          : "—"}
+                                          : "â€”"}
                                       </TableCell>
                                       <TableCell className="text-[13px] text-right tabular-nums font-semibold text-foreground px-2 py-2.5">
                                         {!isRecheck
                                           ? `BDT ${formatBillCurrency(
                                               item.mainAmount
                                             )}`
-                                          : "—"}
+                                          : "â€”"}
                                       </TableCell>
                                       <TableCell className="text-[13px] text-center tabular-nums text-text-muted px-1.5 py-2.5">
                                         {isRecheck
                                           ? `BDT ${formatBillCurrency(
                                               item.recheckRate
                                             )}`
-                                          : "—"}
+                                          : "â€”"}
                                       </TableCell>
                                       <TableCell className="text-[13px] text-right tabular-nums font-semibold text-[var(--link)] px-2 py-2.5">
                                         {isRecheck
                                           ? `BDT ${formatBillCurrency(
                                               item.recheckAmount
                                             )}`
-                                          : "—"}
+                                          : "â€”"}
                                       </TableCell>
                                       <TableCell className="text-[13.5px] text-right tabular-nums font-semibold text-foreground px-2.5 py-2.5 whitespace-nowrap">
                                         BDT{" "}
@@ -3399,19 +3613,23 @@ export function PaperCheckingTab({
                   key={cls.id}
                   className="p-3.5 rounded-xl border border-border bg-background space-y-2"
                 >
-                  <Label className="font-semibold text-foreground">
+                  <p className="text-[13.5px] font-semibold text-foreground">
                     {cls.name}
-                  </Label>
+                  </p>
                   <div className="grid grid-cols-2 gap-2.5">
                     <div className="space-y-1">
-                      <span className="text-[12.5px] font-medium text-text-muted block">
+                      <Label
+                        htmlFor={`main-rate-${cls.id}`}
+                        className="text-[12.5px] font-medium text-text-muted block"
+                      >
                         Main checking
-                      </span>
+                      </Label>
                       <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted font-semibold text-[12px]">
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted font-semibold text-xs">
                           BDT
                         </span>
                         <Input
+                          id={`main-rate-${cls.id}`}
                           type="number"
                           min="0"
                           step="0.5"
@@ -3427,14 +3645,18 @@ export function PaperCheckingTab({
                       </div>
                     </div>
                     <div className="space-y-1">
-                      <span className="text-[12.5px] font-medium text-[var(--link)] block">
+                      <Label
+                        htmlFor={`recheck-rate-${cls.id}`}
+                        className="text-[12.5px] font-medium text-[var(--link)] block"
+                      >
                         Recheck
-                      </span>
+                      </Label>
                       <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted font-semibold text-[12px]">
+                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted font-semibold text-xs">
                           BDT
                         </span>
                         <Input
+                          id={`recheck-rate-${cls.id}`}
                           type="number"
                           min="0"
                           step="0.5"
@@ -3590,7 +3812,7 @@ export function PaperCheckingTab({
                   <SelectContent>
                     {teachers.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.name} — {t.designation}
+                        {t.name} â€” {t.designation}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -3602,7 +3824,7 @@ export function PaperCheckingTab({
                   <Label htmlFor="dist-rechecker" className="font-semibold">
                     Recheck teacher
                   </Label>
-                  <span className="text-[12px] text-text-muted">(Optional)</span>
+                  <span className="text-[13px] text-text-muted">(Optional)</span>
                 </div>
                 <Select
                   value={form.recheck_teacher_id || "_none"}
@@ -3623,7 +3845,7 @@ export function PaperCheckingTab({
                     <SelectItem value="_none">None (no rechecker)</SelectItem>
                     {teachers.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.name} — {t.designation}
+                        {t.name} â€” {t.designation}
                       </SelectItem>
                     ))}
                   </SelectContent>

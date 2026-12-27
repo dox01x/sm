@@ -1,24 +1,23 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState, useCallback, useMemo } from "react";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   ClipboardList,
-  Medal,
   SlidersHorizontal,
   Users,
   Briefcase,
-  Building2,
   FileCheck,
   LayoutDashboard,
   RotateCw,
   Plus,
   PenLine,
   CalendarDays,
+  Settings2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
@@ -74,11 +73,11 @@ const EXAM_TAB_IDS = [
   "dashboard",
   "exams",
   "subjectConfig",
-  "grading",
-  "rooms",
+  "schedule",
   "seatPlan",
   "examDuties",
   "paperChecking",
+  "setup",
 ] as const;
 export type ExamTabId = (typeof EXAM_TAB_IDS)[number];
 
@@ -110,12 +109,15 @@ const SubjectConfigTab = dynamic(
     import("./_components/SubjectConfigTab").then((m) => m.SubjectConfigTab),
   { loading: () => <TabPanelSkeleton />, ssr: false }
 );
-const GradingTab = dynamic(
-  () => import("./_components/GradingTab").then((m) => m.GradingTab),
+const ExamScheduleWorkspace = dynamic(
+  () =>
+    import("../administration/exam-schedule/_components/ExamScheduleWorkspace").then(
+      (m) => m.ExamScheduleWorkspace
+    ),
   { loading: () => <TabPanelSkeleton />, ssr: false }
 );
-const RoomsTab = dynamic(
-  () => import("./_components/RoomsTab").then((m) => m.RoomsTab),
+const ExamSetupTab = dynamic(
+  () => import("./_components/ExamSetupTab").then((m) => m.ExamSetupTab),
   { loading: () => <TabPanelSkeleton />, ssr: false }
 );
 const SeatPlanTab = dynamic(
@@ -134,6 +136,7 @@ const PaperCheckingTab = dynamic(
 
 export default function ExamsPage() {
   const [activeTab, setActiveTab] = useUrlTab(EXAM_TAB_IDS, "dashboard");
+  const [setupSubTab, setSetupSubTab] = useState<"rooms" | "grading">("rooms");
   const [exams, setExams] = useState<Exam[]>([]);
   const [gradingRules, setGradingRules] = useState<GradingRule[]>([]);
   const [classes, setClasses] = useState<Class[]>([]);
@@ -145,7 +148,9 @@ export default function ExamsPage() {
   const [explicitExamId, setExplicitExamId] = useState<string>("");
   const [urlExamId, setUrlExamId] = useState<string>("");
   const [createTrigger, setCreateTrigger] = useState(0);
+  const [refreshNonce, setRefreshNonce] = useState(0);
   const [tabHasDirtyEdits, setTabHasDirtyEdits] = useState(false);
+  const router = useRouter();
   const [dirtySwitchDialog, setDirtySwitchDialog] = useState<{
     open: boolean;
     title: string;
@@ -162,14 +167,20 @@ export default function ExamsPage() {
     setTabHasDirtyEdits(false);
   }, [activeTab]);
 
-  // Read initial ?examId= once on mount
+  // Read initial ?examId= and map legacy ?tab=rooms / ?tab=grading into unified Exam setup tab
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const raw = new URLSearchParams(window.location.search).get("examId");
+    const sp = new URLSearchParams(window.location.search);
+    const raw = sp.get("examId");
     if (raw && raw.trim()) {
       setUrlExamId(raw.trim());
     }
-  }, []);
+    const rawTab = sp.get("tab");
+    if (rawTab === "rooms" || rawTab === "grading") {
+      setSetupSubTab(rawTab);
+      setActiveTab("setup");
+    }
+  }, [setActiveTab]);
 
   const loadData = useCallback(async (forceRefresh = false) => {
     if (forceRefresh) {
@@ -180,6 +191,7 @@ export default function ExamsPage() {
         invalidateMasterCache("exams");
         invalidateMasterCache("gradingRules");
         invalidateMasterCache("classes");
+        invalidateMasterCache("subjects");
         invalidateMasterCache("examConfigs");
         invalidateMasterCache("schoolInfo");
       }
@@ -431,13 +443,40 @@ export default function ExamsPage() {
   }, []);
 
   const handleRefreshAll = useCallback(async () => {
-    await Promise.all([
-      loadData(true),
-      scheduleRangesQuery.refetch(),
-      queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] }),
-      queryClient.invalidateQueries({ queryKey: ["exam-has-marks"] }),
-    ]);
-  }, [loadData, queryClient, scheduleRangesQuery]);
+    const performRefresh = async () => {
+      setRefreshNonce((n) => n + 1);
+      await Promise.all([
+        loadData(true),
+        scheduleRangesQuery.refetch(),
+        queryClient.invalidateQueries({ queryKey: ["exam-dashboard"] }),
+        queryClient.invalidateQueries({ queryKey: ["exam-has-marks"] }),
+      ]);
+    };
+    if (tabHasDirtyEdits) {
+      runWithDirtyCheck(
+        "Unsaved changes in current tab",
+        "Refreshing will discard your unsaved edits on this tab. Continue?",
+        () => {
+          void performRefresh();
+        }
+      );
+      return;
+    }
+    await performRefresh();
+  }, [loadData, queryClient, scheduleRangesQuery, tabHasDirtyEdits, runWithDirtyCheck]);
+
+  const handleEnterMarksClick = useCallback(() => {
+    const targetUrl = activeExamId
+      ? `/marks?examId=${encodeURIComponent(activeExamId)}`
+      : "/marks";
+    runWithDirtyCheck(
+      "Unsaved changes in current tab",
+      "You have unsaved edits on this tab. Navigating to Marks Entry will discard them.",
+      () => {
+        router.push(targetUrl);
+      }
+    );
+  }, [activeExamId, runWithDirtyCheck, router]);
 
   const examTabs: Tab[] = useMemo(
     () => [
@@ -458,14 +497,9 @@ export default function ExamsPage() {
         icon: <SlidersHorizontal className="size-4" strokeWidth={1.75} />,
       },
       {
-        id: "grading",
-        label: "Grading scale",
-        icon: <Medal className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "rooms",
-        label: "Rooms",
-        icon: <Building2 className="size-4" strokeWidth={1.75} />,
+        id: "schedule",
+        label: "Schedule",
+        icon: <CalendarDays className="size-4" strokeWidth={1.75} />,
       },
       {
         id: "seatPlan",
@@ -481,6 +515,11 @@ export default function ExamsPage() {
         id: "paperChecking",
         label: "Paper checking",
         icon: <FileCheck className="size-4" strokeWidth={1.75} />,
+      },
+      {
+        id: "setup",
+        label: "Exam setup",
+        icon: <Settings2 className="size-4" strokeWidth={1.75} />,
       },
     ],
     [exams.length]
@@ -504,22 +543,28 @@ export default function ExamsPage() {
             <span>
               {displaySchoolName} · Session {sessionYear}
             </span>
-            {activeExamStatus && (
-              <Badge
-                variant={activeExamStatus.variant}
-                dot={activeExamStatus.key === "ongoing"}
-              >
-                {activeExamStatus.label}
-              </Badge>
-            )}
-            {activeExamRange && (
-              <Badge variant="neutral" className="tabular-nums">
-                <CalendarDays className="size-3.5" strokeWidth={1.75} />
-                {formatExamDateRange(
-                  activeExamRange.startDate,
-                  activeExamRange.endDate
+            {activeTab === "setup" ? (
+              <Badge variant="neutral">School-wide setup</Badge>
+            ) : (
+              <>
+                {activeExamStatus && (
+                  <Badge
+                    variant={activeExamStatus.variant}
+                    dot={activeExamStatus.key === "ongoing"}
+                  >
+                    {activeExamStatus.label}
+                  </Badge>
                 )}
-              </Badge>
+                {activeExamRange && (
+                  <Badge variant="neutral" className="tabular-nums">
+                    <CalendarDays className="size-3.5" strokeWidth={1.75} />
+                    {formatExamDateRange(
+                      activeExamRange.startDate,
+                      activeExamRange.endDate
+                    )}
+                  </Badge>
+                )}
+              </>
             )}
           </>
         }
@@ -590,20 +635,13 @@ export default function ExamsPage() {
             </Button>
 
             <Button
-              asChild
+              type="button"
               size="sm"
+              onClick={handleEnterMarksClick}
               className={cn(SURFACE_MASTHEAD_PRIMARY, "w-full sm:w-auto")}
             >
-              <Link
-                href={
-                  activeExamId
-                    ? `/marks?examId=${encodeURIComponent(activeExamId)}`
-                    : "/marks"
-                }
-              >
-                <PenLine className="size-4" strokeWidth={1.75} />
-                <span>Enter marks</span>
-              </Link>
+              <PenLine className="size-4" strokeWidth={1.75} />
+              <span>Enter marks</span>
             </Button>
           </>
         }
@@ -647,11 +685,13 @@ export default function ExamsPage() {
             onOpenTabWithExam={handleOpenTabWithExam}
             createTrigger={createTrigger}
             onCreateTriggerConsumed={handleCreateTriggerConsumed}
+            hideCreateButton
           />
         )}
 
         {activeTab === "subjectConfig" && (
           <SubjectConfigTab
+            key={`cfg-${refreshNonce}`}
             exams={exams}
             classes={classes}
             examConfigs={examConfigs}
@@ -660,22 +700,34 @@ export default function ExamsPage() {
             selectedExamId={activeExamId}
             onSelectExam={handleSelectExam}
             onDirtyChange={setTabHasDirtyEdits}
+            detailedMarksEnabled={Boolean(schoolInfo?.detailed_marks)}
           />
         )}
 
-        {activeTab === "grading" && (
-          <GradingTab
+        {activeTab === "schedule" && (
+          <ExamScheduleWorkspace
+            key={`schedule-${refreshNonce}`}
+            embedded
+            controlledExamId={activeExamId}
+            onSelectExam={handleSelectExam}
+            onDirtyChange={setTabHasDirtyEdits}
+          />
+        )}
+
+        {activeTab === "setup" && (
+          <ExamSetupTab
+            initialSection={setupSubTab}
             gradingRules={gradingRules}
             loading={loading}
             supabase={supabase}
             onRefresh={refreshAll}
+            refreshNonce={refreshNonce}
           />
         )}
 
-        {activeTab === "rooms" && <RoomsTab />}
-
         {activeTab === "seatPlan" && (
           <SeatPlanTab
+            key={`seat-${refreshNonce}`}
             exams={exams}
             selectedExamId={activeExamId}
             onSelectExam={handleSelectExam}
@@ -685,6 +737,7 @@ export default function ExamsPage() {
 
         {activeTab === "examDuties" && (
           <ExamDutiesTab
+            key={`duties-${refreshNonce}`}
             exams={exams}
             selectedExamId={activeExamId}
             onSelectExam={handleSelectExam}
@@ -694,6 +747,7 @@ export default function ExamsPage() {
 
         {activeTab === "paperChecking" && (
           <PaperCheckingTab
+            key={`papers-${refreshNonce}`}
             exams={exams}
             selectedExamId={activeExamId}
             onSelectExam={handleSelectExam}

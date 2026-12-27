@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
@@ -27,17 +28,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { toast } from "sonner";
 import { Pencil, Shield, Trash2, BarChart3, Users, BookOpen, Loader2, Printer, MapPin, CreditCard } from "lucide-react";
 import { printHtml } from "@/lib/print-utils";
-import {
-    type SchoolInfo,
-    renderCompactHeader,
-    renderDocTitle,
-    renderSignatureBlocks,
-    renderDocFooter,
-    wrapInPrintHtml,
-} from "@/lib/print-document-builder";
-import { AddressPicker } from "@/components/common/address-picker";
+import type { SchoolInfo } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo, subscribeMasterCacheInvalidation } from "@/lib/cache/master-data-cache";
-import { formatTaka, getMonthName } from "@/lib/finance-utils";
+import {
+    prefetchTeacherProfile,
+    teacherProfileCache,
+    type TeacherLeaveRow,
+    type TeacherProxyRow,
+    type TeacherRoutineRow,
+    type TeacherSalaryConfigRow,
+    type TeacherSalaryPaymentRow,
+} from "@/lib/teachers/prefetch-profile";
+export {
+    prefetchTeacherProfile,
+    type TeacherLeaveRow,
+    type TeacherProxyRow,
+    type TeacherRoutineRow,
+    type TeacherSalaryConfigRow,
+    type TeacherSalaryPaymentRow,
+};
+
+const AddressPicker = dynamic(
+    () => import("@/components/common/address-picker").then((m) => m.AddressPicker),
+    { ssr: false }
+);
+import { formatTaka, getMonthName, isPaymentVoid } from "@/lib/finance-utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import { printStaffIdCardDocument, reprintSalarySlipDocument } from "@/lib/print-staff-docs";
 import { escapeHtml } from "@/lib/utils";
 
@@ -67,80 +83,11 @@ type SubjectPerformance = {
 
 const days = ["Sat", "Sun", "Mon", "Tue", "Wed", "Thu"];
 
-/** class_routines row joined with class/section/subject/room names. */
-export interface TeacherRoutineRow {
-    id: string;
-    day_of_week: number;
-    start_time: string;
-    end_time: string;
-    class_id: string;
-    section_id: string;
-    subject_id: string | null;
-    classes: { name: string } | null;
-    sections: { name: string } | null;
-    subjects: { name: string; pass_marks: number; full_marks: number } | null;
-    rooms: { name: string } | null;
-}
-
-export interface TeacherLeaveRow {
-    id: string;
-    start_date: string;
-    end_date: string;
-    reason: string | null;
-    status: string;
-    created_at: string;
-}
-
-export interface TeacherProxyRow {
-    id: string;
-    assignment_date: string;
-    routine_id: string;
-    original_teacher_id: string;
-    proxy_teacher_id: string;
-    created_at: string;
-}
-
-export interface TeacherSalaryConfigRow {
-    id: string;
-    basic_salary: number;
-    allowances: Record<string, number> | null;
-    deductions: Record<string, number> | null;
-    effective_from: string;
-    is_active: boolean | null;
-}
-
-export interface TeacherSalaryPaymentRow {
-    id: string;
-    slip_number: string;
-    month: number;
-    year: number;
-    basic_salary?: number | null;
-    allowances?: unknown;
-    deductions?: unknown;
-    gross_salary?: number | null;
-    net_salary: number;
-    payment_date: string | null;
-    payment_method: string | null;
-}
-
-interface CachedTeacherProfile {
-    teacher: Teacher;
-    routineRows: TeacherRoutineRow[];
-    leaveRows: TeacherLeaveRow[];
-    proxyRows: TeacherProxyRow[];
-    salaryConfig: TeacherSalaryConfigRow | null;
-    salaryPayments: TeacherSalaryPaymentRow[];
-    timestamp: number;
-}
-
-const teacherProfileCache = new Map<string, CachedTeacherProfile>();
-
 let teacherMasterDataCache: { schoolInfo: SchoolInfo | null; exams: Exam[]; timestamp: number } | null = null;
 const MASTER_TTL = 5 * 60 * 1000;
 
 subscribeMasterCacheInvalidation(() => {
     teacherMasterDataCache = null;
-    teacherProfileCache.clear();
 });
 
 async function getTeacherMasterData(supabase: SupabaseClient<Database>) {
@@ -161,90 +108,6 @@ async function getTeacherMasterData(supabase: SupabaseClient<Database>) {
         timestamp: now,
     };
     return teacherMasterDataCache;
-}
-
-export async function prefetchTeacherProfile(teacherId: string) {
-    if (!teacherId) return;
-    const cached = teacherProfileCache.get(teacherId);
-    if (cached && (Date.now() - cached.timestamp) < 120000) return;
-
-    try {
-        const supabase = createClient();
-        const [teacherRes, routineRes, leaveRes, proxyRes, configRes, salaryRes] = await Promise.all([
-            supabase
-                .from("teachers")
-                .select("id,name,phone,email,subject_specialty,designation,address,proxy_count,created_at")
-                .eq("id", teacherId)
-                .maybeSingle(),
-            fetchAllPages<TeacherRoutineRow>((from, to) =>
-                supabase
-                    .from("class_routines")
-                    .select("id,day_of_week,start_time,end_time,class_id,section_id,subject_id,classes(name),sections(name),subjects(name,pass_marks,full_marks),rooms(name)")
-                    .eq("teacher_id", teacherId)
-                    .order("day_of_week")
-                    .order("start_time")
-                    .order("id")
-                    .range(from, to) as unknown as PromiseLike<{
-                        data: TeacherRoutineRow[] | null;
-                        error: PostgrestError | null;
-                    }>
-            ),
-            fetchAllPages<TeacherLeaveRow>((from, to) =>
-                supabase
-                    .from("leave_requests")
-                    .select("id,start_date,end_date,reason,status,created_at")
-                    .eq("teacher_id", teacherId)
-                    .order("created_at", { ascending: false })
-                    .order("id")
-                    .range(from, to) as unknown as PromiseLike<{
-                        data: TeacherLeaveRow[] | null;
-                        error: PostgrestError | null;
-                    }>
-            ),
-            fetchAllPages<TeacherProxyRow>((from, to) =>
-                supabase
-                    .from("proxy_assignments")
-                    .select("id,assignment_date,routine_id,original_teacher_id,proxy_teacher_id,created_at")
-                    .or(`original_teacher_id.eq.${teacherId},proxy_teacher_id.eq.${teacherId}`)
-                    .order("assignment_date", { ascending: false })
-                    .order("id")
-                    .range(from, to) as unknown as PromiseLike<{
-                        data: TeacherProxyRow[] | null;
-                        error: PostgrestError | null;
-                    }>
-            ),
-            supabase
-                .from("staff_salary_config")
-                .select("id,basic_salary,allowances,deductions,effective_from,is_active")
-                .eq("staff_id", teacherId)
-                .eq("is_active", true)
-                .maybeSingle(),
-            supabase
-                .from("salary_payments")
-                .select("id,slip_number,month,year,basic_salary,allowances,deductions,gross_salary,net_salary,payment_date,payment_method")
-                .eq("staff_id", teacherId)
-                .order("payment_date", { ascending: false })
-                .limit(12),
-        ]);
-
-        if (teacherRes.error || routineRes.error || leaveRes.error || proxyRes.error || configRes.error || salaryRes.error) {
-            return;
-        }
-
-        if (teacherRes.data) {
-            teacherProfileCache.set(teacherId, {
-                teacher: teacherRes.data,
-                routineRows: routineRes.data || [],
-                leaveRows: leaveRes.data || [],
-                proxyRows: proxyRes.data || [],
-                salaryConfig: (configRes.data as TeacherSalaryConfigRow | null) || null,
-                salaryPayments: (salaryRes.data || []) as TeacherSalaryPaymentRow[],
-                timestamp: Date.now(),
-            });
-        }
-    } catch {
-        // Ignore background prefetch errors
-    }
 }
 
 export function TeacherProfileSheet({
@@ -359,7 +222,7 @@ export function TeacherProfileSheet({
                     .maybeSingle(),
                 supabase
                     .from("salary_payments")
-                    .select("id,slip_number,month,year,basic_salary,allowances,deductions,gross_salary,net_salary,payment_date,payment_method")
+                    .select("id,slip_number,month,year,basic_salary,allowances,deductions,gross_salary,net_salary,payment_date,payment_method,note,status,cancel_reason")
                     .eq("staff_id", teacherId)
                     .order("payment_date", { ascending: false })
                     .limit(12),
@@ -870,12 +733,21 @@ export function TeacherProfileSheet({
     };
 
     // Print Performance Report Function
-    const handlePrintPerformanceReport = () => {
+    const handlePrintPerformanceReport = async () => {
         if (!teacher) return;
         if (subjectPerformance.length === 0) {
             toast.info("No exam performance records available to print.");
             return;
         }
+
+        try {
+        const {
+            renderCompactHeader,
+            renderDocTitle,
+            renderSignatureBlocks,
+            renderDocFooter,
+            wrapInPrintHtml,
+        } = await import("@/lib/print-document-builder");
 
         const selectedExamObj = availableExams.find((e) => e.id === selectedExamId);
         const examLabel = selectedExamId === "all" ? "All Evaluated Exams" : selectedExamObj?.name || selectedExamId;
@@ -980,6 +852,9 @@ export function TeacherProfileSheet({
         });
 
         printHtml(html);
+        } catch {
+            toast.error("Failed to prepare performance report for printing. Please try again.");
+        }
     };
 
     return (
@@ -1291,7 +1166,7 @@ export function TeacherProfileSheet({
                                                             {/* Pass/Fail Bar */}
                                                             <div className="h-2.5 rounded-full overflow-hidden bg-[var(--danger-bg)] border border-[var(--danger-border)]/50 flex mb-3">
                                                                 <div
-                                                                    className="h-full bg-[var(--success)] rounded-l-full transition-all duration-500"
+                                                                    className="h-full bg-[var(--success)] rounded-l-full transition-[width] duration-500"
                                                                     style={{ width: `${perf.passPercentage}%` }}
                                                                 />
                                                             </div>
@@ -1354,16 +1229,28 @@ export function TeacherProfileSheet({
                                                     description="No salary payslips have been disbursed for this teacher yet."
                                                 />
                                             ) : (
-                                                salaryPayments.map((s) => (
+                                                salaryPayments.map((s) => {
+                                                    const isVoided = isPaymentVoid(s);
+                                                    return (
                                                     <div key={s.id} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-border pb-3 last:border-0 last:pb-0 text-sm">
                                                         <div className="flex flex-col gap-0.5 min-w-0">
-                                                            <p className="font-semibold text-foreground truncate">{getMonthName(s.month) || s.month} {s.year}</p>
+                                                            <div className="flex items-center gap-2 flex-wrap">
+                                                                <p className="font-semibold text-foreground truncate">{getMonthName(s.month) || s.month} {s.year}</p>
+                                                                {isVoided && (
+                                                                    <Badge variant="outline" className="border-[var(--danger-border)] bg-[var(--danger-bg)] text-[var(--danger-text)]">
+                                                                        Voided
+                                                                    </Badge>
+                                                                )}
+                                                            </div>
                                                             <p className="text-xs font-mono text-text-muted truncate">{s.slip_number}</p>
+                                                            {isVoided && s.cancel_reason && (
+                                                                <p className="text-xs text-[var(--danger-text)] truncate">{s.cancel_reason}</p>
+                                                            )}
                                                         </div>
                                                         <div className="flex items-center justify-between sm:justify-end gap-3 flex-wrap w-full sm:w-auto">
                                                             <div className="text-left sm:text-right flex flex-col gap-0.5">
-                                                                <p className="font-semibold text-foreground tabular-nums">{formatTaka(s.net_salary || 0)}</p>
-                                                                <p className="text-[13px] text-text-muted tabular-nums">{s.payment_date || "—"}</p>
+                                                                <p className={`font-semibold tabular-nums ${isVoided ? "line-through text-text-muted" : "text-foreground"}`}>{formatTaka(s.net_salary || 0)}</p>
+                                                                <p className="text-xs text-text-muted tabular-nums">{s.payment_date ? formatDhakaDate(s.payment_date) : "—"}</p>
                                                             </div>
                                                             {teacher && (
                                                                 <Button
@@ -1379,7 +1266,8 @@ export function TeacherProfileSheet({
                                                             )}
                                                         </div>
                                                     </div>
-                                                ))
+                                                    );
+                                                })
                                             )}
                                         </CardContent>
                                     </Card>

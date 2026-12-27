@@ -28,7 +28,6 @@ import {
   Download,
   Search,
   Info,
-  UserCheck,
   UserX,
   GraduationCap,
   ChevronDown,
@@ -89,6 +88,7 @@ import {
   calculateBoardStandardSemesterSummary,
   calculateSubjectGrade,
   DEFAULT_BOARD_SUBJECT_PAIRS,
+  evaluateBoardComponentPass,
   getGradeFromGpa,
   resolveEffectiveExamComponents,
   resolveEffectiveExamSubjectMarks,
@@ -668,6 +668,13 @@ export default function ResultsReportsPage() {
       // Create lookup maps
       const sectionMap = new Map(sections.map((sec) => [sec.id, sec.name]));
 
+      const useBoardStandard = isBoardStandardForExam(selectedExam);
+      const enforceBoardComponentPass = Boolean(
+        useBoardStandard &&
+          schoolInfo?.detailed_marks &&
+          selectedExamObj?.exam_type !== "mct"
+      );
+
       // 4. Calculate stats for each subject
       const calculatedStats: SubjectFailureStat[] = subjects.map((subj) => {
         const mC = isCombined && pairedMctExam
@@ -675,7 +682,7 @@ export default function ResultsReportsPage() {
           : null;
         const sC = freshExamConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
         const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
-        const hasMctConfig = Boolean(mC);
+        const hasMctConfig = Boolean(mC && Number(mC.full_marks ?? 0) > 0);
         const isCombinedSubj = Boolean(isCombined && (hasMctConfig || hasMctMarks));
         const effectiveConfig = resolveEffectiveExamSubjectMarks({
           subject: subj,
@@ -685,6 +692,16 @@ export default function ResultsReportsPage() {
           isCombinedWithMct: isCombinedSubj,
         });
         const fullMarks = effectiveConfig.fullMarks;
+        const rawPaperFull =
+          sC && Number(sC.full_marks) > 0 ? Number(sC.full_marks) : Number(subj.full_marks || 0);
+        const subjComps =
+          selectedExamObj?.exam_type !== "mct"
+            ? resolveEffectiveExamComponents({
+                subject: subj,
+                examConfig: sC ?? null,
+                effectiveFullMarks: rawPaperFull > 0 ? rawPaperFull : fullMarks,
+              })
+            : undefined;
         const mctW = mC?.weight_percent ?? 100;
         const semW = effectiveConfig.weightPercent;
         const failedStudents: FailedStudentRecord[] = [];
@@ -723,8 +740,17 @@ export default function ResultsReportsPage() {
           if (wO > highest) highest = wO;
           if (wO < lowest) lowest = wO;
 
-          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
-          const isSubjectPass = gradeRes.isPass && wO >= effectiveConfig.passMarks;
+          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules, effectiveConfig.passMarks);
+          const compPass = enforceBoardComponentPass
+            ? evaluateBoardComponentPass({
+                components: subjComps,
+                theoryObtained: sM?.theory,
+                mcqObtained: sM?.mcq,
+                practicalObtained: sM?.practical,
+                enforce: true,
+              }).passed
+            : true;
+          const isSubjectPass = gradeRes.isPass && wO >= effectiveConfig.passMarks && compPass;
 
           if (!isSubjectPass) {
             failedStudents.push({
@@ -785,11 +811,7 @@ export default function ResultsReportsPage() {
           return b.failureRate - a.failureRate;
         });
 
-      // Find the most failed subject (subject with highest fail count > 0)
-      const mostFailed = activeStats.find((s) => s.failedCount > 0) || null;
-
       // 5 & 6. Calculate unified student summaries & deep analytics (Board Standard aware)
-      const useBoardStandard = isBoardStandardForExam(selectedExam);
       const boardPairs =
         (schoolInfo?.board_subject_pairs as SubjectPairConfig[]) || DEFAULT_BOARD_SUBJECT_PAIRS;
 
@@ -848,7 +870,7 @@ export default function ResultsReportsPage() {
             : null;
           const sC = freshExamConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id);
           const hasMctMarks = isCombined && mctMarks.some((m) => m.subject_id === subj.id);
-          const hasMctConfig = Boolean(mC);
+          const hasMctConfig = Boolean(mC && Number(mC.full_marks ?? 0) > 0);
           const isCombinedSubj = Boolean(isCombined && (hasMctConfig || hasMctMarks));
           const effectiveConfig = resolveEffectiveExamSubjectMarks({
             subject: subj,
@@ -858,6 +880,16 @@ export default function ResultsReportsPage() {
             isCombinedWithMct: isCombinedSubj,
           });
           const fullMarks = effectiveConfig.fullMarks;
+          const rawPaperFull =
+            sC && Number(sC.full_marks) > 0 ? Number(sC.full_marks) : Number(subj.full_marks || 0);
+          const subjComps =
+            selectedExamObj?.exam_type !== "mct"
+              ? resolveEffectiveExamComponents({
+                  subject: subj,
+                  examConfig: sC ?? null,
+                  effectiveFullMarks: rawPaperFull > 0 ? rawPaperFull : fullMarks,
+                })
+              : undefined;
           totalFull += fullMarks;
           const mctW = mC?.weight_percent ?? 100;
           const semW = effectiveConfig.weightPercent;
@@ -881,7 +913,7 @@ export default function ResultsReportsPage() {
           wO = Math.round(wO * 100 + 0.0001) / 100;
           totalObt += wO;
 
-          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
+          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules, effectiveConfig.passMarks);
           const isSubjectPass = gradeRes.isPass && wO >= effectiveConfig.passMarks;
           const finalSubjGrade = isSubjectPass ? gradeRes.grade : "F";
           const finalSubjGp = isSubjectPass ? gradeRes.gradePoint : 0;
@@ -926,10 +958,12 @@ export default function ResultsReportsPage() {
             grade: finalSubjGrade,
             gradePoint: finalSubjGp,
             effectiveFullMarks: fullMarks,
+            effectivePassMarks: effectiveConfig.passMarks,
             weightedObtained: wO,
             weightedFull: fullMarks,
             mctObtained: mctO,
             semesterObtained: semO,
+            componentConfig: subjComps,
           });
         });
 
@@ -954,7 +988,8 @@ export default function ResultsReportsPage() {
             subjectCalcs,
             effectiveApplicableSubjects,
             boardPairs,
-            gradingRules
+            gradingRules,
+            { enforceComponentPass: Boolean(schoolInfo?.detailed_marks) }
           );
 
           finalTotalObt = boardSummary.totalMarks;
@@ -973,6 +1008,15 @@ export default function ResultsReportsPage() {
           for (const pair of pairedGroups) {
             pairedSubjectIdSet.add(pair.paper1Subject.id);
             pairedSubjectIdSet.add(pair.paper2Subject.id);
+            // Sync combined Board grade & pass status back into studentSubResults for Golden A+ / analytics
+            for (const pid of [pair.paper1Subject.id, pair.paper2Subject.id]) {
+              const sr = studentSubResults.find((x) => x.subjectId === pid);
+              if (sr) {
+                sr.grade = pair.grade;
+                sr.gradePoint = pair.gradePoint;
+                sr.isPass = pair.isPass && pair.grade !== "F";
+              }
+            }
             if (!pair.isPass || pair.grade === "F") {
               boardFailedSubjs.push({
                 id: pair.paper1Subject.id,
@@ -986,6 +1030,12 @@ export default function ResultsReportsPage() {
           for (const sc of subjectCalcs) {
             if (pairedSubjectIdSet.has(sc.subject.id)) continue;
             if (sc.grade === "F" || sc.gradePoint === 0) {
+              const sr = studentSubResults.find((x) => x.subjectId === sc.subject.id);
+              if (sr) {
+                sr.grade = "F";
+                sr.gradePoint = 0;
+                sr.isPass = false;
+              }
               boardFailedSubjs.push({
                 id: sc.subject.id,
                 name: sc.subject.name,
@@ -1087,10 +1137,46 @@ export default function ResultsReportsPage() {
       const overallPassedPct = totalAssessed > 0 ? (overallPassed / totalAssessed) * 100 : 0;
       const overallFailedPct = totalAssessed > 0 ? (overallFailed / totalAssessed) * 100 : 0;
 
+      // Reconcile Step 4 subject failure stats with Step 5 Board Standard paired-subject outcomes
+      // so students who passed a paired subject jointly (e.g. Bangla 1st 25 + 2nd 60 = 85/200)
+      // are never listed as failed remedial candidates.
+      const reconciledStats: SubjectFailureStat[] = useBoardStandard
+        ? activeStats
+            .map((stat) => {
+              const updatedFailed = stat.failedStudents.filter((fs) => {
+                const evalRec = evaluatedByStudentId.get(fs.id);
+                const subRes = evalRec?.subjectResults.find(
+                  (sr) => sr.subjectId === stat.subjectId
+                );
+                return subRes ? !subRes.isPass : true;
+              });
+              const failedCount = updatedFailed.length;
+              const passedCount = Math.max(0, stat.totalAppeared - failedCount);
+              const failureRate =
+                stat.totalAppeared > 0 ? (failedCount / stat.totalAppeared) * 100 : 0;
+              const passRate =
+                stat.totalAppeared > 0 ? (passedCount / stat.totalAppeared) * 100 : 0;
+              return {
+                ...stat,
+                failedStudents: updatedFailed,
+                failedCount,
+                passedCount,
+                failureRate: Math.round(failureRate * 10) / 10,
+                passRate: Math.round(passRate * 10) / 10,
+              };
+            })
+            .sort((a, b) => {
+              if (b.failedCount !== a.failedCount) return b.failedCount - a.failedCount;
+              return b.failureRate - a.failureRate;
+            })
+        : activeStats;
+      const reconciledMostFailed =
+        reconciledStats.find((s) => s.failedCount > 0) || null;
+
       setClassOverview({
         totalStudents: students.length,
         totalAssessed,
-        totalSubjects: activeStats.length,
+        totalSubjects: reconciledStats.length,
         passedAllCount: passedAll,
         passedAllPercentage: Math.round(passedAllPct * 10) / 10,
         failedAnyCount: failedAny,
@@ -1099,7 +1185,7 @@ export default function ResultsReportsPage() {
         overallPassedPercentage: Math.round(overallPassedPct * 10) / 10,
         overallFailedCount: overallFailed,
         overallFailedPercentage: Math.round(overallFailedPct * 10) / 10,
-        mostFailedSubject: mostFailed,
+        mostFailedSubject: reconciledMostFailed,
         isCombinedEvaluation: isCombined,
         mctExamName: pairedMctExam?.name,
         semesterExamName: selectedExamObj?.name,
@@ -1108,9 +1194,12 @@ export default function ResultsReportsPage() {
 
       if (analyzeSeqRef.current !== reqSeq) return;
 
-      setSubjectStats(activeStats);
+      setSubjectStats(reconciledStats);
       setStudentFailureList(studentSummaries);
 
+      const showComponentGapAnalytics = Boolean(
+        schoolInfo?.detailed_marks && selectedExamObj?.exam_type !== "mct"
+      );
       const subjectsWithExamComponents = subjects.map((subj) => {
         const sC = freshExamConfigs.find((c) => c.exam_id === selectedExam && c.subject_id === subj.id) ?? null;
         const resolved = resolveEffectiveExamSubjectMarks({
@@ -1129,12 +1218,12 @@ export default function ResultsReportsPage() {
           ...subj,
           full_marks: resolved.fullMarks,
           pass_marks: resolved.passMarks,
-          has_theory: comps.hasTheory,
-          has_mcq: comps.hasMcq,
-          has_practical: comps.hasPractical,
-          theory_marks: comps.theoryMarks,
-          mcq_marks: comps.mcqMarks,
-          practical_marks: comps.practicalMarks,
+          has_theory: showComponentGapAnalytics ? comps.hasTheory : false,
+          has_mcq: showComponentGapAnalytics ? comps.hasMcq : false,
+          has_practical: showComponentGapAnalytics ? comps.hasPractical : false,
+          theory_marks: showComponentGapAnalytics ? comps.theoryMarks : 0,
+          mcq_marks: showComponentGapAnalytics ? comps.mcqMarks : 0,
+          practical_marks: showComponentGapAnalytics ? comps.practicalMarks : 0,
         };
       });
       const comprehensive = computeComprehensiveAnalytics(evaluatedRecords, subjectsWithExamComponents, sections);
@@ -1640,7 +1729,7 @@ export default function ResultsReportsPage() {
               : null;
           const sC = compConfigs.find((c) => c.exam_id === comparativeExamId && c.subject_id === subj.id);
           const hasMctMarks = isCompCombined && compMctMarks.some((m) => m.subject_id === subj.id);
-          const hasMctConfig = Boolean(mC);
+          const hasMctConfig = Boolean(mC && Number(mC.full_marks ?? 0) > 0);
           const isCompCombinedSubj = Boolean(isCompCombined && (hasMctConfig || hasMctMarks));
           const effectiveConfig = resolveEffectiveExamSubjectMarks({
             subject: subj,
@@ -1650,6 +1739,16 @@ export default function ResultsReportsPage() {
             isCombinedWithMct: isCompCombinedSubj,
           });
           const fullMarks = effectiveConfig.fullMarks;
+          const rawCompPaperFull =
+            sC && Number(sC.full_marks) > 0 ? Number(sC.full_marks) : Number(subj.full_marks || 0);
+          const compSubjComps =
+            compExamObj?.exam_type !== "mct"
+              ? resolveEffectiveExamComponents({
+                  subject: subj,
+                  examConfig: sC ?? null,
+                  effectiveFullMarks: rawCompPaperFull > 0 ? rawCompPaperFull : fullMarks,
+                })
+              : undefined;
           totalFull += fullMarks;
           const mctW = mC?.weight_percent ?? 100;
           const semW = effectiveConfig.weightPercent;
@@ -1667,7 +1766,7 @@ export default function ResultsReportsPage() {
           wO = Math.round(wO * 100 + 0.0001) / 100;
           totalObt += wO;
 
-          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules);
+          const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules, effectiveConfig.passMarks);
           const isSubjectPass = gradeRes.isPass && wO >= effectiveConfig.passMarks;
           const finalSubjGrade = isSubjectPass ? gradeRes.grade : "F";
           const finalSubjGp = isSubjectPass ? gradeRes.gradePoint : 0;
@@ -1707,8 +1806,10 @@ export default function ResultsReportsPage() {
             grade: finalSubjGrade,
             gradePoint: finalSubjGp,
             effectiveFullMarks: fullMarks,
+            effectivePassMarks: effectiveConfig.passMarks,
             weightedObtained: wO,
             weightedFull: fullMarks,
+            componentConfig: compSubjComps,
           });
         });
 
@@ -1735,7 +1836,8 @@ export default function ResultsReportsPage() {
             compSubjectCalcs,
             effectiveApplicableSubjects,
             compBoardPairs,
-            gradingRules
+            gradingRules,
+            { enforceComponentPass: Boolean(schoolInfo?.detailed_marks) }
           );
           gpa = compBoardSummary.displayGpa;
           grade = compBoardSummary.grade;
@@ -1744,6 +1846,53 @@ export default function ResultsReportsPage() {
           finalTotalFull = compBoardSummary.totalFullMarks;
           finalPct = Math.round(compBoardSummary.percentage * 10) / 10;
           failedMandatoryCount = compBoardSummary.failedSubjectCount ?? 0;
+
+          // Sync Board Standard paired & separate component-pass results back into subResults & failedSubjs
+          const compPaired = compBoardSummary.pairedSubjects ?? [];
+          const compPairedIdSet = new Set<string>();
+          const compBoardFailed: { id: string; name: string; isOptional: boolean }[] = [];
+          let compBoardFailedOpt = 0;
+
+          for (const pair of compPaired) {
+            compPairedIdSet.add(pair.paper1Subject.id);
+            compPairedIdSet.add(pair.paper2Subject.id);
+            for (const pid of [pair.paper1Subject.id, pair.paper2Subject.id]) {
+              const sr = subResults.find((x) => x.subjectId === pid);
+              if (sr) {
+                sr.grade = pair.grade;
+                sr.gradePoint = pair.gradePoint;
+                sr.isPass = pair.isPass && pair.grade !== "F";
+              }
+            }
+            if (!pair.isPass || pair.grade === "F") {
+              compBoardFailed.push({
+                id: pair.paper1Subject.id,
+                name: `${pair.name} (Combined)`,
+                isOptional: Boolean(pair.isOptional),
+              });
+              if (pair.isOptional) compBoardFailedOpt++;
+            }
+          }
+          for (const sc of compSubjectCalcs) {
+            if (compPairedIdSet.has(sc.subject.id)) continue;
+            if (sc.grade === "F" || sc.gradePoint === 0) {
+              const sr = subResults.find((x) => x.subjectId === sc.subject.id);
+              if (sr) {
+                sr.grade = "F";
+                sr.gradePoint = 0;
+                sr.isPass = false;
+              }
+              compBoardFailed.push({
+                id: sc.subject.id,
+                name: sc.subject.name,
+                isOptional: Boolean(sc.subject.is_optional),
+              });
+              if (sc.subject.is_optional) compBoardFailedOpt++;
+            }
+          }
+          failedSubjs.length = 0;
+          failedSubjs.push(...compBoardFailed);
+          failedOptionalCount = compBoardFailedOpt;
         } else {
           if (isPassed && mandatoryCount > 0) {
             gpa = Math.min(5.0, Math.round(((mandatoryGpSum + optionalBonus) / mandatoryCount) * 100 + 0.0001) / 100);
@@ -2313,15 +2462,15 @@ export default function ResultsReportsPage() {
                             return (
                               <TableRow
                                 key={stat.subjectId}
-                                className={`hover:bg-surface-hover transition-colors ${isRank1 ?"bg-[var(--danger-bg)]" :""
+                                className={`hover:bg-surface-hover transition-colors ${isRank1 ? "bg-[var(--danger-bg)]" : ""
                                   }`}
                               >
                                 <TableCell className="text-center font-semibold">
                                   <span
                                     className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono font-semibold ${isRank1
-                                      ?"bg-destructive text-primary-foreground"
+                                      ? "bg-destructive text-primary-foreground"
                                       : stat.failedCount > 0
-                                        ?"bg-[var(--warning-bg)] text-[var(--warning-text)]"
+                                        ? "bg-[var(--warning-bg)] text-[var(--warning-text)]"
                                         : "bg-surface-sunken text-muted-foreground"
                                       }`}
                                   >
@@ -2366,12 +2515,12 @@ export default function ResultsReportsPage() {
                                     <div className="h-2.5 w-full bg-surface-sunken rounded-full overflow-hidden flex">
                                       <div
                                         style={{ width: `${stat.passRate}%` }}
-                                        className="bg-[var(--success)] h-full transition-all duration-300"
+                                        className="bg-[var(--success)] h-full transition-[width] duration-300"
                                         title={`Pass: ${stat.passRate}%`}
                                       />
                                       <div
                                         style={{ width: `${stat.failureRate}%` }}
-                                        className="bg-[var(--danger)] h-full transition-all duration-300"
+                                        className="bg-[var(--danger)] h-full transition-[width] duration-300"
                                         title={`Fail: ${stat.failureRate}%`}
                                       />
                                     </div>
@@ -2383,7 +2532,7 @@ export default function ResultsReportsPage() {
                                 </TableCell>
 
                                 <TableCell className="text-center">
-                                  <Badge variant="outline" className={`font-mono text-[13px] ${stat.failureRate >= 25 ?"bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]" : stat.failureRate >= 10 ?"bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]" :"bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]" }`}
+                                  <Badge variant="outline" className={`font-mono text-[13px] ${stat.failureRate >= 25 ? "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]" : stat.failureRate >= 10 ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]" : "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]"}`}
                                   >
                                     {stat.failureRate}%
                                   </Badge>
@@ -2429,40 +2578,31 @@ export default function ResultsReportsPage() {
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
-                      <div className="flex items-center bg-surface-sunken p-0.5 rounded-lg">
-                        <button
-                          type="button"
-                          onClick={() => setStudentFilter("all")}
-                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all ${studentFilter === "all"
-                            ?"bg-background text-foreground border border-border font-semibold"
-                            : "text-muted-foreground hover:text-foreground hover:bg-background/40"
-                            }`}
+                      <Select
+                        value={studentFilter}
+                        onValueChange={(v) =>
+                          setStudentFilter(v as "all" | "failed" | "passed")
+                        }
+                      >
+                        <SelectTrigger
+                          aria-label="Filter students by pass status"
+                          size="sm"
+                          className="w-full sm:w-[164px] h-9 sm:h-8"
                         >
-                          All ({studentFailureList.length})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setStudentFilter("failed")}
-                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${studentFilter === "failed"
-                            ?"bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)] font-semibold"
-                            :"text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
-                            }`}
-                        >
-                          <UserX className="w-3 h-3" />
-                          Failed ({classOverview.failedAnyCount})
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setStudentFilter("passed")}
-                          className={`h-7 text-xs font-semibold px-2.5 rounded-md transition-all flex items-center gap-1 ${studentFilter === "passed"
-                            ?"bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] font-semibold"
-                            :"text-[var(--success-text)] hover:bg-[var(--success-bg)]"
-                            }`}
-                        >
-                          <UserCheck className="w-3 h-3" />
-                          Passed ({classOverview.passedAllCount})
-                        </button>
-                      </div>
+                          <SelectValue placeholder="All students" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="all">
+                            All students ({studentFailureList.length})
+                          </SelectItem>
+                          <SelectItem value="failed">
+                            Failed ({classOverview.failedAnyCount})
+                          </SelectItem>
+                          <SelectItem value="passed">
+                            Passed ({classOverview.passedAllCount})
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
 
                       <div className="w-full sm:w-56">
                         <div className="relative">
@@ -2547,7 +2687,7 @@ export default function ResultsReportsPage() {
                           paginatedStudents.map((st) => (
                             <TableRow
                               key={st.studentId}
-                              className={`hover:bg-surface-hover transition-colors ${st.failedCount > 0 ?"bg-[var(--danger-bg)]" :""
+                              className={`hover:bg-surface-hover transition-colors ${st.failedCount > 0 ? "bg-[var(--danger-bg)]" : ""
                                 }`}
                             >
                               <TableCell className="font-mono text-center font-semibold text-xs">
@@ -2846,7 +2986,7 @@ export default function ResultsReportsPage() {
               Click any student&apos;s name to open their individual profile.
             </span>
             <Button variant="outline" size="sm" onClick={() => setInspectingSubject(null)}
-              
+
             >
               Close
             </Button>

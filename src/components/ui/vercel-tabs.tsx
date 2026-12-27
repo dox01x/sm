@@ -79,12 +79,21 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       updateScrollState();
       const el = scrollRef.current;
       if (!el) return;
-      const observer = new ResizeObserver(() => updateScrollState());
+      let rafId = 0;
+      const scheduleUpdate = () => {
+        if (rafId) return;
+        rafId = window.requestAnimationFrame(() => {
+          rafId = 0;
+          updateScrollState();
+        });
+      };
+      const observer = new ResizeObserver(scheduleUpdate);
       observer.observe(el);
-      window.addEventListener("resize", updateScrollState);
+      window.addEventListener("resize", scheduleUpdate, { passive: true });
       return () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
         observer.disconnect();
-        window.removeEventListener("resize", updateScrollState);
+        window.removeEventListener("resize", scheduleUpdate);
       };
     }, [tabs, updateScrollState]);
 

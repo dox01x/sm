@@ -5,6 +5,7 @@ import { NOTICE_COLUMNS } from "@/lib/supabase/select-columns";
 import { formatZodError, noticeUpsertSchema } from "@/lib/schemas/api";
 import { invalidatePublicNoticesCache } from "@/lib/supabase/public-notices";
 import { isUuid } from "@/lib/validation";
+import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
@@ -108,6 +109,8 @@ export async function POST(request: NextRequest) {
                 );
             }
             invalidatePublicNoticesCache();
+            revalidatePath("/");
+            revalidatePath("/notices");
             return NextResponse.json({ success: true, data });
         } else {
             const { data, error } = await supabase
@@ -129,6 +132,8 @@ export async function POST(request: NextRequest) {
                 );
             }
             invalidatePublicNoticesCache();
+            revalidatePath("/");
+            revalidatePath("/notices");
             return NextResponse.json({ success: true, data }, { status: 201 });
         }
     } catch (err: unknown) {
@@ -161,6 +166,8 @@ export async function DELETE(request: NextRequest) {
             );
         }
         invalidatePublicNoticesCache();
+        revalidatePath("/");
+        revalidatePath("/notices");
         return NextResponse.json({ success: true, data: { id } });
     } catch (err: unknown) {
         return NextResponse.json(

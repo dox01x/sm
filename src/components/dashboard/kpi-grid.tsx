@@ -61,20 +61,20 @@ export function KpiGrid({ role, data }: KpiGridProps) {
 
   const attendanceSecondaryFact =
     attendance.today.total > 0 && activeClassCount > 0
-      ? `${attendance.classesMarkedToday ?? 0} of ${activeClassCount} classes marked${
+      ? `${attendance.classesMarkedToday ?? 0}/${activeClassCount} classes marked${
           attendance.periodAverageRate && attendance.periodAverageRate > 0
-            ? ` · Period avg ${attendance.periodAverageRate}%`
+            ? ` · ${attendance.periodAverageRate}% period avg`
             : ""
         }`
       : attendance.periodAverageRate && attendance.periodAverageRate > 0
-        ? `Period average ${attendance.periodAverageRate}%`
+        ? `Period avg ${attendance.periodAverageRate}%`
         : undefined;
 
   const studentGenderFact = `${students.genderDistribution.male} boys · ${students.genderDistribution.female} girls`;
   const staffFact = `${staff.totalTeachers} teachers · ${staff.totalGeneralStaff} staff`;
   const studentNewBadge =
     students.newInPeriod && students.newInPeriod > 0
-      ? { text: `+${students.newInPeriod} enrolled`, tone: "accent" as const }
+      ? { text: `+${students.newInPeriod} new`, tone: "accent" as const }
       : undefined;
 
   let cells: KpiCellConfig[] = [];
@@ -142,7 +142,7 @@ export function KpiGrid({ role, data }: KpiGridProps) {
         value: (finance.totalCollection || 0).toLocaleString(),
         badge: collectionBadge,
         primaryFact: `Today BDT ${todayTotal.toLocaleString()}`,
-        secondaryFact: `Cash BDT ${finance.cashCollection.toLocaleString()} · Digital BDT ${finance.onlineCollection.toLocaleString()}`,
+        secondaryFact: `Cash ${finance.cashCollection.toLocaleString()} · Digital ${finance.onlineCollection.toLocaleString()}`,
         href: resolveHref("/finance/payments"),
       },
       {
@@ -246,7 +246,7 @@ export function KpiGrid({ role, data }: KpiGridProps) {
             ? `Next: ${academic.upcomingExams[0].subject} (${academic.upcomingExams[0].formattedDate})`
             : "No papers scheduled ahead",
         secondaryFact: "Exam routine",
-        href: resolveHref("/administration/exam-schedule"),
+        href: resolveHref("/exams?tab=schedule"),
       },
     ];
   }

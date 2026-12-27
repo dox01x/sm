@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import {
   roundCurrency,
@@ -92,7 +92,10 @@ type TuitionMinimalRow = {
 
 type TuitionDueRow = {
   id: string;
+  amount_due?: number | null;
   amount_paid: number;
+  discount?: number | null;
+  fine?: number | null;
   class_name: string;
   status: string | null;
   note: string | null;
@@ -587,11 +590,11 @@ export async function getStudentMetrics(
 
   const newInPeriod = bounds
     ? students.filter(
-        (s) =>
-          Boolean(s.created_at) &&
-          s.created_at >= bounds.current.startIso &&
-          s.created_at <= bounds.current.endIso
-      ).length
+      (s) =>
+        Boolean(s.created_at) &&
+        s.created_at >= bounds.current.startIso &&
+        s.created_at <= bounds.current.endIso
+    ).length
     : 0;
 
   return {
@@ -707,8 +710,8 @@ export async function getAttendanceMetrics(
     queryStartStr > cappedQueryEndStr
       ? Promise.resolve({ data: [] as (AttendanceTodayRow & AttendanceTrendRow)[], error: null })
       : fetchAllPages<AttendanceTodayRow & AttendanceTrendRow>((from, to) =>
-          buildCombinedQuery().order("id", { ascending: true }).range(from, to)
-        ),
+        buildCombinedQuery().order("id", { ascending: true }).range(from, to)
+      ),
     preloadedClasses ? Promise.resolve(preloadedClasses) : Promise.resolve([] as ClassOptionRow[]),
     preloadedStudents ? Promise.resolve(preloadedStudents) : Promise.resolve([] as StudentRosterRow[]),
   ]);
@@ -855,7 +858,9 @@ export async function getFinanceMetrics(
   bounds: DateRangeBounds,
   filters: DashboardFilters,
   roleContext: UserRoleContext,
-  preloadedStudents?: StudentRosterRow[] | Promise<StudentRosterRow[]>
+  preloadedStudents?: StudentRosterRow[] | Promise<StudentRosterRow[]>,
+  preloadedRecentPayments?: PromiseLike<{ data: TuitionPeriodRow[] | null; error: unknown }>,
+  preloadedClasses?: ClassOptionRow[] | PromiseLike<ClassOptionRow[]>
 ) {
   // If role is class teacher or exam controller with no finance authorization, return empty redacted
   if (roleContext.role === "class_teacher" || roleContext.role === "exam_controller") {
@@ -871,17 +876,19 @@ export async function getFinanceMetrics(
   const studentsPromise: Promise<{ data: StudentRosterRow[] | null; error?: unknown }> = preloadedStudents
     ? Promise.resolve(preloadedStudents).then((rows) => ({ data: rows, error: null }))
     : fetchAllPages<StudentRosterRow>((from, to) => {
-        let query = supabase
-          .from("students")
-          .select("id, class_id, section_id, gender, created_at, classes(name, numeric_value), sections(name)");
-        if (filters.classId) {
-          query = query.eq("class_id", filters.classId);
-        }
-        return query.order("id", { ascending: true }).range(from, to);
-      });
+      let query = supabase
+        .from("students")
+        .select("id, class_id, section_id, gender, created_at, classes(name, numeric_value), sections(name)");
+      if (filters.classId) {
+        query = query.eq("class_id", filters.classId);
+      }
+      return query.order("id", { ascending: true }).range(from, to);
+    });
 
+  // Compare Dhaka calendar date strings directly (endIso is endUtc - 1ms, so comparing ISO strings caused false negatives)
   const periodCoversToday =
-    bounds.current.startIso <= todayIsoStart && bounds.current.endIso >= todayIsoEnd;
+    bounds.current.startDateStr <= actualTodayDateStr &&
+    bounds.current.endDateStr >= actualTodayDateStr;
 
   const periodTuitionPromise = fetchAllPages<TuitionPeriodRow>((from, to) =>
     supabase
@@ -893,26 +900,31 @@ export async function getFinanceMetrics(
       .range(from, to)
   );
 
+  const todayStartMs = Date.parse(todayIsoStart);
+  const todayEndMs = Date.parse(todayIsoEnd);
+  const todayIsoEndInclusive = Number.isFinite(todayEndMs)
+    ? new Date(todayEndMs - 1).toISOString()
+    : todayIsoEnd;
+
   const todayTuitionPromise: Promise<{ data: TuitionMinimalRow[] | null; error?: unknown }> =
     periodCoversToday
       ? periodTuitionPromise.then((res) => ({
-          data: (res.data || []).filter(
-            (row) =>
-              Boolean(row.payment_date) &&
-              row.payment_date! >= todayIsoStart &&
-              row.payment_date! <= todayIsoEnd
-          ),
-          error: res.error,
-        }))
+        data: (res.data || []).filter((row) => {
+          if (!row.payment_date) return false;
+          const ts = Date.parse(row.payment_date);
+          return Number.isFinite(ts) && ts >= todayStartMs && ts < todayEndMs;
+        }),
+        error: res.error,
+      }))
       : fetchAllPages<TuitionMinimalRow>((from, to) =>
-          supabase
-            .from("tuition_payments")
-            .select("id, class_name, amount_paid, payment_method, status, note, void_reason")
-            .gte("payment_date", todayIsoStart)
-            .lte("payment_date", todayIsoEnd)
-            .order("id", { ascending: true })
-            .range(from, to)
-        );
+        supabase
+          .from("tuition_payments")
+          .select("id, class_name, amount_paid, payment_method, status, note, void_reason")
+          .gte("payment_date", todayIsoStart)
+          .lte("payment_date", todayIsoEndInclusive)
+          .order("id", { ascending: true })
+          .range(from, to)
+      );
 
   const [
     periodTuitionRes,
@@ -936,14 +948,14 @@ export async function getFinanceMetrics(
     // 2. Previous period tuition for comparison
     bounds.previous
       ? fetchAllPages<TuitionMinimalRow>((from, to) =>
-          supabase
-            .from("tuition_payments")
-            .select("id, class_name, amount_paid, status, note, void_reason")
-            .gte("payment_date", bounds.previous!.startIso)
-            .lte("payment_date", bounds.previous!.endIso)
-            .order("id", { ascending: true })
-            .range(from, to)
-        )
+        supabase
+          .from("tuition_payments")
+          .select("id, class_name, amount_paid, status, note, void_reason")
+          .gte("payment_date", bounds.previous!.startIso)
+          .lte("payment_date", bounds.previous!.endIso)
+          .order("id", { ascending: true })
+          .range(from, to)
+      )
       : Promise.resolve<{ data: TuitionMinimalRow[]; error?: unknown }>({ data: [], error: null }),
 
     // 3. Today's collections (derived from periodTuitionPromise when current range already covers today)
@@ -953,7 +965,7 @@ export async function getFinanceMetrics(
     fetchAllPages<TuitionDueRow>((from, to) => {
       let query = supabase
         .from("tuition_payments")
-        .select("id, amount_paid, class_name, status, note, void_reason, year, student_id, fee_type, fee_details, month, payment_date")
+        .select("id, amount_due, amount_paid, discount, fine, class_name, status, note, void_reason, year, student_id, fee_type, fee_details, month, payment_date")
         .or(`year.eq.${currentYearNum},payment_date.gte.${currentYearNum - 1}-12-31T18:00:00.000Z`);
       if (filters.academicYear) {
         query = query.eq("year", currentYearNum);
@@ -970,9 +982,14 @@ export async function getFinanceMetrics(
     // 6. Student roster for due projection (shared with getStudentMetrics when provided)
     studentsPromise,
 
-    // 6b. Selected class name lookup when classId filter is active
+    // 6b. Selected class name lookup when classId filter is active (reuse preloadedClasses when provided)
     filters.classId
-      ? supabase.from("classes").select("name").eq("id", filters.classId).maybeSingle()
+      ? preloadedClasses
+        ? Promise.resolve(preloadedClasses).then((list) => ({
+          data: list.find((c) => c.id === filters.classId) ?? null,
+          error: null,
+        }))
+        : supabase.from("classes").select("name").eq("id", filters.classId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
 
     // 7. Payment orders (online gateway breakdown)
@@ -997,7 +1014,8 @@ export async function getFinanceMetrics(
         .range(from, to)
     ),
 
-    // 9. Recent payments for list
+    // 9. Recent payments for list (shared with getActivityFeed when provided)
+    preloadedRecentPayments ??
     supabase
       .from("tuition_payments")
       .select("id, receipt_number, student_id, student_name, roll, class_name, fee_type, amount_paid, payment_method, payment_date, status, note, void_reason")
@@ -1027,10 +1045,10 @@ export async function getFinanceMetrics(
     ),
 
     // 12. Teacher salary payments in period
-    fetchAllPages<{ id: string; net_salary: number | null }>((from, to) =>
+    fetchAllPages<{ id: string; net_salary: number | null; status?: string | null; cancel_reason?: string | null }>((from, to) =>
       supabase
         .from("salary_payments")
-        .select("id, net_salary")
+        .select("id, net_salary, status, cancel_reason")
         .gte("payment_date", bounds.current.startIso)
         .lte("payment_date", bounds.current.endIso)
         .order("id", { ascending: true })
@@ -1038,12 +1056,12 @@ export async function getFinanceMetrics(
     ),
 
     // 13. Staff salary payments in period
-    (async (): Promise<{ data: { id: string; net_salary: number | null }[] | null; error?: unknown }> => {
+    (async (): Promise<{ data: { id: string; net_salary: number | null; status?: string | null; cancel_reason?: string | null }[] | null; error?: unknown }> => {
       try {
-        return await fetchAllPages<{ id: string; net_salary: number | null }>((from, to) =>
+        return await fetchAllPages<{ id: string; net_salary: number | null; status?: string | null; cancel_reason?: string | null }>((from, to) =>
           supabase
             .from("staff_salary_payments")
-            .select("id, net_salary")
+            .select("id, net_salary, status, cancel_reason")
             .gte("payment_date", bounds.current.startIso)
             .lte("payment_date", bounds.current.endIso)
             .order("id", { ascending: true })
@@ -1067,8 +1085,8 @@ export async function getFinanceMetrics(
 
   const selectedClassName = filters.classId
     ? selectedClassRes.data?.name ||
-      extractRelationName((studentsRes.data || []).find((s) => s.class_id === filters.classId)?.classes) ||
-      null
+    extractRelationName((studentsRes.data || []).find((s) => s.class_id === filters.classId)?.classes) ||
+    null
     : null;
 
   const matchesSelectedClass = (className: string | null | undefined) =>
@@ -1207,7 +1225,10 @@ export async function getFinanceMetrics(
       year: p.year,
       month: p.month,
       fee_type: p.fee_type,
+      amount_due: p.amount_due ?? undefined,
       amount_paid: p.amount_paid,
+      discount: p.discount ?? undefined,
+      fine: p.fine ?? undefined,
       status: p.status,
       note: p.note,
       void_reason: p.void_reason,
@@ -1332,7 +1353,13 @@ export async function getFinanceMetrics(
 
   const otherIncome = roundCurrency(
     (incomeEntriesRes.data || [])
-      .filter((row) => row.reference_type !== "tuition_payment")
+      .filter(
+        (row) =>
+          row.reference_type !== "tuition_payment" &&
+          row.reference_type !== "tuition" &&
+          row.reference_type !== "salary_reversal" &&
+          row.reference_type !== "staff_salary_reversal"
+      )
       .reduce((sum, row) => sum + Number(row.amount || 0), 0)
   );
   const totalExpenses = roundCurrency(
@@ -1340,18 +1367,17 @@ export async function getFinanceMetrics(
       .filter(
         (row) =>
           row.reference_type !== "salary_payment" &&
-          row.reference_type !== "staff_salary_payment"
+          row.reference_type !== "staff_salary_payment" &&
+          row.reference_type !== "tuition_payment"
       )
       .reduce((sum, row) => sum + Number(row.amount || 0), 0)
   );
-  const teacherPayroll = (teacherSalaryRes.data || []).reduce(
-    (sum, row) => sum + Number(row.net_salary || 0),
-    0
-  );
-  const staffPayroll = (staffSalaryRes.data || []).reduce(
-    (sum, row) => sum + Number(row.net_salary || 0),
-    0
-  );
+  const teacherPayroll = (teacherSalaryRes.data || [])
+    .filter((row) => !isPaymentVoid(row))
+    .reduce((sum, row) => sum + Number(row.net_salary || 0), 0);
+  const staffPayroll = (staffSalaryRes.data || [])
+    .filter((row) => !isPaymentVoid(row))
+    .reduce((sum, row) => sum + Number(row.net_salary || 0), 0);
   const totalPayroll = roundCurrency(teacherPayroll + staffPayroll);
   const netCashflow = roundCurrency(totalPeriodCollection + otherIncome - totalExpenses - totalPayroll);
 
@@ -1398,12 +1424,12 @@ export async function getAcademicMetrics(
   const gradeOrder = ["A+", "A", "A-", "B", "C", "D", "F"] as const;
   const gradeColors: Record<string, string> = {
     "A+": "var(--chart-1)",
-    "A":  "var(--chart-3)",
+    "A": "var(--chart-3)",
     "A-": "var(--chart-2)",
-    "B":  "var(--chart-6)",
-    "C":  "var(--chart-7)",
-    "D":  "var(--chart-4)",
-    "F":  "var(--chart-5)",
+    "B": "var(--chart-6)",
+    "C": "var(--chart-7)",
+    "D": "var(--chart-4)",
+    "F": "var(--chart-5)",
   };
 
   if (roleContext.role === "accountant") {
@@ -1428,13 +1454,13 @@ export async function getAcademicMetrics(
     roleContext.role === "admin" ||
     roleContext.role === "exam_controller";
 
-  const examsQuery = supabase.from("exams").select("id, name, exam_type, term");
+  const examsQuery = supabase.from("exams").select("id", { count: "exact", head: true });
   const scopedExamsQuery = canViewUnpublishedExams
     ? examsQuery
     : examsQuery.eq("is_published", true);
 
   const [examsRes, schedulesRes, resultsRes, pendingMarksRes] = await Promise.all([
-    // 1. Total configured exams (published-only for class_teacher)
+    // 1. Total configured exams count (head-only avoids fetching unused rows)
     scopedExamsQuery,
 
     // 2. Upcoming exam schedules (anchored to actual Dhaka today)
@@ -1465,7 +1491,7 @@ export async function getAcademicMetrics(
   if (resultsRes.error) console.error("[dashboard-service] getAcademicMetrics results error:", resultsRes.error);
   if (pendingMarksRes.error) console.error("[dashboard-service] getAcademicMetrics exam_subject_config error:", pendingMarksRes.error);
 
-  const exams = examsRes.data || [];
+  const totalExams = examsRes.count ?? 0;
   const schedules: ExamScheduleRow[] = (schedulesRes.data || []) as ExamScheduleRow[];
   const results = resultsRes.data || [];
   const configuredSubjectsCount = pendingMarksRes.count ?? 0;
@@ -1482,12 +1508,12 @@ export async function getAcademicMetrics(
 
   const gradeCounts: Record<string, number> = {
     "A+": 0,
-    "A":  0,
+    "A": 0,
     "A-": 0,
-    "B":  0,
-    "C":  0,
-    "D":  0,
-    "F":  0,
+    "B": 0,
+    "C": 0,
+    "D": 0,
+    "F": 0,
   };
 
   for (const r of results) {
@@ -1518,7 +1544,7 @@ export async function getAcademicMetrics(
       : null;
 
   return {
-    totalExams: exams.length,
+    totalExams,
     upcomingExams,
     totalResultsPublished: results.length,
     aPlusCount,
@@ -1538,6 +1564,20 @@ export async function getActivityFeed(
   preloadedNotices?: PromiseLike<{
     data: Array<{ id: string; title: string; priority: string | null; created_at: string }> | null;
     error: unknown;
+  }>,
+  preloadedPayments?: PromiseLike<{
+    data: Array<{
+      id: string;
+      receipt_number: string;
+      student_name?: string | null;
+      amount_paid: number;
+      payment_method: string | null;
+      payment_date: string | null;
+      status: string | null;
+      note?: string | null;
+      void_reason: string | null;
+    }> | null;
+    error: unknown;
   }>
 ) {
   const assignedSet = buildAssignedSectionSet(roleContext);
@@ -1546,41 +1586,42 @@ export async function getActivityFeed(
     : [];
 
   const [paymentsRes, noticesRes, studentsRes] = await Promise.all([
-    // 1. Recent payments (if authorized for finance)
+    // 1. Recent payments (if authorized for finance; shared with getFinanceMetrics when provided)
     roleContext.role !== "class_teacher" && roleContext.role !== "exam_controller"
-      ? supabase
-          .from("tuition_payments")
-          .select("id, receipt_number, student_name, amount_paid, payment_method, payment_date, status, void_reason")
-          .order("payment_date", { ascending: false })
-          .limit(limit)
+      ? preloadedPayments ??
+      supabase
+        .from("tuition_payments")
+        .select("id, receipt_number, student_name, amount_paid, payment_method, payment_date, status, void_reason")
+        .order("payment_date", { ascending: false })
+        .limit(limit)
       : Promise.resolve({ data: [], error: null }),
 
     // 2. Recent notices (shared with getOperationsMetrics when provided)
     preloadedNotices ??
-      supabase
-        .from("notices")
-        .select("id, title, priority, created_at")
-        .eq("is_published", true)
-        .order("created_at", { ascending: false })
-        .limit(limit),
+    supabase
+      .from("notices")
+      .select("id, title, priority, created_at")
+      .eq("is_published", true)
+      .order("created_at", { ascending: false })
+      .limit(limit),
 
     // 3. Recent admissions (restricted to roles with student directory access; fail-closed for unassigned class_teacher)
     (roleContext.role !== "super_admin" &&
       roleContext.role !== "admin" &&
       roleContext.role !== "class_teacher") ||
-    (assignedSet && assignedSet.size === 0)
+      (assignedSet && assignedSet.size === 0)
       ? Promise.resolve({ data: [], error: null })
       : (() => {
-          let q = supabase
-            .from("students")
-            .select("id, name, roll, class_id, section_id, created_at, classes(name)")
-            .order("created_at", { ascending: false })
-            .limit(assignedSet ? Math.max(limit * 4, 24) : limit);
-          if (assignedSet && assignedClassIds.length > 0) {
-            q = q.in("class_id", assignedClassIds);
-          }
-          return q;
-        })(),
+        let q = supabase
+          .from("students")
+          .select("id, name, roll, class_id, section_id, created_at, classes(name)")
+          .order("created_at", { ascending: false })
+          .limit(assignedSet ? Math.max(limit * 4, 24) : limit);
+        if (assignedSet && assignedClassIds.length > 0) {
+          q = q.in("class_id", assignedClassIds);
+        }
+        return q;
+      })(),
   ]);
 
   if (paymentsRes.error) console.error("[dashboard-service] getActivityFeed payments error:", paymentsRes.error);
@@ -1693,18 +1734,18 @@ export async function getOperationsMetrics(
 
   const [noticesRes, leavesRes] = await Promise.all([
     preloadedNotices ??
-      supabase
-        .from("notices")
-        .select("id, title, priority, created_at")
-        .eq("is_published", true)
-        .order("created_at", { ascending: false })
-        .limit(8),
+    supabase
+      .from("notices")
+      .select("id, title, priority, created_at")
+      .eq("is_published", true)
+      .order("created_at", { ascending: false })
+      .limit(8),
     canReviewLeaves
       ? supabase
-          .from("leave_requests")
-          .select("id, start_date, end_date, reason, created_at, teachers(name)")
-          .eq("status", "pending")
-          .order("created_at", { ascending: false })
+        .from("leave_requests")
+        .select("id, start_date, end_date, reason, created_at, teachers(name)")
+        .eq("status", "pending")
+        .order("created_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
   ]);
 
@@ -1878,9 +1919,222 @@ export async function getAttentionAlerts(
       title: `Upcoming exam: ${nextExam.subject} (${nextExam.className})`,
       description: `Scheduled for ${nextExam.formattedDate}${nextExam.time ? ` at ${nextExam.time}` : ""}.`,
       actionLabel: "View exam schedule",
-      actionHref: "/administration/exam-schedule",
+      actionHref: "/exams?tab=schedule",
     });
   }
 
+  return alerts;
+}
+
+export interface NotificationAlertItem {
+  id: string;
+  priority: "critical" | "warning" | "info";
+  title: string;
+  description: string;
+  actionLabel: string;
+  actionHref: string;
+}
+
+/**
+ * Lightweight header notification alerts.
+ * Runs only 3-4 tiny indexed queries (head counts, today's attendance only, and next 1 exam)
+ * instead of full 30-day dashboard scans across 25+ tables.
+ */
+export async function getLightweightNotificationAlertsResult(
+  supabase: SupabaseClient<Database>,
+  roleContext: UserRoleContext
+): Promise<{ alerts: NotificationAlertItem[]; hadError: boolean }> {
+  const alerts: NotificationAlertItem[] = [];
+  const todayStr = getDhakaDateString();
+  const thirtyDaysAgoIso = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+  const isWeeklyHoliday = getDayOfWeekFromDateStr(todayStr) === 5;
+  const assignedSet = buildAssignedSectionSet(roleContext);
+
+  const needsFinance =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "accountant";
+  const needsLeaves =
+    roleContext.role === "super_admin" || roleContext.role === "admin";
+  const needsAttendance =
+    !isWeeklyHoliday &&
+    (roleContext.role === "super_admin" ||
+      roleContext.role === "admin" ||
+      (roleContext.role === "class_teacher" && Boolean(assignedSet && assignedSet.size > 0)));
+  const needsAcademic =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "exam_controller";
+
+  const assignedClassIds = assignedSet
+    ? Array.from(new Set((roleContext.assignedClasses ?? []).map((a) => a.class_id)))
+    : [];
+
+  type AttAlertRow = {
+    id: string;
+    status: string;
+    class_id: string;
+    section_id: string;
+    classes: NameRelation;
+  };
+
+  const [pendingOrdersRes, pendingLeavesRes, todayAttRes, nextExamRes] =
+    await Promise.all([
+      needsFinance
+        ? supabase
+          .from("payment_orders")
+          .select("id", { count: "exact", head: true })
+          .in("status", ["PENDING", "INITIATED", "PROCESSING", "VERIFICATION_REQUIRED"])
+          .gte("created_at", thirtyDaysAgoIso)
+        : Promise.resolve({ count: 0, error: null }),
+      needsLeaves
+        ? supabase
+          .from("leave_requests")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "pending")
+        : Promise.resolve({ count: 0, error: null }),
+      needsAttendance
+        ? fetchAllPages<AttAlertRow>((from, to) => {
+          let q = supabase
+            .from("attendance_records")
+            .select("id, status, class_id, section_id, classes(name)")
+            .eq("att_date", todayStr)
+            .order("id", { ascending: true });
+          if (roleContext.role === "class_teacher" && assignedClassIds.length > 0) {
+            q = q.in("class_id", assignedClassIds);
+          }
+          return q.range(from, to) as unknown as PromiseLike<{
+            data: AttAlertRow[] | null;
+            error: PostgrestError | null;
+          }>;
+        })
+        : Promise.resolve({ data: [] as AttAlertRow[], error: null }),
+      needsAcademic
+        ? supabase
+          .from("exam_schedules")
+          .select("exam_date, start_time, classes(name), subjects(name)")
+          .gte("exam_date", todayStr)
+          .order("exam_date", { ascending: true })
+          .limit(1)
+        : Promise.resolve({ data: [] as Array<{ exam_date: string; start_time: string | null; classes: NameRelation; subjects: NameRelation }>, error: null }),
+    ]);
+
+  const hadError = Boolean(
+    pendingOrdersRes.error ||
+    pendingLeavesRes.error ||
+    todayAttRes.error ||
+    nextExamRes.error
+  );
+
+  const pendingOrdersCount = !pendingOrdersRes.error ? (pendingOrdersRes.count ?? 0) : 0;
+  if (needsFinance && pendingOrdersCount > 0) {
+    alerts.push({
+      id: "alert-pending-payments",
+      priority: "critical",
+      title: `${pendingOrdersCount} online payment(s) need verification`,
+      description: "Pending digital payments require reconciliation.",
+      actionLabel: "Verify payments",
+      actionHref: "/finance/daily-closing",
+    });
+  }
+
+  const pendingLeaveCount = !pendingLeavesRes.error ? (pendingLeavesRes.count ?? 0) : 0;
+  if (needsLeaves && pendingLeaveCount > 0) {
+    alerts.push({
+      id: "alert-pending-leaves",
+      priority: "warning",
+      title: `${pendingLeaveCount} pending teacher leave request${pendingLeaveCount === 1 ? "" : "s"}`,
+      description: "Staff leave applications are awaiting approval.",
+      actionLabel: "Review leave requests",
+      actionHref: "/administration/teacher-shift",
+    });
+  }
+
+  if (needsAttendance && !todayAttRes.error) {
+    const rawToday = (todayAttRes.data || []).filter((r) =>
+      isRowInAssignedScope(assignedSet, r.class_id, r.section_id)
+    );
+
+    if (rawToday.length === 0) {
+      alerts.push({
+        id: "alert-missing-att-today",
+        priority: "info",
+        title: "Today's attendance has not been submitted",
+        description: "No class register entries have been recorded today.",
+        actionLabel: "Take attendance",
+        actionHref: "/attendance",
+      });
+    } else {
+      const byClass = new Map<string, { name: string; present: number; total: number }>();
+      for (const r of rawToday) {
+        const key = r.class_id || "unknown";
+        const entry = byClass.get(key) || {
+          name: extractRelationName(r.classes) || "Class",
+          present: 0,
+          total: 0,
+        };
+        entry.total += 1;
+        if ((r.status || "").toUpperCase() === "P") entry.present += 1;
+        byClass.set(key, entry);
+      }
+      const lowClasses = Array.from(byClass.values())
+        .map((c) => ({
+          className: c.name,
+          rate: calculateAttendanceRate(c.present, c.total, 1),
+        }))
+        .filter((c) => c.rate < 75)
+        .sort((a, b) => a.rate - b.rate)
+        .slice(0, 2);
+
+      for (const c of lowClasses) {
+        alerts.push({
+          id: `alert-att-${c.className}`,
+          priority: "warning",
+          title: `Low attendance in ${c.className} (${c.rate}%)`,
+          description: "Below the 75% attendance threshold (today).",
+          actionLabel: "Open attendance",
+          actionHref: "/attendance",
+        });
+      }
+    }
+  }
+
+  if (needsAcademic && !nextExamRes.error) {
+    const nextExam = (
+      (nextExamRes.data || []) as Array<{
+        exam_date: string;
+        start_time: string | null;
+        classes: NameRelation;
+        subjects: NameRelation;
+      }>
+    )[0];
+    if (nextExam) {
+      const subject = extractRelationName(nextExam.subjects) || "Subject";
+      const className = extractRelationName(nextExam.classes) || "Class";
+      const formattedDate = SHORT_DATE_FMT.format(
+        new Date(`${nextExam.exam_date}T12:00:00+06:00`)
+      );
+      alerts.push({
+        id: "alert-upcoming-exam",
+        priority: "info",
+        title: `Upcoming exam: ${subject} (${className})`,
+        description: `Scheduled for ${formattedDate}${nextExam.start_time ? ` at ${nextExam.start_time}` : ""}.`,
+        actionLabel: "View exam schedule",
+        actionHref: "/exams?tab=schedule",
+      });
+    }
+  }
+
+  return { alerts, hadError };
+}
+
+export async function getLightweightNotificationAlerts(
+  supabase: SupabaseClient<Database>,
+  roleContext: UserRoleContext
+): Promise<NotificationAlertItem[]> {
+  const { alerts } = await getLightweightNotificationAlertsResult(
+    supabase,
+    roleContext
+  );
   return alerts;
 }

@@ -5,7 +5,6 @@ import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
-import { CLASS_COLUMNS, SECTION_COLUMNS } from "@/lib/supabase/select-columns";
 import type { Class, Section } from "@/lib/database.types";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -24,7 +23,11 @@ import { Plus, Pencil, Trash2 as Trash, Building2 as Buildings, Layers as Stack,
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
+import {
+    getCachedClasses,
+    getCachedSections,
+    invalidateMasterCache,
+} from "@/lib/cache/master-data-cache";
 import { suggestNextGradeLevel } from "@/lib/class-normalization";
 
 function formatGradeLevel(numericValue: number | null | undefined): string {
@@ -52,15 +55,9 @@ export default function ClassesPage() {
 
     const fetchClasses = useCallback(async () => {
         try {
-            const [classRes, sectionRes, studentRowsRes] = await Promise.all([
-                supabase
-                    .from("classes")
-                    .select(CLASS_COLUMNS)
-                    .order("numeric_value", { ascending: true }),
-                supabase
-                    .from("sections")
-                    .select(SECTION_COLUMNS)
-                    .order("name", { ascending: true }),
+            const [classList, sectionList, studentRowsRes] = await Promise.all([
+                getCachedClasses(),
+                getCachedSections(),
                 fetchAllPages<{ class_id: string | null }>((from, to) =>
                     supabase
                         .from("students")
@@ -73,9 +70,6 @@ export default function ClassesPage() {
                 ),
             ]);
 
-            if (classRes.error) throw classRes.error;
-            if (sectionRes.error) throw sectionRes.error;
-
             const counts: Record<string, number> = {};
             if (!studentRowsRes.error) {
                 for (const row of studentRowsRes.data ?? []) {
@@ -85,9 +79,9 @@ export default function ClassesPage() {
                 }
             }
 
-            const classesWithSections: (Class & { sections: Section[] })[] = (classRes.data ?? []).map((cls) => ({
+            const classesWithSections: (Class & { sections: Section[] })[] = (classList ?? []).map((cls) => ({
                 ...cls,
-                sections: (sectionRes.data ?? []).filter((s) => s.class_id === cls.id),
+                sections: (sectionList ?? []).filter((s) => s.class_id === cls.id),
             }));
 
             setClasses(classesWithSections);

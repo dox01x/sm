@@ -17,7 +17,9 @@ import {
   FileCheck2,
   AlertTriangle,
   List,
+  Wand2,
 } from "lucide-react";
+import { autoAssignRecheckTeachers } from "@/lib/exams/exam-automation";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { getDhakaDateString, formatDhakaDate } from "@/lib/date-utils";
 import { generateDocumentCode } from "@/lib/document-codes";
@@ -198,13 +200,13 @@ export function RecheckPapersSection({
   );
 
   const getClassName = useCallback(
-    (classId: string) => classMap.get(classId)?.name || "—",
+    (classId: string) => classMap.get(classId)?.name || "â€”",
     [classMap]
   );
 
   const getClassSectionLabel = useCallback(
     (classId: string, sectionId: string | null) => {
-      const cls = classMap.get(classId)?.name || "—";
+      const cls = classMap.get(classId)?.name || "â€”";
       const sec = sectionId ? sectionMap.get(sectionId)?.name || "" : "";
       return sec ? `${cls} - ${sec}` : cls;
     },
@@ -212,13 +214,13 @@ export function RecheckPapersSection({
   );
 
   const getSubjectName = useCallback(
-    (subjectId: string) => subjectMap.get(subjectId)?.name || "—",
+    (subjectId: string) => subjectMap.get(subjectId)?.name || "â€”",
     [subjectMap]
   );
 
   const getTeacherName = useCallback(
     (teacherId: string | null | undefined) => {
-      if (!teacherId) return "—";
+      if (!teacherId) return "â€”";
       return teacherMap.get(teacherId)?.name || "Unknown Teacher";
     },
     [teacherMap]
@@ -247,7 +249,7 @@ export function RecheckPapersSection({
 
   const formatDateDisplay = useCallback((d: string | null | undefined) => {
     const clean = normalizePaperDate(d);
-    if (!clean) return "—";
+    if (!clean) return "â€”";
     return formatDhakaDate(clean);
   }, []);
 
@@ -769,17 +771,92 @@ export function RecheckPapersSection({
     }
   };
 
+  const handleAutoAssignRecheckers = async () => {
+    if (!selectedExam) return;
+    if (teachers.length < 2) {
+      toast.error("At least 2 teachers are needed so recheckers differ from main examiners.");
+      return;
+    }
+
+    const plan = autoAssignRecheckTeachers({
+      distributions: savedDistributions.map((d) => ({
+        id: d.id,
+        teacher_id: d.teacher_id,
+        subjectName: getSubjectName(d.subject_id),
+        total_copies: Number(d.total_copies) || 0,
+        recheck_teacher_id: d.recheck_teacher_id,
+      })),
+      teachers: teachers.map((t) => ({
+        id: t.id,
+        name: t.name,
+        subject_specialty: t.subject_specialty,
+      })),
+    });
+
+    if (plan.assignments.length === 0) {
+      toast.info("All distributed papers already have recheck teachers assigned.");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const todayStr = getDhakaDateString();
+      const distById = new Map(savedDistributions.map((d) => [d.id, d]));
+      const CHUNK_SIZE = 10;
+      for (let i = 0; i < plan.assignments.length; i += CHUNK_SIZE) {
+        const chunk = plan.assignments.slice(i, i + CHUNK_SIZE);
+        const updates = await Promise.all(
+          chunk.map((item) => {
+            const dist = distById.get(item.distributionId);
+            const mainReturned = dist?.status === "returned";
+            return supabase
+              .from("exam_paper_distributions")
+              .update({
+                recheck_teacher_id: item.recheckTeacherId,
+                // Only stamp handout date if main examiner has already returned the scripts
+                date_recheck_given: mainReturned ? todayStr : null,
+                recheck_status: "pending",
+              })
+              .eq("id", item.distributionId);
+          })
+        );
+        const firstErr = updates.find((u) => u.error)?.error;
+        if (firstErr) throw firstErr;
+      }
+
+      toast.success(
+        `Auto-assigned independent recheckers for ${plan.assignments.length} paper bundle(s).`
+      );
+    } catch {
+      toast.error("Failed to auto-assign recheck teachers.");
+    } finally {
+      await onRefresh();
+      setSaving(false);
+    }
+  };
+
   const handlePrintRegister = (scope: "assigned" | "pending" | "returned") => {
     if (!selectedExam) {
       toast.error("Select an exam first.");
       return;
     }
 
+    // Respect active class, teacher, and search filters when printing the register
     const rowsToPrint = sortedDistributions.filter((row) => {
       const state = resolveRecheckState(row);
-      if (scope === "assigned") return state !== "unassigned";
-      if (scope === "pending") return state === "pending";
-      return state === "returned";
+      if (scope === "assigned" && state === "unassigned") return false;
+      if (scope === "pending" && state !== "pending") return false;
+      if (scope === "returned" && state !== "returned") return false;
+      if (selectedClassFilter !== "all" && row.class_id !== selectedClassFilter) return false;
+      if (effectiveTeacherFilter !== "all" && row.recheck_teacher_id !== effectiveTeacherFilter) {
+        return false;
+      }
+      if (debouncedSearch.trim()) {
+        const q = debouncedSearch.trim().toLowerCase();
+        const hay = `${getClassSectionLabel(row.class_id, row.section_id)} ${getSubjectName(row.subject_id)} ${getTeacherName(row.recheck_teacher_id)} ${getTeacherName(row.teacher_id)}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
     });
 
     if (rowsToPrint.length === 0) {
@@ -916,21 +993,21 @@ export function RecheckPapersSection({
       toast.error("Select an exam first.");
       return;
     }
-    if (allTeacherSummaries.length === 0) {
-      toast.warning("No recheck assignments found to summarize.");
+    if (filteredTeacherSummaries.length === 0) {
+      toast.warning("No recheck assignments match the current filters.");
       return;
     }
 
     const examName =
       exams.find((e) => e.id === selectedExam)?.name || "Examination";
-    const rowsHtml = allTeacherSummaries
+    const rowsHtml = filteredTeacherSummaries
       .map((teacher, idx) => {
         const subjectListHtml = teacher.items
           .map(
             (i) =>
               `<div><strong>${escapeHtml(i.classLabel)}</strong>: ${escapeHtml(
                 i.subjectName
-              )} (${i.copies}) — ${
+              )} (${i.copies}) â€” ${
                 i.state === "returned" ? "Returned" : "Pending"
               }</div>`
           )
@@ -990,7 +1067,7 @@ export function RecheckPapersSection({
       ${titleHtml}
       <div class="pd-meta-row">
         <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-        <div><strong>TOTAL COPIES:</strong> ${stats.totalCopies}</div>
+        <div><strong>TOTAL COPIES:</strong> ${filteredTeacherTotals.copies}</div>
         <div><strong>DATE:</strong> ${footerDate}</div>
       </div>
       <table class="pd-table" style="margin-bottom:8px;width:100%;table-layout:fixed;">
@@ -1008,8 +1085,8 @@ export function RecheckPapersSection({
           ${rowsHtml}
           <tr class="pd-total-row">
             <td colspan="3" data-emphasis="true" style="text-align:right;padding-right:10px;">GRAND TOTAL</td>
-            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${stats.totalSubjects}</td>
-            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${stats.totalCopies}</td>
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${filteredTeacherTotals.subjects}</td>
+            <td data-emphasis="true" style="text-align:center;font-variant-numeric:tabular-nums;">${filteredTeacherTotals.copies}</td>
             <td></td>
           </tr>
         </tbody>
@@ -1116,7 +1193,7 @@ export function RecheckPapersSection({
             }</td>
             <td colspan="3" style="text-align:center;font-size:8.5pt;">Pending: ${
               teacher.pendingSubjects
-            } • Returned: ${teacher.returnedSubjects}</td>
+            } â€¢ Returned: ${teacher.returnedSubjects}</td>
           </tr>
         </tbody>
       </table>
@@ -1235,6 +1312,40 @@ export function RecheckPapersSection({
                 )}
               </div>
 
+              <Select
+                value={statusFilter}
+                onValueChange={(v) => {
+                  const next = v as "assigned" | "pending" | "returned" | "unassigned";
+                  if (next === "unassigned") {
+                    setSelectedTeacherFilter("all");
+                  }
+                  setStatusFilter(next);
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Filter rechecks by status"
+                  className="w-full sm:w-[186px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums shrink-0"
+                >
+                  <SelectValue placeholder="All rechecks" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="assigned">
+                    All rechecks ({stats.totalSubjects})
+                  </SelectItem>
+                  <SelectItem value="pending">
+                    Pending ({stats.pendingSubjects})
+                  </SelectItem>
+                  <SelectItem value="returned">
+                    Returned ({stats.returnedSubjects})
+                  </SelectItem>
+                  {viewMode === "register" && (
+                    <SelectItem value="unassigned">
+                      Unassigned ({stats.unassignedCount})
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+
               <div
                 className={cn(
                   stats.totalSubjects > 0 ? "grid grid-cols-2" : "flex",
@@ -1280,6 +1391,19 @@ export function RecheckPapersSection({
                   </DropdownMenu>
                 )}
 
+                {stats.unassignedCount > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving}
+                    onClick={() => void handleAutoAssignRecheckers()}
+                    className="w-full sm:w-auto h-10 px-3.5 rounded-lg border-primary/40 bg-[var(--primary-tint)] text-[var(--accent-foreground)] hover:bg-[var(--primary-tint)]/80 gap-1.5 font-semibold"
+                  >
+                    <Wand2 className="size-4 shrink-0" strokeWidth={1.75} />
+                    <span>Auto-assign ({stats.unassignedCount})</span>
+                  </Button>
+                )}
+
                 <Button
                   type="button"
                   onClick={handleOpenAssignNew}
@@ -1292,68 +1416,6 @@ export function RecheckPapersSection({
             </>
           )}
         </div>
-
-        {/* Status Filter Chips */}
-        {selectedExam && (
-          <div className="flex items-center gap-1.5 pt-3 border-t border-border overflow-x-auto no-scrollbar sm:flex-wrap">
-            <Button
-              type="button"
-              variant={statusFilter === "assigned" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setStatusFilter("assigned")}
-              className={cn(
-                "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 tabular-nums",
-                statusFilter !== "assigned" && "border-border-strong bg-card"
-              )}
-            >
-              All rechecks ({stats.totalSubjects})
-            </Button>
-            <Button
-              type="button"
-              variant={statusFilter === "pending" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setStatusFilter("pending")}
-              className={cn(
-                "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
-                statusFilter !== "pending" && "border-border-strong bg-card"
-              )}
-            >
-              <Clock className="size-3.5 shrink-0" />
-              <span>Pending ({stats.pendingSubjects})</span>
-            </Button>
-            <Button
-              type="button"
-              variant={statusFilter === "returned" ? "default" : "outline"}
-              size="sm"
-              onClick={() => setStatusFilter("returned")}
-              className={cn(
-                "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
-                statusFilter !== "returned" && "border-border-strong bg-card"
-              )}
-            >
-              <CheckCircle2 className="size-3.5 shrink-0" />
-              <span>Returned ({stats.returnedSubjects})</span>
-            </Button>
-            {viewMode === "register" && (
-              <Button
-                type="button"
-                variant={statusFilter === "unassigned" ? "default" : "outline"}
-                size="sm"
-                onClick={() => {
-                  setSelectedTeacherFilter("all");
-                  setStatusFilter("unassigned");
-                }}
-                className={cn(
-                  "h-9 shrink-0 whitespace-nowrap rounded-lg px-3 gap-1.5 tabular-nums",
-                  statusFilter !== "unassigned" &&
-                    "border-border-strong bg-card"
-                )}
-              >
-                Unassigned ({stats.unassignedCount})
-              </Button>
-            )}
-          </div>
-        )}
         </div>
       )}
 
@@ -1588,7 +1650,7 @@ export function RecheckPapersSection({
                                         )
                                           ? `${getTeacherDesignation(
                                               row.recheck_teacher_id
-                                            )} · `
+                                            )} Â· `
                                           : ""}
                                         Main: {getTeacherName(row.teacher_id)}
                                       </div>
@@ -1609,7 +1671,7 @@ export function RecheckPapersSection({
                                 </TableCell>
                                 <TableCell className="text-[13px] px-2.5 whitespace-nowrap tabular-nums">
                                   {!isAssigned ? (
-                                    <span className="text-text-muted">—</span>
+                                    <span className="text-text-muted">â€”</span>
                                   ) : givenDate ? (
                                     <span>{formatDateDisplay(givenDate)}</span>
                                   ) : (
@@ -1630,7 +1692,7 @@ export function RecheckPapersSection({
                                 </TableCell>
                                 <TableCell className="text-[13px] px-2.5 whitespace-nowrap tabular-nums">
                                   {!isAssigned ? (
-                                    <span className="text-text-muted">—</span>
+                                    <span className="text-text-muted">â€”</span>
                                   ) : returnedDate ? (
                                     <span className="text-[var(--success-text)] font-medium">
                                       {formatDateDisplay(returnedDate)}
@@ -1667,7 +1729,7 @@ export function RecheckPapersSection({
                                   className="text-[13px] text-text-muted max-w-[140px] truncate px-2.5"
                                   title={row.notes || undefined}
                                 >
-                                  {row.notes || "—"}
+                                  {row.notes || "â€”"}
                                 </TableCell>
                                 <TableCell className="text-center px-1.5 sticky right-0 bg-card group-hover/row:bg-[var(--primary-pale)] dark:group-hover/row:bg-[var(--accent)] transition-colors z-10 border-l border-border">
                                   {isAssigned ? (
@@ -1794,7 +1856,7 @@ export function RecheckPapersSection({
 
                             <div className="grid grid-cols-2 gap-2.5 text-[13px] bg-background border border-border p-3 rounded-xl">
                               <div className="min-w-0">
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Recheck teacher
                                 </span>
                                 <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
@@ -1813,13 +1875,13 @@ export function RecheckPapersSection({
                                   )}
                                 </div>
                                 {isAssigned && recheckDesig && (
-                                  <span className="text-[12px] text-text-muted block mt-0.5">
+                                  <span className="text-[13px] text-text-muted block mt-0.5">
                                     {recheckDesig}
                                   </span>
                                 )}
                               </div>
                               <div className="min-w-0">
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Copies
                                 </span>
                                 <span className="font-semibold tabular-nums text-foreground block mt-0.5">
@@ -1827,7 +1889,7 @@ export function RecheckPapersSection({
                                 </span>
                               </div>
                               <div className="min-w-0">
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Date given
                                 </span>
                                 <span className="tabular-nums text-foreground block mt-0.5">
@@ -1835,7 +1897,7 @@ export function RecheckPapersSection({
                                 </span>
                               </div>
                               <div className="min-w-0">
-                                <span className="text-text-muted block text-[12px] font-semibold">
+                                <span className="text-text-muted block text-[13px] font-semibold">
                                   Date returned
                                 </span>
                                 <span
@@ -2071,7 +2133,7 @@ export function RecheckPapersSection({
                                       dot
                                       className="h-auto py-0.5 px-2 whitespace-normal text-left max-w-full leading-snug"
                                     >
-                                      {item.classLabel} · {item.subjectName} (
+                                      {item.classLabel} Â· {item.subjectName} (
                                       {item.copies})
                                     </Badge>
                                   ))}
@@ -2199,7 +2261,7 @@ export function RecheckPapersSection({
 
                           <div className="grid grid-cols-3 gap-2 text-center text-[13px] bg-background border border-border p-2.5 rounded-xl tabular-nums">
                             <div>
-                              <div className="text-[12px] text-text-muted font-semibold">
+                              <div className="text-[13px] text-text-muted font-semibold">
                                 Copies
                               </div>
                               <div className="font-semibold text-foreground mt-0.5">
@@ -2207,7 +2269,7 @@ export function RecheckPapersSection({
                               </div>
                             </div>
                             <div>
-                              <div className="text-[12px] text-[var(--warning-text)] font-semibold">
+                              <div className="text-[13px] text-[var(--warning-text)] font-semibold">
                                 Pending
                               </div>
                               <div className="font-semibold text-[var(--warning-text)] mt-0.5">
@@ -2215,7 +2277,7 @@ export function RecheckPapersSection({
                               </div>
                             </div>
                             <div>
-                              <div className="text-[12px] text-[var(--success-text)] font-semibold">
+                              <div className="text-[13px] text-[var(--success-text)] font-semibold">
                                 Returned
                               </div>
                               <div className="font-semibold text-[var(--success-text)] mt-0.5">
@@ -2237,7 +2299,7 @@ export function RecheckPapersSection({
                                 className="flex w-full min-w-0 justify-between h-auto min-h-7 py-1 px-2.5 text-left leading-snug"
                               >
                                 <span className="truncate flex-1">
-                                  {item.classLabel} · {item.subjectName}
+                                  {item.classLabel} Â· {item.subjectName}
                                 </span>
                                 <span className="shrink-0 font-semibold tabular-nums">
                                   {item.copies}
@@ -2279,7 +2341,7 @@ export function RecheckPapersSection({
                           {filteredTeacherTotals.teachers === 1
                             ? "teacher"
                             : "teachers"}{" "}
-                          · {filteredTeacherTotals.subjects}{" "}
+                          Â· {filteredTeacherTotals.subjects}{" "}
                           {filteredTeacherTotals.subjects === 1
                             ? "subject"
                             : "subjects"}
@@ -2452,7 +2514,7 @@ export function RecheckPapersSection({
                   <SelectContent>
                     {sortedTeachers.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.name} — {t.designation}
+                        {t.name} â€” {t.designation}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -2487,7 +2549,7 @@ export function RecheckPapersSection({
                       const isMain = effectiveMainTeacherId === t.id;
                       return (
                         <SelectItem key={t.id} value={t.id}>
-                          {t.name} — {t.designation}
+                          {t.name} â€” {t.designation}
                           {isMain ? " (Main examiner)" : ""}
                         </SelectItem>
                       );
@@ -2628,7 +2690,7 @@ export function RecheckPapersSection({
                   )} and clear recheck dates for ${getClassSectionLabel(
                     removeTarget.class_id,
                     removeTarget.section_id
-                  )} — ${getSubjectName(
+                  )} â€” ${getSubjectName(
                     removeTarget.subject_id
                   )}? The main paper distribution record will remain intact.`
                 : ""}

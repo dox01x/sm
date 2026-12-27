@@ -13,7 +13,7 @@
         "rule": "design-system-font",
         "value": "cormorant garamond",
         "createdAt": "2026-12-15T02:37:22.639Z",
-        "reason": "AGENTS.md spec: ornate luxury serif certificates"
+        "reason": "User provided certificate reference image and AGENTS.md permits ornate luxury serif certificates"
       },
       {
         "rule": "design-system-font",
@@ -32,6 +32,30 @@
         "value": "courier new",
         "createdAt": "2026-12-19T14:52:38.779Z",
         "reason": "pre-existing monospace OTP code fallback font in src/lib/email-gateway.ts"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "solaimanlipi\"'),",
+        "createdAt": "2026-12-24T14:44:31.634Z",
+        "reason": "false positive: unit test string assertion in production-readiness-audit.test.ts checking SolaimanLipi (declared in DESIGN.md bengali-notice)"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "unifrakturmaguntia",
+        "createdAt": "2026-12-24T15:25:51.243Z",
+        "reason": "User provided classic blackletter certificate reference image; print-only certificate display title"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "satisfy",
+        "createdAt": "2026-12-24T15:25:51.325Z",
+        "reason": "User provided certificate reference image; print-only brush script presentation line"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "great vibes",
+        "createdAt": "2026-12-24T15:25:51.405Z",
+        "reason": "User provided certificate reference image; print-only calligraphic recipient name"
       }
     ]
   }

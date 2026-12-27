@@ -22,7 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
-import { FileSpreadsheet, Printer, Upload } from "lucide-react";
+import { Download, FileSpreadsheet, Printer, Upload } from "lucide-react";
 
 interface TransferStudentDialogProps {
   open: boolean;
@@ -174,7 +174,9 @@ interface ImportStudentsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   targetClassName: string;
-  targetSectionName: string;
+  targetSectionId: string;
+  onTargetSectionChange: (sectionId: string) => void;
+  sections: Section[];
   onCsvImport: (e: ChangeEvent<HTMLInputElement>) => void;
   sheetsForm: { sheetId: string; range: string };
   setSheetsForm: React.Dispatch<
@@ -201,7 +203,9 @@ export function ImportStudentsDialog({
   open,
   onOpenChange,
   targetClassName,
-  targetSectionName,
+  targetSectionId,
+  onTargetSectionChange,
+  sections,
   onCsvImport,
   sheetsForm,
   setSheetsForm,
@@ -209,6 +213,23 @@ export function ImportStudentsDialog({
   onGoogleSheetsFetch,
 }: ImportStudentsDialogProps) {
   const [importTab, setImportTab] = useState<"csv" | "sheets">("csv");
+  const targetSectionName =
+    sections.find((s) => s.id === targetSectionId)?.name ?? "";
+
+  const handleDownloadSampleCsv = () => {
+    const csv = [
+      "roll,name,gender,father_name,mother_name,phone,group",
+      "01,Abdullah Al Mamun,Male,Md. Kamrul Islam,Fatema Begum,,",
+      "02,Ayesha Siddika,Female,Md. Rafiqul Islam,Mst. Salma Khatun,,Science",
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "students_import_template.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -224,6 +245,32 @@ export function ImportStudentsDialog({
         </DialogHeader>
 
         <div className="space-y-4">
+          {sections.length > 1 && (
+            <div className="space-y-1.5">
+              <Label htmlFor="import-target-section" className="font-semibold">
+                Target section
+              </Label>
+              <Select
+                value={targetSectionId}
+                onValueChange={onTargetSectionChange}
+              >
+                <SelectTrigger
+                  id="import-target-section"
+                  className="w-full h-11 sm:h-10 rounded-lg border-border-strong bg-background"
+                >
+                  <SelectValue placeholder="Select section" />
+                </SelectTrigger>
+                <SelectContent>
+                  {sections.map((sec) => (
+                    <SelectItem key={sec.id} value={sec.id}>
+                      {sec.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
           <VercelTabs
             tabs={IMPORT_TABS}
             activeTab={importTab}
@@ -232,14 +279,28 @@ export function ImportStudentsDialog({
 
           {importTab === "csv" ? (
             <div className="space-y-4 min-h-[210px] flex flex-col justify-between">
-              <p className="text-[13.5px] text-text-secondary leading-relaxed">
-                Upload a CSV spreadsheet with student rows. Required column
-                headers:{" "}
-                <span className="font-semibold text-foreground">roll</span> and{" "}
-                <span className="font-semibold text-foreground">name</span>{" "}
-                (optional:{" "}
-                <span className="font-semibold text-foreground">group</span>).
-              </p>
+              <div className="space-y-2">
+                <p className="text-[13.5px] text-text-secondary leading-relaxed">
+                  Upload a CSV file with required headers{" "}
+                  <span className="font-semibold text-foreground">roll</span> and{" "}
+                  <span className="font-semibold text-foreground">name</span>{" "}
+                  (optional:{" "}
+                  <span className="font-semibold text-foreground">
+                    gender, father_name, mother_name, phone, group
+                  </span>
+                  ).
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownloadSampleCsv}
+                  className="h-9 rounded-lg border-border-strong gap-1.5"
+                >
+                  <Download className="size-3.5" strokeWidth={1.75} />
+                  <span>Download CSV template</span>
+                </Button>
+              </div>
 
               <label className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border-strong bg-background/60 p-7 hover:border-[var(--link)] hover:bg-[var(--primary-pale)]/50 dark:hover:bg-[var(--accent)]/40 transition-colors text-center cursor-pointer">
                 <Upload

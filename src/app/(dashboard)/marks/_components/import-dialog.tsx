@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Upload, Download as DownloadSimple, RefreshCw as ArrowsClockwise } from "lucide-react";
 import { csvEscape } from "@/lib/csv";
+import { matchImportedMarkColumn } from "./marks-sheet-utils";
 import { toast } from "sonner";
 import {
     Credenza,
@@ -18,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /** Mark entry shape for import matching */
 interface MarkImportEntry {
+    mct: string;
     marks: string;
     theory: string;
     mcq: string;
@@ -28,7 +30,12 @@ interface ImportDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     students: Student[];
+    isCombinedMode?: boolean;
+    isSingleMct?: boolean;
     useDetailed: boolean;
+    showTheory?: boolean;
+    showMcq?: boolean;
+    showPractical?: boolean;
     currentSubjectName: string;
     /** Called with a map of studentId → updated fields */
     onImport: (updates: Record<string, Partial<MarkImportEntry>>) => void;
@@ -46,14 +53,18 @@ interface ImportDialogProps {
 }
 
 /**
- * Import dialog supporting CSV file upload and Google Sheets integration.
- * Extracted from the monolithic marks page for modularity.
+ * Import dialog supporting CSV file upload (including MCT + Semester columns) and Google Sheets integration.
  */
 const ImportDialog = React.memo(function ImportDialog({
     open,
     onOpenChange,
     students,
+    isCombinedMode = false,
+    isSingleMct = false,
     useDetailed,
+    showTheory = true,
+    showMcq = true,
+    showPractical = true,
     currentSubjectName,
     onImport,
     sheetsForm,
@@ -84,22 +95,40 @@ const ImportDialog = React.memo(function ImportDialog({
                         let matched = 0;
 
                         rows.forEach((row) => {
-                            const roll = (row.roll || row.Roll || "").toString().trim();
+                            // Strip UTF-8 BOM and normalize header names case-insensitively
+                            const normalizedRow: Record<string, string> = {};
+                            for (const [key, val] of Object.entries(row)) {
+                                const cleanKey = key.replace(/^\uFEFF/, "").toLowerCase().trim();
+                                normalizedRow[cleanKey] = (val ?? "").toString().trim();
+                            }
+
+                            const roll = normalizedRow.roll || "";
                             const student = students.find((s) => s.roll === roll);
                             if (!student) return;
 
                             const entry: Partial<MarkImportEntry> = {};
-                            const marksVal = (row.marks || row.Marks || row.number || row.Number || "").trim();
-                            if (marksVal) entry.marks = marksVal;
 
-                            if (useDetailed) {
-                                if (row.theory || row.Theory) entry.theory = (row.theory || row.Theory || "").trim();
-                                if (row.mcq || row.MCQ) entry.mcq = (row.mcq || row.MCQ || "").trim();
-                                if (row.practical || row.Practical) entry.practical = (row.practical || row.Practical || "").trim();
+                            for (const [headerKey, rawVal] of Object.entries(normalizedRow)) {
+                                if (!rawVal) continue;
+                                const field = matchImportedMarkColumn(headerKey);
+                                if (!field) continue;
+
+                                if (field === "mct") {
+                                    if (isCombinedMode) entry.mct = rawVal;
+                                    else if (isSingleMct && !useDetailed) entry.marks = rawVal;
+                                } else if (field === "marks") {
+                                    if (!useDetailed) entry.marks = rawVal;
+                                } else if (useDetailed) {
+                                    if (field === "theory" && showTheory) entry.theory = rawVal;
+                                    else if (field === "mcq" && showMcq) entry.mcq = rawVal;
+                                    else if (field === "practical" && showPractical) entry.practical = rawVal;
+                                }
                             }
 
-                            updates[student.id] = entry;
-                            matched++;
+                            if (Object.keys(entry).length > 0) {
+                                updates[student.id] = entry;
+                                matched++;
+                            }
                         });
 
                         onImport(updates);
@@ -114,19 +143,34 @@ const ImportDialog = React.memo(function ImportDialog({
                 toast.error("Failed to load CSV parser");
             }
         },
-        [students, useDetailed, onImport, onOpenChange]
+        [students, isCombinedMode, isSingleMct, useDetailed, showTheory, showMcq, showPractical, onImport, onOpenChange]
     );
 
     /** Download full class roster CSV template */
     const downloadSampleCSV = useCallback(() => {
-        const header = useDetailed ? "roll,student_id,name,theory,mcq,practical" : "roll,student_id,name,marks";
-        const rows = students.map((s) =>
-            useDetailed
-                ? `${csvEscape(String(s.roll || ""))},${csvEscape(String(s.student_id || ""))},${csvEscape(s.name || "")},,,`
-                : `${csvEscape(String(s.roll || ""))},${csvEscape(String(s.student_id || ""))},${csvEscape(s.name || "")},`
+        const detailedCols: string[] = [];
+        if (useDetailed) {
+            if (showTheory) detailedCols.push("theory");
+            if (showMcq) detailedCols.push("mcq");
+            if (showPractical) detailedCols.push("practical");
+        }
+        const markCols = isCombinedMode
+            ? useDetailed
+                ? ["mct", ...detailedCols]
+                : ["mct", "semester"]
+            : useDetailed
+                ? detailedCols
+                : ["marks"];
+
+        const header = ["roll", "student_id", "name", ...markCols].join(",");
+        const trailingCommas = ",".repeat(markCols.length);
+
+        const rows = students.map(
+            (s) =>
+                `${csvEscape(String(s.roll || ""))},${csvEscape(String(s.student_id || ""))},${csvEscape(s.name || "")}${trailingCommas}`
         );
-        const csv = [header, ...rows].join("\n");
-        const blob = new Blob([csv], { type: "text/csv" });
+        const csv = `\uFEFF${[header, ...rows].join("\r\n")}`;
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -134,19 +178,35 @@ const ImportDialog = React.memo(function ImportDialog({
         a.click();
         URL.revokeObjectURL(url);
         toast.success(`Downloaded template with ${students.length} student row(s)`);
-    }, [students, useDetailed, currentSubjectName]);
+    }, [students, isCombinedMode, useDetailed, showTheory, showMcq, showPractical, currentSubjectName]);
+
+    const expectedDetailedCols: string[] = [];
+    if (useDetailed) {
+        if (showTheory) expectedDetailedCols.push("theory");
+        if (showMcq) expectedDetailedCols.push("mcq");
+        if (showPractical) expectedDetailedCols.push("practical");
+    }
+    const expectedColumnsLabel = (
+        isCombinedMode
+            ? useDetailed
+                ? ["mct", ...expectedDetailedCols]
+                : ["mct", "semester"]
+            : useDetailed
+                ? expectedDetailedCols
+                : ["marks"]
+    ).join(", ");
 
     return (
         <Credenza open={open} onOpenChange={onOpenChange}>
             <CredenzaContent className="bg-card border-border sm:max-w-[500px]">
                 <CredenzaHeader>
-                    <CredenzaTitle>Import Marks</CredenzaTitle>
+                    <CredenzaTitle>Import marks</CredenzaTitle>
                 </CredenzaHeader>
                 <Tabs defaultValue="csv" className="w-full space-y-4">
                     <TabsList className="w-full justify-start border-b border-border">
                         <TabsTrigger value="csv" className="gap-2">
                             <Upload className="h-4 w-4" strokeWidth={1.5} />
-                            CSV File
+                            CSV file
                         </TabsTrigger>
                         <TabsTrigger value="sheets" className="gap-2">
                             <DownloadSimple className="h-4 w-4" strokeWidth={1.5} />
@@ -161,11 +221,18 @@ const ImportDialog = React.memo(function ImportDialog({
                             <strong className="font-mono bg-surface-sunken px-1 py-0.5 rounded">roll</strong>,{" "}
                             <strong className="font-mono bg-surface-sunken px-1 py-0.5 rounded">name</strong>, and{" "}
                             <strong className="font-mono bg-surface-sunken px-1 py-0.5 rounded">
-                                {useDetailed ? "theory, mcq, practical" : "marks"}
+                                {expectedColumnsLabel}
                             </strong>.
                         </p>
-                        <div className="flex-1 flex justify-center items-center border-2 border-dashed rounded-lg p-8 hover:bg-surface-hover transition-colors relative">
-                            <Button variant="outline" size="sm" onClick={downloadSampleCSV} className="absolute top-4 right-4 bg-surface-sunken border-0 hover:bg-surface-hover" title="Download a sample CSV with student rolls" >
+                        <div className="flex-1 flex justify-center items-center border-2 border-dashed rounded-xl p-8 hover:bg-surface-hover transition-colors relative">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={downloadSampleCSV}
+                                className="absolute top-4 right-4 bg-surface-sunken border-0 hover:bg-surface-hover"
+                                title="Download a sample CSV with student rolls"
+                            >
                                 <DownloadSimple size={14} strokeWidth={1.5} className="mr-1" />
                                 Sample CSV
                             </Button>
@@ -185,24 +252,30 @@ const ImportDialog = React.memo(function ImportDialog({
                     {/* ── Google Sheets Tab ── */}
                     <TabsContent value="sheets" className="space-y-4 pt-4 min-h-[280px] flex flex-col">
                         <div className="space-y-3 flex-1">
-                            <Input placeholder="Sheet ID or Link (e.g. docs.google.com/...)" value={sheetsForm.sheetId} onChange={(e) => {
- let val = e.target.value;
- const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
- if (match) val = match[1];
- onSheetsFormChange({ ...sheetsForm, sheetId: val });
- }}
- className="border border-input px-3 text-sm"
- />
-                            <Input placeholder="Range (e.g. A1:C50)" value={sheetsForm.range} onChange={(e) =>
- onSheetsFormChange({ ...sheetsForm, range: e.target.value })
- }
- className="border border-input px-3 text-sm"
- />
+                            <Input
+                                placeholder="Sheet ID or Link (e.g. docs.google.com/...)"
+                                value={sheetsForm.sheetId}
+                                onChange={(e) => {
+                                    let val = e.target.value;
+                                    const match = val.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+                                    if (match) val = match[1];
+                                    onSheetsFormChange({ ...sheetsForm, sheetId: val });
+                                }}
+                                className="border border-border-strong px-3 text-sm"
+                            />
+                            <Input
+                                placeholder="Range (e.g. A1:E50)"
+                                value={sheetsForm.range}
+                                onChange={(e) =>
+                                    onSheetsFormChange({ ...sheetsForm, range: e.target.value })
+                                }
+                                className="border border-border-strong px-3 text-sm"
+                            />
 
                             {/* Auto-sync toggle */}
-                            <div className="flex items-center justify-between bg-surface-sunken border rounded-md p-2 mt-4">
+                            <div className="flex items-center justify-between bg-surface-sunken border border-border rounded-lg p-2.5 mt-4">
                                 <div className="flex flex-col">
-                                    <span className="text-xs font-medium">Auto-Sync</span>
+                                    <span className="text-xs font-medium">Auto-sync</span>
                                     {autoSyncEnabled && (
                                         <div className="flex items-center gap-2 mt-1">
                                             <input
@@ -215,19 +288,27 @@ const ImportDialog = React.memo(function ImportDialog({
                                                 onChange={(e) => onSyncIntervalChange(parseInt(e.target.value))}
                                                 className="w-20 h-1 bg-surface-sunken rounded-full appearance-none cursor-pointer accent-[var(--success)]"
                                             />
-                                            <span className="text-[13px] text-muted-foreground">
+                                            <span className="text-[13px] text-muted-foreground tabular-nums">
                                                 {syncIntervalSec}s
                                             </span>
                                         </div>
                                     )}
                                 </div>
-                                <Button variant={autoSyncEnabled ?"secondary" :"outline"} size="sm" className={`h-7 px-2 ${ autoSyncEnabled ?"bg-[var(--success-bg)] text-[var(--success-text)] hover:opacity-90 border-[var(--success-border)]" :"" }`} onClick={onToggleAutoSync} >
-                                    <ArrowsClockwise
-                                        className={`h-3 w-3 mr-1 ${
-                                            autoSyncEnabled
-                                                ? "animate-spin text-[var(--success-text)]"
-                                                : "text-muted-foreground"
+                                <Button
+                                    type="button"
+                                    variant={autoSyncEnabled ? "secondary" : "outline"}
+                                    size="sm"
+                                    className={`h-7 px-2 ${autoSyncEnabled
+                                        ? "bg-[var(--success-bg)] text-[var(--success-text)] hover:opacity-90 border-[var(--success-border)]"
+                                        : ""
                                         }`}
+                                    onClick={onToggleAutoSync}
+                                >
+                                    <ArrowsClockwise
+                                        className={`h-3 w-3 mr-1 ${autoSyncEnabled
+                                            ? "animate-spin text-[var(--success-text)]"
+                                            : "text-muted-foreground"
+                                            }`}
                                     />
                                     {autoSyncEnabled ? "ON" : "OFF"}
                                 </Button>
@@ -235,16 +316,16 @@ const ImportDialog = React.memo(function ImportDialog({
                         </div>
 
                         <div className="flex items-center justify-between pt-2 border-t border-dashed border-border mt-auto">
-                            <div className="text-xs text-muted-foreground flex gap-1 items-center">
+                            <div className="text-xs text-muted-foreground flex gap-1.5 items-center">
                                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--success)]" />
-                                need: roll, name, {useDetailed ? "theory, mcq…" : "marks"}
+                                Columns: roll, {expectedColumnsLabel}
                             </div>
                             <div className="flex gap-2">
                                 <CredenzaClose asChild>
-                                    <Button variant="ghost" size="sm">Cancel</Button>
+                                    <Button type="button" variant="ghost" size="sm">Cancel</Button>
                                 </CredenzaClose>
-                                <Button size="sm" onClick={onFetchSheets} disabled={sheetsLoading}>
-                                    {sheetsLoading ? "…" : "Import Now"}
+                                <Button type="button" size="sm" onClick={onFetchSheets} disabled={sheetsLoading}>
+                                    {sheetsLoading ? "Importing…" : "Import now"}
                                 </Button>
                             </div>
                         </div>

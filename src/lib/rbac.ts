@@ -45,6 +45,10 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
 
   // Administration
   { path: "/teachers", roles: ["super_admin", "admin"] },
+  { path: "/courses", roles: ["super_admin", "admin", "class_teacher"] },
+  { path: "/certificates", roles: ["super_admin", "admin", "exam_controller"] },
+  { path: "/administration/calendar", roles: ["super_admin", "admin", "exam_controller", "class_teacher", "accountant"] },
+  { path: "/administration/messages", roles: ["super_admin", "admin", "accountant", "exam_controller", "class_teacher"] },
   { path: "/administration", roles: ["super_admin", "admin"] },
   { path: "/administration/teachers-rooms", roles: ["super_admin", "admin"] },
   { path: "/administration/staff", roles: ["super_admin", "admin"] },
@@ -54,6 +58,7 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   { path: "/administration/teacher-shift", roles: ["super_admin", "admin"] },
   { path: "/attendance", roles: ["super_admin", "admin", "class_teacher"] },
   { path: "/promotion", roles: ["super_admin", "admin"] },
+  { path: "/settings/activity-log", roles: ["super_admin", "admin"] },
 
   // Dashboard & account self-service — everyone
   { path: "/dashboard", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
@@ -104,10 +109,59 @@ export function isNavItemVisible(role: UserRole | null | undefined, href: string
 }
 
 /**
- * All valid roles for validation
+ * All valid system roles for validation
  */
 export const ALL_ROLES: UserRole[] = ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"];
 
+export const LOCKED_SYSTEM_ROLES: readonly string[] = ["super_admin", "admin", "pending"];
+
 export function isValidRole(role: string): role is UserRole {
   return ALL_ROLES.includes(role as UserRole);
+}
+
+export type PermissionAction = "view" | "add" | "edit" | "delete";
+
+export interface RolePermissionRecord {
+  module_key: string;
+  can_view: boolean;
+  can_add: boolean;
+  can_edit: boolean;
+  can_delete: boolean;
+}
+
+export function slugifyRoleName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+}
+
+export function canPerformModuleAction(
+  role: string | null | undefined,
+  permissions: RolePermissionRecord[] | null | undefined,
+  moduleKey: string,
+  action: PermissionAction
+): boolean {
+  if (!role || role === "pending") return false;
+  if (role === "super_admin") return true;
+  if (role === "admin") {
+    if (moduleKey === "users") return false;
+    if (moduleKey === "roles" && action !== "view") return false;
+    return true;
+  }
+  if (!permissions || permissions.length === 0) return false;
+  const entry = permissions.find((p) => p.module_key === moduleKey);
+  if (!entry) return false;
+  switch (action) {
+    case "view":
+      return entry.can_view;
+    case "add":
+      return entry.can_add;
+    case "edit":
+      return entry.can_edit;
+    case "delete":
+      return entry.can_delete;
+  }
 }

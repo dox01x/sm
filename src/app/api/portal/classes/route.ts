@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
+import { checkMemoryRateLimit, extractClientIp } from "@/lib/rate-limit";
 import { getPortalClasses } from "@/lib/portal/classes";
 
 export const dynamic = "force-dynamic";
@@ -13,11 +13,7 @@ export async function GET(request: NextRequest) {
     const reqHeaders = (request as NextRequest | undefined)?.headers;
     if (reqHeaders) {
       const ip = extractClientIp(reqHeaders);
-      const rateLimit = await checkDistributedRateLimit({
-        key: `portal_classes:ip:${ip}`,
-        maxAttempts: 60,
-        windowSeconds: 60,
-      });
+      const rateLimit = checkMemoryRateLimit(`portal_classes:ip:${ip}`, 60, 60);
       if (!rateLimit.allowed) {
         return NextResponse.json(
           { error: "Too many requests. Please try again later." },
@@ -35,7 +31,7 @@ export async function GET(request: NextRequest) {
       { classes },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=600",
+          "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
         },
       }
     );

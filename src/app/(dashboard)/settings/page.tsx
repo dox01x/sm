@@ -8,6 +8,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -41,7 +42,6 @@ import { useUrlTab } from "@/lib/hooks/use-url-tab";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { ROLE_LABELS_EN } from "@/lib/rbac";
 import { CANONICAL_PERMISSION_MATRIX } from "@/lib/rbac/permissions-map";
-import { safeAssetUrlSchema, safeHttpUrlSchema } from "@/lib/schemas/api";
 import { createClient } from "@/lib/supabase/client";
 import { SCHOOL_INFO_COLUMNS } from "@/lib/supabase/select-columns";
 import { cn, sanitizeInstitutionalPhone, sortByEnglishName } from "@/lib/utils";
@@ -70,18 +70,88 @@ import {
   SURFACE_SECTION_TITLE,
 } from "@/components/ui/surface";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AccessSecurityTab } from "./_components/AccessSecurityTab";
-import { AppearanceSettingsTab } from "./_components/AppearanceSettingsTab";
-import { AttendanceImportSettingsTab } from "./_components/AttendanceImportSettingsTab";
-import { ExamRemunerationTab } from "./_components/ExamRemunerationTab";
-import { HomepageContentTab } from "./_components/HomepageContentTab";
-import { SchoolProfileTab } from "./_components/SchoolProfileTab";
 import {
   SETTINGS_TAB_IDS,
   type GuestInvigilatorConfig,
   type SchoolProfileState,
   type SettingsTabId,
 } from "./_components/types";
+
+const SettingsTabFallback = () => (
+  <div className="space-y-4 py-2">
+    <Skeleton className="h-32 w-full rounded-xl" />
+    <Skeleton className="h-48 w-full rounded-xl" />
+  </div>
+);
+
+const AccessSecurityTab = dynamic(
+  () => import("./_components/AccessSecurityTab").then((m) => m.AccessSecurityTab),
+  { ssr: false, loading: SettingsTabFallback }
+);
+const AppearanceSettingsTab = dynamic(
+  () => import("./_components/AppearanceSettingsTab").then((m) => m.AppearanceSettingsTab),
+  { ssr: false, loading: SettingsTabFallback }
+);
+const AttendanceImportSettingsTab = dynamic(
+  () =>
+    import("./_components/AttendanceImportSettingsTab").then(
+      (m) => m.AttendanceImportSettingsTab
+    ),
+  { ssr: false, loading: SettingsTabFallback }
+);
+const ExamRemunerationTab = dynamic(
+  () => import("./_components/ExamRemunerationTab").then((m) => m.ExamRemunerationTab),
+  { ssr: false, loading: SettingsTabFallback }
+);
+const HomepageContentTab = dynamic(
+  () => import("./_components/HomepageContentTab").then((m) => m.HomepageContentTab),
+  { ssr: false, loading: SettingsTabFallback }
+);
+const SchoolProfileTab = dynamic(
+  () => import("./_components/SchoolProfileTab").then((m) => m.SchoolProfileTab),
+  { ssr: false, loading: SettingsTabFallback }
+);
+
+const URL_CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+
+function validateClientUrl(
+  value: string,
+  allowRelative: boolean
+): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 2048) return "URL is too long";
+  if (URL_CONTROL_CHAR_RE.test(trimmed)) {
+    return allowRelative
+      ? "URL must use http://, https://, or a relative path starting with /"
+      : "URL must use http:// or https://";
+  }
+  if (allowRelative && trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//") || trimmed.includes("\\")) {
+      return "URL must use http://, https://, or a relative path starting with /";
+    }
+    try {
+      const parsed = new URL(trimmed, "https://safe.local");
+      if (parsed.origin === "https://safe.local" && !parsed.pathname.startsWith("//")) {
+        return null;
+      }
+      return "URL must use http://, https://, or a relative path starting with /";
+    } catch {
+      return "URL must use http://, https://, or a relative path starting with /";
+    }
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return null;
+    }
+  } catch {
+    // Fall through to protocol error below
+  }
+  return allowRelative
+    ? "URL must use http://, https://, or a relative path starting with /"
+    : "URL must use http:// or https://";
+}
 
 interface BoardSnapshot {
   mode: "normal" | "board_standard";
@@ -275,25 +345,36 @@ export default function SettingsPage() {
     });
   }, []);
 
-  // Initial & Refresh Data Fetching
+  // Initial & Refresh Data Fetching (parallelized across all independent tables)
   const loadSettingsData = useCallback(async () => {
     setRetryingSettings(true);
     setLogoImgError(false);
     try {
-      let schoolData: Partial<SchoolInfo> | null = null;
-      const { data: primaryData, error: primaryErr } = await supabase
-        .from("school_info")
-        .select(SCHOOL_INFO_COLUMNS)
-        .limit(1)
-        .maybeSingle();
+      const [schoolPrimaryRes, classesPrimaryRes, sectionsRes, examsRes, subjectsRes] =
+        await Promise.all([
+          supabase.from("school_info").select(SCHOOL_INFO_COLUMNS).limit(1).maybeSingle(),
+          supabase
+            .from("classes")
+            .select(
+              "id, name, numeric_value, paper_checking_rate, paper_recheck_rate, created_at"
+            )
+            .order("numeric_value"),
+          supabase.from("sections").select("class_id, name"),
+          supabase
+            .from("exams")
+            .select("id, name, exam_type, term")
+            .order("created_at", { ascending: false }),
+          supabase.from("subjects").select("name").order("name"),
+        ]);
 
-      if (!primaryErr && primaryData) {
-        schoolData = primaryData;
+      let schoolData: Partial<SchoolInfo> | null = null;
+      if (!schoolPrimaryRes.error && schoolPrimaryRes.data) {
+        schoolData = schoolPrimaryRes.data;
       } else {
         const { data: fallbackData, error: fallbackErr } = await supabase
           .from("school_info")
           .select(
-            "id,name,address,phone,email,logo_url,principal_name,established_year,current_academic_year,last_promotion_year,detailed_marks,gender_split_class_id,paper_checking_rate,exam_duty_rate,guest_invigilators,include_oral_in_bill,oral_subject_names"
+            "id,name,address,phone,email,logo_url,principal_name,established_year,current_academic_year,last_promotion_year,detailed_marks,gender_split_class_id,paper_checking_rate,exam_duty_rate,guest_invigilators,include_oral_in_bill,oral_subject_names,board_evaluation_mode,board_evaluation_classes,board_evaluation_exam_scope,board_evaluation_exam_ids,board_subject_pairs"
           )
           .limit(1)
           .maybeSingle();
@@ -334,7 +415,7 @@ export default function SettingsPage() {
         setSavedSchoolSnapshot(JSON.stringify(loadedSchoolState));
 
         if (!schoolData.current_academic_year && schoolData.id) {
-          await supabase
+          void supabase
             .from("school_info")
             .update({ current_academic_year: resolvedAcademicYear })
             .eq("id", schoolData.id);
@@ -442,47 +523,37 @@ export default function SettingsPage() {
         }
       }
 
-      // Fetch classes
-      let loadedClasses: Class[] = [];
-      try {
-        const { data: primaryClasses, error: classErr } = await supabase
+      // Resolve classes (fallback if rate columns are missing in older schemas)
+      let loadedClasses: Class[] | null = null;
+      if (!classesPrimaryRes.error && classesPrimaryRes.data) {
+        loadedClasses = classesPrimaryRes.data;
+      } else {
+        const { data: fallbackClasses, error: fallbackClassErr } = await supabase
           .from("classes")
-          .select(
-            "id, name, numeric_value, paper_checking_rate, paper_recheck_rate, created_at"
-          )
+          .select("id, name, numeric_value, created_at")
           .order("numeric_value");
-        if (!classErr && primaryClasses) {
-          loadedClasses = primaryClasses;
+        if (fallbackClassErr) {
+          console.error("[SettingsPage] Failed to load classes:", fallbackClassErr);
+          toast.error("Failed to load class list for settings.");
         } else {
-          const { data: fallbackClasses } = await supabase
-            .from("classes")
-            .select("id, name, numeric_value, created_at")
-            .order("numeric_value");
           loadedClasses = (fallbackClasses || []).map((c) => ({
             ...c,
             paper_checking_rate: 0,
             paper_recheck_rate: 0,
           }));
         }
-      } catch {
-        const { data: fallbackClasses } = await supabase
-          .from("classes")
-          .select("id, name, numeric_value, created_at")
-          .order("numeric_value");
-        loadedClasses = (fallbackClasses || []).map((c) => ({
-          ...c,
-          paper_checking_rate: 0,
-          paper_recheck_rate: 0,
-        }));
       }
 
-      setClasses(loadedClasses);
+      if (loadedClasses !== null) {
+        setClasses(loadedClasses);
+      }
+      const effectiveClasses = loadedClasses ?? [];
 
       // Inspect live sections so gender-based section segregation stays synced with /classes
-      try {
-        const { data: sectionRows } = await supabase
-          .from("sections")
-          .select("class_id, name");
+      if (sectionsRes.error) {
+        console.warn("[SettingsPage] Failed to load sections:", sectionsRes.error);
+      } else {
+        const sectionRows = sectionsRes.data;
         if (sectionRows && sectionRows.length > 0) {
           const genderByClass = new Map<
             string,
@@ -498,7 +569,7 @@ export default function SettingsPage() {
             if (/\b(girls?|female)\b/.test(name)) entry.hasGirls = true;
             genderByClass.set(sec.class_id, entry);
           }
-          const segregated = loadedClasses.filter((c) => {
+          const segregated = effectiveClasses.filter((c) => {
             const g = genderByClass.get(c.id);
             return Boolean(g?.hasBoys && g?.hasGirls);
           });
@@ -509,45 +580,39 @@ export default function SettingsPage() {
           } else {
             setGenderSplitInferred(false);
           }
+        } else {
+          setDetectedSegregatedClasses([]);
+          setGenderSplitInferred(false);
         }
-      } catch (err) {
-        console.warn(
-          "[SettingsPage] Failed to inspect sections for gender split sync:",
-          err
-        );
       }
 
-      // Fetch exams for scope configuration
-      try {
-        const { data: examsData } = await supabase
-          .from("exams")
-          .select("id, name, exam_type, term")
-          .order("created_at", { ascending: false });
-        if (examsData) {
-          setExamsList(examsData as unknown as Exam[]);
-        }
-      } catch (err) {
-        console.warn("[SettingsPage] Failed to load exams list:", err);
+      // Exams for scope configuration
+      if (examsRes.error) {
+        console.warn("[SettingsPage] Failed to load exams list:", examsRes.error);
+      } else if (examsRes.data) {
+        setExamsList(examsRes.data as unknown as Exam[]);
       }
 
       // Initialize class-wise paper checking & rechecking rates
-      const initialRates: Record<string, string> = {};
-      const initialRecheckRates: Record<string, string> = {};
-      loadedClasses.forEach((c) => {
-        initialRates[c.id] =
-          c.paper_checking_rate !== undefined && c.paper_checking_rate !== null
-            ? String(c.paper_checking_rate)
-            : "0";
-        initialRecheckRates[c.id] =
-          c.paper_recheck_rate !== undefined && c.paper_recheck_rate !== null
-            ? String(c.paper_recheck_rate)
-            : "0";
-      });
-      setClassRates(initialRates);
-      setClassRecheckRates(initialRecheckRates);
-      setSavedClassRatesSnapshot(
-        JSON.stringify({ main: initialRates, recheck: initialRecheckRates })
-      );
+      if (loadedClasses !== null) {
+        const initialRates: Record<string, string> = {};
+        const initialRecheckRates: Record<string, string> = {};
+        loadedClasses.forEach((c) => {
+          initialRates[c.id] =
+            c.paper_checking_rate !== undefined && c.paper_checking_rate !== null
+              ? String(c.paper_checking_rate)
+              : "0";
+          initialRecheckRates[c.id] =
+            c.paper_recheck_rate !== undefined && c.paper_recheck_rate !== null
+              ? String(c.paper_recheck_rate)
+              : "0";
+        });
+        setClassRates(initialRates);
+        setClassRecheckRates(initialRecheckRates);
+        setSavedClassRatesSnapshot(
+          JSON.stringify({ main: initialRates, recheck: initialRecheckRates })
+        );
+      }
 
       // Load oral bill preferences (DB takes priority over localStorage)
       if (
@@ -607,27 +672,16 @@ export default function SettingsPage() {
         }
       }
 
-      // Fetch distinct subjects
-      try {
-        const { data: allSubjectsData } = await supabase
-          .from("subjects")
-          .select("name")
-          .order("name");
-        if (allSubjectsData) {
-          const rows = allSubjectsData as Array<{ name: string | null }>;
-          const unique = Array.from(
-            new Set(
-              rows.map((s) => s.name).filter((n): n is string => Boolean(n))
-            )
-          );
-          unique.sort((a, b) => a.localeCompare(b));
-          setAllUniqueSubjectNames(unique);
-        }
-      } catch (subErr) {
-        console.error(
-          "Failed to load subjects for oral settings:",
-          subErr
+      // Distinct subjects
+      if (subjectsRes.data) {
+        const rows = subjectsRes.data as Array<{ name: string | null }>;
+        const unique = Array.from(
+          new Set(
+            rows.map((s) => s.name).filter((n): n is string => Boolean(n))
+          )
         );
+        unique.sort((a, b) => a.localeCompare(b));
+        setAllUniqueSubjectNames(unique);
       }
     } catch (err) {
       console.error("Settings data fetch failed:", err);
@@ -746,29 +800,23 @@ export default function SettingsPage() {
       return;
     }
     if (schoolInfo.logo_url.trim()) {
-      const logoCheck = safeAssetUrlSchema.safeParse(schoolInfo.logo_url);
-      if (!logoCheck.success) {
-        toast.error(logoCheck.error.issues[0]?.message || "Invalid logo URL");
+      const logoErr = validateClientUrl(schoolInfo.logo_url, true);
+      if (logoErr) {
+        toast.error(logoErr);
         return;
       }
     }
     if (schoolInfo.website.trim()) {
-      const webCheck = safeHttpUrlSchema.safeParse(schoolInfo.website);
-      if (!webCheck.success) {
-        toast.error(
-          webCheck.error.issues[0]?.message ||
-            "Website URL must use http:// or https://"
-        );
+      const webErr = validateClientUrl(schoolInfo.website, false);
+      if (webErr) {
+        toast.error(webErr);
         return;
       }
     }
     if (schoolInfo.admission_url.trim()) {
-      const admCheck = safeHttpUrlSchema.safeParse(schoolInfo.admission_url);
-      if (!admCheck.success) {
-        toast.error(
-          admCheck.error.issues[0]?.message ||
-            "Admission URL must use http:// or https://"
-        );
+      const admErr = validateClientUrl(schoolInfo.admission_url, false);
+      if (admErr) {
+        toast.error(admErr);
         return;
       }
     }
@@ -2021,7 +2069,7 @@ export default function SettingsPage() {
                           )
                         }
                         className={cn(
-                          "text-left p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                          "text-left p-4 rounded-xl border cursor-pointer transition-colors flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           boardEvalMode === "normal"
                             ? "border-primary ring-2 ring-primary/20"
                             : "border-border-strong hover:border-primary/60 hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
@@ -2085,7 +2133,7 @@ export default function SettingsPage() {
                           )
                         }
                         className={cn(
-                          "text-left p-4 rounded-xl border cursor-pointer transition-all flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                          "text-left p-4 rounded-xl border cursor-pointer transition-colors flex flex-col justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           boardEvalMode === "board_standard"
                             ? "border-primary ring-2 ring-primary/20"
                             : "border-border-strong hover:border-primary/60 hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
@@ -2126,7 +2174,7 @@ export default function SettingsPage() {
                           </span>
                         </div>
                         <p className="text-[13.5px] text-text-secondary leading-relaxed">
-                          1st and 2nd papers combine out of 200 (pass mark 66) and count as 1 subject in GPA.
+                          1st and 2nd papers combine out of 200 (pass mark 66) as 1 GPA subject, and CQ, MCQ, and Practical must each pass separately at 33%.
                         </p>
                       </button>
                     </div>
@@ -2134,6 +2182,16 @@ export default function SettingsPage() {
                     {/* Board Standard Detailed Options */}
                     {boardEvalMode === "board_standard" && (
                       <div className="space-y-6 pt-5 border-t border-border">
+                        {!detailedMarks && (
+                          <div
+                            role="status"
+                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-4 py-3 text-[13.5px] text-[var(--warning-text)]"
+                          >
+                            <span>
+                              <strong>Detailed marks entry is off.</strong> Turn it on above to enter CQ, MCQ, and Practical separately and enforce separate component passing under Board Standard rules.
+                            </span>
+                          </div>
+                        )}
                         {/* Applicable Classes */}
                         <div className="space-y-2.5">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
@@ -2215,7 +2273,7 @@ export default function SettingsPage() {
                                 )
                               }
                               className={cn(
-                                "text-left p-3.5 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                "text-left p-3.5 rounded-xl border cursor-pointer transition-colors flex items-start justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                 boardExamScope === "all"
                                   ? "border-primary ring-2 ring-primary/20"
                                   : "border-border-strong hover:border-primary/60 hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
@@ -2262,7 +2320,7 @@ export default function SettingsPage() {
                                 )
                               }
                               className={cn(
-                                "text-left p-3.5 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                "text-left p-3.5 rounded-xl border cursor-pointer transition-colors flex items-start justify-between gap-3 bg-card outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                 boardExamScope === "specific"
                                   ? "border-primary ring-2 ring-primary/20"
                                   : "border-border-strong hover:border-primary/60 hover:bg-[var(--primary-pale)]/40 dark:hover:bg-[var(--accent)]/40"
