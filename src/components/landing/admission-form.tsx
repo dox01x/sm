@@ -623,7 +623,7 @@ export function AdmissionForm({
         ref={statusRef}
         tabIndex={-1}
         role="status"
-        className={cn(GW_CARD, "p-8 outline-none sm:p-10")}
+        className={cn(GW_CARD, "scroll-mt-24 p-8 outline-none sm:p-10")}
       >
         <span className="flex size-12 items-center justify-center rounded-full bg-[var(--gw-tint)] text-[var(--gw-link)]">
           <Check className="size-6" strokeWidth={2.25} aria-hidden="true" />
@@ -1043,7 +1043,7 @@ export function AdmissionForm({
         <div>
           <label htmlFor="adm-academic_group" className={LABEL}>
             Group
-            <RequiredMark />
+            {groupEnabled && <RequiredMark />}
           </label>
           <select
             {...fieldProps("academic_group")}
@@ -1169,7 +1169,7 @@ export function AdmissionForm({
           </span>
         </legend>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="flex flex-wrap gap-3">
           {ADMISSION_QUOTAS.map((quota) => {
             const quotaId = `adm-quota-${quota.toLowerCase().replace(/\s+/g, "-")}`;
             const checked = values.quotas.includes(quota);
@@ -1178,7 +1178,7 @@ export function AdmissionForm({
                 key={quota}
                 htmlFor={quotaId}
                 className={cn(
-                  "flex min-h-12 cursor-pointer items-center gap-3 rounded-lg border px-3.5 text-[14.5px] font-medium transition-colors select-none",
+                  "inline-flex min-h-12 cursor-pointer items-center gap-3 whitespace-nowrap rounded-lg border px-4 text-[14.5px] font-medium transition-colors select-none",
                   checked
                     ? "border-[var(--gw-link)] bg-[var(--gw-tint)] text-foreground"
                     : "border-border-strong bg-background text-foreground hover:border-[var(--gw-link)]"

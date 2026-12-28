@@ -7,7 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ArrowLeft, Loader2, MailCheck, RefreshCw } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2, MailCheck, RefreshCw } from "lucide-react";
 import {
   AUTH_ERR,
   AUTH_FIELD,
@@ -28,6 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { SURFACE_ALERT_DANGER } from "@/components/ui/surface";
 import type { PortalClassOption } from "@/lib/portal/classes";
 import { cn } from "@/lib/utils";
 
@@ -98,6 +99,7 @@ export function PortalLoginForm({
   const [otpChallengeId, setOtpChallengeId] = useState<string | null>(null);
   const [otpMaskedEmail, setOtpMaskedEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
+  const [requestError, setRequestError] = useState<string | null>(null);
   const [otpError, setOtpError] = useState<string | null>(null);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [resendingOtp, setResendingOtp] = useState(false);
@@ -222,13 +224,16 @@ export function PortalLoginForm({
       .catch(() => ({}))) as PortalOtpRequestResponse;
 
     if (!response.ok || !payload.challenge_id) {
-      toast.error(
-        payload.error || "Unable to send verification code. Please check your details."
-      );
+      const errMsg =
+        payload.error || "Unable to send verification code. Please check your details.";
+      setRequestError(errMsg);
+      if (otpChallengeId) setOtpError(errMsg);
+      toast.error(errMsg);
       setTurnstileReset((n) => n + 1);
       return false;
     }
 
+    setRequestError(null);
     setLastOtpPayload(values);
     setOtpChallengeId(payload.challenge_id);
     setOtpMaskedEmail(payload.masked_email || "");
@@ -247,8 +252,11 @@ export function PortalLoginForm({
   }
 
   const onRequestOtp = form.handleSubmit(async (values) => {
+    setRequestError(null);
     if (turnstileEnabled && !turnstileToken) {
-      toast.error("Please complete the security verification check.");
+      const msg = "Please complete the security verification check.";
+      setRequestError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -257,7 +265,9 @@ export function PortalLoginForm({
       setTurnstileToken(null);
       setTurnstileReset((n) => n + 1);
     } catch {
-      toast.error("An unexpected error occurred. Please try again.");
+      const msg = "An unexpected error occurred. Please try again.";
+      setRequestError(msg);
+      toast.error(msg);
       setTurnstileToken(null);
       setTurnstileReset((n) => n + 1);
     }
@@ -266,14 +276,21 @@ export function PortalLoginForm({
   async function handleResendOtp() {
     if (resendingOtp || resendCooldown > 0 || !lastOtpPayload) return;
     if (turnstileEnabled && !turnstileToken) {
-      toast.error("Please complete the security verification check to resend.");
+      const msg = "Please complete the security verification check to resend.";
+      setOtpError(msg);
+      toast.error(msg);
       return;
     }
+    setOtpError(null);
     setResendingOtp(true);
     try {
       await requestPortalOtp(lastOtpPayload, turnstileToken);
       setTurnstileToken(null);
       setTurnstileReset((n) => n + 1);
+    } catch {
+      const msg = "Unable to resend verification code. Please try again.";
+      setOtpError(msg);
+      toast.error(msg);
     } finally {
       setResendingOtp(false);
     }
@@ -316,7 +333,9 @@ export function PortalLoginForm({
       router.push("/portal");
       router.refresh();
     } catch {
-      toast.error("An unexpected error occurred. Please try again.");
+      const errMsg = "An unexpected error occurred. Please try again.";
+      setOtpError(errMsg);
+      toast.error(errMsg);
     } finally {
       setVerifyingOtp(false);
     }
@@ -328,9 +347,9 @@ export function PortalLoginForm({
     ? "Loading..."
     : classes.length === 0
       ? classesFetchFailed
-        ? "Classes unavailable (Optional)"
-        : "All classes (Optional)"
-      : "All classes (Optional)";
+        ? "Classes unavailable (optional)"
+        : "All classes (optional)"
+      : "All classes (optional)";
 
   return (
     <GatewayAuthLayout
@@ -353,6 +372,20 @@ export function PortalLoginForm({
                 Enter code
               </h2>
             </div>
+
+            {otpError && (
+              <div
+                id="portal-otp-error"
+                role="alert"
+                className={cn(
+                  SURFACE_ALERT_DANGER,
+                  "mb-5 flex items-start gap-2.5 p-3.5 text-[14px] leading-snug"
+                )}
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{otpError}</span>
+              </div>
+            )}
 
             <form
               onSubmit={handleVerifyOtpSubmit}
@@ -397,11 +430,6 @@ export function PortalLoginForm({
                     "text-center font-mono text-[20px] font-semibold tracking-[0.35em] tabular-nums"
                   )}
                 />
-                {otpError && (
-                  <p id="portal-otp-error" role="alert" className={AUTH_ERR}>
-                    {otpError}
-                  </p>
-                )}
               </div>
 
               <div className="pt-1">
@@ -476,6 +504,19 @@ export function PortalLoginForm({
               </h2>
             </div>
 
+            {requestError && (
+              <div
+                role="alert"
+                className={cn(
+                  SURFACE_ALERT_DANGER,
+                  "mb-5 flex items-start gap-2.5 p-3.5 text-[14px] leading-snug"
+                )}
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <span>{requestError}</span>
+              </div>
+            )}
+
             <form
               onSubmit={onRequestOtp}
               method="post"
@@ -489,9 +530,6 @@ export function PortalLoginForm({
                     className={cn(AUTH_LABEL, "flex items-center gap-1.5")}
                   >
                     <span>Class</span>
-                    <span className="font-normal text-[13px] text-text-muted">
-                      (optional)
-                    </span>
                     {fetchingClasses && (
                       <Loader2
                         className="size-3.5 animate-spin text-primary"
@@ -517,7 +555,10 @@ export function PortalLoginForm({
                     <Select
                       name="classId"
                       value={field.value}
-                      onValueChange={field.onChange}
+                      onValueChange={(val) => {
+                        field.onChange(val);
+                        if (requestError) setRequestError(null);
+                      }}
                       disabled={fetchingClasses || busy || classes.length === 0}
                     >
                       <SelectTrigger
@@ -557,7 +598,11 @@ export function PortalLoginForm({
                       : undefined
                   }
                   className={AUTH_FIELD}
-                  {...form.register("identifier")}
+                  {...form.register("identifier", {
+                    onChange: () => {
+                      if (requestError) setRequestError(null);
+                    },
+                  })}
                 />
                 {form.formState.errors.identifier && (
                   <p id="portal-identifier-error" role="alert" className={AUTH_ERR}>
@@ -582,7 +627,11 @@ export function PortalLoginForm({
                     form.formState.errors.phone ? "portal-phone-error" : undefined
                   }
                   className={cn(AUTH_FIELD, "tabular-nums")}
-                  {...form.register("phone")}
+                  {...form.register("phone", {
+                    onChange: () => {
+                      if (requestError) setRequestError(null);
+                    },
+                  })}
                 />
                 {form.formState.errors.phone && (
                   <p id="portal-phone-error" role="alert" className={AUTH_ERR}>
@@ -615,7 +664,11 @@ export function PortalLoginForm({
                       : "portal-guardian-email-hint"
                   }
                   className={AUTH_FIELD}
-                  {...form.register("guardianEmail")}
+                  {...form.register("guardianEmail", {
+                    onChange: () => {
+                      if (requestError) setRequestError(null);
+                    },
+                  })}
                 />
                 <p id="portal-guardian-email-hint" className={AUTH_HINT}>
                   Leave blank to use your email on file. No email? Call the office.

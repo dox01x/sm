@@ -382,7 +382,7 @@ export function RoomsTab() {
     const seats = Number.isFinite(parsedSeats) ? Math.max(1, parsedSeats) : 2;
     const cols = Number.isFinite(parsedCols) ? Math.max(1, Math.min(8, parsedCols)) : 3;
     if (!Number.isFinite(startNo) || !Number.isFinite(count) || count < 1 || count > 30) {
-      toast.error("Enter a valid starting room number and count (1â€“30)");
+      toast.error("Enter a valid starting room number and count (1–30)");
       return;
     }
 
@@ -605,15 +605,15 @@ export function RoomsTab() {
                             {room.name}
                           </TableCell>
                           <TableCell className="text-center tabular-nums text-[13.5px] text-foreground">
-                            {room.tables_count ?? "â€”"}
+                            {room.tables_count ?? "—"}
                           </TableCell>
                           <TableCell className="text-center tabular-nums text-[13.5px] text-foreground">
-                            {room.seats_per_table ?? "â€”"}
+                            {room.seats_per_table ?? "—"}
                           </TableCell>
                           <TableCell className="text-center tabular-nums text-[13px] text-text-muted">
                             {room.tables_count > 0
-                              ? `${room.rows_count} rows Ã— ${room.columns_count} cols`
-                              : "â€”"}
+                              ? `${room.rows_count} rows × ${room.columns_count} cols`
+                              : "—"}
                           </TableCell>
                           <TableCell className="text-center text-[13px] text-text-secondary">
                             {DOOR_LABELS[room.door_position] || "Front left"}
@@ -682,7 +682,7 @@ export function RoomsTab() {
                           </div>
                           <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
                             {room.tables_count > 0
-                              ? `${room.tables_count} benches Ã— ${room.seats_per_table} seats Â· ${room.rows_count}Ã—${room.columns_count} grid`
+                              ? `${room.tables_count} benches × ${room.seats_per_table} seats · ${room.rows_count}×${room.columns_count} grid`
                               : "Manual capacity"}
                           </p>
                         </div>
@@ -845,7 +845,7 @@ export function RoomsTab() {
                 />
                 {roomForm.tables_count > 0 && (
                   <span className="text-[13px] text-text-muted tabular-nums">
-                    Calculated: {roomForm.tables_count} Ã—{" "}
+                    Calculated: {roomForm.tables_count} ×{" "}
                     {roomForm.seats_per_table}
                   </span>
                 )}
@@ -984,7 +984,7 @@ export function RoomsTab() {
                 </span>
                 <span>
                   {totalPreviewBenches > 0
-                    ? `${roomForm.rows_count} rows Ã— ${roomForm.columns_count} cols Â· ${DOOR_LABELS[roomForm.door_position]} door`
+                    ? `${roomForm.rows_count} rows × ${roomForm.columns_count} cols · ${DOOR_LABELS[roomForm.door_position]} door`
                     : `${DOOR_LABELS[roomForm.door_position]} door`}
                 </span>
               </div>

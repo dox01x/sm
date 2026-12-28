@@ -44,7 +44,7 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
 
   if (!benchmark.hasMultipleSections) {
     return (
-      <div className="rounded-xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
+      <div className="rounded-2xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
         <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
           <Split className="w-6 h-6" />
         </div>

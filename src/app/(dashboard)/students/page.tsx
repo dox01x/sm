@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
+import { getAssignedClasses } from "@/lib/api-auth";
 import {
   CLASS_COLUMNS,
   SECTION_COLUMNS,
@@ -100,11 +101,16 @@ function isMissingColumnError(err: PostgrestError | null): boolean {
 }
 
 function normalizeGenderCategory(
-  raw?: string | null
+  raw?: string | null,
+  sectionName?: string | null
 ): "male" | "female" | "other" {
   const val = (raw ?? "").trim().toLowerCase();
   if (val === "male" || val === "boy" || val === "boys") return "male";
   if (val === "female" || val === "girl" || val === "girls") return "female";
+  if (val === "other") return "other";
+  const sec = (sectionName ?? "").trim().toLowerCase();
+  if (sec.includes("boy")) return "male";
+  if (sec.includes("girl")) return "female";
   return "other";
 }
 
@@ -131,6 +137,21 @@ export default async function StudentsPage({
 }: StudentsPageProps) {
   const sp = await searchParams;
   const supabase = await createServerSupabaseClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  let assignedClassIds: Set<string> | null = null;
+  let assignedSectionKeys: Set<string> | null = null;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profile?.role === "class_teacher") {
+      const { data: assigned } = await getAssignedClasses(supabase, user.id);
+      assignedClassIds = new Set(assigned.map((a) => a.class_id));
+      assignedSectionKeys = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+    }
+  }
 
   const searchTerm = sanitizeSearchTerm(sp.q ?? sp.search ?? "");
   const statusFilter = normalizeStudentStatusFilter(sp.status, "active");
@@ -248,6 +269,12 @@ export default async function StudentsPage({
   let activeGirls = 0;
   let activeUnspecified = 0;
 
+  const rawAllSections = (sectionsRes.data ?? []) as Section[];
+  const sectionNameById = new Map<string, string>();
+  for (const sec of rawAllSections) {
+    sectionNameById.set(sec.id, sec.name);
+  }
+
   for (const row of allStudentRows) {
     const status = normalizeStudentStatus(row.status);
     if (status === "active") activeStudents += 1;
@@ -269,7 +296,10 @@ export default async function StudentsPage({
       if (row.section_id) {
         activeSectionIds.add(row.section_id);
       }
-      const g = normalizeGenderCategory(row.gender);
+      const g = normalizeGenderCategory(
+        row.gender,
+        row.section_id ? sectionNameById.get(row.section_id) : null
+      );
       if (g === "male") activeBoys += 1;
       else if (g === "female") activeGirls += 1;
       else activeUnspecified += 1;
@@ -292,8 +322,13 @@ export default async function StudentsPage({
   }
 
   const rawClasses = (classesRes.data ?? []) as Class[];
-  const classes = filterDisplayClasses(rawClasses, allClassCountMap);
-  const allSections = (sectionsRes.data ?? []) as Section[];
+  const scopedRawClasses = assignedClassIds
+    ? rawClasses.filter((c) => assignedClassIds!.has(c.id))
+    : rawClasses;
+  const classes = filterDisplayClasses(scopedRawClasses, allClassCountMap);
+  const allSections = assignedSectionKeys
+    ? rawAllSections.filter((s) => assignedSectionKeys!.has(`${s.class_id}:${s.id}`))
+    : rawAllSections;
 
   const defaultClass =
     classes.find((c) => (filteredClassCountMap.get(c.id) ?? 0) > 0) ??
@@ -394,7 +429,10 @@ export default async function StudentsPage({
   };
 
   for (const row of scopeRows) {
-    const g = normalizeGenderCategory(row.gender);
+    const g = normalizeGenderCategory(
+      row.gender,
+      row.section_id ? sectionNameById.get(row.section_id) : null
+    );
     if (g === "male") scopeStats.boys += 1;
     else if (g === "female") scopeStats.girls += 1;
 

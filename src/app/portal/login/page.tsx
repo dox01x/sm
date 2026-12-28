@@ -15,10 +15,18 @@ import {
   AuthPageFallback,
   PortalLoginForm,
 } from "@/components/auth/interactive-auth-shell";
+import { INSTITUTION_DEFAULTS } from "@/config/terminology";
+import { formatInstitutionName } from "@/lib/utils";
 
-export const metadata: Metadata = {
-  title: "Guardian Portal Sign In",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getPublicSchoolBranding();
+  const schoolName = formatInstitutionName(branding.name, INSTITUTION_DEFAULTS.name);
+  return {
+    title: {
+      absolute: `Guardian Portal Sign In — ${schoolName}`,
+    },
+  };
+}
 
 export const dynamic = "force-dynamic";
 

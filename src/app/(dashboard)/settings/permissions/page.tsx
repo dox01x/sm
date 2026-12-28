@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -454,8 +454,8 @@ export default function PermissionsMatrixPage() {
                       return p.can_view && p.can_add && p.can_edit && p.can_delete;
                     });
                     return (
-                      <>
-                        <TableRow key={`cat-${category}`} className="bg-surface-sunken/70 hover:bg-surface-sunken/70">
+                      <Fragment key={category}>
+                        <TableRow className="bg-surface-sunken/70 hover:bg-surface-sunken/70">
                           <TableCell colSpan={5} className="py-2 text-xs font-semibold text-text-secondary">
                             {category}
                           </TableCell>
@@ -504,7 +504,7 @@ export default function PermissionsMatrixPage() {
                             </TableRow>
                           );
                         })}
-                      </>
+                      </Fragment>
                     );
                   })}
                 </TableBody>

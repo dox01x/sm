@@ -3,7 +3,10 @@
   "name": "sm",
   "keep_vars": true,
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   },
   "placement": {
     "mode": "smart"

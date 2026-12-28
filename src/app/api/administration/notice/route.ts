@@ -10,6 +10,36 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+const DISALLOWED_NOTICE_SCRIPT_REGEX = /[\u0980-\u09FF\u09F3]/;
+const ENGLISH_ONLY_NOTICE_ERROR =
+    "Notice title and content must be written in English only (use BDT/Tk for currency).";
+
+async function logNoticeActivity(
+    supabase: { rpc: (...args: never[]) => unknown },
+    params: {
+        action: string;
+        targetId: string;
+        summary: string;
+        metadata?: Record<string, unknown>;
+    }
+): Promise<void> {
+    try {
+        await (supabase.rpc as (fn: string, args: Record<string, unknown>) => Promise<unknown>)(
+            "write_activity_log",
+            {
+                p_action: params.action,
+                p_module: "notices",
+                p_target_table: "notices",
+                p_target_id: params.targetId,
+                p_summary: params.summary,
+                p_metadata: params.metadata ?? {},
+            }
+        );
+    } catch {
+        // Best-effort audit logging
+    }
+}
+
 export async function GET(request: NextRequest) {
     try {
         const auth = await requireRole(["super_admin", "admin"]);
@@ -84,6 +114,16 @@ export async function POST(request: NextRequest) {
 
         const { id, title, content, audience, priority, is_published } = parsed.data;
 
+        if (
+            DISALLOWED_NOTICE_SCRIPT_REGEX.test(title) ||
+            DISALLOWED_NOTICE_SCRIPT_REGEX.test(content)
+        ) {
+            return NextResponse.json(
+                { success: false, error: ENGLISH_ONLY_NOTICE_ERROR },
+                { status: 400 }
+            );
+        }
+
         if (id) {
             const updatePayload: Record<string, unknown> = {
                 title,
@@ -108,9 +148,15 @@ export async function POST(request: NextRequest) {
                     { status: 500 }
                 );
             }
-            invalidatePublicNoticesCache();
+            await invalidatePublicNoticesCache();
             revalidatePath("/");
             revalidatePath("/notices");
+            await logNoticeActivity(supabase, {
+                action: "UPDATE",
+                targetId: id,
+                summary: `Updated notice "${title}".`,
+                metadata: { audience, priority, is_published: data?.is_published ?? is_published },
+            });
             return NextResponse.json({ success: true, data });
         } else {
             const { data, error } = await supabase
@@ -131,11 +177,104 @@ export async function POST(request: NextRequest) {
                     { status: 500 }
                 );
             }
-            invalidatePublicNoticesCache();
+            await invalidatePublicNoticesCache();
             revalidatePath("/");
             revalidatePath("/notices");
+            await logNoticeActivity(supabase, {
+                action: "CREATE",
+                targetId: String(data?.id ?? ""),
+                summary: `Published notice "${title}".`,
+                metadata: { audience, priority, is_published: is_published !== false },
+            });
             return NextResponse.json({ success: true, data }, { status: 201 });
         }
+    } catch (err: unknown) {
+        return NextResponse.json(
+            { success: false, error: sanitizeApiError(err, "Internal server error") },
+            { status: 500 }
+        );
+    }
+}
+
+export async function PATCH(request: NextRequest) {
+    try {
+        const auth = await requireRole(["super_admin", "admin"]);
+        if (auth instanceof NextResponse) return auth;
+        const { supabase } = auth;
+
+        let rawBody: unknown;
+        try {
+            rawBody = await request.json();
+        } catch {
+            return NextResponse.json(
+                { success: false, error: "Invalid JSON request body" },
+                { status: 400 }
+            );
+        }
+
+        const parsed = noticeUpsertSchema.safeParse(rawBody);
+        if (!parsed.success || !parsed.data.id) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: !parsed.success ? formatZodError(parsed.error) : "Valid notice id is required",
+                },
+                { status: 400 }
+            );
+        }
+
+        const { id, title, content, audience, priority, is_published } = parsed.data;
+
+        if (
+            DISALLOWED_NOTICE_SCRIPT_REGEX.test(title) ||
+            DISALLOWED_NOTICE_SCRIPT_REGEX.test(content)
+        ) {
+            return NextResponse.json(
+                { success: false, error: ENGLISH_ONLY_NOTICE_ERROR },
+                { status: 400 }
+            );
+        }
+
+        const updatePayload: Record<string, unknown> = {
+            title,
+            content,
+            audience,
+            priority,
+        };
+        if (is_published !== undefined) {
+            updatePayload.is_published = is_published;
+        }
+
+        const { data, error } = await supabase
+            .from("notices")
+            .update(updatePayload)
+            .eq("id", id)
+            .select(NOTICE_COLUMNS)
+            .maybeSingle();
+
+        if (error) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(error, "Failed to update notice") },
+                { status: 500 }
+            );
+        }
+        if (!data) {
+            return NextResponse.json(
+                { success: false, error: "Notice not found" },
+                { status: 404 }
+            );
+        }
+
+        await invalidatePublicNoticesCache();
+        revalidatePath("/");
+        revalidatePath("/notices");
+        await logNoticeActivity(supabase, {
+            action: "UPDATE",
+            targetId: id,
+            summary: `Updated notice "${title}".`,
+            metadata: { audience, priority, is_published: data.is_published },
+        });
+        return NextResponse.json({ success: true, data });
     } catch (err: unknown) {
         return NextResponse.json(
             { success: false, error: sanitizeApiError(err, "Internal server error") },
@@ -165,9 +304,14 @@ export async function DELETE(request: NextRequest) {
                 { status: 500 }
             );
         }
-        invalidatePublicNoticesCache();
+        await invalidatePublicNoticesCache();
         revalidatePath("/");
         revalidatePath("/notices");
+        await logNoticeActivity(supabase, {
+            action: "DELETE",
+            targetId: id,
+            summary: `Deleted notice ${id}.`,
+        });
         return NextResponse.json({ success: true, data: { id } });
     } catch (err: unknown) {
         return NextResponse.json(

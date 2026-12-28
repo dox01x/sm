@@ -358,7 +358,7 @@ export default function UsersPage() {
                 </div>
             ) : (
                 <>
-                <div className="md:hidden rounded-xl border border-border bg-card divide-y divide-border overflow-hidden">
+                <div className="md:hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] divide-y divide-border overflow-hidden">
                     {filteredUsers.map(user => (
                         <div key={user.id} className="p-4 space-y-2.5">
                             <div className="flex items-start justify-between gap-3">

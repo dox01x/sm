@@ -258,7 +258,7 @@ export default function NoticeBoardPage() {
                 }
             />
 
-            <div className="bg-card rounded-xl border border-border shadow-[var(--shadow-card)] p-3.5 sm:p-4">
+            <div className="bg-card rounded-2xl border border-border shadow-[var(--shadow-card)] p-3.5 sm:p-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
                     <div className="lg:col-span-4 space-y-1.5">
                         <label htmlFor="admin-notice-search" className="block text-[13px] text-text-muted font-medium">Search</label>
@@ -351,7 +351,7 @@ export default function NoticeBoardPage() {
             )}
 
             {loadError && notices.length === 0 ? null : filteredNotices.length === 0 ? (
-                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
+                <div className="rounded-2xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
                     <div className="h-10 w-10 rounded-md bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
                         <Megaphone size={20} strokeWidth={1.8} />
                     </div>
@@ -390,10 +390,10 @@ export default function NoticeBoardPage() {
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-1.5 flex-wrap">
-                                        <Badge variant={n.priority === "urgent" || n.priority === "high" ? "destructive" : "secondary"} className="text-[13px] font-semibold" >
+                                        <Badge variant={n.priority === "urgent" || n.priority === "high" ? "destructive" : "secondary"} className="text-[13px] font-semibold capitalize" >
                                             {n.priority}
                                         </Badge>
-                                        <Badge variant="outline" className="text-[13px] font-semibold">
+                                        <Badge variant="outline" className="text-[13px] font-semibold capitalize">
                                             {n.audience}
                                         </Badge>
                                     </div>

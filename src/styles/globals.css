@@ -1803,13 +1803,17 @@ html[data-density="dense"] [data-slot="table-cell"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  *:not([class*="animate-spin"]),
   *::before,
   *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 120ms !important;
     scroll-behavior: auto !important;
+  }
+
+  [class*="animate-spin"] {
+    animation-duration: 1.5s !important;
   }
 }
 
@@ -1820,6 +1824,25 @@ html[data-density="dense"] [data-slot="table-cell"] {
   @page {
     size: A4 portrait;
     margin: 12mm 15mm;
+  }
+
+  :root {
+    --foreground: #090D16;
+    --muted-foreground: #1E293B;
+    --text-secondary: #111827;
+    --text-muted: #1E293B;
+    --border: #1E293B;
+    --border-strong: #0F172A;
+    --surface-sunken: #E2E8F0;
+    --p-ink: #090D16;
+    --p-ink-2: #111827;
+    --p-ink-3: #1E293B;
+    --p-rule: #0F172A;
+    --p-hair: #1E293B;
+    --p-table-border: #1E293B;
+    --p-fill: #E2E8F0;
+    --p-fill-2: #CBD5E1;
+    --p-border: #1E293B;
   }
 
   * {

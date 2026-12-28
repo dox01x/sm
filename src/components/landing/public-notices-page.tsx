@@ -91,6 +91,8 @@ export function PublicNoticesPageClient({
               aria-hidden="true"
             />
             <Input
+              id="notices-search"
+              name="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search notices..."
@@ -98,8 +100,12 @@ export function PublicNoticesPageClient({
               className={cn("pl-10 h-12 text-[16px] sm:text-[15px]", hasBengaliScript(search) && "font-bengali")}
             />
           </div>
-          <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger className="w-full sm:w-48 h-12 text-[15px]">
+          <Select name="priority" value={priorityFilter} onValueChange={setPriorityFilter}>
+            <SelectTrigger
+              id="notices-priority"
+              aria-label="Filter by priority"
+              className="w-full sm:w-48 h-12 text-[15px]"
+            >
               <SelectValue placeholder="All priorities" />
             </SelectTrigger>
             <SelectContent>

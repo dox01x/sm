@@ -109,7 +109,11 @@ export function PrintPreviewModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="z-[60] w-[96vw] max-w-5xl sm:max-w-5xl h-[92dvh] max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden border-border bg-card"
+        className={`z-[60] w-[96vw] ${
+          landscape
+            ? "max-w-[min(98vw,1220px)] sm:max-w-[min(98vw,1220px)]"
+            : "max-w-5xl sm:max-w-5xl"
+        } h-[92dvh] max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden border-border bg-card`}
       >
         <DialogHeader className="flex flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-border bg-card shrink-0 pr-4 sm:pr-6">
           <div className="min-w-0">

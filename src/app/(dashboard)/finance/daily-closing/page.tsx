@@ -790,7 +790,7 @@ export default function DailyClosingPage() {
                       </div>
                       <div className="flex items-center gap-2 flex-wrap">
                         <Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0">{p.class}</Badge>
-                        <span className="bg-surface-sunken text-muted-foreground px-2 py-0.5 rounded-md text-[13px] font-semibold">{(p.method || 'cash').replace('_', ' ')}</span>
+                        <span className="bg-surface-sunken text-muted-foreground px-2 py-0.5 rounded-md text-[13px] font-semibold capitalize">{(p.method || 'cash').replace('_', ' ')}</span>
                       </div>
                     </div>
                   ))}
@@ -815,7 +815,7 @@ export default function DailyClosingPage() {
                           <TableCell><Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0">{p.class}</Badge></TableCell>
                           <TableCell className="font-mono text-xs font-medium text-muted-foreground">{p.receipt}</TableCell>
                           <TableCell>
-                            <span className="bg-surface-sunken text-muted-foreground px-2 py-0.5 rounded-md text-[13px] font-semibold">{(p.method || 'cash').replace('_', ' ')}</span>
+                            <span className="bg-surface-sunken text-muted-foreground px-2 py-0.5 rounded-md text-[13px] font-semibold capitalize">{(p.method || 'cash').replace('_', ' ')}</span>
                           </TableCell>
                           <TableCell className="text-right font-mono font-semibold text-foreground tabular-nums">+{formatTaka(Number(p.amount))}</TableCell>
                         </TableRow>
@@ -845,7 +845,7 @@ export default function DailyClosingPage() {
                           -{formatTaka(Number(e.amount))}
                         </span>
                       </div>
-                      <Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0">
+                      <Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0 capitalize">
                         {e.category.replace('_', ' ')}
                       </Badge>
                     </div>
@@ -865,7 +865,7 @@ export default function DailyClosingPage() {
                       {data.expenses.map((e, i) => (
                         <TableRow key={i} className="border-border">
                           <TableCell className="text-xs font-medium text-text-muted">{i + 1}</TableCell>
-                          <TableCell><Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0">{e.category.replace('_', ' ')}</Badge></TableCell>
+                          <TableCell><Badge variant="outline" className="text-[13px] font-medium border-border text-muted-foreground px-1.5 py-0 capitalize">{e.category.replace('_', ' ')}</Badge></TableCell>
                           <TableCell className="text-xs font-medium text-muted-foreground">{e.description}</TableCell>
                           <TableCell className="text-right font-mono font-semibold text-destructive tabular-nums">-{formatTaka(Number(e.amount))}</TableCell>
                         </TableRow>

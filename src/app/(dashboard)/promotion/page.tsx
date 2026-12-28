@@ -608,7 +608,7 @@ export default function PromotionPage() {
                 {STEPS.map((s, i) => (
                     <div key={s} className="flex items-center">
                         <div className={`flex items-center gap-2 px-3 py-2 rounded-md text-xs font-semibold transition-colors ${i === step ? "bg-primary text-primary-foreground" : i < step ? "bg-[var(--surface-sunken)] text-foreground border border-border" : "bg-transparent text-muted-foreground"}`}>
-                            <div className={`h-5 w-5 rounded-full flex items-center justify-center text-[13px] font-semibold ${i === step ? "bg-white/20 text-primary-foreground" : i < step ? "text-primary" : "text-muted-foreground"}`}>
+                            <div className={`h-5 w-5 rounded-full flex items-center justify-center text-[13px] font-semibold ${i === step ? "bg-primary-foreground/15 text-primary-foreground" : i < step ? "text-primary" : "text-muted-foreground"}`}>
                                 {i < step ? <CheckCircle2 size={14} strokeWidth={2} /> : i + 1}
                             </div>
                             <span className="hidden sm:inline">{s}</span>
@@ -732,7 +732,7 @@ export default function PromotionPage() {
                                                 </SelectContent>
                                             </Select>
                                         </div>
-                                        <div className="mt-2.5 overflow-x-auto max-h-56 divide-y divide-border border border-border rounded-xl bg-card">
+                                        <div className="mt-2.5 overflow-x-auto max-h-56 divide-y divide-border border border-border rounded-2xl bg-card">
                                             {filteredFailingStudents.map((s) => {
                                                 const isHeld = holdbackIds.has(s.id);
                                                 return (
@@ -1016,7 +1016,7 @@ export default function PromotionPage() {
                     <Card className="border border-[var(--danger-border)] bg-[var(--danger-bg)]">
                         <CardHeader><CardTitle className="text-base flex items-center gap-2 text-[var(--danger-text)] font-semibold tracking-tight"><Shield size={18} strokeWidth={2} className="text-[var(--danger-text)]" />Final Confirmation Required</CardTitle></CardHeader>
                         <CardContent className="space-y-4">
-                            <div className="rounded-xl bg-card border border-[var(--danger-border)] p-4 space-y-2 text-sm font-medium text-foreground">
+                            <div className="rounded-2xl bg-card border border-[var(--danger-border)] p-4 space-y-2 text-sm font-medium text-foreground">
                                 <p><strong className="font-semibold text-foreground">Active Academic Year:</strong> {preview.current_academic_year} → {preview.next_academic_year}</p>
                                 <p><strong className="font-semibold text-foreground">Students to promote:</strong> {adjustedPreview.promoted}</p>
                                 <p><strong className="font-semibold text-foreground">New Examinee:</strong> {adjustedPreview.newExaminee}</p>

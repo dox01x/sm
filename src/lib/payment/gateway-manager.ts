@@ -46,6 +46,23 @@ export class PaymentGatewayManager {
     );
   }
 
+  /**
+   * Returns online gateways that can currently accept checkout requests.
+   * In production, only gateways with valid credentials are returned so UIs
+   * never expose dead checkout buttons.
+   */
+  public static getAvailableOnlineGateways(): Array<"sslcommerz" | "bkash"> {
+    const mockAllowed = this.isMockAllowed();
+    const gateways: Array<"sslcommerz" | "bkash"> = [];
+    if (this.getSSLCommerz().isConfigured() || mockAllowed) {
+      gateways.push("sslcommerz");
+    }
+    if (this.getBkash().isConfigured() || mockAllowed) {
+      gateways.push("bkash");
+    }
+    return gateways;
+  }
+
   public static resolveGateway(gatewayType?: string) {
     const type = (gatewayType || "counter").toLowerCase().trim();
 

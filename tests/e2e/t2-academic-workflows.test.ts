@@ -424,6 +424,133 @@ registerE2ETest({
   },
 });
 
+// T1-F3-02B
+registerE2ETest({
+  id: "T1-F3-02B",
+  name: "POST /api/attendance/qr-scan marks P/L/A with RBAC scoping and /mark-remaining marks unscanned students absent",
+  tier: 1,
+  feature: "F3",
+  suite: SUITE,
+  kind: "baseline",
+  async run() {
+    await seedAcademicWorld();
+    setActiveActor({ id: TEACHER_6A_ID, email: "teacher8a@school.test" }, "class_teacher");
+
+    const { POST: qrPost } = await loadAppModule<{ POST: (r: Request) => Promise<Response> }>(
+      "src/app/api/attendance/qr-scan/route.ts"
+    );
+    const { POST: remPost } = await loadAppModule<{ POST: (r: Request) => Promise<Response> }>(
+      "src/app/api/attendance/mark-remaining/route.ts"
+    );
+
+    // 1. Scan STU_1 via full ID card verification URL -> Present
+    const scan1 = await qrPost(
+      makeNextRequest("/api/attendance/qr-scan", {
+        method: "POST",
+        body: {
+          code: `https://basurhatmadrasah.edu.bd/verify/SID-${STU_1_ID}`,
+          att_date: "2026-11-23",
+          mode: "P",
+          class_id: CLASS_8_ID,
+          section_id: SEC_8A_ID,
+          restrict_to_scope: true,
+        },
+      })
+    );
+    assert.equal(scan1.status, 200);
+    const json1 = (await scan1.json()) as { success: boolean; status: string; alreadyMarked: boolean };
+    assert.equal(json1.success, true);
+    assert.equal(json1.status, "P");
+    assert.equal(json1.alreadyMarked, false);
+
+    // 2. Re-scanning same student with same status returns alreadyMarked: true
+    const dup = await qrPost(
+      makeNextRequest("/api/attendance/qr-scan", {
+        method: "POST",
+        body: {
+          code: `SID-${STU_1_ID}`,
+          att_date: "2026-11-23",
+          mode: "P",
+        },
+      })
+    );
+    assert.equal(dup.status, 200);
+    const dupJson = (await dup.json()) as { alreadyMarked: boolean };
+    assert.equal(dupJson.alreadyMarked, true);
+
+    // 3. Updating scanned student to Late (L) succeeds
+    const lateRes = await qrPost(
+      makeNextRequest("/api/attendance/qr-scan", {
+        method: "POST",
+        body: {
+          code: "STU-10",
+          att_date: "2026-11-23",
+          mode: "L",
+        },
+      })
+    );
+    assert.equal(lateRes.status, 200);
+    const lateJson = (await lateRes.json()) as { status: string; updated: boolean };
+    assert.equal(lateJson.status, "L");
+    assert.equal(lateJson.updated, true);
+
+    // 4. class_teacher is blocked (403) when scanning student in unassigned class
+    const forbidden = await qrPost(
+      makeNextRequest("/api/attendance/qr-scan", {
+        method: "POST",
+        body: {
+          code: `SID-${STU_10_ID}`,
+          att_date: "2026-11-23",
+          mode: "P",
+        },
+      })
+    );
+    assert.equal(forbidden.status, 403);
+
+    // 5. Future date rejected with 400
+    const futureRes = await qrPost(
+      makeNextRequest("/api/attendance/qr-scan", {
+        method: "POST",
+        body: {
+          code: `SID-${STU_1_ID}`,
+          att_date: "2099-01-01",
+          mode: "P",
+        },
+      })
+    );
+    assert.equal(futureRes.status, 400);
+
+    // 6. Mark remaining unscanned students in 8-A as Absent -> marks STU_2 as A, keeps STU_1 as L
+    const remRes = await remPost(
+      makeNextRequest("/api/attendance/mark-remaining", {
+        method: "POST",
+        body: {
+          class_id: CLASS_8_ID,
+          section_id: SEC_8A_ID,
+          att_date: "2026-11-23",
+          status: "A",
+          source: "qr",
+        },
+      })
+    );
+    assert.equal(remRes.status, 200);
+    const remJson = (await remRes.json()) as {
+      success: boolean;
+      data: { markedCount: number; alreadyMarkedCount: number };
+    };
+    assert.equal(remJson.success, true);
+    assert.equal(remJson.data.markedCount, 1);
+    assert.equal(remJson.data.alreadyMarkedCount, 1);
+
+    const rows = getHarnessState().tables.attendance_records as Array<{
+      student_id: string;
+      status: string;
+    }>;
+    assert.equal(rows.find((r) => r.student_id === STU_1_ID)?.status, "L");
+    assert.equal(rows.find((r) => r.student_id === STU_2_ID)?.status, "A");
+  },
+});
+
 // T1-F3-03
 registerE2ETest({
   id: "T1-F3-03",

@@ -906,7 +906,7 @@ export function ExamDashboardTab({
                 label: "Exam schedule",
                 detail:
                   scheduleDatesCount > 0
-                    ? `${scheduleDatesCount} date${scheduleDatesCount === 1 ? "" : "s"} Â· ${scheduledSlotsCount} slot${scheduledSlotsCount === 1 ? "" : "s"}`
+                    ? `${scheduleDatesCount} date${scheduleDatesCount === 1 ? "" : "s"} · ${scheduledSlotsCount} slot${scheduledSlotsCount === 1 ? "" : "s"}`
                     : "Not scheduled",
                 done: scheduleDatesCount > 0,
                 tab: "schedule",
@@ -987,8 +987,8 @@ export function ExamDashboardTab({
                         <Link
                           href={
                             activeExamId
-                              ? `/students?examId=${encodeURIComponent(activeExamId)}`
-                              : "/students"
+                              ? `/admit-cards?examId=${encodeURIComponent(activeExamId)}`
+                              : "/admit-cards"
                           }
                         >
                           <CreditCard className="size-3.5 text-text-secondary" strokeWidth={1.75} />
@@ -1195,7 +1195,7 @@ export function ExamDashboardTab({
                               {group.className}
                             </span>
                             <span className="text-[13px] text-text-muted tabular-nums">
-                              Â· {group.studentCount} students
+                              · {group.studentCount} students
                             </span>
                           </div>
                           <Badge

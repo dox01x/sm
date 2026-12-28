@@ -27,6 +27,7 @@ import {
   isTurnstileClientEnabled,
 } from "@/components/security/turnstile-widget";
 import { Checkbox } from "@/components/ui/checkbox";
+import { SURFACE_ALERT_DANGER } from "@/components/ui/surface";
 import { createClient } from "@/lib/supabase/client";
 import { cn, sanitizeNextPath } from "@/lib/utils";
 
@@ -64,6 +65,7 @@ export function StaffLoginForm({
 
   const [showPassword, setShowPassword] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
 
@@ -123,8 +125,11 @@ export function StaffLoginForm({
   }, [watchedEmail]);
 
   const onSubmit = form.handleSubmit(async (values) => {
+    setLoginError(null);
     if (turnstileEnabled && !turnstileToken) {
-      toast.error("Please complete the security verification check.");
+      const msg = "Please complete the security verification check.";
+      setLoginError(msg);
+      toast.error(msg);
       return;
     }
 
@@ -142,9 +147,10 @@ export function StaffLoginForm({
         const guardJson = (await guardRes.json().catch(() => ({}))) as {
           error?: string;
         };
-        toast.error(
-          guardJson.error || "Too many login attempts. Please try again later."
-        );
+        const msg =
+          guardJson.error || "Too many login attempts. Please try again later.";
+        setLoginError(msg);
+        toast.error(msg);
         setTurnstileReset((n) => n + 1);
         return;
       }
@@ -166,7 +172,9 @@ export function StaffLoginForm({
       });
 
       if (error) {
-        toast.error(error.message);
+        const msg = error.message || "Invalid email or password.";
+        setLoginError(msg);
+        toast.error(msg);
         setTurnstileReset((n) => n + 1);
         return;
       }
@@ -175,7 +183,9 @@ export function StaffLoginForm({
       router.push(nextPath);
       router.refresh();
     } catch {
-      toast.error("An unexpected error occurred. Please try again.");
+      const msg = "An unexpected error occurred. Please try again.";
+      setLoginError(msg);
+      toast.error(msg);
       setTurnstileReset((n) => n + 1);
     }
   });
@@ -265,6 +275,19 @@ export function StaffLoginForm({
         </div>
       )}
 
+      {loginError && (
+        <div
+          role="alert"
+          className={cn(
+            SURFACE_ALERT_DANGER,
+            "mb-5 flex items-start gap-2.5 p-3.5 text-[14px] leading-snug"
+          )}
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <span>{loginError}</span>
+        </div>
+      )}
+
       <form onSubmit={onSubmit} method="post" noValidate className="space-y-4">
         <div className="space-y-2">
           <label htmlFor="staff-email" className={AUTH_LABEL}>
@@ -282,7 +305,11 @@ export function StaffLoginForm({
               form.formState.errors.email ? "staff-email-error" : undefined
             }
             className={AUTH_FIELD}
-            {...form.register("email")}
+            {...form.register("email", {
+              onChange: () => {
+                if (loginError) setLoginError(null);
+              },
+            })}
           />
           {form.formState.errors.email && (
             <p id="staff-email-error" role="alert" className={AUTH_ERR}>
@@ -307,7 +334,11 @@ export function StaffLoginForm({
                 form.formState.errors.password ? "staff-password-error" : undefined
               }
               className={cn(AUTH_FIELD, "pr-12")}
-              {...form.register("password")}
+              {...form.register("password", {
+                onChange: () => {
+                  if (loginError) setLoginError(null);
+                },
+              })}
             />
             <button
               type="button"

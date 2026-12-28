@@ -6,6 +6,7 @@ import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { filterDisplayClasses } from "@/lib/class-normalization";
 import { getDhakaYearMonth } from "@/lib/date-utils";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
+import { getAssignedClasses } from "@/lib/api-auth";
 import {
     CLASS_COLUMNS,
     SECTION_COLUMNS,
@@ -32,6 +33,22 @@ interface StudentCountRow {
  */
 export default async function AttendancePage() {
     const supabase = await createServerSupabaseClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    let assignedClassIds: Set<string> | null = null;
+    let assignedSectionKeys: Set<string> | null = null;
+
+    if (user) {
+        const { data: profile } = await supabase
+            .from("profiles")
+            .select("role")
+            .eq("id", user.id)
+            .maybeSingle();
+        if (profile?.role === "class_teacher") {
+            const { data: assigned } = await getAssignedClasses(supabase, user.id);
+            assignedClassIds = new Set(assigned.map((a) => a.class_id));
+            assignedSectionKeys = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+        }
+    }
 
     const [classesRes, sectionsRes, countsRes, schoolBranding] = await Promise.all([
         supabase.from("classes").select(CLASS_COLUMNS).order("numeric_value"),
@@ -70,8 +87,14 @@ export default async function AttendancePage() {
     }
 
     const rawClasses = (classesRes.data ?? []) as Class[];
-    const displayClasses = filterDisplayClasses(rawClasses, classCountMap);
-    const allSections = (sectionsRes.data ?? []) as Section[];
+    const scopedRawClasses = assignedClassIds
+        ? rawClasses.filter((c) => assignedClassIds!.has(c.id))
+        : rawClasses;
+    const displayClasses = filterDisplayClasses(scopedRawClasses, classCountMap);
+    const rawSections = (sectionsRes.data ?? []) as Section[];
+    const allSections = assignedSectionKeys
+        ? rawSections.filter((s) => assignedSectionKeys!.has(`${s.class_id}:${s.id}`))
+        : rawSections;
 
     const firstPopulatedClass =
         displayClasses.find((c) => (classCountMap.get(c.id) ?? 0) > 0) ??

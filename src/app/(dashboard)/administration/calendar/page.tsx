@@ -69,6 +69,32 @@ function toIsoDate(y: number, m: number, d: number): string {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+function getContrastInkColor(hexColor: string): "#ffffff" | "#0f172a" {
+  const normalized = hexColor.trim().replace(/^#/, "");
+  const fullHex =
+    normalized.length === 3
+      ? normalized
+          .split("")
+          .map((ch) => ch + ch)
+          .join("")
+      : normalized;
+  if (!/^[0-9a-fA-F]{6}$/.test(fullHex)) return "#ffffff";
+
+  const r = parseInt(fullHex.slice(0, 2), 16) / 255;
+  const g = parseInt(fullHex.slice(2, 4), 16) / 255;
+  const b = parseInt(fullHex.slice(4, 6), 16) / 255;
+
+  const toLinear = (c: number) =>
+    c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+
+  const luminance =
+    0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+
+  const contrastWhite = (1.0 + 0.05) / (luminance + 0.05);
+  const contrastDark = (luminance + 0.05) / (0.00802 + 0.05);
+  return contrastWhite >= contrastDark ? "#ffffff" : "#0f172a";
+}
+
 export default function AcademicCalendarPage() {
   const { role } = useUserRole();
   const canEdit = role === "super_admin" || role === "admin";
@@ -323,19 +349,23 @@ export default function AcademicCalendarPage() {
                   </div>
                 )}
                 {!loading &&
-                  cellEvents.slice(0, 3).map((ev) => (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      onClick={() => openEditEvent(ev)}
-                      className="w-full text-left rounded-md px-1.5 py-0.5 text-[13px] font-medium text-white truncate transition-opacity hover:opacity-90 flex items-center gap-1"
-                      style={{ backgroundColor: ev.color || CATEGORY_COLORS[ev.category] }}
-                      title={ev.title}
-                    >
-                      {ev.auto_publish_notice && <Megaphone className="size-3 shrink-0" />}
-                      <span className="truncate">{ev.title}</span>
-                    </button>
-                  ))}
+                  cellEvents.slice(0, 3).map((ev) => {
+                    const bgColor = ev.color || CATEGORY_COLORS[ev.category];
+                    const inkColor = getContrastInkColor(bgColor);
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        onClick={() => openEditEvent(ev)}
+                        className="w-full text-left rounded-md px-1.5 py-0.5 text-[13px] font-medium truncate transition-opacity hover:opacity-90 flex items-center gap-1"
+                        style={{ backgroundColor: bgColor, color: inkColor }}
+                        title={ev.title}
+                      >
+                        {ev.auto_publish_notice && <Megaphone className="size-3 shrink-0" />}
+                        <span className="truncate">{ev.title}</span>
+                      </button>
+                    );
+                  })}
                 {cellEvents.length > 3 && (
                   <span className="text-[13px] text-text-muted px-1">+{cellEvents.length - 3} more</span>
                 )}

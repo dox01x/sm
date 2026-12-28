@@ -58,19 +58,22 @@ import {
     ChevronDown,
     ChevronLeft,
     ChevronRight,
+    Clock,
     Eraser,
     ListChecks,
     Loader2,
+    QrCode,
     RotateCcw,
     Save,
     Search,
+    UserX,
     Users,
     X,
 } from "lucide-react";
 
-type CellStatus = "P" | "A" | null;
+type CellStatus = "P" | "L" | "A" | null;
 type EntryMode = "daily" | "monthly";
-type StatusFilter = "all" | "P" | "A" | "unmarked";
+type StatusFilter = "all" | "P" | "L" | "A" | "unmarked";
 type AttendanceGrid = Map<string, Map<number, CellStatus>>;
 
 interface AttRecordRow {
@@ -97,6 +100,7 @@ type Props = {
     onDateSelect: (isoDate: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
     onSaveComplete?: () => void;
+    onOpenQrScanner?: () => void;
 };
 
 const WEEKDAY_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] as const;
@@ -142,8 +146,12 @@ function buildAttendanceGrid(
         const day = parseInt(rec.att_date.split("-")[2] ?? "", 10);
         if (!Number.isFinite(day)) continue;
         const studentMap = newGrid.get(rec.student_id);
-        if (studentMap && (rec.status === "P" || rec.status === "A")) {
-            studentMap.set(day, rec.status);
+        const normStatus = (rec.status || "").toUpperCase().trim();
+        if (
+            studentMap &&
+            (normStatus === "P" || normStatus === "L" || normStatus === "A")
+        ) {
+            studentMap.set(day, normStatus);
         }
     }
     return newGrid;
@@ -156,6 +164,7 @@ export function AttendanceManualTab({
     onDateSelect,
     onDirtyChange,
     onSaveComplete,
+    onOpenQrScanner,
 }: Props) {
     const supabase = useMemo(() => createClient(), []);
     const queryClient = useQueryClient();
@@ -398,7 +407,8 @@ export function AttendanceManualTab({
             }
             let newStatus: CellStatus;
             if (current === null) newStatus = "P";
-            else if (current === "P") newStatus = "A";
+            else if (current === "P") newStatus = "L";
+            else if (current === "L") newStatus = "A";
             else newStatus = null;
 
             applyEdits([{ studentId, day, status: newStatus }]);
@@ -415,28 +425,31 @@ export function AttendanceManualTab({
     );
 
     const markAllForDay = useCallback(
+        (day: number, status: "P" | "L" | "A") => {
+            if (isFutureDay(day)) {
+                toast.info("Attendance cannot be marked for future dates.");
+                return;
+            }
+            const activeRows = students.filter((s) => isStudentActive(s.status));
+            applyEdits(activeRows.map((s) => ({ studentId: s.id, day, status })));
+        },
+        [students, applyEdits, isFutureDay]
+    );
+
+    const markUnmarkedForDay = useCallback(
         (day: number, status: "P" | "A") => {
             if (isFutureDay(day)) {
                 toast.info("Attendance cannot be marked for future dates.");
                 return;
             }
-            applyEdits(students.map((s) => ({ studentId: s.id, day, status })));
-        },
-        [students, applyEdits, isFutureDay]
-    );
-
-    const markUnmarkedPresent = useCallback(
-        (day: number) => {
-            if (isFutureDay(day)) {
-                toast.info("Attendance cannot be marked for future dates.");
-                return;
-            }
             const updates = students
-                .filter((s) => !grid.get(s.id)?.get(day))
+                .filter(
+                    (s) => isStudentActive(s.status) && !grid.get(s.id)?.get(day)
+                )
                 .map((s) => ({
                     studentId: s.id,
                     day,
-                    status: "P" as const,
+                    status,
                 }));
             if (updates.length === 0) {
                 toast.info(
@@ -446,7 +459,9 @@ export function AttendanceManualTab({
             }
             applyEdits(updates);
             toast.success(
-                `Marked ${updates.length} remaining student(s) present.`
+                `Marked ${updates.length} remaining ${
+                    updates.length === 1 ? "student" : "students"
+                } ${status === "P" ? "present" : "absent"}.`
             );
         },
         [students, grid, applyEdits, isFutureDay]
@@ -475,7 +490,7 @@ export function AttendanceManualTab({
                 class_id: string;
                 section_id: string;
                 att_date: string;
-                status: "P" | "A";
+                status: "P" | "L" | "A";
             }[] = [];
             const deleted: { student_id: string; att_date: string }[] = [];
 
@@ -485,7 +500,11 @@ export function AttendanceManualTab({
                     const origStatus = origDays?.get(day) ?? null;
                     if (nextStatus === origStatus) continue;
                     const attDate = `${year}-${pad2(month)}-${pad2(day)}`;
-                    if (nextStatus === "P" || nextStatus === "A") {
+                    if (
+                        nextStatus === "P" ||
+                        nextStatus === "L" ||
+                        nextStatus === "A"
+                    ) {
                         records.push({
                             student_id: studentId,
                             class_id: selectedClass,
@@ -526,7 +545,7 @@ export function AttendanceManualTab({
             const nextRecords: AttRecordRow[] = [];
             for (const [studentId, dayMap] of grid) {
                 for (const [day, status] of dayMap) {
-                    if (status === "P" || status === "A") {
+                    if (status === "P" || status === "L" || status === "A") {
                         nextRecords.push({
                             student_id: studentId,
                             att_date: `${year}-${pad2(month)}-${pad2(day)}`,
@@ -571,45 +590,68 @@ export function AttendanceManualTab({
     const studentMonthlyStats = useMemo(() => {
         const statsMap = new Map<
             string,
-            { present: number; absent: number; rate: number }
+            { present: number; late: number; absent: number; rate: number }
         >();
         for (const s of students) {
             const dayMap = grid.get(s.id);
             let present = 0;
+            let late = 0;
             let absent = 0;
             if (dayMap) {
                 for (const st of dayMap.values()) {
                     if (st === "P") present++;
+                    else if (st === "L") late++;
                     else if (st === "A") absent++;
                 }
             }
             statsMap.set(s.id, {
                 present,
+                late,
                 absent,
-                rate: calculateAttendanceRate(present, present + absent, 0),
+                rate: calculateAttendanceRate(
+                    present,
+                    present + late + absent,
+                    0
+                ),
             });
         }
         return statsMap;
     }, [students, grid]);
 
-    // Daily stats for effectiveActionDay
+    // Daily stats for effectiveActionDay (unmarked only counts active students so bulk actions stay consistent)
     const dailyStats = useMemo(() => {
         let present = 0;
+        let late = 0;
         let absent = 0;
         let unmarked = 0;
+        let activeOrMarkedTotal = 0;
         for (const s of students) {
             const st = grid.get(s.id)?.get(effectiveActionDay) ?? null;
+            const active = isStudentActive(s.status);
+            if (active || st !== null) {
+                activeOrMarkedTotal++;
+            }
             if (st === "P") present++;
+            else if (st === "L") late++;
             else if (st === "A") absent++;
-            else unmarked++;
+            else if (active) unmarked++;
         }
-        const marked = present + absent;
+        const marked = present + late + absent;
         const markedPct =
-            students.length > 0
-                ? Math.round((marked / students.length) * 100)
+            activeOrMarkedTotal > 0
+                ? Math.round((marked / activeOrMarkedTotal) * 100)
                 : 0;
         const presentPct = marked > 0 ? Math.round((present / marked) * 100) : 0;
-        return { present, absent, unmarked, marked, markedPct, presentPct };
+        return {
+            present,
+            late,
+            absent,
+            unmarked,
+            marked,
+            total: activeOrMarkedTotal,
+            markedPct,
+            presentPct,
+        };
     }, [students, grid, effectiveActionDay]);
 
     // Monthly stats across the current month grid
@@ -621,7 +663,7 @@ export function AttendanceManualTab({
             const dayMap = grid.get(s.id);
             if (!dayMap) continue;
             for (const [day, st] of dayMap) {
-                if (st === "P" || st === "A") {
+                if (st === "P" || st === "L" || st === "A") {
                     recordedDaysSet.add(day);
                     totalMarked++;
                     if (st === "P") totalPresent++;
@@ -650,7 +692,9 @@ export function AttendanceManualTab({
             }
             if (entryMode === "daily" && statusFilter !== "all") {
                 const st = grid.get(s.id)?.get(effectiveActionDay) ?? null;
-                if (statusFilter === "unmarked") return st === null;
+                if (statusFilter === "unmarked") {
+                    return isStudentActive(s.status) && st === null;
+                }
                 return st === statusFilter;
             }
             return true;
@@ -758,6 +802,15 @@ export function AttendanceManualTab({
                 if (isFutureDay(effectiveActionDay)) return;
                 setActiveStudentId(activeStudent.id);
                 setCellStatus(activeStudent.id, effectiveActionDay, "P");
+                advanceToNextRow();
+                return;
+            }
+
+            if (e.key === "l" || e.key === "L") {
+                e.preventDefault();
+                if (isFutureDay(effectiveActionDay)) return;
+                setActiveStudentId(activeStudent.id);
+                setCellStatus(activeStudent.id, effectiveActionDay, "L");
                 advanceToNextRow();
                 return;
             }
@@ -889,13 +942,13 @@ export function AttendanceManualTab({
                   {
                       id: "enrolled",
                       label: "Enrolled",
-                      value: students.length,
+                      value: dailyStats.total,
                       progressPct: dailyStats.markedPct,
-                      primaryFact: `${dailyStats.marked} of ${students.length} marked`,
+                      primaryFact: `${dailyStats.marked} of ${dailyStats.total} marked`,
                       secondaryFact:
-                          statusFilter === "all"
-                              ? "Showing all students"
-                              : "Click to show all",
+                          dailyStats.unmarked > 0
+                              ? `${dailyStats.unmarked} unmarked`
+                              : "All students marked",
                       active: statusFilter === "all",
                       onClick: () => setStatusFilter("all"),
                   },
@@ -917,6 +970,23 @@ export function AttendanceManualTab({
                           setStatusFilter((prev) => (prev === "P" ? "all" : "P")),
                   },
                   {
+                      id: "late",
+                      label: "Late",
+                      value: dailyStats.late,
+                      badge: {
+                          text: dailyStats.late > 0 ? "Tardy" : "None",
+                          tone:
+                              dailyStats.late > 0
+                                  ? ("warning" as const)
+                                  : ("neutral" as const),
+                      },
+                      primaryFact: "Marked late",
+                      secondaryFact: "Click to filter",
+                      active: statusFilter === "L",
+                      onClick: () =>
+                          setStatusFilter((prev) => (prev === "L" ? "all" : "L")),
+                  },
+                  {
                       id: "absent",
                       label: "Absent",
                       value: dailyStats.absent,
@@ -932,31 +1002,6 @@ export function AttendanceManualTab({
                       active: statusFilter === "A",
                       onClick: () =>
                           setStatusFilter((prev) => (prev === "A" ? "all" : "A")),
-                  },
-                  {
-                      id: "unmarked",
-                      label: "Unmarked",
-                      value: dailyStats.unmarked,
-                      badge: {
-                          text:
-                              dailyStats.unmarked === 0
-                                  ? "Complete"
-                                  : "Pending",
-                          tone:
-                              dailyStats.unmarked === 0
-                                  ? ("success" as const)
-                                  : ("warning" as const),
-                      },
-                      primaryFact:
-                          dailyStats.unmarked === 0
-                              ? "All students accounted for"
-                              : "Remaining roll call",
-                      secondaryFact: "Click to filter",
-                      active: statusFilter === "unmarked",
-                      onClick: () =>
-                          setStatusFilter((prev) =>
-                              prev === "unmarked" ? "all" : "unmarked"
-                          ),
                   },
               ]
             : [
@@ -977,7 +1022,7 @@ export function AttendanceManualTab({
                       label: "Monthly average",
                       value: monthlyStats.hasData
                           ? `${monthlyStats.avgRate}%`
-                          : "â€”",
+                          : "—",
                       progressPct: monthlyStats.hasData
                           ? monthlyStats.avgRate
                           : 0,
@@ -1002,7 +1047,7 @@ export function AttendanceManualTab({
               ];
 
     const quickMarkLabel =
-        dailyStats.unmarked > 0 && dailyStats.unmarked < students.length
+        dailyStats.unmarked > 0 && dailyStats.unmarked < dailyStats.total
             ? "Mark remaining present"
             : "Mark all present";
 
@@ -1083,9 +1128,9 @@ export function AttendanceManualTab({
                             }
                         >
                             {isActiveDayFuture
-                                ? `${activeWeekdayLong} Â· Future locked`
+                                ? `${activeWeekdayLong} · Future locked`
                                 : isActiveDayFriday
-                                  ? `${activeWeekdayLong} Â· Weekly off`
+                                  ? `${activeWeekdayLong} · Weekly off`
                                   : activeWeekdayLong}
                         </Badge>
                     </div>
@@ -1271,6 +1316,9 @@ export function AttendanceManualTab({
                                     <SelectItem value="P">
                                         Present ({dailyStats.present})
                                     </SelectItem>
+                                    <SelectItem value="L">
+                                        Late ({dailyStats.late})
+                                    </SelectItem>
                                     <SelectItem value="A">
                                         Absent ({dailyStats.absent})
                                     </SelectItem>
@@ -1283,6 +1331,19 @@ export function AttendanceManualTab({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
+                        {entryMode === "daily" && onOpenQrScanner && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={onOpenQrScanner}
+                                className="h-10 sm:h-9 px-3 rounded-lg border-border-strong bg-card text-[13px] font-medium gap-1.5"
+                            >
+                                <QrCode className="size-4 text-primary" />
+                                <span>Scan QR</span>
+                            </Button>
+                        )}
+
                         {entryMode === "daily" && (
                             <Button
                                 type="button"
@@ -1291,9 +1352,10 @@ export function AttendanceManualTab({
                                 disabled={isActiveDayFuture}
                                 onClick={() =>
                                     dailyStats.unmarked > 0 &&
-                                    dailyStats.unmarked < students.length
-                                        ? markUnmarkedPresent(
-                                              effectiveActionDay
+                                    dailyStats.unmarked < dailyStats.total
+                                        ? markUnmarkedForDay(
+                                              effectiveActionDay,
+                                              "P"
                                           )
                                         : markAllForDay(effectiveActionDay, "P")
                                 }
@@ -1319,6 +1381,18 @@ export function AttendanceManualTab({
                             <DropdownMenuContent align="end" className="w-56">
                                 {entryMode === "daily" && (
                                     <>
+                                        <DropdownMenuItem
+                                            disabled={isActiveDayFuture}
+                                            onSelect={() =>
+                                                markUnmarkedForDay(
+                                                    effectiveActionDay,
+                                                    "A"
+                                                )
+                                            }
+                                        >
+                                            <UserX className="size-4 text-[var(--danger-text)]" />
+                                            <span>Mark remaining absent</span>
+                                        </DropdownMenuItem>
                                         <DropdownMenuItem
                                             disabled={isActiveDayFuture}
                                             onSelect={() =>
@@ -1386,7 +1460,7 @@ export function AttendanceManualTab({
 
                     <p className="hidden lg:block text-[12.5px] text-text-muted tabular-nums">
                         {entryMode === "daily"
-                            ? "Shortcuts: â†‘â†“ Move Â· P Present Â· A Absent Â· Backspace Clear Â· âŒ˜S Save"
+                            ? "Shortcuts: ↑↓ Move · P Present · L Late · A Absent · Backspace Clear · ⌘S Save"
                             : "Click any day column header to mark all present (Ctrl+Click for absent)"}
                     </p>
                 </div>
@@ -1430,7 +1504,7 @@ export function AttendanceManualTab({
                                 const isActive = idx === activeIndex;
                                 const stuStats = studentMonthlyStats.get(
                                     student.id
-                                ) ?? { present: 0, absent: 0, rate: 0 };
+                                ) ?? { present: 0, late: 0, absent: 0, rate: 0 };
                                 const initialChar = (
                                     student.name.trim().charAt(0) || "S"
                                 ).toUpperCase();
@@ -1479,13 +1553,17 @@ export function AttendanceManualTab({
                                                     )}
                                                 </div>
                                                 <p className="text-[12.5px] text-text-muted tabular-nums truncate">
-                                                    {stuStats.present}P Â·{" "}
-                                                    {stuStats.absent}A this month
+                                                    {stuStats.present}P
+                                                    {stuStats.late > 0
+                                                        ? ` · ${stuStats.late}L`
+                                                        : ""}{" "}
+                                                    · {stuStats.absent}A this
+                                                    month
                                                 </p>
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-2 shrink-0">
+                                        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                                             <button
                                                 type="button"
                                                 aria-label={`Mark ${student.name} Present`}
@@ -1507,18 +1585,54 @@ export function AttendanceManualTab({
                                                     );
                                                 }}
                                                 className={cn(
-                                                    "min-h-[44px] min-w-[54px] sm:min-w-[104px] px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                                    "size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[96px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                                     status === "P"
                                                         ? "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border-[var(--badge-success-border)]"
                                                         : "bg-card text-foreground border-border-strong hover:border-primary hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]"
                                                 )}
                                             >
-                                                <Check className="size-4 shrink-0" />
+                                                <Check className="hidden sm:block size-4 shrink-0" />
                                                 <span className="hidden sm:inline">
                                                     Present
                                                 </span>
                                                 <span className="sm:hidden">
                                                     P
+                                                </span>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                aria-label={`Mark ${student.name} Late`}
+                                                aria-pressed={status === "L"}
+                                                disabled={
+                                                    isActiveDayFuture &&
+                                                    status !== "L"
+                                                }
+                                                onClick={() => {
+                                                    setActiveStudentId(
+                                                        student.id
+                                                    );
+                                                    setCellStatus(
+                                                        student.id,
+                                                        effectiveActionDay,
+                                                        status === "L"
+                                                            ? null
+                                                            : "L"
+                                                    );
+                                                }}
+                                                className={cn(
+                                                    "size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[82px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                                    status === "L"
+                                                        ? "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border-[var(--badge-warning-border)]"
+                                                        : "bg-card text-foreground border-border-strong hover:border-[var(--warning)] hover:bg-[var(--badge-warning-bg)]/60"
+                                                )}
+                                            >
+                                                <Clock className="hidden sm:block size-4 shrink-0" />
+                                                <span className="hidden sm:inline">
+                                                    Late
+                                                </span>
+                                                <span className="sm:hidden">
+                                                    L
                                                 </span>
                                             </button>
 
@@ -1543,13 +1657,13 @@ export function AttendanceManualTab({
                                                     );
                                                 }}
                                                 className={cn(
-                                                    "min-h-[44px] min-w-[54px] sm:min-w-[100px] px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                                    "size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[94px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                                     status === "A"
                                                         ? "bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border-[var(--badge-error-border)]"
                                                         : "bg-card text-foreground border-border-strong hover:border-destructive hover:bg-[var(--danger-bg)]/60"
                                                 )}
                                             >
-                                                <X className="size-4 shrink-0" />
+                                                <X className="hidden sm:block size-4 shrink-0" />
                                                 <span className="hidden sm:inline">
                                                     Absent
                                                 </span>
@@ -1569,9 +1683,9 @@ export function AttendanceManualTab({
                                 {students.length === 1 ? "student" : "students"}
                             </span>
                             <span>
-                                Present: {dailyStats.present} Â· Absent:{" "}
-                                {dailyStats.absent} Â· Unmarked:{" "}
-                                {dailyStats.unmarked}
+                                Present: {dailyStats.present} · Late:{" "}
+                                {dailyStats.late} · Absent: {dailyStats.absent}{" "}
+                                · Unmarked: {dailyStats.unmarked}
                             </span>
                         </div>
                     </>
@@ -1627,12 +1741,12 @@ export function AttendanceManualTab({
                                                         }
                                                         title={
                                                             isFuture
-                                                                ? `Day ${d} (${dayName}) â€” Future date locked`
+                                                                ? `Day ${d} (${dayName}) — Future date locked`
                                                                 : `Day ${d} (${dayName}${
                                                                       isFriday
-                                                                          ? " Â· Friday Off"
+                                                                          ? " · Friday Off"
                                                                           : ""
-                                                                  }) â€” Click to mark all present, Ctrl+Click for all absent`
+                                                                  }) — Click to mark all present, Ctrl+Click for all absent`
                                                         }
                                                         className={cn(
                                                             "w-full py-1.5 rounded-md text-center font-semibold transition-colors tabular-nums cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
@@ -1674,11 +1788,13 @@ export function AttendanceManualTab({
                                                 student.id
                                             ) ?? {
                                                 present: 0,
+                                                late: 0,
                                                 absent: 0,
                                                 rate: 0,
                                             };
                                         const hasStuMarks =
                                             stuStats.present +
+                                                stuStats.late +
                                                 stuStats.absent >
                                             0;
 
@@ -1752,9 +1868,12 @@ export function AttendanceManualTab({
                                                                               "P"
                                                                                   ? "Present"
                                                                                   : status ===
-                                                                                      "A"
-                                                                                    ? "Absent"
-                                                                                    : "Unmarked"
+                                                                                      "L"
+                                                                                    ? "Late"
+                                                                                    : status ===
+                                                                                        "A"
+                                                                                      ? "Absent"
+                                                                                      : "Unmarked"
                                                                           }`
                                                                 }
                                                                 className={cn(
@@ -1763,17 +1882,23 @@ export function AttendanceManualTab({
                                                                         "P"
                                                                         ? "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)]"
                                                                         : status ===
-                                                                            "A"
-                                                                          ? "bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)]"
-                                                                          : "text-text-muted hover:bg-surface-hover"
+                                                                            "L"
+                                                                          ? "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border border-[var(--badge-warning-border)]"
+                                                                          : status ===
+                                                                              "A"
+                                                                            ? "bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)]"
+                                                                            : "text-text-muted hover:bg-surface-hover"
                                                                 )}
                                                             >
                                                                 {status === "P"
                                                                     ? "P"
                                                                     : status ===
-                                                                        "A"
-                                                                      ? "A"
-                                                                      : "Â·"}
+                                                                        "L"
+                                                                      ? "L"
+                                                                      : status ===
+                                                                          "A"
+                                                                        ? "A"
+                                                                        : "·"}
                                                             </button>
                                                         </td>
                                                     );
@@ -1794,7 +1919,7 @@ export function AttendanceManualTab({
                                                 >
                                                     {hasStuMarks
                                                         ? `${stuStats.rate}%`
-                                                        : "â€”"}
+                                                        : "—"}
                                                 </td>
                                             </tr>
                                         );
@@ -1811,6 +1936,10 @@ export function AttendanceManualTab({
                                 <span className="inline-flex items-center gap-1.5">
                                     <span className="size-2 rounded-full bg-[var(--success)]" />
                                     Present
+                                </span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="size-2 rounded-full bg-[var(--warning)]" />
+                                    Late
                                 </span>
                                 <span className="inline-flex items-center gap-1.5">
                                     <span className="size-2 rounded-full bg-[var(--danger)]" />

@@ -141,7 +141,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
             ? "AB"
             : attendanceStatus === "expelled"
               ? "EX"
-              : "â€”";
+              : "—";
 
     return (
         <tr
@@ -175,9 +175,9 @@ const MarksTableRow = React.memo(function MarksTableRow({
                             onClick={() => onToggleAttendance(student.id)}
                             title={
                                 attendanceStatus === "absent"
-                                    ? "Marked Absent (AB) â€” click to mark Expelled"
+                                    ? "Marked Absent (AB) — click to mark Expelled"
                                     : attendanceStatus === "expelled"
-                                      ? "Marked Expelled (EX) â€” click to mark Present"
+                                      ? "Marked Expelled (EX) — click to mark Present"
                                       : "Mark student Absent (AB)"
                             }
                             aria-label={`${student.name} exam status: ${attendanceStatus}. Click to cycle status.`}
@@ -199,7 +199,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                 </div>
             </td>
 
-            {/* MCT column (combined mode â€” only rendered when subject has MCT configured) */}
+            {/* MCT column (combined mode — only rendered when subject has MCT configured) */}
             {calcConfig.isCombinedMode && calcConfig.mctMaxMarks > 0 && colIndexByField.mct !== undefined && (
                 <td className="p-0 w-[82px] min-w-[82px] sm:w-26 sm:min-w-[100px] border-r border-border">
                     <MarkInputCell
@@ -212,7 +212,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                         initialValue={entry.mct}
                         ariaLabel={`${student.name}, Roll ${student.roll}, MCT (max ${calcConfig.mctMaxMarks})`}
                         disabled={mctCellDisabled}
-                        placeholder="â€”"
+                        placeholder="—"
                         onValueCommit={handleCommitMct}
                         onGridPaste={onGridPaste}
                         onCellFocus={onCellFocus}
@@ -339,7 +339,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                     >
                         {computed.hasPrimaryInput && computed.primaryRaw !== null
                             ? formatSheetMark(computed.primaryRaw)
-                            : "â€”"}
+                            : "—"}
                     </span>
                 </td>
             )}
@@ -362,7 +362,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                     >
                         {!isNotPresent && computed.hasAnyInput && computed.totalObtained !== null
                             ? formatSheetMark(computed.totalObtained)
-                            : "â€”"}
+                            : "—"}
                     </span>
                 </td>
             )}
@@ -381,7 +381,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                     <Badge variant="destructive" className="h-6 px-2 text-xs font-semibold">
                         EX
                     </Badge>
-                ) : computed.hasAnyInput && computed.grade !== "â€”" ? (
+                ) : computed.hasAnyInput && computed.grade !== "—" ? (
                     <div className="inline-flex flex-col items-center justify-center gap-0.5">
                         <Badge
                             variant={getGradeBadgeVariant(computed.grade)}
@@ -401,7 +401,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                         )}
                     </div>
                 ) : (
-                    <span className="font-mono text-[13px] text-text-disabled">â€”</span>
+                    <span className="font-mono text-[13px] text-text-disabled">—</span>
                 )}
             </td>
 
@@ -420,7 +420,7 @@ const MarksTableRow = React.memo(function MarksTableRow({
                 >
                     {!isNotPresent && computed.hasAnyInput && computed.gradePoint !== null
                         ? computed.gradePoint.toFixed(2)
-                        : "â€”"}
+                        : "—"}
                 </span>
             </td>
         </tr>
@@ -530,22 +530,22 @@ const MarksTable = React.memo(function MarksTable({
 
     const mctWeightSuffix =
         calcConfig.mctWeightPercent !== 100
-            ? ` Â· ${formatSheetMark(calcConfig.mctWeightPercent)}%`
+            ? ` · ${formatSheetMark(calcConfig.mctWeightPercent)}%`
             : "";
     const primaryWeightSuffix =
         calcConfig.primaryWeightPercent !== 100
-            ? ` Â· ${formatSheetMark(calcConfig.primaryWeightPercent)}%`
+            ? ` · ${formatSheetMark(calcConfig.primaryWeightPercent)}%`
             : "";
 
     return (
         <div className="min-w-0 max-w-full">
-            {/* â”€â”€ Excel Formula & Quick-Filter Strip â”€â”€ */}
+            {/* ── Excel Formula & Quick-Filter Strip ── */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 sm:px-5 py-2 border-b border-border bg-card">
                 <div className="flex items-center gap-2 min-w-0 flex-wrap text-xs">
                     {activeCellMeta && (
                         <>
                             <span className="inline-flex items-center rounded-md border border-border-strong/70 bg-surface-sunken px-2 py-0.5 font-mono text-xs font-semibold text-foreground tabular-nums shrink-0">
-                                Roll {activeCellMeta.student.roll} Â· {activeCellMeta.col.shortLabel}
+                                Roll {activeCellMeta.student.roll} · {activeCellMeta.col.shortLabel}
                             </span>
                             <span className="text-foreground font-medium truncate max-w-[180px] sm:max-w-[220px]">
                                 {activeCellMeta.student.name}
@@ -557,12 +557,12 @@ const MarksTable = React.memo(function MarksTable({
                                             <span>
                                                 {formatSheetMark(activeCellMeta.result.mctRaw ?? 0)}
                                                 {calcConfig.mctWeightPercent !== 100
-                                                    ? `Ã—${formatSheetMark(calcConfig.mctWeightPercent)}%`
+                                                    ? `×${formatSheetMark(calcConfig.mctWeightPercent)}%`
                                                     : ""}{" "}
                                                 +{" "}
                                                 {formatSheetMark(activeCellMeta.result.primaryRaw ?? 0)}
                                                 {calcConfig.primaryWeightPercent !== 100
-                                                    ? `Ã—${formatSheetMark(calcConfig.primaryWeightPercent)}%`
+                                                    ? `×${formatSheetMark(calcConfig.primaryWeightPercent)}%`
                                                     : ""}{" "}
                                                 =
                                             </span>
@@ -573,7 +573,7 @@ const MarksTable = React.memo(function MarksTable({
                                         <span>
                                             ({activeCellMeta.result.grade}
                                             {activeCellMeta.result.gradePoint !== null
-                                                ? ` Â· ${activeCellMeta.result.gradePoint.toFixed(2)}`
+                                                ? ` · ${activeCellMeta.result.gradePoint.toFixed(2)}`
                                                 : ""}
                                             )
                                         </span>
@@ -658,7 +658,7 @@ const MarksTable = React.memo(function MarksTable({
             ) : (
                 <div className="relative w-full max-w-full overflow-auto max-h-[70dvh] sm:max-h-[calc(100vh-17rem)] thin-scrollbar overscroll-x-contain">
                     <table className="w-full text-sm border-collapse">
-                        {/* â”€â”€ Sticky Header â”€â”€ */}
+                        {/* ── Sticky Header ── */}
                         <thead className="sticky top-0 z-20 bg-surface-sunken">
                             {useGroupedHeader ? (
                                 <>
@@ -811,7 +811,7 @@ const MarksTable = React.memo(function MarksTable({
                             )}
                         </thead>
 
-                        {/* â”€â”€ Body â”€â”€ */}
+                        {/* ── Body ── */}
                         <tbody>
                             {visibleStudents.map((student, idx) => {
                                 const entry = markEntries[student.id];
@@ -842,7 +842,7 @@ const MarksTable = React.memo(function MarksTable({
                             })}
                         </tbody>
 
-                        {/* â”€â”€ Sticky Class Summary Footer â”€â”€ */}
+                        {/* ── Sticky Class Summary Footer ── */}
                         <tfoot className="sticky bottom-0 z-20 bg-surface-sunken border-t border-border-strong/60">
                             <tr className="text-xs font-medium text-text-secondary">
                                 <td className="sticky left-0 z-30 bg-surface-sunken py-2.5 text-center font-mono text-xs font-semibold text-text-muted border-r border-border tabular-nums w-12 min-w-[48px] max-w-[48px] sm:w-16 sm:min-w-[64px] sm:max-w-[64px] px-1.5 sm:px-2.5">
@@ -861,7 +861,7 @@ const MarksTable = React.memo(function MarksTable({
 
                                 {showMctCol && (
                                     <td className="py-2.5 px-2 text-center font-mono tabular-nums border-r border-border text-foreground font-semibold">
-                                        {summary.mctAvg !== null ? formatSheetMark(summary.mctAvg) : "â€”"}
+                                        {summary.mctAvg !== null ? formatSheetMark(summary.mctAvg) : "—"}
                                     </td>
                                 )}
 
@@ -869,7 +869,7 @@ const MarksTable = React.memo(function MarksTable({
                                     <td className="py-2.5 px-2 text-center font-mono tabular-nums border-r border-border text-foreground font-semibold">
                                         {summary.primaryAvg !== null
                                             ? formatSheetMark(summary.primaryAvg)
-                                            : "â€”"}
+                                            : "—"}
                                     </td>
                                 )}
 
@@ -877,13 +877,13 @@ const MarksTable = React.memo(function MarksTable({
                                     <td className="py-2.5 px-2 text-center font-mono tabular-nums border-r border-border text-foreground font-semibold">
                                         {summary.theoryAvg !== null
                                             ? formatSheetMark(summary.theoryAvg)
-                                            : "â€”"}
+                                            : "—"}
                                     </td>
                                 )}
 
                                 {calcConfig.useDetailed && calcConfig.showMcq && (
                                     <td className="py-2.5 px-2 text-center font-mono tabular-nums border-r border-border text-foreground font-semibold">
-                                        {summary.mcqAvg !== null ? formatSheetMark(summary.mcqAvg) : "â€”"}
+                                        {summary.mcqAvg !== null ? formatSheetMark(summary.mcqAvg) : "—"}
                                     </td>
                                 )}
 
@@ -891,7 +891,7 @@ const MarksTable = React.memo(function MarksTable({
                                     <td className="py-2.5 px-2 text-center font-mono tabular-nums border-r border-border text-foreground font-semibold">
                                         {summary.practicalAvg !== null
                                             ? formatSheetMark(summary.practicalAvg)
-                                            : "â€”"}
+                                            : "—"}
                                     </td>
                                 )}
 
@@ -899,7 +899,7 @@ const MarksTable = React.memo(function MarksTable({
                                     <td className="py-2.5 px-2 text-center font-mono tabular-nums border-r border-border text-text-secondary font-semibold">
                                         {summary.primaryAvg !== null
                                             ? formatSheetMark(summary.primaryAvg)
-                                            : "â€”"}
+                                            : "—"}
                                     </td>
                                 )}
 
@@ -909,13 +909,13 @@ const MarksTable = React.memo(function MarksTable({
                                         title={
                                             summary.highestTotal !== null &&
                                             summary.lowestTotal !== null
-                                                ? `Highest: ${formatSheetMark(summary.highestTotal)} Â· Lowest: ${formatSheetMark(summary.lowestTotal)}`
+                                                ? `Highest: ${formatSheetMark(summary.highestTotal)} · Lowest: ${formatSheetMark(summary.lowestTotal)}`
                                                 : undefined
                                         }
                                     >
                                         {summary.totalAvg !== null
                                             ? formatSheetMark(summary.totalAvg)
-                                            : "â€”"}
+                                            : "—"}
                                     </td>
                                 )}
 
@@ -939,12 +939,12 @@ const MarksTable = React.memo(function MarksTable({
                                             {summary.passRate}% pass
                                         </Badge>
                                     ) : (
-                                        <span className="font-mono text-text-disabled">â€”</span>
+                                        <span className="font-mono text-text-disabled">—</span>
                                     )}
                                 </td>
 
                                 <td className="py-2.5 px-2 text-center font-mono tabular-nums text-foreground font-semibold">
-                                    {summary.avgGpa !== null ? summary.avgGpa.toFixed(2) : "â€”"}
+                                    {summary.avgGpa !== null ? summary.avgGpa.toFixed(2) : "—"}
                                 </td>
                             </tr>
                         </tfoot>

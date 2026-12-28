@@ -1760,10 +1760,11 @@ export default function MarksPage() {
                     }
 
                     if (!silent) {
+                        const unit = totalSavedRows === 1 ? "mark" : "marks";
                         toast.success(
                             tasks.length > 1
-                                ? `Saved ${totalSavedRows} marks across MCT & Semester`
-                                : `${totalSavedRows} marks saved`
+                                ? `Saved ${totalSavedRows} ${unit} across MCT & Semester`
+                                : `${totalSavedRows} ${unit} saved`
                         );
                     }
 

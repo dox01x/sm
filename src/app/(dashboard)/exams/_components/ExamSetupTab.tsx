@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RoomsTab } from "./RoomsTab";
 import { GradingTab } from "./GradingTab";
+import { useUserRole } from "@/lib/hooks/use-user-role";
 
 export type ExamSetupSection = "rooms" | "grading";
 
@@ -32,6 +33,8 @@ export function ExamSetupTab({
   refreshNonce = 0,
 }: ExamSetupTabProps) {
   const [section, setSection] = useState<ExamSetupSection>(initialSection);
+  const { role } = useUserRole();
+  const canAccessSettings = role === "super_admin" || role === "admin";
 
   useEffect(() => {
     setSection(initialSection);
@@ -66,18 +69,20 @@ export function ExamSetupTab({
           <Badge variant="neutral">Applies across all examinations</Badge>
         </div>
 
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="h-10 sm:h-9 rounded-lg border-border-strong bg-card w-full sm:w-auto justify-center gap-1.5"
-        >
-          <Link href="/settings?tab=exam_rates">
-            <Coins className="size-3.5 text-text-secondary" strokeWidth={1.75} />
-            <span>Duty &amp; paper checking rates</span>
-            <ArrowUpRight className="size-3.5 text-text-muted" strokeWidth={1.75} />
-          </Link>
-        </Button>
+        {canAccessSettings && (
+          <Button
+            asChild
+            variant="outline"
+            size="sm"
+            className="h-10 sm:h-9 rounded-lg border-border-strong bg-card w-full sm:w-auto justify-center gap-1.5"
+          >
+            <Link href="/settings?tab=exam_rates">
+              <Coins className="size-3.5 text-text-secondary" strokeWidth={1.75} />
+              <span>Duty &amp; paper checking rates</span>
+              <ArrowUpRight className="size-3.5 text-text-muted" strokeWidth={1.75} />
+            </Link>
+          </Button>
+        )}
       </div>
 
       {section === "rooms" ? (

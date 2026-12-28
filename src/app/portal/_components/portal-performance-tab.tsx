@@ -216,7 +216,7 @@ export function PortalPerformanceTab({
 
       {/* Subject Strengths & Focus Areas */}
       {subjectPerformance.length > 0 ? (
-        <section className="bg-card border border-border rounded-xl shadow-[var(--shadow-card)] p-4 sm:p-6 space-y-4">
+        <section className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] p-4 sm:p-6 space-y-4">
           <div>
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
               Subject Strengths &amp; Focus Areas

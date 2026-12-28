@@ -86,10 +86,10 @@ export default function PrintSlip({ data, copyLabel, className = '' }: PrintSlip
 
   return (
     <div
-      className={`salary-slip-root [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#475569] [--p-border:#475569] [--p-table-border:#334155] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C] ${className}`}
+      className={`salary-slip-root [--p-paper:#ffffff] [--p-ink:#090D16] [--p-ink-2:#111827] [--p-ink-3:#1E293B] [--p-fill:#E2E8F0] [--p-fill-2:#CBD5E1] [--p-hair:#1E293B] [--p-border:#1E293B] [--p-table-border:#1E293B] [--p-rule:#0F172A] [--p-accent:#3B49DF] [--p-danger:#B91C1C] ${className}`}
     >
       <div className="p-2 sm:p-3 max-w-3xl mx-auto">
-        <div className="relative pd-minimal-surface bg-[var(--p-paper)] pd-page pd-inv-sheet p-6 text-[var(--p-ink)] leading-normal select-text overflow-hidden border border-[var(--p-border)]/25 rounded-sm shadow-xs">
+        <div className="relative pd-minimal-surface bg-[var(--p-paper)] pd-page pd-inv-sheet p-6 text-[var(--p-ink)] leading-normal select-text overflow-hidden border border-[var(--p-border)]/60 rounded-sm shadow-xs">
           <div
             dangerouslySetInnerHTML={{
               __html: renderMinimalGeometricPatternSvg({ variant: 'document', local: true }),

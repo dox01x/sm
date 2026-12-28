@@ -307,7 +307,7 @@ export function AttendanceExamAlertsTab({
       teacherId: d.teacher_id,
       teacherName: d.teacher_name,
       phone: d.teacher_phone,
-      subtitle: `${d.room_name} Â· ${d.exam_date}`,
+      subtitle: `${d.room_name} · ${d.exam_date}`,
       message: buildExamDutyMessage({
         schoolName,
         teacherName: d.teacher_name,
@@ -383,7 +383,7 @@ export function AttendanceExamAlertsTab({
       toast.success(
         `Sent duty SMS to ${totalSent} teacher(s)` +
           (totalSkipped ? ` (${totalSkipped} skipped)` : "") +
-          (failedGroups > 0 ? ` Â· ${failedGroups} shift group(s) failed` : "")
+          (failedGroups > 0 ? ` · ${failedGroups} shift group(s) failed` : "")
       );
       onDispatched?.();
     } catch (err) {
@@ -491,7 +491,7 @@ export function AttendanceExamAlertsTab({
                 Today&apos;s absent students ({todayDate || "Today"})
               </h3>
               <p className="text-[13px] text-text-secondary mt-0.5 tabular-nums">
-                {absences.length} marked absent Â· {unsentAbsences.length} pending notification
+                {absences.length} marked absent · {unsentAbsences.length} pending notification
               </p>
             </div>
             <Button
@@ -803,7 +803,7 @@ export function AttendanceExamAlertsTab({
                     </TableCell>
                     <TableCell className="text-sm text-foreground">{duty.exam_name}</TableCell>
                     <TableCell className="text-[13px] tabular-nums text-text-secondary">
-                      {duty.exam_date} Â· {duty.start_time}â€“{duty.end_time}
+                      {duty.exam_date} · {duty.start_time}–{duty.end_time}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">{duty.room_name}</Badge>

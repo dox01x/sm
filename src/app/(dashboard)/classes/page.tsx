@@ -29,6 +29,8 @@ import {
     invalidateMasterCache,
 } from "@/lib/cache/master-data-cache";
 import { suggestNextGradeLevel } from "@/lib/class-normalization";
+import { useUserRole } from "@/lib/hooks/use-user-role";
+import { canAccessRoute } from "@/lib/rbac";
 
 function formatGradeLevel(numericValue: number | null | undefined): string {
     if (numericValue === null || numericValue === undefined) return "—";
@@ -39,6 +41,8 @@ function formatGradeLevel(numericValue: number | null | undefined): string {
 }
 
 export default function ClassesPage() {
+    const { role } = useUserRole();
+    const canViewStudents = canAccessRoute(role, "/students");
     const [classes, setClasses] = useState<(Class & { sections: Section[] })[]>([]);
     const [studentCounts, setStudentCounts] = useState<Record<string, number>>({});
     const [loading, setLoading] = useState(true);
@@ -310,7 +314,7 @@ export default function ClassesPage() {
 
             {/* Empty State */}
             {!loading && classes.length === 0 && (
-                <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
+                <div className="rounded-2xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
                     <div className="text-muted-foreground mb-3 flex items-center justify-center">
                         <Buildings className="w-10 h-10" strokeWidth={1.5} />
                     </div>
@@ -331,7 +335,7 @@ export default function ClassesPage() {
 
             {/* Classes Mobile Cards + Desktop Table */}
             {classes.length > 0 && (
-                <div className="rounded-xl border border-border bg-card overflow-hidden">
+                <div className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] overflow-hidden">
                     <div className="md:hidden divide-y divide-border">
                         {classes.map((cls) => (
                             <div key={cls.id} className="p-4 space-y-3">
@@ -339,20 +343,28 @@ export default function ClassesPage() {
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2">
                                             <Buildings size={16} className="text-muted-foreground shrink-0" strokeWidth={1.5} />
-                                            <Link href={`/students?classId=${cls.id}`} className="text-[15px] font-medium text-foreground hover:text-primary transition-colors truncate">
-                                                {cls.name}
-                                            </Link>
+                                            {canViewStudents ? (
+                                                <Link href={`/students?classId=${cls.id}`} className="text-[15px] font-medium text-foreground hover:text-primary transition-colors truncate">
+                                                    {cls.name}
+                                                </Link>
+                                            ) : (
+                                                <span className="text-[15px] font-medium text-foreground truncate">
+                                                    {cls.name}
+                                                </span>
+                                            )}
                                         </div>
                                         <p className="text-[13px] text-muted-foreground mt-0.5 tabular-nums">
                                             {formatGradeLevel(cls.numeric_value)} · {studentCounts[cls.id] ?? 0} students
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-1 shrink-0">
-                                        <Button asChild variant="ghost" size="icon-sm" title="View Class Roster">
-                                            <Link href={`/students?classId=${cls.id}`} aria-label={`View ${cls.name} roster`}>
-                                                <Users className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
-                                            </Link>
-                                        </Button>
+                                        {canViewStudents && (
+                                            <Button asChild variant="ghost" size="icon-sm" title="View Class Roster">
+                                                <Link href={`/students?classId=${cls.id}`} aria-label={`View ${cls.name} roster`}>
+                                                    <Users className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} />
+                                                </Link>
+                                            </Button>
+                                        )}
                                         <Button
                                             variant="ghost"
                                             size="icon-sm"
@@ -428,9 +440,13 @@ export default function ClassesPage() {
                                     <TableCell className="font-semibold text-foreground">
                                         <div className="flex items-center gap-2">
                                             <Buildings size={16} className="text-muted-foreground shrink-0" strokeWidth={1.5} />
-                                            <Link href={`/students?classId=${cls.id}`} className="hover:text-primary transition-colors truncate">
-                                                {cls.name}
-                                            </Link>
+                                            {canViewStudents ? (
+                                                <Link href={`/students?classId=${cls.id}`} className="hover:text-primary transition-colors truncate">
+                                                    {cls.name}
+                                                </Link>
+                                            ) : (
+                                                <span className="truncate">{cls.name}</span>
+                                            )}
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
@@ -469,21 +485,29 @@ export default function ClassesPage() {
                                         {cls.sections.length}
                                     </TableCell>
                                     <TableCell className="text-center font-mono text-xs tabular-nums">
-                                        <Link
-                                            href={`/students?classId=${cls.id}`}
-                                            className="font-semibold text-foreground hover:text-primary transition-colors"
-                                            title={`View enrolled students in ${cls.name}`}
-                                        >
-                                            {studentCounts[cls.id] ?? 0}
-                                        </Link>
+                                        {canViewStudents ? (
+                                            <Link
+                                                href={`/students?classId=${cls.id}`}
+                                                className="font-semibold text-foreground hover:text-primary transition-colors"
+                                                title={`View enrolled students in ${cls.name}`}
+                                            >
+                                                {studentCounts[cls.id] ?? 0}
+                                            </Link>
+                                        ) : (
+                                            <span className="font-semibold text-foreground">
+                                                {studentCounts[cls.id] ?? 0}
+                                            </span>
+                                        )}
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex items-center justify-end gap-1">
-                                            <Button asChild variant="ghost" size="icon-xs" title="View Class Roster">
-                                                <Link href={`/students?classId=${cls.id}`} aria-label={`View ${cls.name} roster`}>
-                                                    <Users className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" strokeWidth={1.75} />
-                                                </Link>
-                                            </Button>
+                                            {canViewStudents && (
+                                                <Button asChild variant="ghost" size="icon-xs" title="View Class Roster">
+                                                    <Link href={`/students?classId=${cls.id}`} aria-label={`View ${cls.name} roster`}>
+                                                        <Users className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" strokeWidth={1.75} />
+                                                    </Link>
+                                                </Button>
+                                            )}
                                             <Button variant="ghost" size="icon-xs" aria-label={`Edit ${cls.name}`} title="Edit Class" onClick={() => {
                                                 setEditingClass(cls);
                                                 setClassName(cls.name);
@@ -508,7 +532,7 @@ export default function ClassesPage() {
             )}
 
             {loading && (
-                <div className="rounded-xl border border-border bg-card p-6 space-y-3">
+                <div className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] p-6 space-y-3">
                     <div className="h-8 w-48 bg-skeleton animate-pulse rounded-md" />
                     <div className="h-32 w-full bg-skeleton animate-pulse rounded-md" />
                 </div>

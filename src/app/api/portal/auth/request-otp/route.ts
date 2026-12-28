@@ -108,23 +108,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Secondary rate limit per student identifier to prevent email bombing
-    const idLimit = await checkDistributedRateLimit({
-      key: `portal_otp_req:id:${trimmedId.toLowerCase()}`,
-      maxAttempts: 8,
-      windowSeconds: 900,
-      failClosed: true,
-    });
-    if (!idLimit.allowed) {
-      return NextResponse.json(
-        { error: "Too many verification code requests for this student. Please try again later." },
-        {
-          status: 429,
-          headers: { "Retry-After": String(idLimit.retryAfter || 900) },
-        }
-      );
-    }
-
     let supabase: SupabaseClient<Database>;
     try {
       supabase = createAdminClient();
@@ -194,48 +177,63 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
+    // Post-verification per-student 15-minute quota to prevent email bombing
+    // without allowing unauthenticated pre-auth identifier lockout DoS.
+    const studentQuota = await checkDistributedRateLimit({
+      key: `portal_otp_req:student:${matchingStudent.id}`,
+      maxAttempts: 8,
+      windowSeconds: 900,
+      failClosed: true,
+    });
+    if (!studentQuota.allowed) {
+      return NextResponse.json(
+        { error: "Too many verification code requests for this student. Please try again later." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(studentQuota.retryAfter || 900) },
+        }
+      );
+    }
+
+    // Enforce single-clock 60-second resend cooldown via distributed rate limiter
+    // so local/DB clock skew can never bypass the cooldown window.
+    const cooldownLimit = await checkDistributedRateLimit({
+      key: `portal_otp_cooldown:student:${matchingStudent.id}`,
+      maxAttempts: 1,
+      windowSeconds: PORTAL_OTP_RESEND_COOLDOWN_SECONDS,
+      failClosed: true,
+    });
+    if (!cooldownLimit.allowed) {
+      const waitSec = cooldownLimit.retryAfter || PORTAL_OTP_RESEND_COOLDOWN_SECONDS;
+      return NextResponse.json(
+        {
+          error: `A verification code was already sent. Please wait ${waitSec}s before requesting a new code.`,
+          retryAfter: waitSec,
+        },
+        { status: 429, headers: { "Retry-After": String(waitSec) } }
+      );
+    }
+
     const otpDb = supabase as unknown as OtpChallengeTableClient;
 
-    // Enforce resend cooldown
-    const { data: recentChallenge, error: recentErr } = await otpDb
+    // Invalidate any previous unconsumed challenges for this student
+    const { error: invalidateErr } = await otpDb
       .from("portal_otp_challenges")
-      .select("id, created_at")
+      .update({ consumed_at: new Date().toISOString() })
       .eq("student_id", matchingStudent.id)
-      .is("consumed_at", null)
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .is("consumed_at", null);
 
-    if (recentErr && (recentErr.code === "42P01" || recentErr.message?.includes("portal_otp_challenges"))) {
+    if (
+      invalidateErr &&
+      (invalidateErr.message?.includes("portal_otp_challenges") ||
+        (invalidateErr as { code?: string }).code === "42P01")
+    ) {
       console.error("[PortalOTP] portal_otp_challenges table missing — apply latest migration.");
       return NextResponse.json(
         { error: "OTP verification table is not initialized yet. Please contact administration." },
         { status: 503 }
       );
     }
-
-    if (recentChallenge?.created_at) {
-      const elapsedSec = Math.floor(
-        (Date.now() - new Date(recentChallenge.created_at).getTime()) / 1000
-      );
-      if (elapsedSec >= 0 && elapsedSec < PORTAL_OTP_RESEND_COOLDOWN_SECONDS) {
-        const waitSec = PORTAL_OTP_RESEND_COOLDOWN_SECONDS - elapsedSec;
-        return NextResponse.json(
-          {
-            error: `A verification code was already sent. Please wait ${waitSec}s before requesting a new code.`,
-            retryAfter: waitSec,
-          },
-          { status: 429, headers: { "Retry-After": String(waitSec) } }
-        );
-      }
-    }
-
-    // Invalidate any previous unconsumed challenges for this student
-    await otpDb
-      .from("portal_otp_challenges")
-      .update({ consumed_at: new Date().toISOString() })
-      .eq("student_id", matchingStudent.id)
-      .is("consumed_at", null);
 
     const challengeId = crypto.randomUUID();
     const otp = generateSixDigitOtp();

@@ -160,7 +160,35 @@ export async function POST(req: NextRequest) {
 
         const subject = rawSubject as unknown as SubjectRecord;
 
-        // ── 3b. Verify student existence, subject class match, and class_teacher scope ──
+        // ── 3b. Verify class_teacher scope BEFORE querying students so unassigned classes/RLS-hidden rows return 403 ──
+        let assignedSectionKeys: Set<string> | null = null;
+        if (role === "class_teacher") {
+            const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
+            if (assignErr) {
+                return NextResponse.json(
+                    { error: sanitizeApiError(assignErr, "Failed to verify class teacher permissions") },
+                    { status: 500 }
+                );
+            }
+            if (assigned.length === 0) {
+                return NextResponse.json(
+                    { error: "Forbidden: No class assignments found for your account" },
+                    { status: 403 }
+                );
+            }
+
+            const assignedClassIds = new Set(assigned.map((a) => a.class_id));
+            assignedSectionKeys = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+
+            if (!assignedClassIds.has(subject.class_id)) {
+                return NextResponse.json(
+                    { error: "Forbidden: You are not assigned to this subject's class" },
+                    { status: 403 }
+                );
+            }
+        }
+
+        // ── 3c. Verify student existence, subject class match, and class_teacher section scope ──
         const studentIds = Array.from(
             new Set([...uniqueEntries.map((e) => e.student_id), ...uniqueDeleteIds])
         );
@@ -185,6 +213,18 @@ export async function POST(req: NextRequest) {
             }
         }
 
+        if (role === "class_teacher") {
+            for (const sid of studentIds) {
+                const stu = studentMap.get(sid);
+                if (!stu || !assignedSectionKeys!.has(`${stu.class_id}:${stu.section_id}`)) {
+                    return NextResponse.json(
+                        { error: "Forbidden: You can only submit marks for your assigned class and section" },
+                        { status: 403 }
+                    );
+                }
+            }
+        }
+
         for (const sid of studentIds) {
             const stu = studentMap.get(sid);
             if (!stu) {
@@ -192,42 +232,6 @@ export async function POST(req: NextRequest) {
                     { error: `Student not found: ${sid}` },
                     { status: 400 }
                 );
-            }
-        }
-
-        if (role === "class_teacher") {
-            const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
-            if (assignErr) {
-                return NextResponse.json(
-                    { error: sanitizeApiError(assignErr, "Failed to verify class teacher permissions") },
-                    { status: 500 }
-                );
-            }
-            if (assigned.length === 0) {
-                return NextResponse.json(
-                    { error: "Forbidden: No class assignments found for your account" },
-                    { status: 403 }
-                );
-            }
-
-            const assignedClassIds = new Set(assigned.map((a) => a.class_id));
-            const assignedSectionKeys = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
-
-            if (!assignedClassIds.has(subject.class_id)) {
-                return NextResponse.json(
-                    { error: "Forbidden: You are not assigned to this subject's class" },
-                    { status: 403 }
-                );
-            }
-
-            for (const sid of studentIds) {
-                const stu = studentMap.get(sid)!;
-                if (!assignedSectionKeys.has(`${stu.class_id}:${stu.section_id}`)) {
-                    return NextResponse.json(
-                        { error: "Forbidden: You can only submit marks for your assigned class and section" },
-                        { status: 403 }
-                    );
-                }
             }
         }
 

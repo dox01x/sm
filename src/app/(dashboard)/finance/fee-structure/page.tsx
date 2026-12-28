@@ -318,26 +318,30 @@ export default function FeeStructurePage() {
       toast.info('No fee rates set to print.');
       return;
     }
-    const [schoolInfo, accountantName, { generateFeeStructureHtml }] = await Promise.all([
-      getCachedSchoolInfo(),
-      getCachedAccountantName(),
-      import('@/lib/print'),
-    ]);
-    const schoolWithSignatories = schoolInfo
-      ? { ...schoolInfo, accountant_name: accountantName || undefined }
-      : null;
-    const rows = fees.map((f) => ({
-      className: f.class_name,
-      feeType: f.fee_type,
-      amount: Number(f.amount || 0),
-      description: f.description,
-      academicYear: f.academic_year || form.academic_year,
-      isActive: f.is_active !== false,
-    }));
-    const html = generateFeeStructureHtml(rows, schoolWithSignatories, {
-      academicYear: form.academic_year,
-    });
-    printHtml(html);
+    try {
+      const [schoolInfo, accountantName, { generateFeeStructureHtml }] = await Promise.all([
+        getCachedSchoolInfo(),
+        getCachedAccountantName(),
+        import('@/lib/print'),
+      ]);
+      const schoolWithSignatories = schoolInfo
+        ? { ...schoolInfo, accountant_name: accountantName || undefined }
+        : null;
+      const rows = fees.map((f) => ({
+        className: f.class_name,
+        feeType: f.fee_type,
+        amount: Number(f.amount || 0),
+        description: f.description,
+        academicYear: f.academic_year || form.academic_year,
+        isActive: f.is_active !== false,
+      }));
+      const html = generateFeeStructureHtml(rows, schoolWithSignatories, {
+        academicYear: form.academic_year,
+      });
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate fee structure print preview. Please try again.");
+    }
   };
 
   return (
@@ -519,7 +523,7 @@ export default function FeeStructurePage() {
                       </div>
 
                       {/* Mobile Stacked Card View */}
-                      <div className="md:hidden divide-y divide-border border border-border rounded-xl overflow-hidden bg-card">
+                      <div className="md:hidden divide-y divide-border border border-border rounded-2xl overflow-hidden bg-card">
                         {items.map(f => {
                           const isEditing = editingId === f.id;
                           const feeLabel = formatFeeLabel(f.fee_type, f.description);
@@ -607,7 +611,7 @@ export default function FeeStructurePage() {
                               <TableHead>Fee Type</TableHead>
                               <TableHead>Frequency</TableHead>
                               <TableHead className="text-right">Amount</TableHead>
-                              <TableHead className="text-right w-20">Actions</TableHead>
+                              {canManage && <TableHead className="text-right w-20">Actions</TableHead>}
                             </TableRow>
                           </TableHeader>
                           <TableBody>
@@ -640,6 +644,7 @@ export default function FeeStructurePage() {
                                       <span className="font-mono font-semibold text-xs text-foreground tabular-nums">{formatTaka(f.amount)}</span>
                                     )}
                                   </TableCell>
+                                  {canManage && (
                                   <TableCell className="text-right">
                                     {isEditing ? (
                                       <div className="flex gap-1 justify-end">
@@ -652,35 +657,32 @@ export default function FeeStructurePage() {
                                       </div>
                                     ) : (
                                       <div className="flex gap-1 justify-end">
-                                        {canManage && (
-                                          <Button
-                                            type="button"
-                                            size="icon-xs"
-                                            variant="ghost"
-                                            className="text-text-muted hover:text-foreground"
-                                            onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
-                                            title="Edit Rate"
-                                            aria-label={`Edit Rate (${feeLabel})`}
-                                          >
-                                            <Pencil className="w-3 h-3" />
-                                          </Button>
-                                        )}
-                                        {canManage && (
-                                          <Button
-                                            type="button"
-                                            size="icon"
-                                            variant="ghost"
-                                            className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-                                            onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
-                                            title="Delete Component"
-                                            aria-label={`Delete Component (${feeLabel})`}
-                                          >
-                                            <Trash2 size={13} strokeWidth={1.8} />
-                                          </Button>
-                                        )}
+                                        <Button
+                                          type="button"
+                                          size="icon-xs"
+                                          variant="ghost"
+                                          className="text-text-muted hover:text-foreground"
+                                          onClick={() => { setEditingId(f.id); setEditAmount(f.amount.toString()); }}
+                                          title="Edit Rate"
+                                          aria-label={`Edit Rate (${feeLabel})`}
+                                        >
+                                          <Pencil className="w-3 h-3" />
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          size="icon"
+                                          variant="ghost"
+                                          className="h-7 w-7 rounded-md text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                                          onClick={() => setDeleteConfirm({ open: true, id: f.id, loading: false })}
+                                          title="Delete Component"
+                                          aria-label={`Delete Component (${feeLabel})`}
+                                        >
+                                          <Trash2 size={13} strokeWidth={1.8} />
+                                        </Button>
                                       </div>
                                     )}
                                   </TableCell>
+                                  )}
                                 </TableRow>
                               );
                             })}

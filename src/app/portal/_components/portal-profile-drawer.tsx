@@ -5,6 +5,7 @@ import {
   Drawer,
   DrawerBody,
   DrawerContent,
+  DrawerDescription,
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
@@ -36,6 +37,9 @@ export function PortalProfileDrawer({
             <UserCheck className="size-5 text-primary" strokeWidth={1.75} />
             Student details
           </DrawerTitle>
+          <DrawerDescription className="sr-only">
+            Student registration, parent contact, address, and transport information.
+          </DrawerDescription>
         </DrawerHeader>
 
         <DrawerBody className="space-y-5 text-xs">
@@ -133,7 +137,7 @@ export function PortalProfileDrawer({
                   Present Address
                 </span>
                 <span className="font-medium text-foreground block mt-0.5">
-                  {student.present_address || "On file with office"}
+                  {student.present_address || student.address || "On file with office"}
                 </span>
               </div>
               <div>
@@ -141,7 +145,7 @@ export function PortalProfileDrawer({
                   Permanent Address
                 </span>
                 <span className="font-medium text-foreground block mt-0.5">
-                  {student.permanent_address || "On file with office"}
+                  {student.permanent_address || student.address || "On file with office"}
                 </span>
               </div>
             </div>

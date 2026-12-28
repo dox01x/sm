@@ -317,7 +317,11 @@ function MessagesCenterContent() {
       <PageHeader
         icon={MessageSquare}
         title={ROUTE_TERMINOLOGY["/administration/messages"].title}
-        subtitle="Send due fee reminders, attendance and exam alerts, broadcasts, and reply to guardian conversations."
+        subtitle={
+          canSeeDues
+            ? "Send due fee reminders, attendance and exam alerts, broadcasts, and reply to guardian conversations."
+            : "Send attendance and exam alerts, class broadcasts, and reply to guardian conversations."
+        }
         actions={
           <div className="flex items-center gap-2">
             <Button

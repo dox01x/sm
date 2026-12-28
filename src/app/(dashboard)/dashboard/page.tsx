@@ -175,7 +175,7 @@ async function DashboardDataSection({
       sharedRecentPaymentsPromise,
       classesPromise
     ),
-    getAcademicMetrics(supabase, bounds, roleContext),
+    getAcademicMetrics(supabase, bounds, roleContext, sharedStudentRosterPromise),
     getOperationsMetrics(supabase, roleContext, sharedNoticesPromise),
     getActivityFeed(
       supabase,

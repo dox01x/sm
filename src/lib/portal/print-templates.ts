@@ -30,7 +30,6 @@ import {
   renderDocFooter,
   wrapInPrintHtml,
   generateMarksheetHtml,
-  generateAdmitCardHtml,
 } from "@/lib/print-document-builder";
 import {
   PORTAL_DAY_NAMES,
@@ -495,7 +494,7 @@ export function printPortalClassRoutine(data: StudentPortalData): void {
         <tr>
           <td data-emphasis="true" style="width: 22%; background: var(--p-fill); text-align: center; vertical-align: top; padding-top: 3mm; font-size: 10pt;">
             ${d.dayName}
-            <div data-regular="true" style="font-size: 8pt; color: var(--p-ink-3); margin-top: 1mm;">${d.periods.length} Periods</div>
+            <div data-regular="true" style="font-size: 8pt; color: var(--p-ink-3); margin-top: 1mm;">${d.periods.length} ${d.periods.length === 1 ? "Period" : "Periods"}</div>
           </td>
           <td style="vertical-align: top; padding: 2.5mm 3mm;">
             ${periodCards}
@@ -676,59 +675,60 @@ export function printPortalExamRoutine(
 }
 
 /**
- * Generates and prints an official admit card for the selected exam.
+ * Requests and prints an official fee-verified admit card for the selected exam
+ * via the server-gated `/api/exams/admit-cards/generate` endpoint.
  */
-export function printPortalAdmitCard(
+export async function printPortalAdmitCard(
   data: StudentPortalData,
   targetExamName?: string
-): void {
-  if (!data?.student) return;
-  const { student, schoolInfo, examSchedules } = data;
+): Promise<{ ok: boolean; error?: string }> {
+  if (!data?.student) {
+    return { ok: false, error: "Student record unavailable." };
+  }
+  const { examSchedules } = data;
 
-  const scheduleExamsList = Array.from(
-    new Set(
-      examSchedules.map((es) => es.exams?.name).filter((name): name is string => Boolean(name))
-    )
-  );
-
-  const relevantSchedules =
+  const matchedSchedule =
     targetExamName && targetExamName !== "all"
-      ? examSchedules.filter((s) => s.exams?.name === targetExamName)
-      : examSchedules;
+      ? examSchedules.find((s) => s.exams?.name === targetExamName)
+      : examSchedules[0];
 
-  const examTitle =
-    targetExamName && targetExamName !== "all"
-      ? targetExamName
-      : scheduleExamsList[0] || "Upcoming Examination";
-  const yearStr = String(schoolInfo?.current_academic_year || new Date().getFullYear());
-
-  const scheduleItems = relevantSchedules.map((s) => {
-    const d = s.exam_date ? formatDhakaDate(s.exam_date) : "TBA";
-    const start = s.start_time ? String(s.start_time).slice(0, 5) : "";
-    const end = s.end_time ? String(s.end_time).slice(0, 5) : "";
+  const examId = matchedSchedule?.exam_id || matchedSchedule?.exams?.id || "";
+  if (!examId) {
     return {
-      date: d,
-      subject: s.subjects?.name || "Subject",
-      time: start && end ? `${start} - ${end}` : start || "TBA",
-      room: s.rooms?.name || undefined,
+      ok: false,
+      error: "No scheduled examination found for an admit card.",
     };
-  });
+  }
 
-  const html = generateAdmitCardHtml(
-    {
-      serialNo: generateDocumentCode("ADM", { year: yearStr }),
-      examName: examTitle,
-      academicYear: yearStr,
-      studentName: student.name,
-      fatherName: student.father_name || undefined,
-      className: student.classes?.name || "—",
-      sectionName: student.sections?.name || undefined,
-      roll: String(student.roll || "—"),
-      studentId: String(student.student_id || student.roll || ""),
-      schedule: scheduleItems,
-    },
-    (schoolInfo || null) as unknown as PrintSchoolInfo
-  );
+  try {
+    const res = await fetch("/api/exams/admit-cards/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        exam_id: examId,
+        layout: "single",
+      }),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      success?: boolean;
+      error?: string;
+      data?: { html?: string };
+    };
+    if (!res.ok || !json.success || !json.data?.html) {
+      return {
+        ok: false,
+        error:
+          json.error ||
+          "Admit card is locked until the fee for this examination is paid.",
+      };
+    }
 
-  printHtml(html);
+    printHtml(json.data.html);
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error: "Unable to load admit card right now. Please try again.",
+    };
+  }
 }

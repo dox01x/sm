@@ -627,72 +627,83 @@ export default function StudentDetailPage({
   };
 
   const handlePrintIdCard = async () => {
-    const { generateStudentIdCardHtml } = await import("@/lib/print-document-builder");
-    const html = generateStudentIdCardHtml(
-      {
-        id: student.id,
-        name: student.name,
-        roll: student.roll,
-        studentId: student.student_id || student.roll,
-        className: student.classes?.name || "—",
-        sectionName: student.sections?.name || "—",
-        bloodGroup: student.blood_group || undefined,
-        photoUrl: student.photo_url || undefined,
-        guardianName: student.father_name || student.mother_name || undefined,
-        emergencyPhone: student.phone || undefined,
-        address: student.address || undefined,
-        academicYear: currentYear,
-      },
-      printSchool
-    );
-    setPrintPreview({
-      open: true,
-      title: `Student ID Card (CR80) — ${student.name}`,
-      html,
-      landscape: false,
-    });
+    try {
+      const { generateStudentIdCardHtml } = await import("@/lib/print-document-builder");
+      const html = generateStudentIdCardHtml(
+        {
+          id: student.id,
+          name: student.name,
+          roll: student.roll,
+          studentId: student.student_id || undefined,
+          className: student.classes?.name || "",
+          sectionName: student.sections?.name || undefined,
+          groupName: student.group_name || undefined,
+          dateOfBirth: student.date_of_birth || undefined,
+          bloodGroup: student.blood_group || undefined,
+          photoUrl: student.photo_url || undefined,
+          guardianName: student.father_name || student.mother_name || undefined,
+          emergencyPhone: student.phone || undefined,
+          address: student.address || undefined,
+          academicYear: currentYear,
+        },
+        printSchool
+      );
+      setPrintPreview({
+        open: true,
+        title: `Student ID Card (CR80) — ${student.name}`,
+        html,
+        landscape: false,
+      });
+    } catch {
+      toast.error("Failed to generate student ID card. Please try again.");
+    }
   };
 
   const handlePrintAdmissionForm = async () => {
-    const { generateAdmissionFormHtml } = await import("@/lib/print-document-builder");
-    const html = generateAdmissionFormHtml(
-      {
-        formNo: generateDocumentCode("AFM", { year: currentYear }),
-        seekingClass: student.classes?.name || undefined,
-        studentName: student.name,
-        gender: student.gender || undefined,
-        dateOfBirth: student.date_of_birth || undefined,
-        bloodGroup: student.blood_group || undefined,
-        fatherName: student.father_name || undefined,
-        motherName: student.mother_name || undefined,
-        fatherPhone: student.phone || undefined,
-        emergencyContact: student.phone || undefined,
-        presentAddress: student.address || undefined,
-        permanentAddress: student.permanent_address || student.address || undefined,
-      },
-      printSchool
-    );
-    setPrintPreview({
-      open: true,
-      title: `Admission Form — ${student.name}`,
-      html,
-      landscape: false,
-    });
+    try {
+      const { generateAdmissionFormHtml } = await import("@/lib/print-document-builder");
+      const html = generateAdmissionFormHtml(
+        {
+          formNo: generateDocumentCode("AFM", { year: currentYear }),
+          seekingClass: student.classes?.name || undefined,
+          studentName: student.name,
+          gender: student.gender || undefined,
+          dateOfBirth: student.date_of_birth || undefined,
+          bloodGroup: student.blood_group || undefined,
+          fatherName: student.father_name || undefined,
+          motherName: student.mother_name || undefined,
+          fatherPhone: student.phone || undefined,
+          emergencyContact: student.phone || undefined,
+          presentAddress: student.address || undefined,
+          permanentAddress: student.permanent_address || student.address || undefined,
+        },
+        printSchool
+      );
+      setPrintPreview({
+        open: true,
+        title: `Admission Form — ${student.name}`,
+        html,
+        landscape: false,
+      });
+    } catch {
+      toast.error("Failed to generate admission form. Please try again.");
+    }
   };
 
   const handlePrintProgressReport = async () => {
-    const {
-      renderCompactHeader,
-      renderDocTitle,
-      renderSignatureBlocks,
-      renderDocFooter,
-      wrapInPrintHtml,
-    } = await import("@/lib/print-document-builder");
+    try {
+      const {
+        renderCompactHeader,
+        renderDocTitle,
+        renderSignatureBlocks,
+        renderDocFooter,
+        wrapInPrintHtml,
+      } = await import("@/lib/print-document-builder");
 
-    const resultsRowsHtml = results
-      .map((r) => {
-        const examName = exams.find((e) => e.id === r.exam_id)?.name || "Examination";
-        return `
+      const resultsRowsHtml = results
+        .map((r) => {
+          const examName = exams.find((e) => e.id === r.exam_id)?.name || "Examination";
+          return `
           <tr>
             <td data-emphasis="true">${escapeHtml(examName)}</td>
             <td class="pd-text-center pd-mono">${escapeHtml(r.academic_year || currentYear)}</td>
@@ -702,22 +713,22 @@ export default function StudentDetailPage({
             <td class="pd-text-center" data-emphasis="true">${escapeHtml(r.grade || "—")}</td>
           </tr>
         `;
-      })
-      .join("");
+        })
+        .join("");
 
-    const marksRowsHtml = marks
-      .map(
-        (m) => `
+      const marksRowsHtml = marks
+        .map(
+          (m) => `
           <tr>
             <td data-emphasis="true">${escapeHtml(m.subjects?.name || "Subject")}</td>
             <td>${escapeHtml(m.exams?.name || "Examination")}</td>
             <td class="pd-text-center pd-mono" data-emphasis="true">${m.total ?? "—"}</td>
           </tr>
         `
-      )
-      .join("");
+        )
+        .join("");
 
-    const body = `
+      const body = `
       <div style="position: relative;">
         <div class="pd-doc-content">
           ${renderCompactHeader(printSchool)}
@@ -774,21 +785,24 @@ export default function StudentDetailPage({
       </div>
     `;
 
-    const html = wrapInPrintHtml({
-      title: `Academic_Progress_Report_${student.name.replace(/\s+/g, "_")}`,
-      body,
-      orientation: "portrait",
-      theme: "minimal",
-      minimalVariant: "flow",
-      school: printSchool,
-    });
+      const html = wrapInPrintHtml({
+        title: `Academic_Progress_Report_${student.name.replace(/\s+/g, "_")}`,
+        body,
+        orientation: "portrait",
+        theme: "minimal",
+        minimalVariant: "flow",
+        school: printSchool,
+      });
 
-    setPrintPreview({
-      open: true,
-      title: `Academic Progress Report — ${student.name}`,
-      html,
-      landscape: false,
-    });
+      setPrintPreview({
+        open: true,
+        title: `Academic Progress Report — ${student.name}`,
+        html,
+        landscape: false,
+      });
+    } catch {
+      toast.error("Failed to generate academic progress report. Please try again.");
+    }
   };
 
   const attendanceKpiItems: KpiStripItem[] = [

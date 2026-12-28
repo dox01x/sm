@@ -17,7 +17,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 
-/* â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Types ─────────────────────────────────────────────────── */
 
 export type SidebarVariant = "default" | "collapsible";
 
@@ -68,7 +68,7 @@ export interface SidebarToggleProps
   onToggle?: () => void;
 }
 
-/* â”€â”€â”€ Context â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Context ───────────────────────────────────────────────── */
 
 type SidebarContextValue = {
   variant: SidebarVariant;
@@ -88,7 +88,7 @@ function useSidebarContext() {
   return ctx;
 }
 
-/* â”€â”€â”€ Shared item styling â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Shared item styling ───────────────────────────────────── */
 
 const itemBaseClasses = cn(
   "group/sidebar-item relative flex w-full items-center gap-2.5 rounded-lg px-3",
@@ -112,7 +112,7 @@ const activePillClasses = cn(
   "bg-[var(--sidebar-accent)] border border-primary/15 dark:border-primary/25"
 );
 
-/* â”€â”€â”€ <Sidebar> â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── <Sidebar> ─────────────────────────────────────────────── */
 
 export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
   (
@@ -195,7 +195,7 @@ export const Sidebar = React.forwardRef<HTMLElement, SidebarProps>(
 );
 Sidebar.displayName = "Sidebar";
 
-/* â”€â”€â”€ <SidebarHeader> â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── <SidebarHeader> ───────────────────────────────────────── */
 
 export const SidebarHeader = React.forwardRef<
   HTMLDivElement,
@@ -257,7 +257,7 @@ export const SidebarHeader = React.forwardRef<
 });
 SidebarHeader.displayName = "SidebarHeader";
 
-/* â”€â”€â”€ <SidebarNav> â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── <SidebarNav> ──────────────────────────────────────────── */
 
 export const SidebarNav = React.forwardRef<HTMLDivElement, SidebarNavProps>(
   ({ className, children, ...props }, ref) => {
@@ -280,7 +280,7 @@ export const SidebarNav = React.forwardRef<HTMLDivElement, SidebarNavProps>(
 );
 SidebarNav.displayName = "SidebarNav";
 
-/* â”€â”€â”€ <SidebarSection> â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── <SidebarSection> ──────────────────────────────────────── */
 
 export const SidebarSection = React.forwardRef<
   HTMLDivElement,
@@ -309,7 +309,7 @@ export const SidebarSection = React.forwardRef<
 });
 SidebarSection.displayName = "SidebarSection";
 
-/* â”€â”€â”€ <SidebarDivider> â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── <SidebarDivider> ──────────────────────────────────────── */
 
 export function SidebarDivider({ className }: { className?: string }) {
   return (
@@ -321,13 +321,13 @@ export function SidebarDivider({ className }: { className?: string }) {
   );
 }
 
-/* â”€â”€â”€ Active pill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── Active pill ───────────────────────────────────────────── */
 
 function ActivePill() {
   return <span aria-hidden="true" className={activePillClasses} />;
 }
 
-/* â”€â”€â”€ <SidebarItem> â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── <SidebarItem> ─────────────────────────────────────────── */
 
 export const SidebarItem = React.forwardRef<
   HTMLButtonElement,
@@ -432,7 +432,7 @@ export const SidebarItem = React.forwardRef<
 );
 SidebarItem.displayName = "SidebarItem";
 
-/* â”€â”€â”€ <SidebarNested> â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── <SidebarNested> ───────────────────────────────────────── */
 
 export const SidebarNested = React.forwardRef<
   HTMLDivElement,
@@ -609,7 +609,7 @@ export const SidebarNested = React.forwardRef<
 );
 SidebarNested.displayName = "SidebarNested";
 
-/* â”€â”€â”€ <SidebarToggle> â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
+/* ─── <SidebarToggle> ───────────────────────────────────────── */
 
 export const SidebarToggle = React.forwardRef<
   HTMLButtonElement,

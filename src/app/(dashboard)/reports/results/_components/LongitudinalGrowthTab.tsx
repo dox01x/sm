@@ -230,7 +230,7 @@ export function LongitudinalGrowthTab({
   return (
     <div className="space-y-6">
       {/* Comparative Selection Bar */}
-      <div className="p-4 rounded-xl bg-card border border-border">
+      <div className="p-4 rounded-2xl bg-card border border-border shadow-[var(--shadow-card)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-[15px] font-semibold text-foreground flex items-center gap-2">
@@ -281,7 +281,7 @@ export function LongitudinalGrowthTab({
       </div>
 
       {!growth && !loading && (
-        <div className="rounded-xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
+        <div className="rounded-2xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
           <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 mx-auto">
             <TrendingUp className="w-6 h-6" />
           </div>
@@ -301,7 +301,7 @@ export function LongitudinalGrowthTab({
             <button
               type="button"
               aria-pressed={viewMode === "roster" && filterTrajectory === "all"}
-              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "all" ? "ring-2 ring-primary/20 bg-primary/5" : "" }`}
+              className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "all" ? "ring-2 ring-primary/20 bg-primary/5" : "" }`}
               onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory("all");
@@ -339,7 +339,7 @@ export function LongitudinalGrowthTab({
             <button
               type="button"
               aria-pressed={viewMode === "roster" && filterTrajectory === "improved"}
-              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode ==="roster" && filterTrajectory ==="improved" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
+              className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode ==="roster" && filterTrajectory ==="improved" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
               onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "improved" ? "all" : "improved");
@@ -369,7 +369,7 @@ export function LongitudinalGrowthTab({
             <button
               type="button"
               aria-pressed={viewMode === "roster" && filterTrajectory === "declined"}
-              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode ==="roster" && filterTrajectory ==="declined" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
+              className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode ==="roster" && filterTrajectory ==="declined" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
               onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "declined" ? "all" : "declined");
@@ -399,7 +399,7 @@ export function LongitudinalGrowthTab({
             <button
               type="button"
               aria-pressed={viewMode === "roster" && filterTrajectory === "unchanged"}
-              className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "unchanged" ? "ring-2 ring-muted-foreground/20 bg-surface-sunken" : "" }`}
+              className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ viewMode === "roster" && filterTrajectory === "unchanged" ? "ring-2 ring-muted-foreground/20 bg-surface-sunken" : "" }`}
               onClick={() => {
                 setViewMode("roster");
                 setFilterTrajectory(filterTrajectory === "unchanged" ? "all" : "unchanged");
@@ -1069,7 +1069,7 @@ export function LongitudinalGrowthTab({
                   <button
                     type="button"
                     aria-pressed={marginalStatusFilter === "all"}
-                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="all" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
+                    className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="all" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
                     onClick={() => setMarginalStatusFilter("all")}
                   >
                     <div className="p-4">
@@ -1096,7 +1096,7 @@ export function LongitudinalGrowthTab({
                   <button
                     type="button"
                     aria-pressed={marginalStatusFilter === "improved"}
-                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="improved" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
+                    className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="improved" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
                     onClick={() => setMarginalStatusFilter(marginalStatusFilter === "improved" ? "all" : "improved")}
                   >
                     <div className="p-4">
@@ -1125,7 +1125,7 @@ export function LongitudinalGrowthTab({
                   <button
                     type="button"
                     aria-pressed={marginalStatusFilter === "retained"}
-                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="retained" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
+                    className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="retained" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
                     onClick={() => setMarginalStatusFilter(marginalStatusFilter === "retained" ? "all" : "retained")}
                   >
                     <div className="p-4">
@@ -1154,7 +1154,7 @@ export function LongitudinalGrowthTab({
                   <button
                     type="button"
                     aria-pressed={marginalStatusFilter === "regressed"}
-                    className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="regressed" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
+                    className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ marginalStatusFilter ==="regressed" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
                     onClick={() => setMarginalStatusFilter(marginalStatusFilter === "regressed" ? "all" : "regressed")}
                   >
                     <div className="p-4">
@@ -1351,7 +1351,7 @@ export function LongitudinalGrowthTab({
                 <button
                   type="button"
                   aria-pressed={chronicStatusFilter === "deteriorated"}
-                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="deteriorated" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
+                  className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="deteriorated" ?"ring-2 ring-[var(--danger-border)] bg-[var(--danger-bg)]" :"" }`}
                   onClick={() => setChronicStatusFilter(chronicStatusFilter === "deteriorated" ? "all" : "deteriorated")}
                 >
                   <div className="p-4">
@@ -1380,7 +1380,7 @@ export function LongitudinalGrowthTab({
                 <button
                   type="button"
                   aria-pressed={chronicStatusFilter === "improved_fail"}
-                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="improved_fail" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
+                  className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--warning)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="improved_fail" ?"ring-2 ring-[var(--warning-border)] bg-[var(--warning-bg)]" :"" }`}
                   onClick={() => setChronicStatusFilter(chronicStatusFilter === "improved_fail" ? "all" : "improved_fail")}
                 >
                   <div className="p-4">
@@ -1409,7 +1409,7 @@ export function LongitudinalGrowthTab({
                 <button
                   type="button"
                   aria-pressed={chronicStatusFilter === "recovered"}
-                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="recovered" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
+                  className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-[var(--success)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter ==="recovered" ?"ring-2 ring-[var(--success-border)] bg-[var(--success-bg)]" :"" }`}
                   onClick={() => setChronicStatusFilter(chronicStatusFilter === "recovered" ? "all" : "recovered")}
                 >
                   <div className="p-4">
@@ -1438,7 +1438,7 @@ export function LongitudinalGrowthTab({
                 <button
                   type="button"
                   aria-pressed={chronicStatusFilter === "all"}
-                  className={`w-full text-left rounded-xl border bg-card text-card-foreground border-border cursor-pointer transition-colors hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "all" ? "ring-2 ring-muted-foreground/20 bg-surface-sunken" : "" }`}
+                  className={`w-full text-left rounded-2xl border bg-card text-card-foreground border-border shadow-[var(--shadow-card)] cursor-pointer transition-colors hover:border-muted-foreground/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${ chronicStatusFilter === "all" ? "ring-2 ring-muted-foreground/20 bg-surface-sunken" : "" }`}
                   onClick={() => setChronicStatusFilter("all")}
                 >
                   <div className="p-4">

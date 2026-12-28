@@ -577,7 +577,7 @@ const KEYBOARD_SHORTCUT_GROUPS = [
   {
     title: "Navigation & Search",
     items: [
-      { keys: ["âŒ˜K", "Ctrl+K"], description: "Open Command Palette" },
+      { keys: ["⌘K", "Ctrl+K"], description: "Open Command Palette" },
       { keys: ["/"], description: "Quick-open search" },
       { keys: ["?"], description: "Open Keyboard Shortcuts & Guide" },
       { keys: ["Esc"], description: "Close open dialogs or drawers" },
@@ -586,7 +586,7 @@ const KEYBOARD_SHORTCUT_GROUPS = [
   {
     title: "Daily Attendance Register",
     items: [
-      { keys: ["â†‘", "â†“"], description: "Move between student rows" },
+      { keys: ["↑", "↓"], description: "Move between student rows" },
       { keys: ["P"], description: "Mark selected student Present" },
       { keys: ["A"], description: "Mark selected student Absent" },
     ],
@@ -595,7 +595,7 @@ const KEYBOARD_SHORTCUT_GROUPS = [
     title: "Marks Tabulation",
     items: [
       {
-        keys: ["Ctrl+V", "âŒ˜V"],
+        keys: ["Ctrl+V", "⌘V"],
         description: "Paste marks directly from Excel or Google Sheets",
       },
       {
@@ -898,7 +898,7 @@ export function Header({
   );
 
   useEffect(() => {
-    document.title = `${meta.title} â€” ${formattedSchoolName}`;
+    document.title = `${meta.title} — ${formattedSchoolName}`;
   }, [meta.title, formattedSchoolName]);
 
   const openMobileSidebar = useCallback(() => {

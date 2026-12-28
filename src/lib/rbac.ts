@@ -34,6 +34,7 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   // Examination & Marks — admin + exam_controller + class_teacher (marks only)
   { path: "/marks", roles: ["super_admin", "admin", "exam_controller", "class_teacher"] },
   { path: "/exams", roles: ["super_admin", "admin", "exam_controller"] },
+  { path: "/admit-cards", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
   { path: "/results", roles: ["super_admin", "admin", "exam_controller"] },
 
   // Academic & Reports
@@ -41,6 +42,7 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   { path: "/classes", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/subjects", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/reports/results", roles: ["super_admin", "admin", "exam_controller"] },
+  { path: "/reports/students", roles: ["super_admin", "admin"] },
   { path: "/reports", roles: ["super_admin", "admin", "exam_controller", "accountant"] },
 
   // Administration

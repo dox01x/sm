@@ -29,6 +29,7 @@ interface PortalDuesTabProps {
   studentId: string;
   dues: PortalDuesSummary;
   payments: PortalPayment[];
+  availableGateways?: Array<"sslcommerz" | "bkash">;
   onPrintReceipt: (payment: PortalPayment, format: "standard" | "dual") => void;
   onPaymentComplete?: () => void;
 }
@@ -41,16 +42,22 @@ export function PortalDuesTab({
   studentId,
   dues,
   payments,
+  availableGateways = [],
   onPrintReceipt,
-  onPaymentComplete,
 }: PortalDuesTabProps) {
   const [paying, setPaying] = useState(false);
-  const [gateway, setGateway] = useState<"sslcommerz" | "bkash">("sslcommerz");
+  const [selectedGateway, setSelectedGateway] = useState<"sslcommerz" | "bkash">(
+    availableGateways[0] ?? "sslcommerz"
+  );
+  const gateway = availableGateways.includes(selectedGateway)
+    ? selectedGateway
+    : (availableGateways[0] ?? "sslcommerz");
+  const hasOnlinePayment = availableGateways.length > 0;
   const paidAmount = Math.max(0, dues.totalPaid);
   const outstandingAmount = Math.max(0, dues.totalOutstanding);
 
   const handlePayOnline = async () => {
-    if (paying || outstandingAmount <= 0) return;
+    if (paying || outstandingAmount <= 0 || !hasOnlinePayment) return;
     const yearNum = Number(dues.academicYear) || new Date().getFullYear();
 
     const monthlyItems = dues.months
@@ -100,6 +107,7 @@ export function PortalDuesTab({
 
       const json = (await res.json().catch(() => ({}))) as {
         success?: boolean;
+        data?: { redirect_url?: string };
         redirect_url?: string;
         error?: string;
       };
@@ -109,13 +117,15 @@ export function PortalDuesTab({
         return;
       }
 
-      if (json.redirect_url) {
-        window.location.href = json.redirect_url;
+      const redirectUrl = json.data?.redirect_url ?? json.redirect_url;
+      if (redirectUrl) {
+        window.location.assign(redirectUrl);
         return;
       }
 
-      toast.success("Payment initiated successfully.");
-      onPaymentComplete?.();
+      toast.error(
+        "Payment gateway did not return a checkout link. Please try again or pay at the office."
+      );
     } catch {
       toast.error("Failed to connect to online payment gateway.");
     } finally {
@@ -137,37 +147,51 @@ export function PortalDuesTab({
                 Due: {formatTaka(dues.totalOutstanding)}
               </h2>
               <p className="text-xs sm:text-sm opacity-90 mt-0.5">
-                Pay at the office or online below.
+                {hasOnlinePayment
+                  ? "Pay at the office or online below."
+                  : "Please pay at the school office counter."}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
-            <Select
-              value={gateway}
-              onValueChange={(val) => setGateway(val as "sslcommerz" | "bkash")}
-              disabled={paying}
-            >
-              <SelectTrigger
-                aria-label="Select payment gateway"
-                className="w-[176px] min-h-11 sm:min-h-0 border-[var(--danger-border)] bg-card text-foreground"
+          {hasOnlinePayment && (
+            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+              {availableGateways.length > 1 && (
+                <Select
+                  value={gateway}
+                  onValueChange={(val) => setSelectedGateway(val as "sslcommerz" | "bkash")}
+                  disabled={paying}
+                >
+                  <SelectTrigger
+                    aria-label="Select payment gateway"
+                    className="w-[210px] min-h-11 sm:min-h-0 border-[var(--danger-border)] bg-card text-foreground"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableGateways.includes("sslcommerz") && (
+                      <SelectItem value="sslcommerz">Card / Mobile banking</SelectItem>
+                    )}
+                    {availableGateways.includes("bkash") && (
+                      <SelectItem value="bkash">bKash</SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
+              )}
+              <Button
+                type="button"
+                onClick={() => void handlePayOnline()}
+                disabled={paying}
+                className="gap-1.5 min-h-11 sm:min-h-0"
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="sslcommerz">Card / Mobile banking</SelectItem>
-                <SelectItem value="bkash">bKash</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button
-              type="button"
-              onClick={() => void handlePayOnline()}
-              disabled={paying}
-              className="gap-1.5 min-h-11 sm:min-h-0"
-            >
-              {paying ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
-              {paying ? "Redirecting..." : "Pay online"}
-            </Button>
-          </div>
+                {paying ? <Loader2 className="size-4 animate-spin" /> : <CreditCard className="size-4" />}
+                {paying
+                  ? "Redirecting..."
+                  : availableGateways.length === 1 && gateway === "bkash"
+                    ? "Pay with bKash"
+                    : "Pay online"}
+              </Button>
+            </div>
+          )}
         </div>
       ) : (
         <div
@@ -383,7 +407,15 @@ export function PortalDuesTab({
                     </span>
                   </div>
                   <p className="text-[13.5px] font-semibold text-foreground">
-                    {pay.fee_type || "Tuition Fee"}{" "}
+                    {(() => {
+                      const raw = (pay.fee_type || "").trim().toLowerCase();
+                      if (!raw || raw === "tuition") return "Tuition Fee";
+                      if (raw === "multiple") return "Multiple Fees";
+                      return raw
+                        .replace(/_/g, " ")
+                        .replace(/\bmct\b/gi, "MCT")
+                        .replace(/\b\w/g, (c) => c.toUpperCase());
+                    })()}{" "}
                     {pay.month ? `(Month ${pay.month}/${pay.year || ""})` : ""}
                   </p>
                   <p className="text-xs text-text-muted capitalize">

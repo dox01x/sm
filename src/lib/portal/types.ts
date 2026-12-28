@@ -12,6 +12,7 @@ export interface PortalStudent {
   classes?: { id?: string; name?: string; numeric_value?: number | null } | null;
   sections?: { id?: string; name?: string } | null;
   residence_type?: string | null;
+  address?: string | null;
   present_address?: string | null;
   permanent_address?: string | null;
   date_of_birth?: string | null;
@@ -251,6 +252,7 @@ export interface StudentPortalData {
     payments: PortalPayment[];
     feeStructures: PortalFeeStructure[];
     dues: PortalDuesSummary;
+    availableGateways?: Array<"sslcommerz" | "bkash">;
   };
   classRoutine: {
     routines: PortalClassRoutinePeriod[];

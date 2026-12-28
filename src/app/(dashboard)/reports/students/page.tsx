@@ -234,9 +234,9 @@ export default function StudentDemographicsReportPage() {
         resolvedGender = "female";
       } else if (rawGender === "other") {
         resolvedGender = "unspecified";
-      } else if (sectionName.includes("boy") || sectionName === "b") {
+      } else if (sectionName.includes("boy")) {
         resolvedGender = "male";
-      } else if (sectionName.includes("girl") || sectionName === "g") {
+      } else if (sectionName.includes("girl")) {
         resolvedGender = "female";
       } else {
         resolvedGender = "unspecified";
@@ -358,23 +358,24 @@ export default function StudentDemographicsReportPage() {
   };
 
   const handlePrintReport = async () => {
-    const [school, printBuilder] = await Promise.all([
-      getCachedSchoolInfo(),
-      import("@/lib/print-document-builder"),
-    ]);
-    const {
-      wrapInPrintHtml,
-      renderCompactHeader,
-      renderDocTitle,
-      renderSignatureBlocks,
-      renderDocFooter,
-    } = printBuilder;
-    const printSchool = (school || null) as unknown as PrintSchoolInfo | null;
-    const yearStr = printSchool?.current_academic_year || String(new Date().getFullYear());
+    try {
+      const [school, printBuilder] = await Promise.all([
+        getCachedSchoolInfo(),
+        import("@/lib/print-document-builder"),
+      ]);
+      const {
+        wrapInPrintHtml,
+        renderCompactHeader,
+        renderDocTitle,
+        renderSignatureBlocks,
+        renderDocFooter,
+      } = printBuilder;
+      const printSchool = (school || null) as unknown as PrintSchoolInfo | null;
+      const yearStr = printSchool?.current_academic_year || String(new Date().getFullYear());
 
-    const rowsHtml = filteredRows
-      .map(
-        (cls, idx) => `
+      const rowsHtml = filteredRows
+        .map(
+          (cls, idx) => `
       <tr>
         <td class="pd-text-center pd-mono" style="width: 12mm; color: var(--p-ink-3);">${idx + 1}</td>
         <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(cls.name)}</td>
@@ -384,15 +385,15 @@ export default function StudentDemographicsReportPage() {
         <td class="pd-text-center pd-num pd-mono" data-emphasis="true">${cls.total}</td>
       </tr>
     `
-      )
-      .join("");
+        )
+        .join("");
 
-    const totalFiltered = filteredRows.reduce((sum, c) => sum + c.total, 0);
-    const totalMale = filteredRows.reduce((sum, c) => sum + c.male, 0);
-    const totalFemale = filteredRows.reduce((sum, c) => sum + c.female, 0);
-    const dateStr = formatDhakaDate(new Date());
+      const totalFiltered = filteredRows.reduce((sum, c) => sum + c.total, 0);
+      const totalMale = filteredRows.reduce((sum, c) => sum + c.male, 0);
+      const totalFemale = filteredRows.reduce((sum, c) => sum + c.female, 0);
+      const dateStr = formatDhakaDate(new Date());
 
-    const body = `
+      const body = `
       <div style="position: relative;">
         <div class="pd-doc-content">
           ${renderCompactHeader(printSchool)}
@@ -445,20 +446,23 @@ export default function StudentDemographicsReportPage() {
       </div>
     `;
 
-    const html = wrapInPrintHtml({
-      title: `Student_Enrollment_Report_${yearStr}`,
-      body,
-      orientation: "portrait",
-      theme: "minimal",
-      minimalVariant: "flow",
-      school: printSchool,
-    });
+      const html = wrapInPrintHtml({
+        title: `Student_Enrollment_Report_${yearStr}`,
+        body,
+        orientation: "portrait",
+        theme: "minimal",
+        minimalVariant: "flow",
+        school: printSchool,
+      });
 
-    setPrintPreview({
-      open: true,
-      title: `Student Enrollment & Demographics (${yearStr})`,
-      html,
-    });
+      setPrintPreview({
+        open: true,
+        title: `Student Enrollment & Demographics (${yearStr})`,
+        html,
+      });
+    } catch {
+      toast.error("Failed to generate student enrollment report. Please try again.");
+    }
   };
 
   const malePct = analytics.total > 0 ? Math.round((analytics.male / analytics.total) * 100) : 0;

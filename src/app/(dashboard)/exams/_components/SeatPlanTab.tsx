@@ -40,7 +40,10 @@ import {
   LayoutGrid,
   RotateCcw,
   Wand2,
+  ClipboardList,
 } from "lucide-react";
+import { HallAttendancePrintDialog } from "./HallAttendancePrintDialog";
+import { isStudentActive } from "@/lib/students/status";
 import {
   autoAllocateAntiCheating,
   assignStudentsToBenches,
@@ -104,6 +107,7 @@ interface SeatAllocationLocal {
 interface ExamScheduleEntry {
   class_id: string;
   subject_id: string;
+  exam_date?: string | null;
   start_time: string;
   end_time: string;
 }
@@ -146,6 +150,9 @@ export function SeatPlanTab({
   const [sections, setSections] = useState<
     { id: string; class_id: string; name: string }[]
   >([]);
+  const [subjects, setSubjects] = useState<
+    { id: string; class_id: string; name: string }[]
+  >([]);
   const [students, setStudents] = useState<
     {
       id: string;
@@ -185,6 +192,10 @@ export function SeatPlanTab({
 
   const [isPrintDeskStickersDialogOpen, setIsPrintDeskStickersDialogOpen] =
     useState(false);
+  const [isHallAttendanceDialogOpen, setIsHallAttendanceDialogOpen] =
+    useState(false);
+  const [hallAttendanceInitialRoomId, setHallAttendanceInitialRoomId] =
+    useState<string | undefined>(undefined);
   const [printClassFilter, setPrintClassFilter] = useState<string>("all");
   const [printSectionFilter, setPrintSectionFilter] = useState<string>("all");
 
@@ -357,26 +368,48 @@ export function SeatPlanTab({
   const fetchBaseData = useCallback(async () => {
     setLoading(true);
     try {
-      const [parsedRooms, classesRes, sectionsRes, studentsRes, cachedSchool] =
-        await Promise.all([
-          fetchRoomsWithLayout(supabase),
-          supabase
-            .from("classes")
-            .select("id, name, numeric_value")
-            .order("numeric_value", { ascending: true }),
-          supabase.from("sections").select("id, class_id, name"),
-          fetchAllPages((from, to) =>
+      const [
+        parsedRooms,
+        classesRes,
+        sectionsRes,
+        subjectsRes,
+        studentsRes,
+        cachedSchool,
+      ] = await Promise.all([
+        fetchRoomsWithLayout(supabase),
+        supabase
+          .from("classes")
+          .select("id, name, numeric_value")
+          .order("numeric_value", { ascending: true }),
+        supabase.from("sections").select("id, class_id, name"),
+        fetchAllPages<{ id: string; class_id: string; name: string }>(
+          (from, to) =>
             supabase
-              .from("students")
-              .select("id, class_id, section_id, roll, name")
+              .from("subjects")
+              .select("id, class_id, name")
               .order("id", { ascending: true })
               .range(from, to)
-          ),
-          getCachedSchoolInfo(),
-        ]);
+        ),
+        fetchAllPages<{
+          id: string;
+          class_id: string;
+          section_id: string;
+          roll?: string;
+          name?: string;
+          status?: string | null;
+        }>((from, to) =>
+          supabase
+            .from("students")
+            .select("id, class_id, section_id, roll, name, status")
+            .order("id", { ascending: true })
+            .range(from, to)
+        ),
+        getCachedSchoolInfo(),
+      ]);
 
       if (classesRes.error) throw classesRes.error;
       if (sectionsRes.error) throw sectionsRes.error;
+      if (subjectsRes.error) throw subjectsRes.error;
       if (studentsRes.error) throw studentsRes.error;
 
       if (cachedSchool) {
@@ -388,7 +421,10 @@ export function SeatPlanTab({
       setRooms(parsedRooms);
       setClasses(classesRes.data || []);
       setSections(fetchedSections);
-      setStudents(studentsRes.data || []);
+      setSubjects(subjectsRes.data || []);
+      setStudents(
+        (studentsRes.data || []).filter((s) => isStudentActive(s.status))
+      );
     } catch {
       toast.error("Failed to load base data for seat plan");
     } finally {
@@ -430,8 +466,9 @@ export function SeatPlanTab({
       const { data, error } = await fetchAllPages((from, to) =>
         supabase
           .from("exam_schedules")
-          .select("class_id, subject_id, start_time, end_time")
+          .select("class_id, subject_id, exam_date, start_time, end_time")
           .eq("exam_id", selectedExam)
+          .order("exam_date", { ascending: true })
           .order("id", { ascending: true })
           .range(from, to)
       );
@@ -1627,23 +1664,23 @@ export function SeatPlanTab({
         )
         .join("");
 
-      const scissorSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>`;
+      const scissorSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:middle;"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>`;
 
       const isLastPage = i + 8 >= deskSlips.length;
       pagesHtml += `
         <div class="pd-desk-page" style="position: relative; page-break-after: ${isLastPage ? "auto" : "always"
         }; break-after: ${isLastPage ? "auto" : "page"
         }; height: 272mm; max-height: 272mm; overflow: hidden; box-sizing: border-box;">
-          <div class="center-cut-line" style="position: absolute; top: 0; bottom: 0; left: 50%; border-left: 0.75pt dashed #CBD5E1; pointer-events: none; z-index: 10;">
+          <div class="center-cut-line" style="position: absolute; top: 0; bottom: 0; left: 50%; border-left: 0.75pt dashed #475569; pointer-events: none; z-index: 10;">
             <span style="position: absolute; top: 2px; left: -6px; background: #ffffff; padding: 2px 0; transform: rotate(90deg);">${scissorSvg}</span>
           </div>
-          <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 66.5mm; border-top: 0.75pt dashed #CBD5E1; pointer-events: none; z-index: 10;">
+          <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 66.5mm; border-top: 0.75pt dashed #475569; pointer-events: none; z-index: 10;">
             <span style="position: absolute; left: 2px; top: -6px; background: #ffffff; padding: 0 2px;">${scissorSvg}</span>
           </div>
-          <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 135.5mm; border-top: 0.75pt dashed #CBD5E1; pointer-events: none; z-index: 10;">
+          <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 135.5mm; border-top: 0.75pt dashed #475569; pointer-events: none; z-index: 10;">
             <span style="position: absolute; left: 2px; top: -6px; background: #ffffff; padding: 0 2px;">${scissorSvg}</span>
           </div>
-          <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 204.5mm; border-top: 0.75pt dashed #CBD5E1; pointer-events: none; z-index: 10;">
+          <div class="row-cut-line" style="position: absolute; left: 0; right: 0; top: 204.5mm; border-top: 0.75pt dashed #475569; pointer-events: none; z-index: 10;">
             <span style="position: absolute; left: 2px; top: -6px; background: #ffffff; padding: 0 2px;">${scissorSvg}</span>
           </div>
           <div style="display: grid; grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 64mm); gap: 5mm 8mm; width: 100%; box-sizing: border-box;">
@@ -2050,6 +2087,17 @@ export function SeatPlanTab({
     }
   };
 
+  const handleOpenHallAttendanceDialog = (roomId?: string) => {
+    if (allocations.length === 0) {
+      toast.warning(
+        "No seat allocations found to print Hall Attendance & Signature Sheets."
+      );
+      return;
+    }
+    setHallAttendanceInitialRoomId(roomId);
+    setIsHallAttendanceDialogOpen(true);
+  };
+
   const handlePrintStudentSeatAuditSheet = (
     overrideMode?: SeatAuditViewMode,
     overrideRoster?: boolean
@@ -2176,7 +2224,21 @@ export function SeatPlanTab({
                   <ChevronDown className="size-3.5 opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
+              <DropdownMenuContent align="end" className="w-72">
+                <DropdownMenuItem
+                  onClick={() => handleOpenHallAttendanceDialog()}
+                  className="py-2.5"
+                >
+                  <ClipboardList className="text-primary" />
+                  <div>
+                    <div className="font-medium text-[13.5px]">
+                      Hall attendance &amp; signature sheet
+                    </div>
+                    <div className="text-[12.5px] text-text-muted">
+                      Roll list by hall, class, subject &amp; sign
+                    </div>
+                  </div>
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={handlePrintDoorNoticeCards}
                   className="py-2.5"
@@ -2235,9 +2297,9 @@ export function SeatPlanTab({
                   onClick={() => handlePrintStudentSeatAuditSheet()}
                   className="py-2.5"
                 >
-                  <Printer className="text-[var(--success-text)]" />
+                  <Printer className="text-primary" />
                   <div>
-                    <div className="font-medium text-[13.5px] text-[var(--success-text)]">
+                    <div className="font-medium text-[13.5px]">
                       Student seat audit sheet
                     </div>
                     <div className="text-[12.5px] text-text-muted">
@@ -2541,7 +2603,7 @@ export function SeatPlanTab({
                     {unallocatedDemands.map((u, idx) => (
                       <div
                         key={idx}
-                        className="flex items-center justify-between text-[13.5px] bg-card px-3 py-2 rounded-xl border border-[var(--warning-border)]"
+                        className="flex items-center justify-between text-[13.5px] bg-card px-3 py-2 rounded-2xl border border-[var(--warning-border)]"
                       >
                         <span className="text-foreground font-medium truncate">
                           {u.name}
@@ -2680,7 +2742,7 @@ export function SeatPlanTab({
                         </div>
                       </div>
 
-                      <div className="px-5 py-2.5 border-t border-border bg-background/50 flex items-center justify-between gap-2">
+                      <div className="px-5 py-2.5 border-t border-border bg-background/50 flex flex-wrap items-center justify-between gap-2">
                         <Button
                           type="button"
                           variant="ghost"
@@ -2696,19 +2758,33 @@ export function SeatPlanTab({
                         </Button>
 
                         {used > 0 && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            onClick={() => {
-                              setPreviewRoomId(room.id);
-                              setIsVisualPreviewOpen(true);
-                            }}
-                            className="h-10 sm:h-8 text-[13px] text-text-secondary hover:text-foreground gap-1"
-                          >
-                            <Eye className="size-3.5" />
-                            <span>Preview map</span>
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              onClick={() =>
+                                handleOpenHallAttendanceDialog(room.id)
+                              }
+                              className="h-10 sm:h-8 text-[13px] text-text-secondary hover:text-foreground gap-1"
+                            >
+                              <ClipboardList className="size-3.5" />
+                              <span>Attendance sheet</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => {
+                                setPreviewRoomId(room.id);
+                                setIsVisualPreviewOpen(true);
+                              }}
+                              className="h-10 sm:h-8 text-[13px] text-text-secondary hover:text-foreground gap-1"
+                            >
+                              <Eye className="size-3.5" />
+                              <span>Preview map</span>
+                            </Button>
+                          </div>
                         )}
                       </div>
                     </section>
@@ -3097,7 +3173,7 @@ export function SeatPlanTab({
 
                 return (
                   <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3">
                       <div className="flex flex-wrap items-center gap-3">
                         <div className="flex items-center gap-1.5">
                           <Label
@@ -3281,7 +3357,7 @@ export function SeatPlanTab({
                     </div>
 
                     <div
-                      className="rounded-xl border border-border bg-card p-3 overflow-x-auto"
+                      className="rounded-2xl border border-border bg-card p-3 overflow-x-auto"
                       dangerouslySetInnerHTML={{ __html: svgHtml }}
                     />
                   </div>
@@ -3292,8 +3368,34 @@ export function SeatPlanTab({
         </DialogContent>
       </Dialog>
 
+      <HallAttendancePrintDialog
+        open={isHallAttendanceDialogOpen}
+        onOpenChange={(open) => {
+          setIsHallAttendanceDialogOpen(open);
+          if (!open) setHallAttendanceInitialRoomId(undefined);
+        }}
+        initialRoomId={hallAttendanceInitialRoomId}
+        examName={
+          exams.find((e) => e.id === selectedExam)?.name || "Examination"
+        }
+        shiftLabel={getShiftLabel(selectedShift)}
+        schoolInfo={schoolInfo}
+        rooms={rooms}
+        classes={classes}
+        sections={sections}
+        subjects={subjects}
+        students={students}
+        allocations={allocations}
+        activeSchedules={activeSchedules}
+      />
+
       <SaveChangesBar
-        show={hasUnsavedChanges && !isManualDialogOpen && !isVisualPreviewOpen}
+        show={
+          hasUnsavedChanges &&
+          !isManualDialogOpen &&
+          !isVisualPreviewOpen &&
+          !isHallAttendanceDialogOpen
+        }
         saving={saving}
         label="Unsaved seat plan"
         onSave={() => void handleSave()}

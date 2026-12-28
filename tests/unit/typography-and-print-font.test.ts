@@ -408,7 +408,7 @@ function readSrc(relPath: string): string {
   const resultsPage = readSrc("src/app/(dashboard)/results/page.tsx");
   assert.ok(
     resultsPage.includes("[--p-paper:#ffffff]") &&
-      resultsPage.includes("[--p-ink:#111827]") &&
+      (resultsPage.includes("[--p-ink:#090D16]") || resultsPage.includes("[--p-ink:#111827]")) &&
       !resultsPage.includes("[--p-ink:var(--foreground)]"),
     "results/page.tsx marksheet preview must lock light paper and dark ink tokens in dark mode"
   );
@@ -484,16 +484,28 @@ function readSrc(relPath: string): string {
   assert.ok(!/\b(?:text|bg|border)-slate-/.test(printReceipt), "PrintReceipt.tsx must not use raw slate-* classes");
   assert.ok(!printReceipt.includes("text-red-700") && !printReceipt.includes("text-[#3B49DF]"), "PrintReceipt.tsx must use --p-danger and --p-accent");
   assert.ok(!/\bbg-white\b/.test(printReceipt), "PrintReceipt.tsx must use bg-[var(--p-paper)] instead of bg-white");
-  assert.ok(printReceipt.includes("[--p-paper:#ffffff]") && printReceipt.includes("[--p-ink:#111827]"), "PrintReceipt.tsx must lock light --p-* tokens on root");
+  assert.ok(
+    printReceipt.includes("[--p-paper:#ffffff]") &&
+      (printReceipt.includes("[--p-ink:#090D16]") || printReceipt.includes("[--p-ink:#111827]")),
+    "PrintReceipt.tsx must lock light --p-* tokens on root"
+  );
 
   const printSlip = readSrc("src/components/finance/PrintSlip.tsx");
   assert.ok(!/\b(?:text|bg|border)-(?:slate|zinc)-/.test(printSlip), "PrintSlip.tsx must not use raw slate-* or zinc-* classes");
   assert.ok(!printSlip.includes("text-red-700") && !/\bbg-white\b/.test(printSlip), "PrintSlip.tsx must use --p-danger and --p-paper");
-  assert.ok(printSlip.includes("[--p-paper:#ffffff]") && printSlip.includes("[--p-ink:#111827]"), "PrintSlip.tsx must lock light --p-* tokens on root");
+  assert.ok(
+    printSlip.includes("[--p-paper:#ffffff]") &&
+      (printSlip.includes("[--p-ink:#090D16]") || printSlip.includes("[--p-ink:#111827]")),
+    "PrintSlip.tsx must lock light --p-* tokens on root"
+  );
 
   // 4.7 results-report-template.ts --p-* tokens, pt/mm units & dead weight cleanup
   const resultsTpl = readSrc("src/lib/results-report-template.ts");
-  assert.ok(resultsTpl.includes("--p-paper: #ffffff;") && resultsTpl.includes("--p-rule: #1E293B;"), "results-report-template.ts must define --p-* tokens");
+  assert.ok(
+    resultsTpl.includes("--p-paper: #ffffff;") &&
+      (resultsTpl.includes("--p-rule: #0F172A;") || resultsTpl.includes("--p-rule: #1E293B;")),
+    "results-report-template.ts must define --p-* tokens"
+  );
   assert.ok(!resultsTpl.includes("#000000") && !resultsTpl.includes("#333333"), "results-report-template.ts must not contain raw #000000 or #333333");
   const failedReportSample = generateStudentFailureReportHtml(
     [
@@ -740,8 +752,8 @@ function readSrc(relPath: string): string {
         isPassed: true,
         subjects: [{ subjectName: "English", fullMarks: 100, passMarks: 33, obtainedMarks: 85, grade: "A+", gradePoint: 5.0, isPassed: true }],
       }),
-      expectedTitle: "ACADEMIC MARKSHEET",
-      expectedMetaLabel: "<strong>EXAMINATION:</strong>",
+      expectedTitle: "Annual Marksheet 2026",
+      expectedMetaLabel: "<strong>SERIAL NO:</strong>",
     },
     {
       label: "Tabulation Sheet",
@@ -774,7 +786,7 @@ function readSrc(relPath: string): string {
     assert.ok(bodyMarkup.includes(expectedContactLine), `${doc.label} must include standardized Mobile · Email · Established line`);
     assert.ok(bodyMarkup.includes(doc.expectedTitle), `${doc.label} must include centered uppercase title '${doc.expectedTitle}'`);
     assert.ok(!bodyMarkup.includes('class="pd-doc-subtitle"'), `${doc.label} must not emit a subtitle line below the title`);
-    assert.ok(bodyMarkup.includes('class="pd-meta-row"'), `${doc.label} must include .pd-meta-row below the title`);
+    assert.ok(/class="[^"]*\bpd-meta-row\b/.test(bodyMarkup), `${doc.label} must include .pd-meta-row below the title`);
     assert.ok(bodyMarkup.includes(doc.expectedMetaLabel), `${doc.label} must format metadata labels as uppercase <strong>LABEL:</strong>`);
   }
 

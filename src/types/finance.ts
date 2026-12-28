@@ -20,6 +20,7 @@ export interface FeeDetailItem {
   amount: number;
   month?: number;
   year?: number;
+  exam_id?: string;
   exam_name?: string;
   description?: string;
 }

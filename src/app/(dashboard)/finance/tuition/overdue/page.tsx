@@ -155,129 +155,137 @@ function OverdueTuitionContent() {
   const dueMessagesHref = `/administration/messages?tab=dues&class_name=${encodeURIComponent(selectedClass)}&month=${encodeURIComponent(month)}&year=${encodeURIComponent(year)}`;
 
   const handlePrintStudentInvoice = async (item: OverdueStudentItem) => {
-    const [schoolInfo, accountantName, { generateFeeDemandInvoiceHtml }] = await Promise.all([
-      getCachedSchoolInfo(),
-      getCachedAccountantName(),
-      import('@/lib/print'),
-    ]);
-    const schoolWithSignatories = schoolInfo
-      ? { ...schoolInfo, accountant_name: accountantName || undefined }
-      : null;
-    const unpaidDetails = Array.isArray(
-      (item as OverdueStudentItem & {
-        unpaid_month_details?: Array<{ month: number; amount_due: number; amount_paid: number; balance: number }>;
-      }).unpaid_month_details
-    )
-      ? [
-          ...(item as OverdueStudentItem & {
-            unpaid_month_details: Array<{ month: number; amount_due: number; amount_paid: number; balance: number }>;
-          }).unpaid_month_details,
-        ].sort((a, b) => a.month - b.month)
-      : [];
-    const unpaidMonths = Array.isArray(item.unpaid_months) ? [...item.unpaid_months].sort((a, b) => a - b) : [];
-    const invoiceItems =
-      unpaidDetails.length > 0
-        ? unpaidDetails.map((d) => ({
-            description: 'Monthly Tuition Fee',
-            period: `${getMonthName(d.month)} ${year}`,
-            amountDue: Number(d.amount_due || 0),
-            amountPaid: Number(d.amount_paid || 0),
-            balance: Number(d.balance || 0),
-          }))
-        : unpaidMonths.length > 0
-          ? unpaidMonths.map((m, idx) => {
-              const perMonthBal =
-                idx === unpaidMonths.length - 1
-                  ? Math.round(
-                      (Number(item.outstanding || 0) -
-                        Math.floor((Number(item.outstanding || 0) / unpaidMonths.length) * 100) /
-                          100 *
-                          (unpaidMonths.length - 1)) *
-                        100
-                    ) / 100
-                  : Math.floor((Number(item.outstanding || 0) / unpaidMonths.length) * 100) / 100;
-              return {
-                description: 'Monthly Tuition Fee',
-                period: `${getMonthName(m)} ${year}`,
-                amountDue: perMonthBal,
-                amountPaid: 0,
-                balance: perMonthBal,
-              };
-            })
-          : [
-              {
-                description: 'Tuition & Academic Fees',
-                period: month === 'all' ? `Session ${year}` : `${getMonthName(Number(month))} ${year}`,
-                amountDue: Number(item.amount_due || 0),
-                amountPaid: Number(item.amount_paid || 0),
-                balance: Number(item.outstanding || 0),
-              },
-            ];
+    try {
+      const [schoolInfo, accountantName, { generateFeeDemandInvoiceHtml }] = await Promise.all([
+        getCachedSchoolInfo(),
+        getCachedAccountantName(),
+        import('@/lib/print'),
+      ]);
+      const schoolWithSignatories = schoolInfo
+        ? { ...schoolInfo, accountant_name: accountantName || undefined }
+        : null;
+      const unpaidDetails = Array.isArray(
+        (item as OverdueStudentItem & {
+          unpaid_month_details?: Array<{ month: number; amount_due: number; amount_paid: number; balance: number }>;
+        }).unpaid_month_details
+      )
+        ? [
+            ...(item as OverdueStudentItem & {
+              unpaid_month_details: Array<{ month: number; amount_due: number; amount_paid: number; balance: number }>;
+            }).unpaid_month_details,
+          ].sort((a, b) => a.month - b.month)
+        : [];
+      const unpaidMonths = Array.isArray(item.unpaid_months) ? [...item.unpaid_months].sort((a, b) => a - b) : [];
+      const invoiceItems =
+        unpaidDetails.length > 0
+          ? unpaidDetails.map((d) => ({
+              description: 'Monthly Tuition Fee',
+              period: `${getMonthName(d.month)} ${year}`,
+              amountDue: Number(d.amount_due || 0),
+              amountPaid: Number(d.amount_paid || 0),
+              balance: Number(d.balance || 0),
+            }))
+          : unpaidMonths.length > 0
+            ? unpaidMonths.map((m, idx) => {
+                const perMonthBal =
+                  idx === unpaidMonths.length - 1
+                    ? Math.round(
+                        (Number(item.outstanding || 0) -
+                          Math.floor((Number(item.outstanding || 0) / unpaidMonths.length) * 100) /
+                            100 *
+                            (unpaidMonths.length - 1)) *
+                          100
+                      ) / 100
+                    : Math.floor((Number(item.outstanding || 0) / unpaidMonths.length) * 100) / 100;
+                return {
+                  description: 'Monthly Tuition Fee',
+                  period: `${getMonthName(m)} ${year}`,
+                  amountDue: perMonthBal,
+                  amountPaid: 0,
+                  balance: perMonthBal,
+                };
+              })
+            : [
+                {
+                  description: 'Tuition & Academic Fees',
+                  period: month === 'all' ? `Session ${year}` : `${getMonthName(Number(month))} ${year}`,
+                  amountDue: Number(item.amount_due || 0),
+                  amountPaid: Number(item.amount_paid || 0),
+                  balance: Number(item.outstanding || 0),
+                },
+              ];
 
-    const html = generateFeeDemandInvoiceHtml(
-      {
-        academicYear: year,
-        student: {
-          name: item.student_info?.name || 'Student',
-          roll: item.student_info?.roll || null,
-          className: item.class_name,
-          guardianPhone: item.student_info?.phone || null,
+      const html = generateFeeDemandInvoiceHtml(
+        {
+          academicYear: year,
+          student: {
+            name: item.student_info?.name || 'Student',
+            roll: item.student_info?.roll || null,
+            className: item.class_name,
+            guardianPhone: item.student_info?.phone || null,
+          },
+          items: invoiceItems,
+          totalDue: Number(item.amount_due || 0),
+          totalPaid: Number(item.amount_paid || 0),
+          balanceDue: Number(item.outstanding || 0),
+          daysOverdue: Number(item.days_overdue || 0),
+          school: schoolWithSignatories,
         },
-        items: invoiceItems,
-        totalDue: Number(item.amount_due || 0),
-        totalPaid: Number(item.amount_paid || 0),
-        balanceDue: Number(item.outstanding || 0),
-        daysOverdue: Number(item.days_overdue || 0),
-        school: schoolWithSignatories,
-      },
-      { school: schoolWithSignatories }
-    );
-    printHtml(html);
+        { school: schoolWithSignatories }
+      );
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate fee demand invoice. Please try again.");
+    }
   };
 
   const handlePrintReport = async () => {
     if (overdueList.length === 0) return;
-    const [schoolInfo, accountantName, { generateOverdueReportHtml }] = await Promise.all([
-      getCachedSchoolInfo(),
-      getCachedAccountantName(),
-      import('@/lib/print'),
-    ]);
-    const schoolWithSignatories = schoolInfo
-      ? { ...schoolInfo, accountant_name: accountantName || undefined }
-      : null;
-    const formatUnpaidPeriod = (months?: number[]) => {
-      if (Array.isArray(months) && months.length > 0) {
-        const sorted = [...months].sort((a, b) => a - b);
-        if (sorted.length > 3) {
-          return `${getMonthName(sorted[0]).slice(0, 3)}–${getMonthName(sorted[sorted.length - 1]).slice(0, 3)} (${sorted.length} mo)`;
+    try {
+      const [schoolInfo, accountantName, { generateOverdueReportHtml }] = await Promise.all([
+        getCachedSchoolInfo(),
+        getCachedAccountantName(),
+        import('@/lib/print'),
+      ]);
+      const schoolWithSignatories = schoolInfo
+        ? { ...schoolInfo, accountant_name: accountantName || undefined }
+        : null;
+      const formatUnpaidPeriod = (months?: number[]) => {
+        if (Array.isArray(months) && months.length > 0) {
+          const sorted = [...months].sort((a, b) => a - b);
+          if (sorted.length > 3) {
+            return `${getMonthName(sorted[0]).slice(0, 3)}–${getMonthName(sorted[sorted.length - 1]).slice(0, 3)} (${sorted.length} mo)`;
+          }
+          return sorted.map((m) => getMonthName(m).slice(0, 3)).join(', ');
         }
-        return sorted.map((m) => getMonthName(m).slice(0, 3)).join(', ');
-      }
-      return month === 'all' ? 'Up to Current Month' : getMonthName(Number(month)) || month;
-    };
-    const rows = overdueList.map((item) => ({
-      studentId: null,
-      studentName: item.student_info?.name || 'Student',
-      roll: item.student_info?.roll || null,
-      className: item.class_name,
-      guardianPhone: item.student_info?.phone || null,
-      unpaidMonths: formatUnpaidPeriod(item.unpaid_months),
-      totalDue: Number(item.amount_due || 0),
-      totalPaid: Number(item.amount_paid || 0),
-      balanceDue: Number(item.outstanding || 0),
-    }));
-    const html = generateOverdueReportHtml(
-      rows,
-      {
-        className: selectedClass !== 'all' ? selectedClass : undefined,
-        monthLabel: month === 'all' ? 'All Months' : getMonthName(Number(month)) || month,
-        academicYear: year,
-        totalStudents: overdueList.length,
-        totalOutstanding,
-      },
-      schoolWithSignatories
-    );
-    printHtml(html);
+        return month === 'all' ? 'Up to Current Month' : getMonthName(Number(month)) || month;
+      };
+      const rows = overdueList.map((item) => ({
+        studentId: null,
+        studentName: item.student_info?.name || 'Student',
+        roll: item.student_info?.roll || null,
+        className: item.class_name,
+        guardianPhone: item.student_info?.phone || null,
+        unpaidMonths: formatUnpaidPeriod(item.unpaid_months),
+        totalDue: Number(item.amount_due || 0),
+        totalPaid: Number(item.amount_paid || 0),
+        balanceDue: Number(item.outstanding || 0),
+      }));
+      const html = generateOverdueReportHtml(
+        rows,
+        {
+          className: selectedClass !== 'all' ? selectedClass : undefined,
+          monthLabel: month === 'all' ? 'All Months' : getMonthName(Number(month)) || month,
+          academicYear: year,
+          totalStudents: overdueList.length,
+          totalOutstanding,
+        },
+        schoolWithSignatories
+      );
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate overdue dues report. Please try again.");
+    }
   };
 
   return (

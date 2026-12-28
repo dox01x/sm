@@ -126,16 +126,25 @@ export async function POST(req: Request) {
         { status: 500 }
       );
     }
+    if (assigned.length === 0) {
+      return NextResponse.json(
+        { error: "Forbidden: No class assignments found for your account." },
+        { status: 403 }
+      );
+    }
     const pairSet = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
     const { data: stu, error: stuErr } = await auth.supabase
       .from("students")
       .select("id, class_id, section_id")
       .eq("id", d.student_id)
       .maybeSingle();
-    if (stuErr || !stu) {
-      return NextResponse.json({ error: "Student not found" }, { status: 404 });
+    if (stuErr) {
+      return NextResponse.json(
+        { error: sanitizeApiError(stuErr, "Failed to verify student record") },
+        { status: 500 }
+      );
     }
-    if (!pairSet.has(`${stu.class_id}:${stu.section_id}`)) {
+    if (!stu || !pairSet.has(`${stu.class_id}:${stu.section_id}`)) {
       return NextResponse.json(
         { error: "Forbidden: You are not assigned to this student's class and section." },
         { status: 403 }

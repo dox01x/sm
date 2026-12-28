@@ -508,16 +508,6 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
       const hasConfiguredFullMarks =
         rawFullMarks > 0 || (cfg !== null && Number(cfg.full_marks) > 0);
       const fullSubObj = classSubjects.find((cs) => cs.id === sub.id) || null;
-      const rawSemFull =
-        cfg && Number(cfg.full_marks) > 0 ? Number(cfg.full_marks) : rawFullMarks;
-      const componentConfig: EffectiveExamComponents | undefined =
-        activeCohort?.examType !== "mct"
-          ? resolveEffectiveExamComponents({
-              subject: fullSubObj ?? { full_marks: rawFullMarks },
-              examConfig: cfg,
-              effectiveFullMarks: rawSemFull > 0 ? rawSemFull : 100,
-            })
-          : undefined;
       const effective = resolveEffectiveExamSubjectMarks({
         subject: {
           full_marks: rawFullMarks,
@@ -532,6 +522,24 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
         pairedMctConfig: mctCfg,
         isCombinedWithMct,
       });
+      const resolvedComponentFullMarks =
+        cfg && Number(cfg.full_marks) > 0
+          ? Number(cfg.full_marks)
+          : fullSubObj && Number(fullSubObj.full_marks) > 0
+            ? Number(fullSubObj.full_marks)
+            : rawFullMarks > 0
+              ? rawFullMarks
+              : effective.fullMarks > 0
+                ? effective.fullMarks
+                : undefined;
+      const componentConfig: EffectiveExamComponents | undefined =
+        activeCohort?.examType !== "mct"
+          ? resolveEffectiveExamComponents({
+              subject: fullSubObj ?? { full_marks: rawFullMarks },
+              examConfig: cfg,
+              effectiveFullMarks: resolvedComponentFullMarks,
+            })
+          : undefined;
       const fullMarks = hasConfiguredFullMarks ? effective.fullMarks : 0;
       const passMarks = hasConfiguredFullMarks ? effective.passMarks : 0;
       const attStatus = examIdForCfg

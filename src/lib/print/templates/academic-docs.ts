@@ -48,6 +48,7 @@ import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { generateDocumentCode } from "@/lib/document-codes";
 import {
   type SchoolInfo,
+  formatInstitutionContactLine,
   renderFullHeader,
   renderCompactHeader,
   renderMetaRow,
@@ -55,10 +56,10 @@ import {
   renderSignatureBlocks,
   renderDocFooter,
   renderQrSvg,
-  renderMinimalGeometricPatternSvg,
   wrapInPrintHtml,
 } from "../core";
 import { dateInWords } from "../currency-to-words";
+import { buildStudentIdCardQrCode } from "@/lib/attendance/qr-attendance";
 
 function getSafeMediaUrl(raw: string | null | undefined): string | null {
   const safe = sanitizeLogoUrl(raw);
@@ -357,7 +358,7 @@ export function generateTransferCertificateHtml(
 }
 
 /* ==========================================================================
-   3. Examination Admit Card
+   3. Examination Admit Card (Ornate Colorful Institutional Layout)
    ========================================================================== */
 export interface ExamScheduleItem {
   date: string;
@@ -374,245 +375,402 @@ export interface AdmitCardData {
   academicYear?: string;
   studentName: string;
   fatherName?: string;
+  motherName?: string;
+  dateOfBirth?: string;
+  groupName?: string;
   className: string;
   sectionName?: string;
   roll: string;
   studentId?: string;
   hallOrCenter?: string;
   studentPhotoUrl?: string;
+  clearanceStatus?: "Fee Cleared" | "Approved Override";
   schedule: ExamScheduleItem[];
   instructions?: string[];
 }
 
-export function renderSingleAdmitCardHtml(data: AdmitCardData, school: SchoolInfo | null): string {
+function renderAdmitCornerSvg(): string {
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="100%" height="100%" aria-hidden="true">
+      <path d="M2 38 V6 Q2 2 6 2 H38" fill="none" stroke="#1E2A78" stroke-width="2.2" stroke-linecap="round"/>
+      <path d="M7 33 V10 Q7 7 10 7 H33" fill="none" stroke="#C8922E" stroke-width="1.35" stroke-linecap="round"/>
+      <path d="M12 24 V14 Q12 12 14 12 H24" fill="none" stroke="#2F3EC2" stroke-width="0.9" stroke-opacity="0.7"/>
+      <polygon points="10,10 14,6 18,10 14,14" fill="#C8922E"/>
+      <circle cx="14" cy="10" r="1.4" fill="#FFFFFF"/>
+      <circle cx="24" cy="7" r="1.3" fill="#1E2A78"/>
+      <circle cx="7" cy="24" r="1.3" fill="#1E2A78"/>
+    </svg>
+  `;
+}
+
+function renderAdmitWatermarkSvg(logoUrl: string | null): string {
+  if (logoUrl) {
+    return `<img src="${escapeHtml(logoUrl)}" alt="" style="width: 48mm; height: 48mm; object-fit: contain; filter: grayscale(20%);" />`;
+  }
+  return `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="46mm" height="46mm" aria-hidden="true">
+      <circle cx="60" cy="60" r="54" fill="none" stroke="#1E2A78" stroke-width="2"/>
+      <circle cx="60" cy="60" r="46" fill="none" stroke="#C8922E" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <polygon points="60,12 72,48 108,60 72,72 60,108 48,72 12,60 48,48" fill="none" stroke="#1E2A78" stroke-width="1.4"/>
+      <circle cx="60" cy="60" r="14" fill="none" stroke="#C8922E" stroke-width="1.4"/>
+    </svg>
+  `;
+}
+
+function formatAdmitCardTitle(examName?: string | null, academicYear?: string | null): string {
+  const yearStr = (academicYear || "").trim();
+  let prefix = (examName || "").trim();
+  if (yearStr && prefix.endsWith(yearStr)) {
+    prefix = prefix.slice(0, prefix.length - yearStr.length).trim();
+  }
+  prefix = prefix.replace(/\b(examinations?|exams?)\s*$/i, "").trim();
+  const parts = [prefix, "EXAMINATION ADMIT CARD", yearStr].filter(Boolean);
+  return parts.join(" ").toUpperCase();
+}
+
+export function renderSingleAdmitCardHtml(
+  data: AdmitCardData,
+  school: SchoolInfo | null,
+  options: { compact?: boolean } = {}
+): string {
+  const isCompact = Boolean(options.compact);
   const serialNo =
     data.serialNo ||
     generateDocumentCode("ADM", { year: data.academicYear });
-  const headerHtml = renderCompactHeader(school);
+  const schoolName = (school?.name || INSTITUTION_DEFAULTS.name).trim();
+  const schoolAddress = (school?.address || INSTITUTION_DEFAULTS.address).trim();
+  const contactLine = formatInstitutionContactLine(school);
+  const eiin = (school?.eiin ?? "").toString().trim();
+  const fullContactLine = [eiin ? `EIIN: ${eiin}` : "", contactLine]
+    .filter(Boolean)
+    .join(" · ");
+  const logoUrl = getSafeMediaUrl(school?.logo_url);
+  const safeStudentPhoto = getSafeMediaUrl(data.studentPhotoUrl);
 
   const schedList = data.schedule || [];
-  const isDenseSchedule = schedList.length > 6;
   const hasDay = schedList.some((item) => Boolean(item.day && item.day.trim()));
-  const hasSubjectCode = schedList.some((item) => Boolean(item.subjectCode && item.subjectCode.trim()));
-  const hasRoom = schedList.some((item) => Boolean(item.room && item.room.trim())) || Boolean(data.hallOrCenter);
+  const hasSubjectCode = schedList.some((item) =>
+    Boolean(item.subjectCode && item.subjectCode.trim())
+  );
 
   let scheduleBlockHtml = "";
   if (schedList.length === 0) {
     scheduleBlockHtml = `
-      <table class="pd-table" style="font-size: 8pt; margin-bottom: 1.5mm;">
+      <table class="pd-ac-schedule-table">
         <thead>
           <tr>
-            <th style="width: 22mm;">Date</th>
-            <th style="width: 18mm;">Day</th>
+            <th style="width: 24mm;">Date</th>
+            <th style="width: 16mm;">Day</th>
             <th>Subject</th>
-            <th style="width: 16mm;">Code</th>
             <th style="width: 28mm;">Time</th>
-            <th style="width: 22mm;">Room</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td colspan="6" class="pd-text-center" style="color: var(--p-ink-3); padding: 1.5mm;">Examination schedule will be notified on the official notice board.</td></tr>
+          <tr>
+            <td colspan="4" class="pd-text-center" style="color: #1E293B !important; padding: 2.2mm !important;">
+              Examination schedule will be notified on the official notice board.
+            </td>
+          </tr>
         </tbody>
       </table>
     `;
-  } else if (isDenseSchedule) {
+  } else if (schedList.length >= 2) {
     const mid = Math.ceil(schedList.length / 2);
     const leftItems = schedList.slice(0, mid);
     const rightItems = schedList.slice(mid);
-    const renderMiniTable = (items: ExamScheduleItem[]) => `
-      <table class="pd-table" style="font-size: 6.8pt; margin-bottom: 0; line-height: 1.25;">
+    const tableFontSize = isCompact ? "6.5pt" : "7.6pt";
+    const cellPad = isCompact ? "0.6mm 1.1mm" : "0.95mm 1.4mm";
+    const renderColumnTable = (items: ExamScheduleItem[]) => `
+      <table class="pd-ac-schedule-table" style="font-size: ${tableFontSize};">
         <thead>
           <tr>
-            <th style="padding: 0.7mm 1.2mm; font-size: 6.8pt; width: 16mm;">Date</th>
-            ${hasDay ? `<th style="padding: 0.7mm 1mm; font-size: 6.8pt; width: 10mm;">Day</th>` : ""}
-            <th style="padding: 0.7mm 1.2mm; font-size: 6.8pt;">Subject</th>
-            ${hasSubjectCode ? `<th style="padding: 0.7mm 1mm; font-size: 6.8pt; width: 11mm;">Code</th>` : ""}
-            <th style="padding: 0.7mm 1.2mm; font-size: 6.8pt; width: 19mm;">Time</th>
-            ${hasRoom ? `<th style="padding: 0.7mm 1mm; font-size: 6.8pt; width: 13mm;">Room</th>` : ""}
+            <th style="width: ${isCompact ? "17mm" : "20mm"}; padding: ${cellPad} !important; white-space: nowrap;">Date</th>
+            ${hasDay ? `<th style="width: ${isCompact ? "9.5mm" : "11mm"}; padding: ${cellPad} !important; white-space: nowrap;">Day</th>` : ""}
+            <th style="padding: ${cellPad} !important;">Subject</th>
+            ${hasSubjectCode ? `<th style="width: 11mm; padding: ${cellPad} !important; white-space: nowrap;">Code</th>` : ""}
+            <th style="width: ${isCompact ? "19mm" : "22mm"}; padding: ${cellPad} !important; white-space: nowrap;">Time</th>
           </tr>
         </thead>
         <tbody>
-          ${items.map((item) => `
+          ${items
+        .map(
+          (item) => `
             <tr>
-              <td class="pd-num" style="padding: 0.65mm 1.2mm;">${escapeHtml(item.date)}</td>
-              ${hasDay ? `<td style="padding: 0.65mm 1mm;">${escapeHtml((item.day || "—").slice(0, 3))}</td>` : ""}
-              <td style="padding: 0.65mm 1.2mm;" data-emphasis="true">${escapeHtml(item.subject)}</td>
-              ${hasSubjectCode ? `<td class="pd-mono" style="padding: 0.65mm 1mm;">${escapeHtml(item.subjectCode || "—")}</td>` : ""}
-              <td class="pd-num" style="padding: 0.65mm 1.2mm;">${escapeHtml(item.time)}</td>
-              ${hasRoom ? `<td style="padding: 0.65mm 1mm;">${escapeHtml(item.room || "—")}</td>` : ""}
+              <td class="pd-num" style="padding: ${cellPad} !important; white-space: nowrap;">${escapeHtml(item.date)}</td>
+              ${hasDay ? `<td style="padding: ${cellPad} !important; white-space: nowrap;">${escapeHtml((item.day || "—").slice(0, 3))}</td>` : ""}
+              <td data-emphasis="true" style="padding: ${cellPad} !important;">${escapeHtml(item.subject)}</td>
+              ${hasSubjectCode ? `<td class="pd-mono" style="padding: ${cellPad} !important; white-space: nowrap;">${escapeHtml(item.subjectCode || "—")}</td>` : ""}
+              <td class="pd-num" style="padding: ${cellPad} !important; white-space: nowrap;">${escapeHtml(item.time)}</td>
             </tr>
-          `).join("")}
+          `
+        )
+        .join("")}
         </tbody>
       </table>
     `;
     scheduleBlockHtml = `
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2mm; margin-bottom: 1.5mm;">
-        ${renderMiniTable(leftItems)}
-        ${renderMiniTable(rightItems)}
+      <div class="pd-ac-schedule-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: ${isCompact ? "1.6mm" : "2.2mm"}; padding: ${isCompact ? "1.1mm" : "1.5mm"}; background: #FFFFFF !important; align-items: start;">
+        ${renderColumnTable(leftItems)}
+        ${renderColumnTable(rightItems)}
       </div>
     `;
   } else {
-    const scheduleRows = schedList.map((item) => `
-      <tr>
-        <td class="pd-num" style="padding: 0.9mm 2mm;">${escapeHtml(item.date)}</td>
-        ${hasDay ? `<td style="padding: 0.9mm 2mm;">${escapeHtml(item.day || "—")}</td>` : ""}
-        <td style="padding: 0.9mm 2mm;" data-emphasis="true">${escapeHtml(item.subject)}</td>
-        ${hasSubjectCode ? `<td class="pd-mono" style="padding: 0.9mm 2mm;">${escapeHtml(item.subjectCode || "—")}</td>` : ""}
-        <td class="pd-num" style="padding: 0.9mm 2mm;">${escapeHtml(item.time)}</td>
-        ${hasRoom ? `<td style="padding: 0.9mm 2mm;">${escapeHtml(item.room || "—")}</td>` : ""}
-      </tr>
-    `).join("");
+    const item = schedList[0];
     scheduleBlockHtml = `
-      <table class="pd-table" style="font-size: 7.8pt; margin-bottom: 1.5mm; line-height: 1.25;">
+      <table class="pd-ac-schedule-table">
         <thead>
           <tr>
-            <th style="width: 21mm; padding: 1mm 2mm; font-size: 7.5pt;">Date</th>
-            ${hasDay ? `<th style="width: 17mm; padding: 1mm 2mm; font-size: 7.5pt;">Day</th>` : ""}
-            <th style="padding: 1mm 2mm; font-size: 7.5pt;">Subject</th>
-            ${hasSubjectCode ? `<th style="width: 15mm; padding: 1mm 2mm; font-size: 7.5pt;">Code</th>` : ""}
-            <th style="width: 26mm; padding: 1mm 2mm; font-size: 7.5pt;">Time</th>
-            ${hasRoom ? `<th style="width: 22mm; padding: 1mm 2mm; font-size: 7.5pt;">Room</th>` : ""}
+            <th style="width: 24mm;">Date</th>
+            ${hasDay ? `<th style="width: 16mm;">Day</th>` : ""}
+            <th>Subject</th>
+            ${hasSubjectCode ? `<th style="width: 15mm;">Code</th>` : ""}
+            <th style="width: 28mm;">Time</th>
           </tr>
         </thead>
         <tbody>
-          ${scheduleRows}
+          <tr>
+            <td class="pd-num">${escapeHtml(item.date)}</td>
+            ${hasDay ? `<td>${escapeHtml(item.day || "—")}</td>` : ""}
+            <td data-emphasis="true">${escapeHtml(item.subject)}</td>
+            ${hasSubjectCode ? `<td class="pd-mono">${escapeHtml(item.subjectCode || "—")}</td>` : ""}
+            <td class="pd-num">${escapeHtml(item.time)}</td>
+          </tr>
         </tbody>
       </table>
     `;
   }
 
-  const instructions = data.instructions && data.instructions.length > 0
-    ? data.instructions
-    : [
-      "Present this admit card at the hall entrance for each exam.",
-      "Take your seat 20 minutes early; electronic devices are prohibited.",
-    ];
+  const admitCardTitle = formatAdmitCardTitle(data.examName, data.academicYear);
+  const groupLabel = (data.groupName || "").trim() || "General";
+  const hasDob = Boolean(data.dateOfBirth && data.dateOfBirth.trim());
+  const clearanceLabel = data.clearanceStatus || "Fee Cleared";
+  const isOverrideClearance = clearanceLabel === "Approved Override";
 
-  const instructionsHtml = instructions.map((ins, i) => `<span><strong>${i + 1}.</strong> ${escapeHtml(ins)}</span>`).join(" &nbsp;•&nbsp; ");
+  const extraBioRowHtml = hasDob
+    ? `
+      <tr>
+        <td class="pd-ac-bio-label">Exam Hall</td>
+        <td class="pd-ac-bio-val" data-emphasis="true">: ${escapeHtml(data.hallOrCenter || "Main Campus")}</td>
+        <td class="pd-ac-bio-label">Clearance</td>
+        <td class="pd-ac-bio-val pd-ms-bio-val--nowrap">: <span class="pd-ac-clearance-pill${isOverrideClearance ? " pd-ac-clearance-pill--override" : ""}" data-emphasis="true">${escapeHtml(clearanceLabel)}</span></td>
+      </tr>
+    `
+    : "";
+
+  const row5RightHtml = hasDob
+    ? `
+      <td class="pd-ac-bio-label">Date of Birth</td>
+      <td class="pd-ac-bio-val pd-ms-bio-val--nowrap pd-num" data-emphasis="true">: ${escapeHtml(formatDobDisplay(data.dateOfBirth))}</td>
+    `
+    : `
+      <td class="pd-ac-bio-label">Exam Hall</td>
+      <td class="pd-ac-bio-val pd-ms-bio-val--nowrap" data-emphasis="true">: ${escapeHtml(data.hallOrCenter || "Main Campus")}</td>
+    `;
+
+  const signaturesHtml = isCompact
+    ? `
+      <div class="pd-ac-sigs">
+        <div class="pd-ac-sig-item">
+          <div class="pd-ac-sig-space"></div>
+          <div class="pd-ac-sig-line">
+            <div class="pd-ac-sig-title" data-emphasis="true">Controller of Examinations</div>
+          </div>
+        </div>
+        <div class="pd-ac-sig-item">
+          <div class="pd-ac-sig-space"></div>
+          <div class="pd-ac-sig-line">
+            <div class="pd-ac-sig-title" data-emphasis="true">Principal</div>
+            ${school?.principal_name ? `<div class="pd-ac-sig-sub">${escapeHtml(school.principal_name)}</div>` : ""}
+          </div>
+        </div>
+      </div>
+    `
+    : `
+      <div class="pd-ac-sigs">
+        <div class="pd-ac-sig-item">
+          <div class="pd-ac-sig-space"></div>
+          <div class="pd-ac-sig-line">
+            <div class="pd-ac-sig-title" data-emphasis="true">Class Teacher</div>
+          </div>
+        </div>
+        <div class="pd-ac-sig-item">
+          <div class="pd-ac-sig-space"></div>
+          <div class="pd-ac-sig-line">
+            <div class="pd-ac-sig-title" data-emphasis="true">Controller of Examinations</div>
+          </div>
+        </div>
+        <div class="pd-ac-sig-item">
+          <div class="pd-ac-sig-space"></div>
+          <div class="pd-ac-sig-line">
+            <div class="pd-ac-sig-title" data-emphasis="true">Principal</div>
+            ${school?.principal_name ? `<div class="pd-ac-sig-sub">${escapeHtml(school.principal_name)}</div>` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+
+  const cornerSvg = renderAdmitCornerSvg();
 
   return `
-    <div class="pd-admit-card" style="padding: 1mm 1mm; break-inside: avoid; page-break-inside: avoid; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
-      ${renderMinimalGeometricPatternSvg({ variant: "compact", local: true })}
-      <div class="pd-doc-content" style="flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
-      ${headerHtml}
+    <div class="pd-admit-card pd-ac-card${isCompact ? " pd-ac-card--compact" : ""}">
+      <div class="pd-ac-frame-mid">
+        <div class="pd-ac-frame-inner">
+          <span class="pd-ac-corner pd-ac-corner--tl" aria-hidden="true">${cornerSvg}</span>
+          <span class="pd-ac-corner pd-ac-corner--tr" aria-hidden="true">${cornerSvg}</span>
+          <span class="pd-ac-corner pd-ac-corner--bl" aria-hidden="true">${cornerSvg}</span>
+          <span class="pd-ac-corner pd-ac-corner--br" aria-hidden="true">${cornerSvg}</span>
 
-      <div class="pd-title-wrap" style="margin-top: 0.4mm; margin-bottom: 1.4mm;">
-        <h2 class="pd-doc-title pd-section-title" style="font-size: 10.5pt;">EXAMINATION ADMIT CARD</h2>
-      </div>
-
-      <div class="pd-meta-row" style="font-size: 8pt; margin-bottom: 1.4mm;">
-        <div><strong>EXAM:</strong> ${escapeHtml(data.examName)}</div>
-        ${data.academicYear ? `<div><strong>SESSION:</strong> ${escapeHtml(data.academicYear)}</div>` : ""}
-        <div><strong>CLASS:</strong> ${escapeHtml(data.className)}${data.sectionName ? ` &nbsp;|&nbsp; <strong>SECTION:</strong> ${escapeHtml(data.sectionName)}` : ""}</div>
-        <div><strong>SERIAL NO:</strong> ${escapeHtml(serialNo)}</div>
-      </div>
-
-      <div style="display: flex; gap: 3.5mm; align-items: stretch; margin-bottom: 1.6mm;">
-        <div style="flex: 1; display: flex; flex-direction: column;">
-          <div class="pd-info-grid pd-info-grid-2 pd-minimal-strip" style="flex: 1; gap: 1.2mm 4mm; margin-bottom: 0; padding: 1.4mm 0; align-content: space-between;">
-            <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Candidate Name</span>
-              <span class="pd-info-value" data-emphasis="true" style="font-size: 9.8pt;">${escapeHtml(data.studentName)}</span>
-            </div>
-            <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Father's Name</span>
-              <span class="pd-info-value" style="font-size: 8.5pt;">${escapeHtml(data.fatherName || "—")}</span>
-            </div>
-            <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Roll Number</span>
-              <span class="pd-info-value pd-num" data-emphasis="true" style="font-size: 10pt; color: var(--p-ink);">${escapeHtml(data.roll)}</span>
-            </div>
-            <div class="pd-info-item">
-              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Student ID</span>
-              <span class="pd-info-value pd-mono" style="font-size: 8.5pt;">${escapeHtml(data.studentId || "—")}</span>
-            </div>
-            <div class="pd-info-item" style="grid-column: 1 / -1;">
-              <span class="pd-info-label" style="font-size: 6.8pt; margin-bottom: 0.1mm;">Exam Hall / Center</span>
-              <span class="pd-info-value" style="font-size: 8.5pt;">${escapeHtml(data.hallOrCenter || "Main Campus")}</span>
-            </div>
+          <div class="pd-ac-watermark" aria-hidden="true">
+            ${renderAdmitWatermarkSvg(logoUrl)}
           </div>
-        </div>
 
-        <div style="width: 23mm; display: flex; flex-direction: column; align-items: center; justify-content: space-between; flex-shrink: 0;">
-          <div class="pd-admit-photo-box" style="width: 21mm; height: 24mm; margin-bottom: 1mm; font-size: 6.8pt; background: transparent; overflow: hidden;">
-            ${(() => {
-      const safeStudentPhoto = getSafeMediaUrl(data.studentPhotoUrl);
-      return safeStudentPhoto
-        ? `<img src="${escapeHtml(safeStudentPhoto)}" alt="Photo" style="width:100%;height:100%;object-fit:cover;object-position:top center;" />`
-        : `<span>Photo</span>`;
-    })()}
-          </div>
-          <div class="pd-admit-sig-box" style="width: 23mm; height: 8.5mm; font-size: 5.8pt; padding-bottom: 0.6mm; background: transparent;">
-            <span>Candidate Sign</span>
-          </div>
-        </div>
-      </div>
-
-      ${scheduleBlockHtml}
-
-      <div style="border-top: 0.5pt solid var(--p-hair); padding-top: 0.8mm; font-family: var(--p-font-sans); font-size: 6.8pt; color: var(--p-ink-2); line-height: 1.25; margin-bottom: 1mm;">
-        <strong style="text-transform: uppercase; color: var(--p-ink);">Instructions:</strong> ${instructionsHtml}
-      </div>
-
-      <div style="display: flex; justify-content: space-between; align-items: flex-end;">
-        <div>
-          ${renderQrSvg(serialNo, "Verify", { sizeMm: 11, hideCodeText: true })}
-        </div>
-        <div style="flex: 1; max-width: 115mm;">
-          <div class="pd-signatures" style="margin-top: 0.5mm; padding-top: 0;">
-            <div class="pd-sig-block" style="width: 40mm;">
-              <div class="pd-sig-space" style="height: 8mm;"></div>
-              <div class="pd-sig-line">
-                <div class="pd-sig-title" style="font-size: 8pt;">Controller of Examinations</div>
+          <div class="pd-ac-content">
+            <!-- Colorful Institutional Header Banner -->
+            <div class="pd-ac-header">
+              ${logoUrl ? `<div class="pd-ac-logo-wrap"><img src="${escapeHtml(logoUrl)}" alt="Institution Logo" /></div>` : ""}
+              <div class="pd-ac-header-text"${logoUrl ? ` style="padding-right: ${isCompact ? "9.5mm" : "13mm"};"` : ""}>
+                <h1 class="pd-ac-school-name" data-heading="true">${escapeHtml(schoolName)}</h1>
+                ${schoolAddress ? `<p class="pd-ac-school-address">${escapeHtml(schoolAddress)}</p>` : ""}
+                ${fullContactLine ? `<p class="pd-ac-school-contact">${escapeHtml(fullContactLine)}</p>` : ""}
               </div>
             </div>
-            <div class="pd-sig-block" style="width: 40mm;">
-              <div class="pd-sig-space" style="height: 8mm;"></div>
-              <div class="pd-sig-line">
-                <div class="pd-sig-title" style="font-size: 8pt;">Principal</div>
+
+            <!-- Ornamental Title Ribbon -->
+            <div class="pd-ac-title-ribbon">
+              <span class="pd-ac-title-diamond" aria-hidden="true"></span>
+              <h2 class="pd-doc-title pd-section-title pd-ac-title" data-heading="true">${escapeHtml(admitCardTitle)}</h2>
+              <span class="pd-ac-title-diamond" aria-hidden="true"></span>
+            </div>
+
+            <!-- Serial Row -->
+            <div class="pd-meta-row">
+              <div><strong>SERIAL NO:</strong> <span class="pd-mono">${escapeHtml(serialNo)}</span></div>
+            </div>
+
+            <!-- Student Info (Result Card Alignment) + Photo & Signature Box -->
+            <div class="pd-ac-hero-row">
+              <div class="pd-ac-bio-card">
+                <table class="pd-ac-bio-table">
+                  <tbody>
+                    <tr>
+                      <td class="pd-ac-bio-label">Name of Student</td>
+                      <td colspan="3" class="pd-ac-bio-val pd-ac-bio-name" data-emphasis="true">: ${escapeHtml(data.studentName)}</td>
+                    </tr>
+                    <tr>
+                      <td class="pd-ac-bio-label">Father's Name</td>
+                      <td class="pd-ac-bio-val" data-emphasis="true">: ${escapeHtml(data.fatherName || "—")}</td>
+                      <td class="pd-ac-bio-label">Roll No.</td>
+                      <td class="pd-ac-bio-val pd-ms-bio-val--nowrap pd-num pd-ac-bio-roll" data-emphasis="true">: ${escapeHtml(data.roll)}</td>
+                    </tr>
+                    <tr>
+                      <td class="pd-ac-bio-label">Mother's Name</td>
+                      <td class="pd-ac-bio-val" data-emphasis="true">: ${escapeHtml(data.motherName || "—")}</td>
+                      <td class="pd-ac-bio-label">Student ID</td>
+                      <td class="pd-ac-bio-val pd-ms-bio-val--nowrap pd-mono" data-emphasis="true">: ${escapeHtml(data.studentId || "—")}</td>
+                    </tr>
+                    <tr>
+                      <td class="pd-ac-bio-label">Class</td>
+                      <td class="pd-ac-bio-val" data-emphasis="true">: ${escapeHtml(data.className)}</td>
+                      <td class="pd-ac-bio-label">Section</td>
+                      <td class="pd-ac-bio-val pd-ms-bio-val--nowrap" data-emphasis="true">: ${escapeHtml(data.sectionName || "—")}</td>
+                    </tr>
+                    <tr>
+                      <td class="pd-ac-bio-label">Group</td>
+                      <td class="pd-ac-bio-val pd-ms-bio-val--nowrap" data-emphasis="true">: ${escapeHtml(groupLabel)}</td>
+                      ${row5RightHtml}
+                    </tr>
+                    ${extraBioRowHtml}
+                  </tbody>
+                </table>
               </div>
+
+              <div class="pd-ac-media-col">
+                <div class="pd-admit-photo-box pd-ac-photo-box">
+                  <div class="pd-ac-photo-inner">
+                    ${safeStudentPhoto
+      ? `<img src="${escapeHtml(safeStudentPhoto)}" alt="Candidate Photo" />`
+      : `<span style="font-size: ${isCompact ? "6.2pt" : "7pt"}; color: #1E293B; text-transform: uppercase; letter-spacing: 0.04em;">Passport<br/>Photo</span>`
+    }
+                  </div>
+                </div>
+                <div class="pd-admit-sig-box pd-ac-sig-box">
+                  <div class="pd-ac-sig-rule"></div>
+                  <span class="pd-ac-sig-label">Candidate's Signature</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Exam Routine / Schedule Section -->
+            <div class="pd-ac-schedule-wrap">
+              <div class="pd-ac-schedule-banner">
+                <span data-emphasis="true">Examination Schedule &amp; Routine</span>
+              </div>
+              ${scheduleBlockHtml}
+            </div>
+
+            <!-- Verification QR & Authorized Signatures -->
+            <div class="pd-ac-footer-row">
+              <div class="pd-ac-qr-card">
+                ${renderQrSvg(serialNo, "", { sizeMm: isCompact ? 13 : 16.5, hideCodeText: true })}
+              </div>
+              ${signaturesHtml}
             </div>
           </div>
         </div>
-      </div>
       </div>
     </div>
   `;
 }
 
-export function generateAdmitCardHtml(data: AdmitCardData, school: SchoolInfo | null): string {
-  const cardHtml = renderSingleAdmitCardHtml(data, school);
+export function generateAdmitCardHtml(
+  data: AdmitCardData,
+  school: SchoolInfo | null
+): string {
+  const cardHtml = renderSingleAdmitCardHtml(data, school, { compact: false });
 
   return wrapInPrintHtml({
     title: `Admit_Card_${data.studentName}_${data.roll}`,
-    body: cardHtml,
-    orientation: "a5l",
-    theme: "minimal",
-    minimalVariant: "compact",
+    body: `<div style="max-width: 194mm; margin: 0 auto;">${cardHtml}</div>`,
+    orientation: "portrait",
+    theme: "classic",
     school,
-    extraCss: `@page { size: 210mm 148.5mm; margin: 5mm 8mm; } .pd-admit-card .pd-header-compact-info h2 { font-size: 13pt; } .pd-admit-card .pd-header-compact-info p, .pd-admit-card .pd-header-compact-meta { font-size: 7.4pt; margin-top: 0.3mm; } .pd-admit-card .pd-header-compact { padding-bottom: 1.2mm; margin-bottom: 1.4mm; }`,
+    extraCss: `
+      @page { size: A4 portrait; margin: 8mm 8mm; @bottom-right { content: none; } }
+      html, body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      @media screen {
+        body { padding: 4mm; background: #F1F5F9; }
+      }
+    `,
   });
 }
 
-export function generateBulkAdmitCardsHtml(cards: AdmitCardData[], school: SchoolInfo | null): string {
+export function generateBulkAdmitCardsHtml(
+  cards: AdmitCardData[],
+  school: SchoolInfo | null
+): string {
   if (!cards || cards.length === 0) return "";
 
   const pages: string[] = [];
   for (let i = 0; i < cards.length; i += 2) {
-    const card1 = renderSingleAdmitCardHtml(cards[i], school);
-    const card2 = cards[i + 1] ? renderSingleAdmitCardHtml(cards[i + 1], school) : "";
+    const card1 = renderSingleAdmitCardHtml(cards[i], school, { compact: true });
+    const card2 = cards[i + 1]
+      ? renderSingleAdmitCardHtml(cards[i + 1], school, { compact: true })
+      : "";
     const isLast = i + 2 >= cards.length;
 
     pages.push(`
-      <div class="pd-page" style="page-break-after: ${isLast ? "auto" : "always"}; break-after: ${isLast ? "auto" : "page"}; padding: 0;">
+      <div class="pd-page" style="page-break-after: ${isLast ? "auto" : "always"}; break-after: ${isLast ? "auto" : "page"}; padding: 0; background: transparent;">
         ${card1}
-        ${card2 ? `
-          <div class="pd-cut-divider" style="margin: 3.5mm 0;">
+        ${card2
+        ? `
+          <div class="pd-cut-divider" style="margin: 2.8mm 0;">
             <div class="pd-cut-line"></div>
-            <div class="pd-cut-badge" style="font-size: 7.5pt;">✂ <span>Cut Along Line</span></div>
+            <div class="pd-cut-badge" style="font-size: 7.2pt;">✂ <span>Cut Along Line</span></div>
           </div>
           ${card2}
-        ` : ""}
+        `
+        : ""
+      }
       </div>
     `);
   }
@@ -621,15 +779,21 @@ export function generateBulkAdmitCardsHtml(cards: AdmitCardData[], school: Schoo
     title: `Bulk_Admit_Cards_${cards[0]?.className || "Class"}`,
     body: pages.join(""),
     orientation: "portrait",
-    theme: "minimal",
-    minimalVariant: "compact",
+    theme: "classic",
     school,
-    extraCss: `@page { size: A4 portrait; margin: 7mm 9mm; }`,
+    extraCss: `
+      @page { size: A4 portrait; margin: 6mm 8mm; @bottom-right { content: none; } }
+      html, body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+      @media screen {
+        body { padding: 4mm; background: #F1F5F9; }
+        .pd-page { max-width: 194mm; margin: 0 auto 6mm; }
+      }
+    `,
   });
 }
 
 /* ==========================================================================
-   4. Student Identity Cards (CR80: 85.6mm × 54mm)
+   4. Student Identity Cards (Vertical CR80: 53.98mm × 85.6mm)
    ========================================================================== */
 export interface StudentIdCardData {
   id: string;
@@ -639,6 +803,8 @@ export interface StudentIdCardData {
   roll: string;
   className: string;
   sectionName?: string;
+  groupName?: string;
+  dateOfBirth?: string;
   bloodGroup?: string;
   emergencyPhone?: string;
   guardianName?: string;
@@ -647,60 +813,290 @@ export interface StudentIdCardData {
   academicYear?: string;
 }
 
+function toSafeSvgIdKey(raw: string): string {
+  const cleaned = raw.replace(/[^a-zA-Z0-9_-]/g, "");
+  return cleaned || "card";
+}
+
+function getIdCardPersonInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "ID";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+function renderIdCardTwoToneNameHtml(fullName: string): string {
+  const trimmed = fullName.trim() || "—";
+  const len = trimmed.length;
+  const fontSizePt = len <= 15 ? 9.1 : len <= 21 ? 8.1 : len <= 27 ? 7.2 : 6.5;
+  const parts = trimmed.split(/\s+/).filter(Boolean);
+  const content =
+    parts.length >= 2
+      ? `${escapeHtml(parts.slice(0, -1).join(" "))} <span class="pd-id-person-name-accent">${escapeHtml(parts[parts.length - 1])}</span>`
+      : escapeHtml(trimmed);
+  return `<div class="pd-section-title pd-id-person-name" style="font-size: ${fontSizePt}pt;">${content}</div>`;
+}
+
+function renderIdCardBrandMarkSvg(): string {
+  return `
+    <div class="pd-id-brand-mark" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" width="100%" height="100%">
+        <rect x="3" y="3" width="11" height="11" rx="2.4" fill="none" stroke="#FFFFFF" stroke-width="2" />
+        <rect x="14" y="14" width="11" height="11" rx="2.4" fill="none" stroke="#DCE4FF" stroke-width="2" />
+        <rect x="9.5" y="9.5" width="9" height="9" rx="2" fill="#FFFFFF" fill-opacity="0.22" stroke="#FFFFFF" stroke-width="1.6" />
+      </svg>
+    </div>
+  `;
+}
+
+function renderIdCardTopWaveSvg(gradId: string): string {
+  return `
+    <svg class="pd-id-wave-top" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 204 123" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="${escapeHtml(gradId)}" x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#19235C" />
+          <stop offset="52%" stop-color="#2B39AF" />
+          <stop offset="100%" stop-color="#3B49DF" />
+        </linearGradient>
+      </defs>
+      <path d="M 0 0 L 204 0 L 204 72 C 198 94 184 114 168 114 C 146 114 140 53 102 53 C 64 53 58 108 36 108 C 20 108 6 92 0 74 Z" fill="url(#${escapeHtml(gradId)})" />
+    </svg>
+  `;
+}
+
+function renderIdCardBottomWaveSvg(gradId: string): string {
+  return `
+    <svg class="pd-id-wave-bottom" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 204 100" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="${escapeHtml(gradId)}" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3B49DF" />
+          <stop offset="48%" stop-color="#2B39AF" />
+          <stop offset="100%" stop-color="#19235C" />
+        </linearGradient>
+      </defs>
+      <path d="M 0 100 L 0 34 C 6 18 20 6 36 6 C 58 6 64 50 102 50 C 140 50 146 10 168 10 C 184 10 198 22 204 38 L 204 100 Z" fill="url(#${escapeHtml(gradId)})" />
+    </svg>
+  `;
+}
+
+function cleanIdCardText(raw?: string | null): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "";
+  if (/^[-—–]+$/.test(trimmed)) return "";
+  if (/^(n\/a|na|none|null|undefined)$/i.test(trimmed)) return "";
+  return trimmed;
+}
+
+const ID_CARD_DUMMY_DOMAINS = [
+  "example.com",
+  "example.org",
+  "example.net",
+  "yourwebsite.com",
+  "yourdomain.com",
+  "yoursite.com",
+  "institution.edu",
+  "mail.com",
+  "test.com",
+  "localhost",
+];
+
+function cleanIdCardWebsite(raw?: string | null): string {
+  const cleaned = cleanIdCardText(raw);
+  if (!cleaned) return "";
+  const stripped = cleaned.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  const lower = stripped.toLowerCase();
+  if (
+    !stripped ||
+    ID_CARD_DUMMY_DOMAINS.some((d) => lower === d || lower.endsWith(`.${d}`) || lower.includes(`/${d}`))
+  ) {
+    return "";
+  }
+  return stripped;
+}
+
+function cleanIdCardEmail(raw?: string | null): string {
+  const cleaned = cleanIdCardText(raw);
+  if (!cleaned || !cleaned.includes("@")) return "";
+  const lower = cleaned.toLowerCase();
+  const domain = lower.split("@")[1] || "";
+  if (
+    lower === "yoururl@mail.com" ||
+    lower === "name@institution.edu" ||
+    lower === "test@test.com" ||
+    ID_CARD_DUMMY_DOMAINS.some((d) => domain === d || domain.endsWith(`.${d}`))
+  ) {
+    return "";
+  }
+  return cleaned;
+}
+
+const ID_CARD_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+function formatIdCardDob(raw?: string | null): string {
+  const cleaned = cleanIdCardText(raw);
+  if (!cleaned) return "";
+  const iso = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    const year = iso[1];
+    const monthIdx = Number(iso[2]) - 1;
+    const day = iso[3];
+    if (monthIdx >= 0 && monthIdx < 12) {
+      return `${day} ${ID_CARD_MONTHS[monthIdx]} ${year}`;
+    }
+  }
+  return cleaned;
+}
+
+function formatIdCardClassLine(
+  className?: string | null,
+  sectionName?: string | null,
+  groupName?: string | null
+): string {
+  const rawClass = cleanIdCardText(className);
+  const rawSection = cleanIdCardText(sectionName);
+  const rawGroup = cleanIdCardText(groupName);
+  const formattedClass = rawClass
+    ? /^class\b/i.test(rawClass)
+      ? rawClass
+      : `Class ${rawClass}`
+    : "";
+  const formattedSection = rawSection
+    ? /^section\b/i.test(rawSection)
+      ? rawSection
+      : `Section ${rawSection}`
+    : "";
+  const showGroup =
+    Boolean(rawGroup) &&
+    rawGroup.toLowerCase() !== "general" &&
+    rawGroup.toLowerCase() !== "common";
+  return [formattedClass, formattedSection, showGroup ? rawGroup : ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function formatIdCardFooterLine(school: SchoolInfo | null): string {
+  const website = cleanIdCardWebsite(school?.website);
+  if (website) {
+    return website;
+  }
+  const schoolPhone = sanitizeInstitutionalPhone(school?.phone);
+  if (schoolPhone) {
+    return `Office: ${schoolPhone}`;
+  }
+  const rawAddress = cleanIdCardText(school?.address) || INSTITUTION_DEFAULTS.address;
+  const segments = rawAddress.split(",").map((s) => s.trim()).filter(Boolean);
+  return segments.length > 2 ? segments.slice(-3).join(", ") : rawAddress;
+}
+
+interface IdCardMetaRow {
+  label: string;
+  value: string;
+  variant?: "default" | "strong" | "accent" | "mono" | "num";
+  wrap?: boolean;
+}
+
+function renderIdCardMetaRowsHtml(rows: IdCardMetaRow[]): string {
+  return rows
+    .map((row) => {
+      const baseCls =
+        row.variant === "strong"
+          ? "pd-id-meta-val pd-id-meta-val--strong"
+          : row.variant === "accent"
+            ? "pd-id-meta-val pd-id-meta-val--accent pd-num"
+            : row.variant === "mono"
+              ? "pd-id-meta-val pd-id-meta-val--strong pd-mono"
+              : row.variant === "num"
+                ? "pd-id-meta-val pd-num"
+                : "pd-id-meta-val";
+      const cls = row.wrap ? `${baseCls} pd-id-meta-val--wrap` : baseCls;
+      const sizeStyle =
+        row.value.length > 29
+          ? ` style="font-size: 4.85pt;"`
+          : row.value.length > 24
+            ? ` style="font-size: 5.25pt;"`
+            : row.value.length > 20
+              ? ` style="font-size: 5.7pt;"`
+              : "";
+      return `
+        <span class="pd-id-meta-key" data-emphasis="true">${escapeHtml(row.label)}</span>
+        <span class="pd-id-meta-sep">:</span>
+        <span class="${cls}"${sizeStyle} data-emphasis="${row.variant === "strong" || row.variant === "accent" || row.variant === "mono" ? "true" : "false"}">${escapeHtml(row.value)}</span>
+      `;
+    })
+    .join("");
+}
+
 export function renderSingleIdCardFrontHtml(student: StudentIdCardData, school: SchoolInfo | null): string {
-  const schoolName = school?.name || INSTITUTION_DEFAULTS.name;
+  const schoolName = cleanIdCardText(school?.name) || INSTITUTION_DEFAULTS.name;
   const logoUrl = getSafeMediaUrl(school?.logo_url);
   const photoUrl = getSafeMediaUrl(student.photoUrl);
-  const yearStr = student.academicYear || String(new Date().getFullYear());
+  const footerLine = formatIdCardFooterLine(school);
+  const gradId = `pd-id-sf-${toSafeSvgIdKey(student.id || student.roll)}`;
+  const brandFontSize = schoolName.length > 26 ? "5.8pt" : "6.35pt";
+
+  const classLine = formatIdCardClassLine(student.className, student.sectionName, student.groupName);
+  const cleanRoll = cleanIdCardText(student.roll);
+  const cleanStudentId = cleanIdCardText(student.studentId);
+  const hasDistinctStudentId =
+    Boolean(cleanStudentId) &&
+    cleanStudentId.toLowerCase() !== cleanRoll.toLowerCase();
+  const cleanDob = formatIdCardDob(student.dateOfBirth);
+  const cleanBlood = cleanIdCardText(student.bloodGroup);
+  const cleanGuardian = cleanIdCardText(student.guardianName);
+  const cleanPhone = sanitizeInstitutionalPhone(student.emergencyPhone);
+
+  const metaRows: IdCardMetaRow[] = [];
+  if (hasDistinctStudentId) {
+    metaRows.push({ label: "ID No", value: cleanStudentId, variant: "mono" });
+  }
+  if (cleanRoll) {
+    metaRows.push({ label: "Roll No", value: cleanRoll, variant: "accent" });
+  }
+  if (cleanDob) {
+    metaRows.push({ label: "DOB", value: cleanDob, variant: "num" });
+  }
+  if (cleanBlood) {
+    metaRows.push({ label: "Blood", value: cleanBlood, variant: "strong" });
+  }
+  if (cleanGuardian) {
+    metaRows.push({ label: "Guardian", value: cleanGuardian });
+  }
+  if (cleanPhone) {
+    metaRows.push({ label: "Phone", value: cleanPhone, variant: "num" });
+  }
 
   return `
     <div class="pd-id-card pd-minimal-card">
-      ${renderMinimalGeometricPatternSvg({ variant: "card", local: true })}
-      <div class="pd-id-stripe" style="position: relative; z-index: 1;"></div>
-      <div class="pd-doc-content" style="padding: 2mm 3mm; height: calc(100% - 1.5mm); display: flex; flex-direction: column; justify-content: space-between;">
-        <div style="display: flex; align-items: center; gap: 2mm; border-bottom: 0.4pt solid var(--p-hair); padding-bottom: 1mm;">
-          ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" style="width: 7.5mm; height: 7.5mm; object-fit: contain; flex-shrink: 0;" />` : ""}
-          <div style="flex: 1; text-align: center; min-width: 0; ${logoUrl ? "padding-right: 7.5mm;" : ""}">
-            <h3 style="font-family: var(--p-font-sans); font-size: 8pt; color: var(--p-ink); margin: 0; line-height: 1.15;">
-              ${escapeHtml(schoolName)}
-            </h3>
-            <div data-emphasis="true" style="font-size: 5.8pt; color: var(--p-ink-2); letter-spacing: 0.45px; text-transform: uppercase; margin-top: 0.3mm;">
-              Student Identity Card
-            </div>
+      ${renderIdCardTopWaveSvg(gradId)}
+      <div class="pd-id-front-inner">
+        <div class="pd-id-brand-header">
+          ${logoUrl
+      ? `<div class="pd-id-brand-logo-wrap"><img src="${escapeHtml(logoUrl)}" alt="Institution Logo" /></div>`
+      : renderIdCardBrandMarkSvg()
+    }
+          <div class="pd-id-brand-text">
+            <h3 class="pd-id-brand-name" style="font-size: ${brandFontSize};">${escapeHtml(schoolName)}</h3>
+            <div class="pd-id-brand-sub">Student Identity Card</div>
           </div>
         </div>
 
-        <div style="display: flex; gap: 2.5mm; align-items: flex-start; margin: 1.2mm 0 0.8mm;">
-          <div class="pd-id-photo">
-            ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="Photo" style="width:100%;height:100%;object-fit:cover;" />` : `Photo`}
-          </div>
-
-          <div style="flex: 1; min-width: 0; font-family: var(--p-font-sans); font-size: 6.9pt; line-height: 1.32;">
-            <div class="pd-section-title" style="font-size: 7.8pt; color: var(--p-ink); margin-bottom: 0.8mm; line-height: 1.18; text-transform: uppercase;">
-              ${escapeHtml(student.name)}
-            </div>
-            <div style="display: grid; grid-template-columns: 14.5mm 1fr; gap: 0.45mm 1mm;">
-              <span style="color: var(--p-ink-2);">Class:</span>
-              <strong data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(student.className)}${student.sectionName ? ` (${escapeHtml(student.sectionName)})` : ""}</strong>
-
-              <span style="color: var(--p-ink-2);">Roll No:</span>
-              <strong class="pd-num" data-emphasis="true" style="color: var(--p-accent);">${escapeHtml(student.roll)}</strong>
-
-              <span style="color: var(--p-ink-2);">Student ID:</span>
-              <strong class="pd-mono" data-emphasis="true">${escapeHtml(student.studentId || student.roll)}</strong>
-
-              <span style="color: var(--p-ink-2);">Blood Grp:</span>
-              <strong data-emphasis="true" style="color: ${student.bloodGroup ? "#B91C1C" : "var(--p-ink-3)"};">${escapeHtml(student.bloodGroup || "—")}</strong>
-            </div>
-          </div>
+        <div class="pd-id-avatar-wrap">
+          ${photoUrl
+      ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(student.name)}" />`
+      : `<span class="pd-id-avatar-initials">${escapeHtml(getIdCardPersonInitials(student.name))}</span>`
+    }
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 2.8mm;">
-          <span data-emphasis="true" style="font-size: 6.2pt; color: var(--p-ink-2);">Session: ${escapeHtml(yearStr)}</span>
-          <div style="text-align: center;">
-            <div style="width: 20mm; border-top: 0.4pt solid var(--p-rule); margin-bottom: 0.45mm;"></div>
-            <span data-emphasis="true" style="font-size: 5.8pt; color: var(--p-ink);">Principal</span>
-          </div>
+        <div class="pd-id-identity">
+          ${renderIdCardTwoToneNameHtml(student.name)}
+          ${classLine ? `<div class="pd-id-person-role">${escapeHtml(classLine)}</div>` : ""}
+        </div>
+
+        ${metaRows.length > 0 ? `<div class="pd-id-meta-grid">${renderIdCardMetaRowsHtml(metaRows)}</div>` : ""}
+
+        <div class="pd-id-front-footer">
+          ${footerLine ? `<div class="pd-id-site-line">${escapeHtml(footerLine)}</div>` : ""}
+          <div class="pd-id-bar-bottom" aria-hidden="true"></div>
         </div>
       </div>
     </div>
@@ -708,44 +1104,69 @@ export function renderSingleIdCardFrontHtml(student: StudentIdCardData, school: 
 }
 
 export function renderSingleIdCardBackHtml(student: StudentIdCardData, school: SchoolInfo | null): string {
-  const schoolAddress = school?.address || INSTITUTION_DEFAULTS.address;
+  const schoolName = cleanIdCardText(school?.name) || INSTITUTION_DEFAULTS.name;
+  const schoolAddress = cleanIdCardText(school?.address) || INSTITUTION_DEFAULTS.address;
   const schoolPhone = sanitizeInstitutionalPhone(school?.phone);
-  const distinctEmergencyPhone =
-    student.emergencyPhone && student.emergencyPhone.trim() !== schoolPhone.trim()
-      ? student.emergencyPhone
-      : null;
+  const principalName = cleanIdCardText(school?.principal_name);
+  const yearStr =
+    cleanIdCardText(student.academicYear) ||
+    cleanIdCardText(school?.current_academic_year) ||
+    String(new Date().getFullYear());
+  const gradId = `pd-id-sb-${toSafeSvgIdKey(student.id || student.roll)}`;
+  const qrPayload =
+    student.verificationCode ||
+    buildStudentIdCardQrCode(student.id) ||
+    generateDocumentCode("SID", { year: student.academicYear });
+
+  const studentAddress = cleanIdCardText(student.address);
+  const showStudentAddress =
+    Boolean(studentAddress) &&
+    studentAddress.toLowerCase() !== schoolAddress.toLowerCase();
+  const qrSizeMm = showStudentAddress ? 14.2 : 15.5;
 
   return `
     <div class="pd-id-card pd-minimal-card">
-      ${renderMinimalGeometricPatternSvg({ variant: "card", local: true })}
-      <div class="pd-id-stripe" style="position: relative; z-index: 1;"></div>
-      <div class="pd-doc-content" style="padding: 2.2mm 3mm; height: calc(100% - 1.5mm); display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
-        <div style="font-family: var(--p-font-sans); font-size: 6.5pt; line-height: 1.25;">
-          <div class="pd-section-title" style="font-weight: 700; text-transform: uppercase; font-size: 7pt; color: var(--p-ink); border-bottom: 0.35pt solid var(--p-hair); padding-bottom: 0.7mm; margin-bottom: 1.2mm;">
-            Emergency Contact Information
+      ${renderIdCardBottomWaveSvg(gradId)}
+      <div class="pd-id-back-inner">
+        <div class="pd-id-bar-top" aria-hidden="true"></div>
+
+        <div class="pd-id-back-bullets">
+          <div class="pd-id-back-bullet">
+            <span class="pd-id-back-dot" aria-hidden="true"></span>
+            <span>This card is the official property of ${escapeHtml(schoolName)} and is non-transferable.</span>
           </div>
-          <div style="display: grid; grid-template-columns: 18mm 1fr; gap: 0.6mm 1mm;">
-            <span style="color: var(--p-ink-2);">Guardian:</span>
-            <strong data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(student.guardianName || "—")}</strong>
-
-            ${distinctEmergencyPhone ? `
-              <span style="color: var(--p-ink-2);">Emergency Tel:</span>
-              <strong class="pd-num" data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(distinctEmergencyPhone)}</strong>
-            ` : ""}
-
-            <span style="color: var(--p-ink-2);">Address:</span>
-            <span style="color: var(--p-ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">${escapeHtml(student.address || "—")}</span>
+          <div class="pd-id-back-bullet">
+            <span class="pd-id-back-dot" aria-hidden="true"></span>
+            <span>If found, please return to ${escapeHtml(schoolAddress)}${schoolPhone ? ` or call ${escapeHtml(schoolPhone)}` : ""}.</span>
           </div>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 1.4mm; gap: 2.5mm;">
-          <div style="flex: 1; font-size: 5.6pt; color: var(--p-ink-3); line-height: 1.28;">
-            <strong data-emphasis="true" style="color: var(--p-ink);">If found, please return to:</strong>
-            <div style="color: var(--p-ink-2); margin-top: 0.35mm;">${escapeHtml(schoolAddress)}</div>
-            ${schoolPhone ? `<div class="pd-num" data-emphasis="true" style="color: var(--p-ink-2); margin-top: 0.25mm;">Mobile: ${escapeHtml(schoolPhone)}</div>` : ""}
-          </div>
-          <div style="flex-shrink: 0;">
-            ${renderQrSvg(student.verificationCode || generateDocumentCode("SID", { year: student.academicYear }), "Verify ID", { sizeMm: 12, hideCodeText: true })}
+        ${
+          showStudentAddress
+            ? `<div class="pd-id-back-address"><span class="pd-id-back-address-label" data-emphasis="true">Address:</span> ${escapeHtml(studentAddress)}</div>`
+            : ""
+        }
+
+        <div class="pd-id-qr-wrap">
+          ${renderQrSvg(qrPayload, "", { sizeMm: qrSizeMm, hideCodeText: true })}
+        </div>
+
+        <div class="pd-id-back-sig">
+          <div class="pd-id-back-sig-space"></div>
+          <div class="pd-id-back-sig-line"></div>
+          <div class="pd-id-back-sig-title" data-emphasis="true">Principal</div>
+          ${principalName ? `<div class="pd-id-back-sig-name">${escapeHtml(principalName)}</div>` : ""}
+        </div>
+
+        <div class="pd-id-back-dates-wrap">
+          <div class="pd-id-back-dates">
+            <span class="pd-id-back-dates-key" data-emphasis="true">Session</span>
+            <span class="pd-id-back-dates-sep">:</span>
+            <span class="pd-id-back-dates-val pd-num" data-emphasis="true">${escapeHtml(yearStr)}</span>
+
+            <span class="pd-id-back-dates-key" data-emphasis="true">Valid Thru</span>
+            <span class="pd-id-back-dates-sep">:</span>
+            <span class="pd-id-back-dates-val pd-num" data-emphasis="true">31 Dec ${escapeHtml(yearStr)}</span>
           </div>
         </div>
       </div>
@@ -765,18 +1186,22 @@ function wrapWithIdCropMarks(cardHtml: string): string {
   `;
 }
 
+function renderEmptyIdCardSlotHtml(): string {
+  return `<div class="pd-id-crop"><div class="pd-id-card" style="border-color: transparent; background: transparent !important;"></div></div>`;
+}
+
 export function generateStudentIdCardHtml(student: StudentIdCardData, school: SchoolInfo | null): string {
   const frontHtml = wrapWithIdCropMarks(renderSingleIdCardFrontHtml(student, school));
   const backHtml = wrapWithIdCropMarks(renderSingleIdCardBackHtml(student, school));
 
   const body = `
-    <div style="display: flex; flex-direction: column; gap: 10mm; align-items: center; justify-content: center; min-height: 85vh; padding: 10mm;">
-      <div>
-        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8.5pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); margin-bottom: 3mm; text-align: center;">Front Side (CR80: 85.6mm &times; 53.98mm)</div>
+    <div class="pd-id-single-stage">
+      <div class="pd-id-single-col">
+        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); margin-bottom: 3.5mm; text-align: center;">Front Side (CR80: 53.98mm &times; 85.6mm)</div>
         ${frontHtml}
       </div>
-      <div>
-        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8.5pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); margin-bottom: 3mm; text-align: center;">Back Side (CR80: 85.6mm &times; 53.98mm)</div>
+      <div class="pd-id-single-col">
+        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); margin-bottom: 3.5mm; text-align: center;">Back Side (CR80: 53.98mm &times; 85.6mm)</div>
         ${backHtml}
       </div>
     </div>
@@ -789,6 +1214,7 @@ export function generateStudentIdCardHtml(student: StudentIdCardData, school: Sc
     theme: "minimal",
     minimalVariant: "card",
     school,
+    extraCss: `@page { size: A4 portrait; margin: 10mm; @bottom-right { content: none; } }`,
   });
 }
 
@@ -796,42 +1222,36 @@ export function generateBulkIdCardsHtml(students: StudentIdCardData[], school: S
   if (!students || students.length === 0) return "";
 
   const pages: string[] = [];
-  for (let i = 0; i < students.length; i += 8) {
-    const batch = students.slice(i, i + 8);
-    const sheetNum = Math.floor(i / 8) + 1;
-    const isLastBatch = i + 8 >= students.length;
+  for (let i = 0; i < students.length; i += 9) {
+    const batch = students.slice(i, i + 9);
+    const sheetNum = Math.floor(i / 9) + 1;
+    const isLastBatch = i + 9 >= students.length;
 
     const frontCards = batch.map((s) => wrapWithIdCropMarks(renderSingleIdCardFrontHtml(s, school))).join("");
 
-    // Swap columns per 2-card row so double-sided duplex printing aligns Front & Back
+    // Mirror 3-column rows [left, mid, right] -> [right, mid, left] for double-sided duplex alignment
     const duplexBackSlots: string[] = [];
-    for (let r = 0; r < 8; r += 2) {
-      const leftCard = batch[r];
-      const rightCard = batch[r + 1];
-      if (!leftCard && !rightCard) continue;
-      duplexBackSlots.push(
-        rightCard
-          ? wrapWithIdCropMarks(renderSingleIdCardBackHtml(rightCard, school))
-          : `<div class="pd-id-crop"><div class="pd-id-card" style="border-color: transparent; background: transparent;"></div></div>`
-      );
-      duplexBackSlots.push(
-        leftCard
-          ? wrapWithIdCropMarks(renderSingleIdCardBackHtml(leftCard, school))
-          : `<div class="pd-id-crop"><div class="pd-id-card" style="border-color: transparent; background: transparent;"></div></div>`
-      );
+    for (let r = 0; r < 9; r += 3) {
+      const c0 = batch[r];
+      const c1 = batch[r + 1];
+      const c2 = batch[r + 2];
+      if (!c0 && !c1 && !c2) continue;
+      duplexBackSlots.push(c2 ? wrapWithIdCropMarks(renderSingleIdCardBackHtml(c2, school)) : renderEmptyIdCardSlotHtml());
+      duplexBackSlots.push(c1 ? wrapWithIdCropMarks(renderSingleIdCardBackHtml(c1, school)) : renderEmptyIdCardSlotHtml());
+      duplexBackSlots.push(c0 ? wrapWithIdCropMarks(renderSingleIdCardBackHtml(c0, school)) : renderEmptyIdCardSlotHtml());
     }
 
     pages.push(`
-      <div class="pd-page" style="page-break-after: always; break-after: page; padding: 4mm 0;">
-        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); text-align: center; margin-bottom: 4mm;">
+      <div class="pd-page" style="page-break-after: always; break-after: page; padding: 2mm 0;">
+        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 7.8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); text-align: center; margin-bottom: 3.2mm;">
           CR80 Printable Identity Sheet — Front Side (Sheet ${sheetNum})
         </div>
         <div class="pd-id-sheet">
           ${frontCards}
         </div>
       </div>
-      <div class="pd-page" style="page-break-after: ${isLastBatch ? "auto" : "always"}; break-after: ${isLastBatch ? "auto" : "page"}; padding: 4mm 0;">
-        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); text-align: center; margin-bottom: 4mm;">
+      <div class="pd-page" style="page-break-after: ${isLastBatch ? "auto" : "always"}; break-after: ${isLastBatch ? "auto" : "page"}; padding: 2mm 0;">
+        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 7.8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); text-align: center; margin-bottom: 3.2mm;">
           CR80 Printable Identity Sheet — Back Side (Duplex Aligned &bull; Sheet ${sheetNum})
         </div>
         <div class="pd-id-sheet">
@@ -848,12 +1268,12 @@ export function generateBulkIdCardsHtml(students: StudentIdCardData[], school: S
     theme: "minimal",
     minimalVariant: "card",
     school,
-    extraCss: `@page { size: A4 portrait; margin: 7mm 8mm; }`,
+    extraCss: `@page { size: A4 portrait; margin: 5.5mm 8mm; @bottom-right { content: none; } }`,
   });
 }
 
 /* ==========================================================================
-   4B. Teacher & Staff Identity Cards (CR80: 85.6mm × 53.98mm)
+   4B. Teacher & Staff Identity Cards (Vertical CR80: 53.98mm × 85.6mm)
    ========================================================================== */
 export interface StaffIdCardData {
   id: string;
@@ -885,63 +1305,81 @@ export function renderSingleStaffIdCardFrontHtml(
   school: SchoolInfo | null,
   options: StaffIdCardOptions = {}
 ): string {
-  const schoolName = school?.name || INSTITUTION_DEFAULTS.name;
+  const schoolName = cleanIdCardText(school?.name) || INSTITUTION_DEFAULTS.name;
   const logoUrl = getSafeMediaUrl(school?.logo_url);
   const photoUrl = getSafeMediaUrl(person.photoUrl);
-  const empId = person.employeeId || person.id.slice(0, 8).toUpperCase();
-  const deptOrSubject = person.department || person.subjectSpecialty || (person.roleType === "staff" ? "Administration" : "Academic Faculty");
+  const cleanEmpId = cleanIdCardText(person.employeeId);
+  const deptOrSubject =
+    cleanIdCardText(person.department) ||
+    cleanIdCardText(person.subjectSpecialty) ||
+    (person.roleType === "staff" ? "Administration" : "Academic Faculty");
   const cardLabel =
-    options.cardLabel ||
+    cleanIdCardText(options.cardLabel) ||
     (person.roleType === "staff" ? "Staff Identity Card" : "Faculty Identity Card");
+  const designationLine =
+    cleanIdCardText(person.designation) ||
+    (person.roleType === "staff" ? "Staff Member" : "Teacher");
+  const cleanBlood = cleanIdCardText(person.bloodGroup);
+  const cleanPhone =
+    sanitizeInstitutionalPhone(person.phone) ||
+    sanitizeInstitutionalPhone(person.emergencyPhone);
+  const cleanEmail = cleanIdCardEmail(person.email);
+  const cleanEiin = cleanIdCardText(school?.eiin);
+  const footerLine = formatIdCardFooterLine(school);
+  const gradId = `pd-id-ef-${toSafeSvgIdKey(person.id || cleanEmpId || person.name)}`;
+  const brandFontSize = schoolName.length > 26 ? "5.8pt" : "6.35pt";
+
+  const metaRows: IdCardMetaRow[] = [];
+  if (cleanEmpId) {
+    metaRows.push({ label: "ID No", value: cleanEmpId, variant: "mono" });
+  }
+  if (cleanBlood) {
+    metaRows.push({ label: "Blood", value: cleanBlood, variant: "strong" });
+  }
+  if (deptOrSubject) {
+    metaRows.push({ label: "Dept", value: deptOrSubject });
+  }
+  if (cleanPhone) {
+    metaRows.push({ label: "Phone", value: cleanPhone, variant: "num" });
+  }
+  if (cleanEmail) {
+    metaRows.push({ label: "Email", value: cleanEmail, wrap: true });
+  } else if (cleanEiin && metaRows.length < 4) {
+    metaRows.push({ label: "EIIN", value: cleanEiin, variant: "mono" });
+  }
 
   return `
     <div class="pd-id-card pd-minimal-card">
-      ${renderMinimalGeometricPatternSvg({ variant: "card", local: true })}
-      <div class="pd-id-stripe" style="position: relative; z-index: 1;"></div>
-      <div class="pd-doc-content" style="padding: 2mm 3mm; height: calc(100% - 1.5mm); display: flex; flex-direction: column; justify-content: space-between;">
-        <div style="display: flex; align-items: center; gap: 2mm; border-bottom: 0.4pt solid var(--p-hair); padding-bottom: 1mm;">
-          ${logoUrl ? `<img src="${escapeHtml(logoUrl)}" alt="Logo" style="width: 7.5mm; height: 7.5mm; object-fit: contain; flex-shrink: 0;" />` : ""}
-          <div style="flex: 1; text-align: center; min-width: 0; ${logoUrl ? "padding-right: 7.5mm;" : ""}">
-            <h3 style="font-family: var(--p-font-sans); font-size: 8pt; color: var(--p-ink); margin: 0; line-height: 1.15;">
-              ${escapeHtml(schoolName)}
-            </h3>
-            <div data-emphasis="true" style="font-size: 5.8pt; color: var(--p-ink-2); letter-spacing: 0.45px; text-transform: uppercase; margin-top: 0.3mm;">
-              ${escapeHtml(cardLabel)}
-            </div>
+      ${renderIdCardTopWaveSvg(gradId)}
+      <div class="pd-id-front-inner">
+        <div class="pd-id-brand-header">
+          ${logoUrl
+      ? `<div class="pd-id-brand-logo-wrap"><img src="${escapeHtml(logoUrl)}" alt="Institution Logo" /></div>`
+      : renderIdCardBrandMarkSvg()
+    }
+          <div class="pd-id-brand-text">
+            <h3 class="pd-id-brand-name" style="font-size: ${brandFontSize};">${escapeHtml(schoolName)}</h3>
+            <div class="pd-id-brand-sub">${escapeHtml(cardLabel)}</div>
           </div>
         </div>
 
-        <div style="display: flex; gap: 2.5mm; align-items: flex-start; margin: 1.1mm 0 0.7mm;">
-          <div class="pd-id-photo">
-            ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="Photo" style="width:100%;height:100%;object-fit:cover;" />` : `Photo`}
-          </div>
-
-          <div style="flex: 1; min-width: 0; font-family: var(--p-font-sans); font-size: 6.7pt; line-height: 1.3;">
-            <div class="pd-section-title" style="font-size: 7.7pt; color: var(--p-ink); margin-bottom: 0.45mm; line-height: 1.16; text-transform: uppercase;">
-              ${escapeHtml(person.name)}
-            </div>
-            <div style="font-size: 6.5pt; color: var(--p-ink-2); margin-bottom: 0.9mm; line-height: 1.2;">
-              ${escapeHtml(person.designation || (person.roleType === "staff" ? "Staff Member" : "Teacher"))}
-            </div>
-            <div style="display: grid; grid-template-columns: 14.5mm 1fr; gap: 0.4mm 1mm;">
-              <span style="color: var(--p-ink-3);">Emp ID:</span>
-              <strong class="pd-mono" data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(empId)}</strong>
-
-              <span style="color: var(--p-ink-3);">Subject:</span>
-              <strong data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(deptOrSubject)}</strong>
-
-              <span style="color: var(--p-ink-3);">Blood Grp:</span>
-              <strong class="pd-sans" data-emphasis="true" style="color: ${person.bloodGroup ? "#B91C1C" : "var(--p-ink-3)"};">${escapeHtml(person.bloodGroup || "—")}</strong>
-            </div>
-          </div>
+        <div class="pd-id-avatar-wrap">
+          ${photoUrl
+      ? `<img src="${escapeHtml(photoUrl)}" alt="${escapeHtml(person.name)}" />`
+      : `<span class="pd-id-avatar-initials">${escapeHtml(getIdCardPersonInitials(person.name))}</span>`
+    }
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 2.8mm;">
-          <span style="font-size: 5.8pt; color: var(--p-ink-3);">Official Faculty ID</span>
-          <div style="text-align: center;">
-            <div style="width: 21mm; border-top: 0.4pt solid var(--p-rule); margin-bottom: 0.45mm;"></div>
-            <span data-emphasis="true" style="font-size: 5.8pt; color: var(--p-ink);">Principal</span>
-          </div>
+        <div class="pd-id-identity">
+          ${renderIdCardTwoToneNameHtml(person.name)}
+          <div class="pd-id-person-role">${escapeHtml(designationLine)}</div>
+        </div>
+
+        ${metaRows.length > 0 ? `<div class="pd-id-meta-grid">${renderIdCardMetaRowsHtml(metaRows)}</div>` : ""}
+
+        <div class="pd-id-front-footer">
+          ${footerLine ? `<div class="pd-id-site-line">${escapeHtml(footerLine)}</div>` : ""}
+          <div class="pd-id-bar-bottom" aria-hidden="true"></div>
         </div>
       </div>
     </div>
@@ -953,61 +1391,68 @@ export function renderSingleStaffIdCardBackHtml(
   school: SchoolInfo | null,
   options: StaffIdCardOptions = {}
 ): string {
-  const schoolAddress = school?.address || INSTITUTION_DEFAULTS.address;
+  const schoolName = cleanIdCardText(school?.name) || INSTITUTION_DEFAULTS.name;
+  const schoolAddress = cleanIdCardText(school?.address) || INSTITUTION_DEFAULTS.address;
   const schoolPhone = sanitizeInstitutionalPhone(school?.phone);
-  const schoolWebsite = school?.website || "";
-  const eiin = school?.eiin || "";
-  const schoolCode = school?.school_code || "";
-  const yearStr = person.academicYear || options.academicYear || school?.current_academic_year || String(new Date().getFullYear());
-  const validUntil = person.validUntil || options.validUntil || `31 Dec ${yearStr}`;
-  const distinctStaffPhone =
-    (person.emergencyPhone || person.phone) &&
-      (person.emergencyPhone || person.phone)?.trim() !== schoolPhone.trim()
-      ? (person.emergencyPhone || person.phone)
-      : null;
+  const principalName = cleanIdCardText(school?.principal_name);
+  const yearStr =
+    cleanIdCardText(person.academicYear) ||
+    cleanIdCardText(options.academicYear) ||
+    cleanIdCardText(school?.current_academic_year) ||
+    String(new Date().getFullYear());
+  const validUntil = cleanIdCardText(person.validUntil) || cleanIdCardText(options.validUntil) || `31 Dec ${yearStr}`;
+  const gradId = `pd-id-eb-${toSafeSvgIdKey(person.id || person.employeeId || "staff")}`;
+  const qrPayload = person.verificationCode || generateDocumentCode("EID", { year: yearStr });
 
-  const instMeta = [
-    eiin ? `EIIN: ${eiin}` : "",
-    schoolCode ? `Code: ${schoolCode}` : "",
-  ].filter(Boolean).join(" • ");
+  const staffAddress = cleanIdCardText(person.address);
+  const showStaffAddress =
+    Boolean(staffAddress) &&
+    staffAddress.toLowerCase() !== schoolAddress.toLowerCase();
+  const qrSizeMm = showStaffAddress ? 14.2 : 15.5;
 
   return `
     <div class="pd-id-card pd-minimal-card">
-      ${renderMinimalGeometricPatternSvg({ variant: "card", local: true })}
-      <div class="pd-id-stripe" style="position: relative; z-index: 1;"></div>
-      <div class="pd-doc-content" style="padding: 2mm 3mm; height: calc(100% - 1.5mm); display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box;">
-        <div style="font-family: var(--p-font-sans); font-size: 6.3pt; line-height: 1.25;">
-          <div class="pd-section-title" style="font-weight: 700; text-transform: uppercase; font-size: 6.8pt; color: var(--p-ink); border-bottom: 0.4pt solid var(--p-hair); padding-bottom: 0.6mm; margin-bottom: 1mm;">
-            Institution &amp; Emergency Information
+      ${renderIdCardBottomWaveSvg(gradId)}
+      <div class="pd-id-back-inner">
+        <div class="pd-id-bar-top" aria-hidden="true"></div>
+
+        <div class="pd-id-back-bullets">
+          <div class="pd-id-back-bullet">
+            <span class="pd-id-back-dot" aria-hidden="true"></span>
+            <span>This card is the official property of ${escapeHtml(schoolName)} and is non-transferable.</span>
           </div>
-          ${instMeta ? `<div class="pd-mono" style="font-size: 5.8pt; color: var(--p-ink-2); margin-bottom: 0.7mm;">${escapeHtml(instMeta)}</div>` : ""}
-          <div style="display: grid; grid-template-columns: 18mm 1fr; gap: 0.45mm 1mm; margin-top: 0.6mm;">
-            ${distinctStaffPhone ? `
-              <span style="color: var(--p-ink-3);">Emergency Tel:</span>
-              <strong class="pd-num" data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(distinctStaffPhone)}</strong>
-            ` : ""}
-
-            <span style="color: var(--p-ink-3);">Valid Through:</span>
-            <strong class="pd-num" data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(validUntil)}</strong>
-
-            ${person.email ? `
-              <span style="color: var(--p-ink-3);">Email:</span>
-              <span style="color: var(--p-ink); word-break: break-all;">${escapeHtml(person.email)}</span>
-            ` : ""}
+          <div class="pd-id-back-bullet">
+            <span class="pd-id-back-dot" aria-hidden="true"></span>
+            <span>If found, please return to ${escapeHtml(schoolAddress)}${schoolPhone ? ` or call ${escapeHtml(schoolPhone)}` : ""}.</span>
           </div>
         </div>
 
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 0.35pt solid var(--p-hair); padding-top: 1.4mm; gap: 2.5mm;">
-          <div style="flex: 1; font-size: 5.5pt; color: var(--p-ink-3); line-height: 1.28;">
-            <strong data-emphasis="true" style="color: var(--p-ink);">If found, please return to:</strong>
-            <div style="color: var(--p-ink-2); margin-top: 0.35mm;">${escapeHtml(schoolAddress)}</div>
-            ${schoolPhone || schoolWebsite ? `<div class="pd-num" style="color: var(--p-ink-2); margin-top: 0.25mm;">${[schoolPhone ? `Mobile: ${escapeHtml(schoolPhone)}` : "", schoolWebsite ? escapeHtml(schoolWebsite) : ""].filter(Boolean).join(" &bull; ")}</div>` : ""}
-            <div style="margin-top: 0.6mm; font-size: 5.2pt; color: var(--p-ink-3);">
-              Authorized institutional property. Non-transferable.
-            </div>
-          </div>
-          <div style="flex-shrink: 0;">
-            ${renderQrSvg(person.verificationCode || generateDocumentCode("EID", { year: yearStr }), "Verify ID", { sizeMm: 11.5, hideCodeText: true })}
+        ${
+          showStaffAddress
+            ? `<div class="pd-id-back-address"><span class="pd-id-back-address-label" data-emphasis="true">Address:</span> ${escapeHtml(staffAddress)}</div>`
+            : ""
+        }
+
+        <div class="pd-id-qr-wrap">
+          ${renderQrSvg(qrPayload, "", { sizeMm: qrSizeMm, hideCodeText: true })}
+        </div>
+
+        <div class="pd-id-back-sig">
+          <div class="pd-id-back-sig-space"></div>
+          <div class="pd-id-back-sig-line"></div>
+          <div class="pd-id-back-sig-title" data-emphasis="true">Principal</div>
+          ${principalName ? `<div class="pd-id-back-sig-name">${escapeHtml(principalName)}</div>` : ""}
+        </div>
+
+        <div class="pd-id-back-dates-wrap">
+          <div class="pd-id-back-dates">
+            <span class="pd-id-back-dates-key" data-emphasis="true">Session</span>
+            <span class="pd-id-back-dates-sep">:</span>
+            <span class="pd-id-back-dates-val pd-num" data-emphasis="true">${escapeHtml(yearStr)}</span>
+
+            <span class="pd-id-back-dates-key" data-emphasis="true">Valid Thru</span>
+            <span class="pd-id-back-dates-sep">:</span>
+            <span class="pd-id-back-dates-val pd-num" data-emphasis="true">${escapeHtml(validUntil)}</span>
           </div>
         </div>
       </div>
@@ -1024,13 +1469,13 @@ export function generateStaffIdCardHtml(
   const backHtml = wrapWithIdCropMarks(renderSingleStaffIdCardBackHtml(person, school, options));
 
   const body = `
-    <div style="display: flex; flex-direction: column; gap: 10mm; align-items: center; justify-content: center; min-height: 85vh; padding: 10mm;">
-      <div>
-        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8.5pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); margin-bottom: 3mm; text-align: center;">Front Side (CR80: 85.6mm &times; 53.98mm)</div>
+    <div class="pd-id-single-stage">
+      <div class="pd-id-single-col">
+        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); margin-bottom: 3.5mm; text-align: center;">Front Side (CR80: 53.98mm &times; 85.6mm)</div>
         ${frontHtml}
       </div>
-      <div>
-        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8.5pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); margin-bottom: 3mm; text-align: center;">Back Side (CR80: 85.6mm &times; 53.98mm)</div>
+      <div class="pd-id-single-col">
+        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); margin-bottom: 3.5mm; text-align: center;">Back Side (CR80: 53.98mm &times; 85.6mm)</div>
         ${backHtml}
       </div>
     </div>
@@ -1043,6 +1488,7 @@ export function generateStaffIdCardHtml(
     theme: "minimal",
     minimalVariant: "card",
     school,
+    extraCss: `@page { size: A4 portrait; margin: 10mm; @bottom-right { content: none; } }`,
   });
 }
 
@@ -1054,44 +1500,44 @@ export function generateBulkStaffIdCardsHtml(
   if (!people || people.length === 0) return "";
 
   const pages: string[] = [];
-  for (let i = 0; i < people.length; i += 8) {
-    const batch = people.slice(i, i + 8);
-    const sheetNum = Math.floor(i / 8) + 1;
-    const isLastBatch = i + 8 >= people.length;
+  for (let i = 0; i < people.length; i += 9) {
+    const batch = people.slice(i, i + 9);
+    const sheetNum = Math.floor(i / 9) + 1;
+    const isLastBatch = i + 9 >= people.length;
 
     const frontCards = batch
       .map((p) => wrapWithIdCropMarks(renderSingleStaffIdCardFrontHtml(p, school, options)))
       .join("");
 
-    // Swap columns per 2-card row so double-sided duplex printing aligns Front & Back
+    // Mirror 3-column rows [left, mid, right] -> [right, mid, left] for double-sided duplex alignment
     const duplexBackSlots: string[] = [];
-    for (let r = 0; r < 8; r += 2) {
-      const leftCard = batch[r];
-      const rightCard = batch[r + 1];
-      if (!leftCard && !rightCard) continue;
+    for (let r = 0; r < 9; r += 3) {
+      const c0 = batch[r];
+      const c1 = batch[r + 1];
+      const c2 = batch[r + 2];
+      if (!c0 && !c1 && !c2) continue;
       duplexBackSlots.push(
-        rightCard
-          ? wrapWithIdCropMarks(renderSingleStaffIdCardBackHtml(rightCard, school, options))
-          : `<div class="pd-id-crop"><div class="pd-id-card" style="border-color: transparent; background: transparent;"></div></div>`
+        c2 ? wrapWithIdCropMarks(renderSingleStaffIdCardBackHtml(c2, school, options)) : renderEmptyIdCardSlotHtml()
       );
       duplexBackSlots.push(
-        leftCard
-          ? wrapWithIdCropMarks(renderSingleStaffIdCardBackHtml(leftCard, school, options))
-          : `<div class="pd-id-crop"><div class="pd-id-card" style="border-color: transparent; background: transparent;"></div></div>`
+        c1 ? wrapWithIdCropMarks(renderSingleStaffIdCardBackHtml(c1, school, options)) : renderEmptyIdCardSlotHtml()
+      );
+      duplexBackSlots.push(
+        c0 ? wrapWithIdCropMarks(renderSingleStaffIdCardBackHtml(c0, school, options)) : renderEmptyIdCardSlotHtml()
       );
     }
 
     pages.push(`
-      <div class="pd-page" style="page-break-after: always; break-after: page; padding: 4mm 0;">
-        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); text-align: center; margin-bottom: 4mm;">
+      <div class="pd-page" style="page-break-after: always; break-after: page; padding: 2mm 0;">
+        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 7.8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); text-align: center; margin-bottom: 3.2mm;">
           Faculty &amp; Staff CR80 Identity Sheet — Front Side (Sheet ${sheetNum})
         </div>
         <div class="pd-id-sheet">
           ${frontCards}
         </div>
       </div>
-      <div class="pd-page" style="page-break-after: ${isLastBatch ? "auto" : "always"}; break-after: ${isLastBatch ? "auto" : "page"}; padding: 4mm 0;">
-        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); text-align: center; margin-bottom: 4mm;">
+      <div class="pd-page" style="page-break-after: ${isLastBatch ? "auto" : "always"}; break-after: ${isLastBatch ? "auto" : "page"}; padding: 2mm 0;">
+        <div class="pd-section-title" style="font-family: var(--p-font-sans); font-size: 7.8pt; font-weight: 700; text-transform: uppercase; color: var(--p-ink-3); text-align: center; margin-bottom: 3.2mm;">
           Faculty &amp; Staff CR80 Identity Sheet — Back Side (Duplex Aligned &bull; Sheet ${sheetNum})
         </div>
         <div class="pd-id-sheet">
@@ -1108,7 +1554,7 @@ export function generateBulkStaffIdCardsHtml(
     theme: "minimal",
     minimalVariant: "card",
     school,
-    extraCss: `@page { size: A4 portrait; margin: 7mm 8mm; }`,
+    extraCss: `@page { size: A4 portrait; margin: 5.5mm 8mm; @bottom-right { content: none; } }`,
   });
 }
 
@@ -1687,6 +2133,32 @@ function formatFixed(value: unknown, decimals = 2, fallback = "0.00"): string {
   return Number.isFinite(num) ? num.toFixed(decimals) : fallback;
 }
 
+function formatMarksheetTitle(
+  examName?: string | null,
+  sessionYear?: string | null,
+  isFinal?: boolean
+): string {
+  const yearStr = (sessionYear || "").trim();
+  let prefix = (examName || "").trim();
+  if (yearStr && prefix.endsWith(yearStr)) {
+    prefix = prefix.slice(0, prefix.length - yearStr.length).trim();
+  }
+  prefix = prefix
+    .replace(/\b(examinations?|exams?|marksheets?|transcripts?|results?)\s*$/i, "")
+    .trim();
+
+  if (isFinal) {
+    const label =
+      prefix && !/^(annual|final)$/i.test(prefix)
+        ? `${prefix} Annual Marksheet`
+        : "Annual Marksheet";
+    return [label, yearStr].filter(Boolean).join(" ");
+  }
+
+  const label = prefix ? `${prefix} Marksheet` : "Academic Marksheet";
+  return [label, yearStr].filter(Boolean).join(" ");
+}
+
 export function renderSingleMarksheetBodyHtml(
   school: SchoolInfo | null,
   data: MarksheetPrintData
@@ -1717,9 +2189,9 @@ export function renderSingleMarksheetBodyHtml(
   const hasAnyPaired = data.subjects.some((s) => s.isPaired);
   const isFinalBreakdownOnly = Boolean(
     data.isFinal &&
-      !hasSubjects &&
-      data.semesterBreakdown &&
-      data.semesterBreakdown.length > 0
+    !hasSubjects &&
+    data.semesterBreakdown &&
+    data.semesterBreakdown.length > 0
   );
   const effectiveRowCount =
     data.subjects.length +
@@ -1754,6 +2226,8 @@ export function renderSingleMarksheetBodyHtml(
     data.serialNo ||
     generateDocumentCode("MR", { year: sessionText });
   const serialDisplay = data.serialNo || verificationCode;
+  const marksheetTitle = formatMarksheetTitle(data.examName, sessionText, data.isFinal);
+  const issueDateDisplay = (data.issueDate || "").trim();
 
   const meritText =
     data.meritPosition && data.meritPosition > 0
@@ -1913,13 +2387,13 @@ export function renderSingleMarksheetBodyHtml(
           <td colspan="${totalCols}"><span data-emphasis="true">Additional Subject</span> <span data-regular="true" style="text-transform: none; letter-spacing: 0; color: var(--p-ink-2);">(GP above 2.00 adds to GPA)</span></td>
         </tr>
         ${optionalSubjects
-          .map((sub, idx) =>
-            renderSubjectRow(sub, compulsorySubjects.length + idx + 1, {
-              isOptionalSection: true,
-              maxPairedSpan: optionalSubjects.length - idx,
-            })
-          )
-          .join("")}
+        .map((sub, idx) =>
+          renderSubjectRow(sub, compulsorySubjects.length + idx + 1, {
+            isOptionalSection: true,
+            maxPairedSpan: optionalSubjects.length - idx,
+          })
+        )
+        .join("")}
       `
       : "";
 
@@ -1947,8 +2421,8 @@ export function renderSingleMarksheetBodyHtml(
     : "—";
   const presentDisplay =
     hasWorkingDays &&
-    data.daysPresent != null &&
-    Number.isFinite(Number(data.daysPresent))
+      data.daysPresent != null &&
+      Number.isFinite(Number(data.daysPresent))
       ? String(Math.round(Number(data.daysPresent)))
       : "—";
   const absentDisplay = hasWorkingDays
@@ -1956,12 +2430,12 @@ export function renderSingleMarksheetBodyHtml(
       ? String(Math.round(Number(data.daysAbsent)))
       : data.daysPresent != null && Number.isFinite(Number(data.daysPresent))
         ? String(
-            Math.max(
-              0,
-              Math.round(Number(data.totalWorkingDays)) -
-                Math.round(Number(data.daysPresent))
-            )
+          Math.max(
+            0,
+            Math.round(Number(data.totalWorkingDays)) -
+            Math.round(Number(data.daysPresent))
           )
+        )
         : "—"
     : "—";
 
@@ -2035,10 +2509,10 @@ export function renderSingleMarksheetBodyHtml(
           <td class="pd-text-center pd-num${isTermFailed ? " pd-ms-fail-cell" : ""}" data-emphasis="true" style="white-space: nowrap;">${formatFixed(sem.gpa)}${isTermFailed ? " (F)" : ""}</td>
           <td class="pd-text-center pd-num">${sem.weightedScore !== undefined ? formatFixed(sem.weightedScore) : "—"}</td>
           ${isFinalBreakdownOnly && idx === 0
-          ? `<td rowspan="${data.semesterBreakdown!.length}" class="pd-ms-gpa-cell">
+            ? `<td rowspan="${data.semesterBreakdown!.length}" class="pd-ms-gpa-cell">
                 <div class="pd-ms-gpa-val pd-num" data-heading="true"${failColorStyle}>${formatFixed(data.gpa)}</div>
               </td>`
-          : ""}
+            : ""}
         </tr>
       `;
       }
@@ -2148,11 +2622,10 @@ export function renderSingleMarksheetBodyHtml(
 
         <div class="pd-doc-content">
           ${renderFullHeader(school)}
-          ${renderDocTitle(data.isFinal ? "ANNUAL ACADEMIC TRANSCRIPT" : "ACADEMIC MARKSHEET")}
+          ${renderDocTitle(marksheetTitle)}
 
-          <div class="pd-meta-row">
-            <div><strong>EXAMINATION:</strong> ${escapeHtml(data.examName)}</div>
-            <div><strong>SESSION:</strong> ${escapeHtml(sessionText)}</div>
+          <div class="pd-meta-row${issueDateDisplay ? "" : " pd-ms-meta-row--end"}">
+            ${issueDateDisplay ? `<div><strong>ISSUE DATE:</strong> <span class="pd-num">${escapeHtml(issueDateDisplay)}</span></div>` : ""}
             <div><strong>SERIAL NO:</strong> <span class="pd-mono">${escapeHtml(serialDisplay)}</span></div>
           </div>
 
@@ -2252,23 +2725,23 @@ export function renderSingleMarksheetBodyHtml(
               </div>
               <div style="flex: 1; max-width: 132mm;">
                 ${renderSignatureBlocks([
-      {
-        title: "Class Teacher",
-        name: data.classTeacherName || undefined,
-      },
-      { title: "Controller of Examinations" },
-      {
-        title: "Principal",
-        name: school?.principal_name || undefined,
-      },
-    ])}
+        {
+          title: "Class Teacher",
+          name: data.classTeacherName || undefined,
+        },
+        { title: "Controller of Examinations" },
+        {
+          title: "Principal",
+          name: school?.principal_name || undefined,
+        },
+      ])}
               </div>
             </div>
 
             ${renderDocFooter({
-      docNo: verificationCode,
-      website: school?.website || undefined,
-    })}
+        docNo: verificationCode,
+        website: school?.website || undefined,
+      })}
           </div>
         </div>
       </div>
@@ -2421,7 +2894,7 @@ export function generateTabulationSheetHtml(
       const isTopThree = row.isPassed && row.meritPosition && row.meritPosition <= 3;
 
       return `
-        <tr style="break-inside: avoid; page-break-inside: avoid; ${isTopThree ? "background: rgba(248, 250, 252, 0.65);" : ""}">
+        <tr style="break-inside: avoid; page-break-inside: avoid; ${isTopThree ? "background: rgba(226, 232, 240, 0.78);" : ""}">
           <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize};">
             ${escapeHtml(String(row.rollNumber ?? idx + 1))}
           </td>
@@ -2430,7 +2903,7 @@ export function generateTabulationSheetHtml(
             ${row.studentId ? `<div class="pd-mono" style="font-size: 6pt; color: var(--p-ink-3);">${escapeHtml(row.studentId)}</div>` : ""}
           </td>
           ${subjectCells}
-          <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize}; background: rgba(248, 250, 252, 0.65);">
+          <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize}; background: rgba(226, 232, 240, 0.78);">
             ${formatPrintNum(row.totalObtained)}
           </td>
           <td class="pd-text-center pd-num" data-emphasis="true" style="padding: ${cellPad}; font-size: ${fontSize};">

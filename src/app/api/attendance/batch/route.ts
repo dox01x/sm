@@ -46,6 +46,46 @@ export async function POST(req: NextRequest) {
         sendAbsenceSms?: boolean;
     };
 
+    // Role-based validation first: verify class_teacher assignments BEFORE querying students
+    // so unassigned class/section payloads and RLS-hidden students consistently return 403 Forbidden.
+    let assignedSet: Set<string> | null = null;
+    if (role === "class_teacher") {
+        const { data: assignments, error: assignErr } = await getAssignedClasses(supabase, user.id);
+        if (assignErr) {
+            return NextResponse.json(
+                { success: false, error: sanitizeApiError(assignErr, "Failed to verify class assignments") },
+                { status: 500 }
+            );
+        }
+
+        if (assignments.length === 0) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: "Forbidden: No class assignments found for your account",
+                },
+                { status: 403 }
+            );
+        }
+
+        assignedSet = new Set(
+            assignments.map((a) => `${a.class_id}:${a.section_id}`)
+        );
+
+        const hasUnauthorizedPayloadClass = records.some(
+            (r) => !assignedSet!.has(`${r.class_id}:${r.section_id}`)
+        );
+        if (hasUnauthorizedPayloadClass) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: "Unauthorized: You can only manage attendance for your assigned class and section",
+                },
+                { status: 403 }
+            );
+        }
+    }
+
     // Verify all referenced students exist and match their declared (class_id, section_id)
     const allStudentIds = Array.from(
         new Set([...records.map((r) => r.student_id), ...deleted.map((d) => d.student_id)])
@@ -71,6 +111,32 @@ export async function POST(req: NextRequest) {
         }
     }
 
+    if (role === "class_teacher") {
+        const hasUnauthorizedRecord = records.some((r) => {
+            const stu = studentMap.get(r.student_id);
+            return (
+                !stu ||
+                !assignedSet!.has(`${r.class_id}:${r.section_id}`) ||
+                !assignedSet!.has(`${stu.class_id}:${stu.section_id}`)
+            );
+        });
+
+        const hasUnauthorizedDelete = deleted.some((d) => {
+            const stu = studentMap.get(d.student_id);
+            return !stu || !assignedSet!.has(`${stu.class_id}:${stu.section_id}`);
+        });
+
+        if (hasUnauthorizedRecord || hasUnauthorizedDelete) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    error: "Unauthorized: You can only manage attendance for your assigned class and section",
+                },
+                { status: 403 }
+            );
+        }
+    }
+
     for (const r of records) {
         const stu = studentMap.get(r.student_id);
         if (!stu) {
@@ -86,55 +152,6 @@ export async function POST(req: NextRequest) {
             return NextResponse.json(
                 { success: false, error: `Student not found: ${d.student_id}` },
                 { status: 400 }
-            );
-        }
-    }
-
-    // Role-based validation: class_teacher can only submit/delete records for assigned class/section (fail-closed)
-    if (role === "class_teacher") {
-        const { data: assignments, error: assignErr } = await getAssignedClasses(supabase, user.id);
-        if (assignErr) {
-            return NextResponse.json(
-                { success: false, error: sanitizeApiError(assignErr, "Failed to verify class assignments") },
-                { status: 500 }
-            );
-        }
-
-        if (assignments.length === 0) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: "Forbidden: No class assignments found for your account",
-                },
-                { status: 403 }
-            );
-        }
-
-        const assignedSet = new Set(
-            assignments.map((a) => `${a.class_id}:${a.section_id}`)
-        );
-
-        const hasUnauthorizedRecord = records.some((r) => {
-            const stu = studentMap.get(r.student_id);
-            return (
-                !stu ||
-                !assignedSet.has(`${r.class_id}:${r.section_id}`) ||
-                !assignedSet.has(`${stu.class_id}:${stu.section_id}`)
-            );
-        });
-
-        const hasUnauthorizedDelete = deleted.some((d) => {
-            const stu = studentMap.get(d.student_id);
-            return !stu || !assignedSet.has(`${stu.class_id}:${stu.section_id}`);
-        });
-
-        if (hasUnauthorizedRecord || hasUnauthorizedDelete) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    error: "Unauthorized: You can only manage attendance for your assigned class and section",
-                },
-                { status: 403 }
             );
         }
     }

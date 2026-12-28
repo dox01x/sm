@@ -206,7 +206,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                 s = {
                     id: row.student_id,
                     name: row.students?.name || "Student",
-                    roll: row.students?.roll || "â€”",
+                    roll: row.students?.roll || "—",
                     days: new Map(),
                     present: 0,
                     absent: 0,
@@ -246,10 +246,10 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                   )
                 : 0;
         const perfect = studentSummaries.filter(
-            (s) => s.present + s.absent > 0 && s.rate === 100
+            (s) => s.present + s.late + s.absent > 0 && s.rate === 100
         ).length;
         const below75 = studentSummaries.filter(
-            (s) => s.rate < 75 && s.present + s.absent > 0
+            (s) => s.rate < 75 && s.present + s.late + s.absent > 0
         ).length;
         return { totalStudents, totalDays, avgRate, perfect, below75 };
     }, [studentSummaries, rows]);
@@ -265,10 +265,10 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                 return false;
             }
             if (reportFilter === "perfect") {
-                return s.present + s.absent > 0 && s.rate === 100;
+                return s.present + s.late + s.absent > 0 && s.rate === 100;
             }
             if (reportFilter === "low") {
-                return s.present + s.absent > 0 && s.rate < 75;
+                return s.present + s.late + s.absent > 0 && s.rate < 75;
             }
             return true;
         });
@@ -277,7 +277,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
     const lowList = useMemo(
         () =>
             studentSummaries.filter(
-                (s) => s.rate < 75 && s.present + s.absent > 0
+                (s) => s.rate < 75 && s.present + s.late + s.absent > 0
             ),
         [studentSummaries]
     );
@@ -308,7 +308,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                 const shortDays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
                 const dayName = shortDays[dayOfWeek] || "";
                 return `
-                <th style="width: 6.1mm; text-align: center; padding: 1.5px 0; font-size: 6.8pt; ${
+                <th style="width: 5.9mm; text-align: center; padding: 1.5px 0; font-size: 6.8pt; ${
                     isWeekend
                         ? "background: var(--p-fill-2); color: var(--p-ink-3);"
                         : ""
@@ -330,7 +330,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                         const isWeekend = dayOfWeek === 5;
                         const status = s.days.get(d);
                         if (isWeekend) {
-                            return `<td style="background: var(--p-fill-2); text-align: center; color: var(--p-ink-3); font-size: 6.8pt; padding: 1.5px 0;">â€”</td>`;
+                            return `<td style="background: var(--p-fill-2); text-align: center; color: var(--p-ink-3); font-size: 6.8pt; padding: 1.5px 0;">—</td>`;
                         }
                         const mark =
                             status === "P" ? "P" : status === "L" ? "L" : status === "A" ? "A" : "";
@@ -353,12 +353,15 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                     <td style="text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; font-size: 7.5pt; color: var(--p-ink);">${escapeHtml(
                         s.roll
                     )}</td>
-                    <td style="font-size: 7.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 34mm;">${escapeHtml(
+                    <td style="font-size: 7.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 30mm;">${escapeHtml(
                         s.name
                     )}</td>
                     ${dayCells}
                     <td class="pd-num" style="text-align: center; font-weight: 600; font-size: 7.5pt;">${
                         s.present
+                    }</td>
+                    <td class="pd-num" style="text-align: center; font-size: 7.5pt; color: #92400e;">${
+                        s.late
                     }</td>
                     <td class="pd-num" style="text-align: center; font-size: 7.5pt; color: var(--p-ink-3);">${
                         s.absent
@@ -402,7 +405,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                     )} ${year}</div>
                     <div><strong>TOTAL ENROLLED:</strong> ${
                         studentSummaries.length
-                    } Candidates</div>
+                    } ${studentSummaries.length === 1 ? "Student" : "Students"}</div>
                     <div><strong>WORKING DAYS:</strong> ${
                         stats.totalDays
                     } Days</div>
@@ -411,11 +414,12 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                 <table class="pd-table pd-table-dense" style="table-layout: fixed; width: 100%; margin-bottom: 2.5mm; font-size: 7.2pt;">
                     <thead>
                         <tr>
-                            <th style="width: 10mm; text-align: center;">Roll</th>
-                            <th style="width: 34mm; text-align: left;">Student Name</th>
+                            <th style="width: 9mm; text-align: center;">Roll</th>
+                            <th style="width: 30mm; text-align: left;">Student Name</th>
                             ${dayHeadersHtml}
-                            <th style="width: 9mm; text-align: center;">Pres</th>
-                            <th style="width: 9mm; text-align: center;">Abs</th>
+                            <th style="width: 8mm; text-align: center;">Pres</th>
+                            <th style="width: 8mm; text-align: center;">Late</th>
+                            <th style="width: 8mm; text-align: center;">Abs</th>
                             <th style="width: 11mm; text-align: center;">Rate</th>
                         </tr>
                     </thead>
@@ -425,7 +429,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                 </table>
 
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 7.5pt; color: var(--p-ink-2); margin-bottom: 3mm;">
-                    <div><strong>Legend:</strong> P = Present &nbsp;&bull;&nbsp; A = Absent &nbsp;&bull;&nbsp; &mdash; = Weekly Holiday (Friday)</div>
+                    <div><strong>Legend:</strong> P = Present &nbsp;&bull;&nbsp; L = Late &nbsp;&bull;&nbsp; A = Absent &nbsp;&bull;&nbsp; &mdash; = Weekly Holiday (Friday)</div>
                     <div>Class Average Rate: <strong class="pd-num" data-emphasis="true">${
                         stats.avgRate
                     }%</strong></div>
@@ -611,7 +615,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                         id: "average-rate",
                         label: "Average attendance",
                         value:
-                            stats.totalDays > 0 ? `${stats.avgRate}%` : "â€”",
+                            stats.totalDays > 0 ? `${stats.avgRate}%` : "—",
                         progressPct:
                             stats.totalDays > 0 ? stats.avgRate : 0,
                         primaryFact:
@@ -627,7 +631,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                             text: "100%",
                             tone: stats.perfect > 0 ? "success" : "neutral",
                         },
-                        primaryFact: "Zero absences this month",
+                        primaryFact: "100% on-time attendance",
                         secondaryFact: "Click to filter",
                         active: reportFilter === "perfect",
                         onClick: () =>
@@ -744,7 +748,10 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                             >
                                 {filtered.map((student) => {
                                     const hasMarks =
-                                        student.present + student.absent > 0;
+                                        student.present +
+                                            student.late +
+                                            student.absent >
+                                        0;
                                     return (
                                         <li
                                             key={student.id}
@@ -756,9 +763,12 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                         {student.name}
                                                     </p>
                                                     <p className="text-[12.5px] text-text-muted tabular-nums mt-0.5">
-                                                        Roll {student.roll} Â·{" "}
-                                                        {student.present}P Â·{" "}
-                                                        {student.absent}A
+                                                        Roll {student.roll} ·{" "}
+                                                        {student.present}P
+                                                        {student.late > 0
+                                                            ? ` · ${student.late}L`
+                                                            : ""}{" "}
+                                                        · {student.absent}A
                                                     </p>
                                                 </div>
                                                 <span
@@ -773,7 +783,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                 >
                                                     {hasMarks
                                                         ? `${student.rate}%`
-                                                        : "â€”"}
+                                                        : "—"}
                                                 </span>
                                             </div>
                                             {hasMarks && (
@@ -838,7 +848,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                         )}
                                                         title={
                                                             isFriday
-                                                                ? `Day ${d} (${dayName} Â· Friday Off)`
+                                                                ? `Day ${d} (${dayName} · Friday Off)`
                                                                 : `Day ${d} (${dayName})`
                                                         }
                                                     >
@@ -865,6 +875,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                         {filtered.map((student) => {
                                             const hasMarks =
                                                 student.present +
+                                                    student.late +
                                                     student.absent >
                                                 0;
                                             return (
@@ -933,7 +944,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                                     </span>
                                                                 ) : (
                                                                     <span className="inline-flex size-[22px] items-center justify-center text-text-muted/50 text-xs">
-                                                                        Â·
+                                                                        ·
                                                                     </span>
                                                                 )}
                                                             </td>
@@ -951,7 +962,7 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                                     >
                                                         {hasMarks
                                                             ? `${student.rate}%`
-                                                            : "â€”"}
+                                                            : "—"}
                                                     </td>
                                                 </tr>
                                             );
@@ -967,13 +978,17 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                                     {filtered.length === 1
                                         ? "student"
                                         : "students"}{" "}
-                                    Â· {stats.totalDays} school{" "}
+                                    · {stats.totalDays} school{" "}
                                     {stats.totalDays === 1 ? "day" : "days"}
                                 </span>
                                 <div className="flex flex-wrap items-center gap-4">
                                     <span className="inline-flex items-center gap-1.5">
                                         <span className="size-2 rounded-full bg-[var(--success)]" />
                                         Present
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <span className="size-2 rounded-full bg-[var(--warning)]" />
+                                        Late
                                     </span>
                                     <span className="inline-flex items-center gap-1.5">
                                         <span className="size-2 rounded-full bg-[var(--danger)]" />

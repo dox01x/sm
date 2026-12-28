@@ -119,6 +119,7 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
+      data-scroll-behavior="smooth"
       data-site-theme={appearance.site_theme}
       data-site-font={appearance.site_font}
       data-site-display-font={appearance.site_display_font}

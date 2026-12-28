@@ -200,13 +200,13 @@ export function RecheckPapersSection({
   );
 
   const getClassName = useCallback(
-    (classId: string) => classMap.get(classId)?.name || "â€”",
+    (classId: string) => classMap.get(classId)?.name || "—",
     [classMap]
   );
 
   const getClassSectionLabel = useCallback(
     (classId: string, sectionId: string | null) => {
-      const cls = classMap.get(classId)?.name || "â€”";
+      const cls = classMap.get(classId)?.name || "—";
       const sec = sectionId ? sectionMap.get(sectionId)?.name || "" : "";
       return sec ? `${cls} - ${sec}` : cls;
     },
@@ -214,13 +214,13 @@ export function RecheckPapersSection({
   );
 
   const getSubjectName = useCallback(
-    (subjectId: string) => subjectMap.get(subjectId)?.name || "â€”",
+    (subjectId: string) => subjectMap.get(subjectId)?.name || "—",
     [subjectMap]
   );
 
   const getTeacherName = useCallback(
     (teacherId: string | null | undefined) => {
-      if (!teacherId) return "â€”";
+      if (!teacherId) return "—";
       return teacherMap.get(teacherId)?.name || "Unknown Teacher";
     },
     [teacherMap]
@@ -249,7 +249,7 @@ export function RecheckPapersSection({
 
   const formatDateDisplay = useCallback((d: string | null | undefined) => {
     const clean = normalizePaperDate(d);
-    if (!clean) return "â€”";
+    if (!clean) return "—";
     return formatDhakaDate(clean);
   }, []);
 
@@ -1007,7 +1007,7 @@ export function RecheckPapersSection({
             (i) =>
               `<div><strong>${escapeHtml(i.classLabel)}</strong>: ${escapeHtml(
                 i.subjectName
-              )} (${i.copies}) â€” ${
+              )} (${i.copies}) — ${
                 i.state === "returned" ? "Returned" : "Pending"
               }</div>`
           )
@@ -1193,7 +1193,7 @@ export function RecheckPapersSection({
             }</td>
             <td colspan="3" style="text-align:center;font-size:8.5pt;">Pending: ${
               teacher.pendingSubjects
-            } â€¢ Returned: ${teacher.returnedSubjects}</td>
+            } • Returned: ${teacher.returnedSubjects}</td>
           </tr>
         </tbody>
       </table>
@@ -1650,7 +1650,7 @@ export function RecheckPapersSection({
                                         )
                                           ? `${getTeacherDesignation(
                                               row.recheck_teacher_id
-                                            )} Â· `
+                                            )} · `
                                           : ""}
                                         Main: {getTeacherName(row.teacher_id)}
                                       </div>
@@ -1671,7 +1671,7 @@ export function RecheckPapersSection({
                                 </TableCell>
                                 <TableCell className="text-[13px] px-2.5 whitespace-nowrap tabular-nums">
                                   {!isAssigned ? (
-                                    <span className="text-text-muted">â€”</span>
+                                    <span className="text-text-muted">—</span>
                                   ) : givenDate ? (
                                     <span>{formatDateDisplay(givenDate)}</span>
                                   ) : (
@@ -1692,7 +1692,7 @@ export function RecheckPapersSection({
                                 </TableCell>
                                 <TableCell className="text-[13px] px-2.5 whitespace-nowrap tabular-nums">
                                   {!isAssigned ? (
-                                    <span className="text-text-muted">â€”</span>
+                                    <span className="text-text-muted">—</span>
                                   ) : returnedDate ? (
                                     <span className="text-[var(--success-text)] font-medium">
                                       {formatDateDisplay(returnedDate)}
@@ -1729,7 +1729,7 @@ export function RecheckPapersSection({
                                   className="text-[13px] text-text-muted max-w-[140px] truncate px-2.5"
                                   title={row.notes || undefined}
                                 >
-                                  {row.notes || "â€”"}
+                                  {row.notes || "—"}
                                 </TableCell>
                                 <TableCell className="text-center px-1.5 sticky right-0 bg-card group-hover/row:bg-[var(--primary-pale)] dark:group-hover/row:bg-[var(--accent)] transition-colors z-10 border-l border-border">
                                   {isAssigned ? (
@@ -2133,7 +2133,7 @@ export function RecheckPapersSection({
                                       dot
                                       className="h-auto py-0.5 px-2 whitespace-normal text-left max-w-full leading-snug"
                                     >
-                                      {item.classLabel} Â· {item.subjectName} (
+                                      {item.classLabel} · {item.subjectName} (
                                       {item.copies})
                                     </Badge>
                                   ))}
@@ -2299,7 +2299,7 @@ export function RecheckPapersSection({
                                 className="flex w-full min-w-0 justify-between h-auto min-h-7 py-1 px-2.5 text-left leading-snug"
                               >
                                 <span className="truncate flex-1">
-                                  {item.classLabel} Â· {item.subjectName}
+                                  {item.classLabel} · {item.subjectName}
                                 </span>
                                 <span className="shrink-0 font-semibold tabular-nums">
                                   {item.copies}
@@ -2341,7 +2341,7 @@ export function RecheckPapersSection({
                           {filteredTeacherTotals.teachers === 1
                             ? "teacher"
                             : "teachers"}{" "}
-                          Â· {filteredTeacherTotals.subjects}{" "}
+                          · {filteredTeacherTotals.subjects}{" "}
                           {filteredTeacherTotals.subjects === 1
                             ? "subject"
                             : "subjects"}
@@ -2514,7 +2514,7 @@ export function RecheckPapersSection({
                   <SelectContent>
                     {sortedTeachers.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.name} â€” {t.designation}
+                        {t.name} — {t.designation}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -2549,7 +2549,7 @@ export function RecheckPapersSection({
                       const isMain = effectiveMainTeacherId === t.id;
                       return (
                         <SelectItem key={t.id} value={t.id}>
-                          {t.name} â€” {t.designation}
+                          {t.name} — {t.designation}
                           {isMain ? " (Main examiner)" : ""}
                         </SelectItem>
                       );
@@ -2690,7 +2690,7 @@ export function RecheckPapersSection({
                   )} and clear recheck dates for ${getClassSectionLabel(
                     removeTarget.class_id,
                     removeTarget.section_id
-                  )} â€” ${getSubjectName(
+                  )} — ${getSubjectName(
                     removeTarget.subject_id
                   )}? The main paper distribution record will remain intact.`
                 : ""}

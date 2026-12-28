@@ -49,6 +49,10 @@ export const ROUTE_TERMINOLOGY: Record<string, RouteMeta> = {
     category: NAV_GROUP_LABELS.academic,
   },
   "/exams": { title: "Examinations", category: NAV_GROUP_LABELS.examination },
+  "/admit-cards": {
+    title: "Admit Cards",
+    category: NAV_GROUP_LABELS.examination,
+  },
   "/marks": { title: "Marks Entry", category: NAV_GROUP_LABELS.examination },
   "/results": {
     title: "Results & Marksheets",

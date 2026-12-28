@@ -726,7 +726,7 @@ export function PaperCheckingTab({
   );
 
   const getClassName = useCallback(
-    (id: string) => classMap.get(id)?.name || "â€”",
+    (id: string) => classMap.get(id)?.name || "—",
     [classMap]
   );
   const getSectionName = useCallback(
@@ -745,23 +745,23 @@ export function PaperCheckingTab({
     [getClassName, getSectionName]
   );
   const getSubjectName = useCallback(
-    (id: string) => subjectMap.get(id)?.name || "â€”",
+    (id: string) => subjectMap.get(id)?.name || "—",
     [subjectMap]
   );
   const getTeacherName = useCallback(
-    (id: string) => teacherMap.get(id)?.name || "â€”",
+    (id: string) => teacherMap.get(id)?.name || "—",
     [teacherMap]
   );
   const getTeacherDesignation = useCallback(
-    (id: string) => teacherMap.get(id)?.designation || "â€”",
+    (id: string) => teacherMap.get(id)?.designation || "—",
     [teacherMap]
   );
 
   const formatDate = useCallback((d: string | null | undefined) => {
     const clean = normalizePaperDate(d);
-    if (!clean) return "â€”";
+    if (!clean) return "—";
     const formatted = formatDhakaDate(clean);
-    return formatted === "-" ? "â€”" : formatted;
+    return formatted === "-" ? "—" : formatted;
   }, []);
 
   const displayRows = useMemo(() => {
@@ -1654,8 +1654,8 @@ export function PaperCheckingTab({
 
       const className = cls?.name
         ? `${cls.name}${sec?.name ? ` (${sec.name})` : ""}`
-        : "â€”";
-      const subjectName = sub?.name || "â€”";
+        : "—";
+      const subjectName = sub?.name || "—";
       const copies = Number(d.total_copies) || 0;
       const mainRate = Number(cls?.paper_checking_rate) || 0;
       const mainAmount = copies * mainRate;
@@ -1909,10 +1909,10 @@ export function PaperCheckingTab({
               item.copies
             }</td>
             <td${!isRecheck ? ' data-emphasis="true"' : ""} style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
-          !isRecheck ? `${formatBillCurrency(item.mainAmount)}` : `â€”`
+          !isRecheck ? `${formatBillCurrency(item.mainAmount)}` : `—`
         }</td>
             <td${isRecheck ? ' data-emphasis="true"' : ""} style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
-          isRecheck ? `${formatBillCurrency(item.recheckAmount)}` : `â€”`
+          isRecheck ? `${formatBillCurrency(item.recheckAmount)}` : `—`
         }</td>
             <td data-emphasis="true" style="text-align:right;font-family:var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;color:var(--p-ink);">${formatBillCurrency(
               item.totalAmount
@@ -2130,7 +2130,7 @@ export function PaperCheckingTab({
             <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${
               teacherData.totalCopies
             }</td>
-            <td style="text-align: right; color: var(--p-ink-2);">â€”</td>
+            <td style="text-align: right; color: var(--p-ink-2);">—</td>
             <td data-emphasis="true" style="text-align: right; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; font-size: 11pt;">${formatBillCurrency(
               teacherData.totalAmount
             )}</td>
@@ -2196,7 +2196,7 @@ export function PaperCheckingTab({
       const teacherId = isVirtual
         ? getRoutineTeacherId(d.class_id, d.section_id, d.subject_id)
         : d.teacher_id;
-      const teacherName = teacherId ? getTeacherName(teacherId) : "â€”";
+      const teacherName = teacherId ? getTeacherName(teacherId) : "—";
       const teacherPhone = teacherId
         ? teachers.find((t) => t.id === teacherId)?.phone || ""
         : "";
@@ -2224,11 +2224,11 @@ export function PaperCheckingTab({
         }</td>
         <td style="text-align:center;font-size:8.5pt;">${
           isVirtual || d.date_given === "1970-01-01"
-            ? "â€”"
+            ? "—"
             : formatDate(d.date_given)
         }</td>
         <td style="text-align:center;font-size:8.5pt;">${
-          !isVirtual && d.date_returned ? formatDate(d.date_returned) : "â€”"
+          !isVirtual && d.date_returned ? formatDate(d.date_returned) : "—"
         }</td>
       </tr>`;
     });
@@ -2723,7 +2723,7 @@ export function PaperCheckingTab({
                                       </span>
                                     </div>
                                   ) : isVirtual ? (
-                                    <span className="text-text-muted">â€”</span>
+                                    <span className="text-text-muted">—</span>
                                   ) : (
                                     <Button
                                       type="button"
@@ -2757,7 +2757,7 @@ export function PaperCheckingTab({
                                           <div className="font-semibold text-foreground">
                                             {getTeacherName(teacherId)}
                                           </div>
-                                          {desig && desig !== "â€”" && (
+                                          {desig && desig !== "—" && (
                                             <div className="text-[12.5px] text-text-muted">
                                               {desig}
                                             </div>
@@ -2766,7 +2766,7 @@ export function PaperCheckingTab({
                                       );
                                     }
                                     return (
-                                      <span className="text-text-muted">â€”</span>
+                                      <span className="text-text-muted">—</span>
                                     );
                                   })()}
                                 </TableCell>
@@ -2780,7 +2780,7 @@ export function PaperCheckingTab({
                                         const desig = getTeacherDesignation(
                                           d.recheck_teacher_id
                                         );
-                                        return desig && desig !== "â€”" ? (
+                                        return desig && desig !== "—" ? (
                                           <div className="text-[12.5px] text-text-muted">
                                             {desig}
                                           </div>
@@ -2788,12 +2788,12 @@ export function PaperCheckingTab({
                                       })()}
                                     </div>
                                   ) : (
-                                    <span className="text-text-muted">â€”</span>
+                                    <span className="text-text-muted">—</span>
                                   )}
                                 </TableCell>
                                 <TableCell className="text-[13.5px] text-center tabular-nums font-semibold px-1">
                                   {isVirtual ? (
-                                    <span className="text-text-muted">â€”</span>
+                                    <span className="text-text-muted">—</span>
                                   ) : (
                                     d.total_copies
                                   )}
@@ -2804,7 +2804,7 @@ export function PaperCheckingTab({
                                   d.date_given !== "1970-01-01" ? (
                                     formatDate(d.date_given)
                                   ) : isVirtual ? (
-                                    <span className="text-text-muted">â€”</span>
+                                    <span className="text-text-muted">—</span>
                                   ) : (
                                     <Button
                                       type="button"
@@ -2825,7 +2825,7 @@ export function PaperCheckingTab({
                                       {formatDate(d.date_returned)}
                                     </span>
                                   ) : isVirtual ? (
-                                    <span className="text-text-muted">â€”</span>
+                                    <span className="text-text-muted">—</span>
                                   ) : (
                                     <Button
                                       type="button"
@@ -2856,7 +2856,7 @@ export function PaperCheckingTab({
                                   )}
                                 </TableCell>
                                 <TableCell className="text-[13px] text-text-muted max-w-[110px] truncate px-2">
-                                  {d.notes || "â€”"}
+                                  {d.notes || "—"}
                                 </TableCell>
                                 <TableCell className="text-center px-1 sticky right-0 bg-card group-hover/row:bg-[var(--primary-pale)] dark:group-hover/row:bg-[var(--accent)] transition-colors z-10 border-l border-border">
                                   {!isVirtual ? (
@@ -2956,7 +2956,7 @@ export function PaperCheckingTab({
                                       : d.teacher_id;
                                     return teacherId
                                       ? getTeacherName(teacherId)
-                                      : "â€”";
+                                      : "—";
                                   })()}
                                 </span>
                               </div>
@@ -2967,7 +2967,7 @@ export function PaperCheckingTab({
                                 <span className="font-semibold text-[var(--link)]">
                                   {d.recheck_teacher_id
                                     ? getTeacherName(d.recheck_teacher_id)
-                                    : "â€”"}
+                                    : "—"}
                                 </span>
                               </div>
                               <div>
@@ -2975,7 +2975,7 @@ export function PaperCheckingTab({
                                   Copies
                                 </span>
                                 <span className="font-semibold tabular-nums text-foreground">
-                                  {isVirtual ? "â€”" : d.total_copies}
+                                  {isVirtual ? "—" : d.total_copies}
                                 </span>
                               </div>
                               <div>
@@ -2984,7 +2984,7 @@ export function PaperCheckingTab({
                                 </span>
                                 <span>
                                   {isVirtual
-                                    ? "â€”"
+                                    ? "—"
                                     : d.status === "returned"
                                       ? "Returned"
                                       : "Pending"}
@@ -2997,7 +2997,7 @@ export function PaperCheckingTab({
                                 <span className="tabular-nums text-foreground">
                                   {!isVirtual && d.date_received_from_hall
                                     ? formatDate(d.date_received_from_hall)
-                                    : "â€”"}
+                                    : "—"}
                                 </span>
                               </div>
                               <div>
@@ -3006,15 +3006,15 @@ export function PaperCheckingTab({
                                 </span>
                                 <span className="tabular-nums text-foreground">
                                   {isVirtual
-                                    ? "â€”"
+                                    ? "—"
                                     : `${
                                         normalizePaperDate(d.date_given)
                                           ? formatDate(d.date_given)
-                                          : "â€”"
+                                          : "—"
                                       } / ${
                                         normalizePaperDate(d.date_returned)
                                           ? formatDate(d.date_returned)
-                                          : "â€”"
+                                          : "—"
                                       }`}
                                 </span>
                               </div>
@@ -3327,7 +3327,7 @@ export function PaperCheckingTab({
                                 >
                                   <div className="min-w-0">
                                     <div className="font-semibold text-foreground truncate">
-                                      {item.className} Â· {item.subjectName}
+                                      {item.className} · {item.subjectName}
                                     </div>
                                     <div className="flex items-center gap-1.5 mt-0.5 text-[12.5px] text-text-muted tabular-nums">
                                       <Badge
@@ -3473,28 +3473,28 @@ export function PaperCheckingTab({
                                           ? `BDT ${formatBillCurrency(
                                               item.mainRate
                                             )}`
-                                          : "â€”"}
+                                          : "—"}
                                       </TableCell>
                                       <TableCell className="text-[13px] text-right tabular-nums font-semibold text-foreground px-2 py-2.5">
                                         {!isRecheck
                                           ? `BDT ${formatBillCurrency(
                                               item.mainAmount
                                             )}`
-                                          : "â€”"}
+                                          : "—"}
                                       </TableCell>
                                       <TableCell className="text-[13px] text-center tabular-nums text-text-muted px-1.5 py-2.5">
                                         {isRecheck
                                           ? `BDT ${formatBillCurrency(
                                               item.recheckRate
                                             )}`
-                                          : "â€”"}
+                                          : "—"}
                                       </TableCell>
                                       <TableCell className="text-[13px] text-right tabular-nums font-semibold text-[var(--link)] px-2 py-2.5">
                                         {isRecheck
                                           ? `BDT ${formatBillCurrency(
                                               item.recheckAmount
                                             )}`
-                                          : "â€”"}
+                                          : "—"}
                                       </TableCell>
                                       <TableCell className="text-[13.5px] text-right tabular-nums font-semibold text-foreground px-2.5 py-2.5 whitespace-nowrap">
                                         BDT{" "}
@@ -3812,7 +3812,7 @@ export function PaperCheckingTab({
                   <SelectContent>
                     {teachers.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.name} â€” {t.designation}
+                        {t.name} — {t.designation}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -3845,7 +3845,7 @@ export function PaperCheckingTab({
                     <SelectItem value="_none">None (no rechecker)</SelectItem>
                     {teachers.map((t) => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.name} â€” {t.designation}
+                        {t.name} — {t.designation}
                       </SelectItem>
                     ))}
                   </SelectContent>

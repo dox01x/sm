@@ -135,6 +135,8 @@ export function InstitutionalPulseRow({
     !validRole || isNavItemVisible(validRole, "/administration/notice");
   const canViewLeaves =
     !validRole || isNavItemVisible(validRole, "/administration/teacher-shift");
+  const canViewAdministration =
+    !validRole || isNavItemVisible(validRole, "/administration");
 
   const getActivityHref = (item: ActivityItem): string | null => {
     const candidate =
@@ -239,7 +241,7 @@ export function InstitutionalPulseRow({
 
         <div className="pt-3.5 mt-4 border-t border-border flex flex-wrap items-center justify-between gap-2 text-[13px]">
           <span className="text-text-muted tabular-nums">
-            {totalExams} exam{totalExams === 1 ? "" : "s"} Â·{" "}
+            {totalExams} exam{totalExams === 1 ? "" : "s"} ·{" "}
             {configuredSubjectsCount} subject
             {configuredSubjectsCount === 1 ? "" : "s"}
           </span>
@@ -469,7 +471,7 @@ export function InstitutionalPulseRow({
                       {leave.teacherName}
                     </p>
                     <span className="text-[12.5px] text-text-muted tabular-nums shrink-0">
-                      {leave.startDate} â€“ {leave.endDate}
+                      {leave.startDate} – {leave.endDate}
                     </span>
                   </div>
                   <p className="text-[13px] text-text-secondary line-clamp-1">
@@ -522,10 +524,10 @@ export function InstitutionalPulseRow({
                 : `${activity.length} update${activity.length === 1 ? "" : "s"}`}
           </span>
           <Link
-            href="/administration"
+            href={canViewAdministration ? "/administration" : "/administration/calendar"}
             className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
           >
-            Administration
+            {canViewAdministration ? "Administration" : "Calendar"}
           </Link>
         </div>
       </section>

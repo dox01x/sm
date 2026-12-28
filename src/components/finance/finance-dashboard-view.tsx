@@ -91,7 +91,9 @@ const FinanceTrendAreaChart = dynamic<TrendChartProps>(
                 tick={CHART_AXIS_TICK}
                 tickLine={false}
                 axisLine={false}
-                tickFormatter={(v: number) => `${v >= 1000 ? `${Math.round(v / 1000)}k` : v}`}
+                tickFormatter={(v: number) =>
+                  v >= 1000 ? `${Number((v / 1000).toFixed(1))}k` : String(v)
+                }
               />
               <RechartsTooltip
                 contentStyle={CHART_TOOLTIP_STYLE}
@@ -176,14 +178,6 @@ export function FinanceDashboardView({ data }: Props) {
 
   return (
     <div className="space-y-6">
-      {/* Live 5-Wallet Balances & Move Money */}
-      <WidgetErrorBoundary title="Wallet Balances">
-        <WalletBalancesWidget
-          initialWallets={data.initialWallets}
-          initialBreakdown={data.initialWalletBreakdown}
-        />
-      </WidgetErrorBoundary>
-
       {/* 1. Header with Cashier Actions */}
       <PageHeader
         icon={Wallet}
@@ -223,6 +217,14 @@ export function FinanceDashboardView({ data }: Props) {
           </div>
         }
       />
+
+      {/* Live 5-Wallet Balances & Move Money */}
+      <WidgetErrorBoundary title="Wallet Balances">
+        <WalletBalancesWidget
+          initialWallets={data.initialWallets}
+          initialBreakdown={data.initialWalletBreakdown}
+        />
+      </WidgetErrorBoundary>
 
       {/* 2. Cashier Counter Strip (Today's Live Drawer Status) */}
       <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
@@ -608,7 +610,7 @@ export function FinanceDashboardView({ data }: Props) {
                       <div className="truncate">
                         <span className="font-semibold text-foreground">{item.name}</span>
                         <span className="text-[13px] text-text-muted font-mono ml-1.5">
-                          ({item.count} receipts)
+                          ({item.count} {item.count === 1 ? "receipt" : "receipts"})
                         </span>
                       </div>
                     </div>

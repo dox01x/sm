@@ -203,10 +203,13 @@ export function resolveClassicCertificateCopy(data: ClassicCertificateData): {
       break;
     }
     case "TESTIMONIAL": {
+      const conductPhrase = d.conduct
+        ? d.conduct.charAt(0).toLowerCase() + d.conduct.slice(1)
+        : "exemplary and commendable";
       defaultCategory = `Academic Standing & Good Conduct · Session ${year}`;
       defaultConfirmation = `has successfully studied as a bona fide regular student in`;
       defaultHighlight = `${classLabel}${sectionSuffix}${rollLabel ? ` · ${rollLabel}` : ""} · Session ${year}`;
-      defaultBody = `This is to certify that ${data.student.name}${parentClause ? `, ${parentClause}` : ""}, bearing ${rollLabel || "registered class roll"}${data.student.studentId ? ` and Student ID ${data.student.studentId}` : ""}, was a bona fide student of ${classLabel}${sectionSuffix} during the academic session ${year}. Throughout ${p.poss} tenure at this institution, ${p.poss} moral character and conduct were found to be ${d.conduct || "exemplary and commendable"}. We wish ${p.obj} every success in future studies.`;
+      defaultBody = `This is to certify that ${data.student.name}${parentClause ? `, ${parentClause}` : ""}, bearing ${rollLabel || "registered class roll"}${data.student.studentId ? ` and Student ID ${data.student.studentId}` : ""}, was a bona fide student of ${classLabel}${sectionSuffix} during the academic session ${year}. Throughout ${p.poss} tenure at this institution, ${p.poss} moral character and conduct were found to be ${conductPhrase}. We wish ${p.obj} every success in future studies.`;
       defaultLeftTitle = "Class Teacher";
       break;
     }
@@ -488,7 +491,7 @@ function renderDottedOrnamentRow(): string {
   const dots = sizes
     .map(
       (sz) =>
-        `<span style="display:inline-block;width:${sz}px;height:${sz}px;border-radius:9999px;background:#C8C4B8;"></span>`
+        `<span style="display:inline-block;width:${sz}px;height:${sz}px;border-radius:9999px;background:#6B6558;"></span>`
     )
     .join("");
   return `<div class="cc-dots" aria-hidden="true">${dots}</div>`;
@@ -516,7 +519,7 @@ function renderMeritCertificateSheet(data: ClassicCertificateData, idx: number):
   return `
     <div class="cc-sheet cc-sheet--landscape cc-variant-merit">
       <div class="cc-frame cc-frame--merit">
-        ${renderGuillocheWavePatternSvg("#9C9688", "landscape")}
+        ${renderGuillocheWavePatternSvg("#5C564A", "landscape")}
         <div class="cc-corner cc-corner--tl">${cornerSvg}</div>
         <div class="cc-corner cc-corner--tr">${cornerSvg}</div>
         <div class="cc-corner cc-corner--bl">${cornerSvg}</div>
@@ -637,7 +640,7 @@ function renderTransferCertificateSheet(data: ClassicCertificateData): string {
   return `
     <div class="cc-sheet cc-sheet--portrait cc-variant-tc">
       <div class="cc-frame cc-frame--tc">
-        ${renderGuillocheWavePatternSvg("#64748B", "portrait")}
+        ${renderGuillocheWavePatternSvg("#334155", "portrait")}
         <span class="tc-corner tc-corner--tl" aria-hidden="true"></span>
         <span class="tc-corner tc-corner--tr" aria-hidden="true"></span>
         <span class="tc-corner tc-corner--bl" aria-hidden="true"></span>
@@ -736,7 +739,7 @@ function renderAttestationCertificateSheet(data: ClassicCertificateData, idx: nu
   return `
     <div class="cc-sheet cc-sheet--landscape cc-variant-attest">
       <div class="cc-frame cc-frame--attest">
-        ${renderGuillocheWavePatternSvg("#64748B", "landscape")}
+        ${renderGuillocheWavePatternSvg("#334155", "landscape")}
         ${safeLogo ? `<div class="cc-real-logo-left"><img src="${escapeHtml(safeLogo)}" alt="${escapeHtml(instName)} logo" /></div>` : ""}
         ${data.revokedAt ? `<div class="cc-cancelled-stamp">CANCELLED</div>` : ""}
 
@@ -835,7 +838,7 @@ function renderAdministrativeCertificateSheet(data: ClassicCertificateData): str
                       : item.status.charAt(0).toUpperCase() + item.status.slice(1)
                   )}</span>
                 </td>
-                <td style="text-align:center;color:#64748B;font-size:8.5pt;">Verified in Register</td>
+                <td style="text-align:center;color:#1E293B;font-size:8.5pt;">Verified in Register</td>
               </tr>
             `
               )
@@ -848,7 +851,7 @@ function renderAdministrativeCertificateSheet(data: ClassicCertificateData): str
   return `
     <div class="cc-sheet cc-sheet--landscape cc-variant-adm">
       <div class="cc-frame cc-frame--adm">
-        ${renderGuillocheWavePatternSvg("#64748B", "landscape")}
+        ${renderGuillocheWavePatternSvg("#334155", "landscape")}
         <span class="tc-corner tc-corner--tl" aria-hidden="true"></span>
         <span class="tc-corner tc-corner--tr" aria-hidden="true"></span>
         <span class="tc-corner tc-corner--bl" aria-hidden="true"></span>
@@ -1077,7 +1080,7 @@ function buildCertificateCss(options: {
     font-weight: 500;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: #475569;
+    color: #1E293B;
     margin-top: 0.8mm;
   }
 
@@ -1087,7 +1090,7 @@ function buildCertificateCss(options: {
     font-weight: 600;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: #334155;
+    color: #111827;
     margin-top: 0.5mm;
   }
 
@@ -1244,8 +1247,8 @@ function buildCertificateCss(options: {
 
   /* ---- Variant B: Transfer Certificate (Official Portrait) ---- */
   .cc-frame--tc {
-    border: 2pt solid #1E293B;
-    outline: 0.6pt solid #64748B;
+    border: 2pt solid #0F172A;
+    outline: 0.6pt solid #334155;
     outline-offset: -3.8mm;
     background: #FFFFFF;
     padding: 11mm 13mm 10mm;
@@ -1255,7 +1258,7 @@ function buildCertificateCss(options: {
     position: absolute;
     width: 7mm;
     height: 7mm;
-    border: 1.2pt solid #1E293B;
+    border: 1.2pt solid #0F172A;
     z-index: 3;
     pointer-events: none;
   }
@@ -1276,7 +1279,7 @@ function buildCertificateCss(options: {
   .tc-header {
     text-align: center;
     padding-bottom: 3mm;
-    border-bottom: 1.4pt solid #1E293B;
+    border-bottom: 1.4pt solid #0F172A;
   }
 
   .tc-logo {
@@ -1300,14 +1303,14 @@ function buildCertificateCss(options: {
   .tc-inst-address {
     font-size: 9.2pt;
     font-weight: 500;
-    color: #334155;
+    color: #111827;
     margin-top: 1mm;
   }
 
   .tc-inst-meta {
     font-size: 8.4pt;
     font-weight: 500;
-    color: #475569;
+    color: #1E293B;
     margin-top: 0.6mm;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1338,7 +1341,7 @@ function buildCertificateCss(options: {
   .tc-title-sub {
     font-size: 8.8pt;
     font-weight: 500;
-    color: #475569;
+    color: #1E293B;
     margin-top: 1mm;
     letter-spacing: 0.04em;
   }
@@ -1349,11 +1352,11 @@ function buildCertificateCss(options: {
     align-items: center;
     gap: 4mm;
     padding: 2mm 3.5mm;
-    background: rgba(248, 250, 252, 0.9);
-    border: 0.6pt solid #CBD5E1;
+    background: rgba(226, 232, 240, 0.72);
+    border: 0.6pt solid #475569;
     border-radius: 1.5mm;
     font-size: 8.8pt;
-    color: #334155;
+    color: #111827;
     margin-bottom: 4mm;
   }
 
@@ -1367,12 +1370,12 @@ function buildCertificateCss(options: {
     border-collapse: collapse;
     font-size: 9.6pt;
     background: rgba(255, 255, 255, 0.86);
-    border: 0.75pt solid #475569;
+    border: 0.75pt solid #1E293B;
   }
 
   .tc-table td {
     padding: 2.35mm 3mm;
-    border: 0.6pt solid #CBD5E1;
+    border: 0.6pt solid #475569;
     vertical-align: middle;
     line-height: 1.35;
   }
@@ -1381,16 +1384,16 @@ function buildCertificateCss(options: {
     width: 10mm;
     text-align: center;
     font-weight: 600;
-    color: #64748B;
-    background: rgba(248, 250, 252, 0.9);
+    color: #1E293B;
+    background: rgba(226, 232, 240, 0.72);
     font-variant-numeric: tabular-nums;
   }
 
   .tc-col-label {
     width: 62mm;
     font-weight: 600;
-    color: #1E293B;
-    background: rgba(248, 250, 252, 0.9);
+    color: #0F172A;
+    background: rgba(226, 232, 240, 0.72);
   }
 
   .tc-col-val {
@@ -1407,10 +1410,10 @@ function buildCertificateCss(options: {
     margin-top: 4mm;
     padding: 2.8mm 3.5mm;
     border-left: 2pt solid #3B49DF;
-    background: rgba(248, 250, 252, 0.85);
+    background: rgba(226, 232, 240, 0.65);
     font-size: 9.2pt;
     line-height: 1.5;
-    color: #334155;
+    color: #111827;
   }
 
   .tc-declaration strong {
@@ -1446,18 +1449,18 @@ function buildCertificateCss(options: {
   .tc-sig-rule {
     width: 100%;
     max-width: 44mm;
-    border-top: 0.75pt solid #334155;
+    border-top: 0.75pt solid #0F172A;
     margin-bottom: 1.5mm;
   }
 
   .tc-footer-bar {
     margin-top: 4mm;
     padding-top: 2mm;
-    border-top: 0.5pt solid #CBD5E1;
+    border-top: 0.5pt solid #475569;
     display: flex;
     justify-content: space-between;
     font-size: 7.5pt;
-    color: #64748B;
+    color: #1E293B;
   }
 
   /* ---- Variant C: Testimonial & Character (Classical Attestation) ---- */
@@ -1508,7 +1511,7 @@ function buildCertificateCss(options: {
     font-family: "Google Sans", Arial, sans-serif;
     font-size: 10.8pt;
     font-weight: 450;
-    color: #475569;
+    color: #1E293B;
     margin-top: 1.5mm;
   }
 
@@ -1518,14 +1521,14 @@ function buildCertificateCss(options: {
     font-weight: 700;
     letter-spacing: 0.09em;
     text-transform: uppercase;
-    color: #1E293B;
+    color: #0F172A;
     margin: 1.5mm 0 1mm;
     line-height: 1.15;
   }
 
   .att-confirm-line {
     font-size: 10.5pt;
-    color: #475569;
+    color: #1E293B;
   }
 
   .att-highlight-line {
@@ -1541,7 +1544,7 @@ function buildCertificateCss(options: {
     font-size: 12.6pt;
     font-weight: 500;
     line-height: 1.55;
-    color: #334155;
+    color: #111827;
     max-width: 205mm;
     margin: 2.5mm auto 0;
   }
@@ -1558,7 +1561,7 @@ function buildCertificateCss(options: {
 
   .att-sig-rule {
     width: 52mm;
-    border-top: 0.75pt solid #475569;
+    border-top: 0.75pt solid #1E293B;
     margin-bottom: 1.5mm;
   }
 
@@ -1582,7 +1585,7 @@ function buildCertificateCss(options: {
 
   /* ---- Variant D: Migration & Clearance (Administrative Record) ---- */
   .cc-frame--adm {
-    border: 1.8pt solid #1E293B;
+    border: 1.8pt solid #0F172A;
     outline: 0.6pt solid #3B49DF;
     outline-offset: -3.5mm;
     background: #FFFFFF;
@@ -1615,7 +1618,7 @@ function buildCertificateCss(options: {
   .adm-subtitle {
     font-size: 9pt;
     font-weight: 500;
-    color: #475569;
+    color: #1E293B;
     margin-top: 0.8mm;
   }
 
@@ -1624,9 +1627,9 @@ function buildCertificateCss(options: {
     grid-template-columns: repeat(4, 1fr);
     gap: 3mm;
     padding: 3mm 4mm;
-    border: 0.75pt solid #CBD5E1;
+    border: 0.75pt solid #475569;
     border-radius: 2mm;
-    background: rgba(248, 250, 252, 0.9);
+    background: rgba(226, 232, 240, 0.72);
     margin-bottom: 4.5mm;
   }
 
@@ -1641,7 +1644,7 @@ function buildCertificateCss(options: {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    color: #64748B;
+    color: #1E293B;
   }
 
   .adm-cell-val {
@@ -1656,26 +1659,26 @@ function buildCertificateCss(options: {
     border-collapse: collapse;
     margin-bottom: 4.5mm;
     background: rgba(255, 255, 255, 0.88);
-    border: 0.75pt solid #475569;
+    border: 0.75pt solid #1E293B;
     font-size: 9.5pt;
   }
 
   .adm-table th {
-    background: rgba(241, 245, 249, 0.95);
+    background: rgba(226, 232, 240, 0.92);
     color: #0F172A;
     font-size: 8.5pt;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
     padding: 2mm 3.5mm;
-    border: 0.6pt solid #CBD5E1;
+    border: 0.6pt solid #475569;
     text-align: left;
   }
 
   .adm-table td {
     padding: 2mm 3.5mm;
-    border: 0.6pt solid #CBD5E1;
-    color: #1E293B;
+    border: 0.6pt solid #475569;
+    color: #0F172A;
   }
 
   .adm-dept {
@@ -1698,7 +1701,7 @@ function buildCertificateCss(options: {
     font-size: 12.6pt;
     font-weight: 500;
     line-height: 1.6;
-    color: #1E293B;
+    color: #0F172A;
     text-align: center;
     max-width: 215mm;
     margin: 3mm auto 0;
@@ -1729,7 +1732,7 @@ function buildCertificateCss(options: {
 
   .cc-sig-rule {
     width: 52mm;
-    border-top: 0.75pt solid #333333;
+    border-top: 0.75pt solid #0F172A;
     margin-bottom: 1.5mm;
   }
 
@@ -1745,7 +1748,7 @@ function buildCertificateCss(options: {
     font-family: "Google Sans", Arial, sans-serif;
     font-size: 8.6pt;
     font-weight: 500;
-    color: #475569;
+    color: #1E293B;
     line-height: 1.25;
   }
 
@@ -1761,14 +1764,14 @@ function buildCertificateCss(options: {
     display: inline-flex;
     padding: 0.8mm;
     background: #FFFFFF;
-    border: 0.5pt solid #CBD5E1;
+    border: 0.5pt solid #475569;
     border-radius: 1mm;
   }
 
   .cc-serial-line {
     font-family: "Google Sans", Arial, sans-serif;
     font-size: 7.4pt;
-    color: #334155;
+    color: #111827;
     margin-top: 0.8mm;
     font-variant-numeric: tabular-nums;
   }
@@ -1776,7 +1779,7 @@ function buildCertificateCss(options: {
   .cc-date-line {
     font-family: "Google Sans", Arial, sans-serif;
     font-size: 6.9pt;
-    color: #64748B;
+    color: #1E293B;
     margin-top: 0.25mm;
     font-variant-numeric: tabular-nums;
   }

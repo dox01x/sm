@@ -293,76 +293,80 @@ export function ExamScheduleWorkspace({
 
         (async () => {
             try {
-                const res = await fetch(`/api/administration/exam-schedule/config?exam_id=${selectedExam}`);
-                if (!res.ok) {
-                    throw new Error(`Failed to load exam config (${res.status})`);
-                }
-                const result = await res.json();
-
-                if (!isCancelled && result.success && result.data) {
-                    const data = result.data;
-                    const loadedShifts = Array.isArray(data.shifts) ? data.shifts : [];
-                    const loadedDates = Array.isArray(data.dates) ? data.dates : [];
-                    const loadedInstructions = Array.isArray(data.instructions) ? data.instructions : [];
-                    const initialShiftId = data.selectedShiftId || (loadedShifts.length > 0 ? loadedShifts[0].id : "");
-
-                    setShifts(loadedShifts);
-                    setExamDates(loadedDates);
-                    setInstructions(loadedInstructions);
-                    setSelectedShiftId(initialShiftId);
-
-                    const initialConfigJson = JSON.stringify({
-                        shifts: loadedShifts,
-                        dates: loadedDates,
-                        instructions: loadedInstructions,
-                        selectedShiftId: initialShiftId,
-                    });
-                    lastSyncedConfigRef.current = initialConfigJson;
-
-                    try {
-                        localStorage.setItem(`exam_config_${selectedExam}`, initialConfigJson);
-                    } catch (storageErr) {
-                        console.warn("[ExamSchedulePage] localStorage cache write failed:", storageErr);
-                    }
-
-                    loadedExamRef.current = selectedExam;
-                    setConfigLoading(false);
-                    return;
-                }
-            } catch (err) {
-                console.error("Failed to load exam config from API, trying localStorage fallback:", err);
-            }
-
-            // Fallback to localStorage if API failed
-            if (!isCancelled) {
-                let fallbackConfig = {
-                    shifts: [] as Shift[],
-                    dates: [] as string[],
-                    instructions: [] as Instruction[],
-                    selectedShiftId: "",
-                };
                 try {
-                    const saved = localStorage.getItem(`exam_config_${selectedExam}`);
-                    if (saved) {
-                        const config = JSON.parse(saved);
-                        const loadedShifts = config.shifts || [];
-                        fallbackConfig = {
-                            shifts: loadedShifts,
-                            dates: config.dates || [],
-                            instructions: config.instructions || [],
-                            selectedShiftId: config.selectedShiftId || (loadedShifts.length > 0 ? loadedShifts[0].id : ""),
-                        };
+                    const res = await fetch(`/api/administration/exam-schedule/config?exam_id=${selectedExam}`);
+                    if (!res.ok) {
+                        throw new Error(`Failed to load exam config (${res.status})`);
                     }
-                } catch {
-                    // Use empty default config
+                    const result = await res.json();
+
+                    if (!isCancelled && result.success && result.data) {
+                        const data = result.data;
+                        const loadedShifts = Array.isArray(data.shifts) ? data.shifts : [];
+                        const loadedDates = Array.isArray(data.dates) ? data.dates : [];
+                        const loadedInstructions = Array.isArray(data.instructions) ? data.instructions : [];
+                        const initialShiftId = data.selectedShiftId || (loadedShifts.length > 0 ? loadedShifts[0].id : "");
+
+                        setShifts(loadedShifts);
+                        setExamDates(loadedDates);
+                        setInstructions(loadedInstructions);
+                        setSelectedShiftId(initialShiftId);
+
+                        const initialConfigJson = JSON.stringify({
+                            shifts: loadedShifts,
+                            dates: loadedDates,
+                            instructions: loadedInstructions,
+                            selectedShiftId: initialShiftId,
+                        });
+                        lastSyncedConfigRef.current = initialConfigJson;
+
+                        try {
+                            localStorage.setItem(`exam_config_${selectedExam}`, initialConfigJson);
+                        } catch (storageErr) {
+                            console.warn("[ExamSchedulePage] localStorage cache write failed:", storageErr);
+                        }
+
+                        loadedExamRef.current = selectedExam;
+                        return;
+                    }
+                } catch (err) {
+                    console.error("Failed to load exam config from API, trying localStorage fallback:", err);
                 }
-                setShifts(fallbackConfig.shifts);
-                setExamDates(fallbackConfig.dates);
-                setInstructions(fallbackConfig.instructions);
-                setSelectedShiftId(fallbackConfig.selectedShiftId);
-                lastSyncedConfigRef.current = JSON.stringify(fallbackConfig);
-                loadedExamRef.current = selectedExam;
-                setConfigLoading(false);
+
+                // Fallback to localStorage if API failed
+                if (!isCancelled) {
+                    let fallbackConfig = {
+                        shifts: [] as Shift[],
+                        dates: [] as string[],
+                        instructions: [] as Instruction[],
+                        selectedShiftId: "",
+                    };
+                    try {
+                        const saved = localStorage.getItem(`exam_config_${selectedExam}`);
+                        if (saved) {
+                            const config = JSON.parse(saved);
+                            const loadedShifts = config.shifts || [];
+                            fallbackConfig = {
+                                shifts: loadedShifts,
+                                dates: config.dates || [],
+                                instructions: config.instructions || [],
+                                selectedShiftId: config.selectedShiftId || (loadedShifts.length > 0 ? loadedShifts[0].id : ""),
+                            };
+                        }
+                    } catch {
+                        // Use empty default config
+                    }
+                    setShifts(fallbackConfig.shifts);
+                    setExamDates(fallbackConfig.dates);
+                    setInstructions(fallbackConfig.instructions);
+                    setSelectedShiftId(fallbackConfig.selectedShiftId);
+                    lastSyncedConfigRef.current = JSON.stringify(fallbackConfig);
+                    loadedExamRef.current = selectedExam;
+                }
+            } finally {
+                if (!isCancelled) {
+                    setConfigLoading(false);
+                }
             }
         })();
 
@@ -859,22 +863,37 @@ export function ExamScheduleWorkspace({
             }
         }
         const printableDates = lastActiveIdx >= 0 ? examDates.slice(0, lastActiveIdx + 1) : examDates;
+        const dateCount = printableDates.length;
+        const isUltraDense = dateCount >= 11;
+        const isDense = dateCount >= 8;
+        const classColWidth = isUltraDense ? "18mm" : isDense ? "22mm" : "26mm";
+        const dateHeaderFont = isUltraDense ? "7pt" : isDense ? "8pt" : "9.5pt";
+        const dayHeaderFont = isUltraDense ? "6pt" : isDense ? "7pt" : "8pt";
+        const subjectFont = isUltraDense ? "6.8pt" : isDense ? "8pt" : "9.8pt";
+        const dashFont = isUltraDense ? "8pt" : isDense ? "9pt" : "11pt";
+        const cellPad = isUltraDense ? "1.1mm 0.7mm" : isDense ? "1.4mm 1.2mm" : "1.8mm 2.2mm";
+        const tableLayoutStyle = isDense
+            ? "margin-top: 2mm; margin-bottom: 4mm; table-layout: fixed; width: 100%;"
+            : "margin-top: 2mm; margin-bottom: 4mm;";
+        const cellOverflowStyle = isDense
+            ? `padding: ${cellPad}; word-break: break-word; overflow-wrap: anywhere; line-height: 1.2;`
+            : `padding: ${cellPad};`;
 
         // Build table header cells from active exam dates
         const headerCells = printableDates.map((date) => {
             const { date: formatted, day } = formatDateDisplay(date);
-            return `<th class="pd-text-center"><div style="font-weight: 600; font-size: 9.5pt;">${escapeHtml(formatted)}</div><div data-regular="true" style="font-size: 8pt; color: var(--p-ink-2); font-weight: 450;">${escapeHtml(day)}</div></th>`;
+            return `<th class="pd-text-center" style="${cellOverflowStyle}"><div style="font-weight: 600; font-size: ${dateHeaderFont};">${escapeHtml(formatted)}</div><div data-regular="true" style="font-size: ${dayHeaderFont}; color: var(--p-ink-2); font-weight: 450;">${escapeHtml(day)}</div></th>`;
         }).join("");
 
         // Build table body rows
         const bodyRows = shiftClasses.map((cls) => {
             const cells = printableDates.map((date) => {
                 const entries = findSchedules(cls.id, date);
-                if (entries.length === 0) return `<td class="pd-text-center" style="color: var(--p-ink-3); font-size: 11pt;">—</td>`;
-                const parts = entries.map((entry) => `<div data-emphasis="true" style="font-size: 9.8pt; color: var(--p-ink);">${escapeHtml(getName(subjectsByClass[cls.id] || [], entry.subject_id))}</div>`);
-                return `<td class="pd-text-center">${parts.join('<div style="border-top: 0.25pt dashed var(--p-hair); margin: 2mm 0;"></div>')}</td>`;
+                if (entries.length === 0) return `<td class="pd-text-center" style="${cellOverflowStyle} color: var(--p-ink-3); font-size: ${dashFont};">—</td>`;
+                const parts = entries.map((entry) => `<div data-emphasis="true" style="font-size: ${subjectFont}; color: var(--p-ink);">${escapeHtml(getName(subjectsByClass[cls.id] || [], entry.subject_id))}</div>`);
+                return `<td class="pd-text-center" style="${cellOverflowStyle}">${parts.join('<div style="border-top: 0.25pt dashed var(--p-hair); margin: 1mm 0;"></div>')}</td>`;
             }).join("");
-            return `<tr><td class="pd-text-center" data-emphasis="true" style="width: 26mm; background-color: var(--p-fill);">${escapeHtml(cls.name)}</td>${cells}</tr>`;
+            return `<tr><td class="pd-text-center" data-emphasis="true" style="width: ${classColWidth}; ${cellOverflowStyle} font-size: ${subjectFont}; background-color: var(--p-fill);">${escapeHtml(cls.name)}</td>${cells}</tr>`;
         }).join("");
 
         // Build instructions HTML
@@ -912,10 +931,10 @@ export function ExamScheduleWorkspace({
                 <div><strong>TOTAL CLASSES:</strong> ${shiftClasses.length} ${shiftClasses.length === 1 ? "Grade" : "Grades"}</div>
             </div>
 
-            <table class="pd-table" style="margin-top: 2mm; margin-bottom: 4mm;">
+            <table class="pd-table" style="${tableLayoutStyle}">
                 <thead>
                     <tr>
-                        <th class="pd-text-center" style="width: 26mm;">Class</th>
+                        <th class="pd-text-center" style="width: ${classColWidth}; ${cellOverflowStyle} font-size: ${dateHeaderFont};">Class</th>
                         ${headerCells}
                     </tr>
                 </thead>
@@ -1300,12 +1319,12 @@ export function ExamScheduleWorkspace({
                     <p style={{ fontSize: 12, margin: "4px 0 0" }}>{schoolInfo.address}</p>
                 )}
                 {formatInstitutionContactLine(schoolInfo) && (
-                    <p style={{ fontSize: 11, margin: "2px 0 0", color: "#334155" }}>
+                    <p style={{ fontSize: 11, margin: "2px 0 0", color: "#111827" }}>
                         {formatInstitutionContactLine(schoolInfo)}
                     </p>
                 )}
-                <div style={{ borderTop: "1.5pt solid #1E293B", marginTop: 8, paddingTop: 6 }}>
-                    <p data-heading="true" style={{ fontSize: 15, fontWeight: 700, fontVariationSettings: '"GRAD" 200', color: "#111827" }}>{examName}</p>
+                <div style={{ borderTop: "1.5pt solid #0F172A", marginTop: 8, paddingTop: 6 }}>
+                    <p data-heading="true" style={{ fontSize: 15, fontWeight: 700, fontVariationSettings: '"GRAD" 200', color: "#090D16" }}>{examName}</p>
                     {selectedShift && (
                         <p style={{ fontSize: 13, fontWeight: 450, marginTop: 2 }}>
                             {getShiftDisplayName(selectedShift)} — Time: {formatTime12(selectedShift.start_time)} to {formatTime12(selectedShift.end_time)}
@@ -1320,7 +1339,7 @@ export function ExamScheduleWorkspace({
                 {/* Mobile Card Schedule (< 768px) */}
                 <div className="md:hidden no-print space-y-3">
                     {shiftClasses.map((cls) => (
-                        <div key={cls.id} className="rounded-xl border border-border bg-card p-3 space-y-2">
+                        <div key={cls.id} className="rounded-2xl border border-border bg-card p-3 space-y-2">
                             <div className="text-sm font-semibold text-foreground border-b border-border pb-1.5">{cls.name}</div>
                             <div className="space-y-1.5">
                                 {examDates.map((date) => {
@@ -1437,7 +1456,7 @@ export function ExamScheduleWorkspace({
                 </div>
                 </>
             ) : selectedExam ? (
-                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-xl bg-card shadow-[var(--shadow-card)] no-print">
+                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-2xl bg-card shadow-[var(--shadow-card)] no-print">
                     <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
                     <h3 className="font-semibold text-lg mb-1">
                         {shifts.length === 0 ? "Create a Shift" : examDates.length === 0 ? "Add Exam Dates" : "Select a Shift"}
@@ -1451,7 +1470,7 @@ export function ExamScheduleWorkspace({
                     </p>
                 </div>
             ) : (
-                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-xl bg-card shadow-[var(--shadow-card)] no-print">
+                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-2xl bg-card shadow-[var(--shadow-card)] no-print">
                     <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
                     <h3 className="font-semibold text-lg mb-1">Select an Exam</h3>
                     <p className="text-sm text-muted-foreground max-w-sm">Choose an exam to create its schedule.</p>
@@ -1821,7 +1840,7 @@ export function ExamScheduleWorkspace({
                 .print-header { display: none; text-align: center; }
                 .routine-table-wrapper { width: 100%; max-width: 100%; overflow-x: auto; border-radius: 16px; border: 1px solid var(--border); box-shadow: var(--shadow-card); background: var(--surface); }
                 .dark .routine-table-wrapper { border-color: var(--border); }
-                .routine-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; }
+                .routine-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
                 .routine-table th, .routine-table td {
                     border-right: 1px solid var(--border);
                     border-bottom: 1px solid var(--border);
@@ -1833,8 +1852,8 @@ export function ExamScheduleWorkspace({
                 .routine-table tbody tr:last-child td { border-bottom: none; }
                 .dark .routine-table th, .dark .routine-table td { border-color: var(--border); }
                 .day-header { background: var(--muted); color: var(--foreground); font-weight: 600; font-size: 13px; border-color: var(--border) !important; }
-                .period-header { background: var(--muted); color: var(--foreground); font-size: 11px; padding: 6px 4px; border-color: var(--border) !important; }
-                .day-cell { background: var(--surface-sunken); color: var(--foreground); font-weight: 500; font-size: 11px; white-space: nowrap; }
+                .period-header { background: var(--muted); color: var(--foreground); font-size: 13px; padding: 6px 6px; border-color: var(--border) !important; }
+                .day-cell { background: var(--surface-sunken); color: var(--foreground); font-weight: 500; font-size: 13px; white-space: nowrap; }
                 .routine-table tbody tr:nth-child(even) .day-cell { background: var(--muted); }
                 .routine-table tbody tr:nth-child(even) .period-cell { background: var(--card); }
                 .dark .day-cell { background: var(--surface-sunken); color: var(--foreground); }
@@ -1843,7 +1862,7 @@ export function ExamScheduleWorkspace({
                 .period-cell.filled { background: var(--surface); }
                 .period-cell.filled:hover { background: var(--muted); }
                 .cell-content { position: relative; }
-                .subject-name { font-weight: 450; font-size: 12px; line-height: 1.3; color: var(--foreground); }
+                .subject-name { font-weight: 500; font-size: 13px; line-height: 1.35; color: var(--foreground); }
                 .empty-cell-btn {
                     width: 100%;
                     min-height: 44px;
@@ -1949,7 +1968,7 @@ export function ExamScheduleWorkspace({
                     align-items: flex-start;
                     gap: 6px;
                     padding: 3px 0;
-                    font-size: 12px;
+                    font-size: 13px;
                     line-height: 1.5;
                 }
                 .instruction-number { font-weight: 450; min-width: 18px; color: var(--primary); }

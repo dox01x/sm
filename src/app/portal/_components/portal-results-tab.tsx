@@ -211,13 +211,15 @@ export function PortalResultsTab({
                   )}
                 </div>
               )}
-              <Button
-                onClick={() => onPrintMarksheet(currentExam)}
-                size="default"
-                className="h-11 px-4 font-medium gap-2"
-              >
-                <Printer className="size-4" /> Print Marksheet
-              </Button>
+              {currentExamMarks.length > 0 && (
+                <Button
+                  onClick={() => onPrintMarksheet(currentExam)}
+                  size="default"
+                  className="h-11 px-4 font-medium gap-2"
+                >
+                  <Printer className="size-4" /> Print Marksheet
+                </Button>
+              )}
             </div>
           </div>
 

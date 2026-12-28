@@ -14,6 +14,7 @@ import {
   amountInWords,
 } from "@/lib/print-document-builder";
 import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
+import { useUserRole } from "@/lib/hooks/use-user-role";
 import type { SchoolInfo } from "@/lib/database.types";
 import { cn, compareEnglishNames, escapeHtml, sortByEnglishName } from "@/lib/utils";
 import { generateDocumentCode } from "@/lib/document-codes";
@@ -178,6 +179,8 @@ export function ExamDutiesTab({
   onSelectExam?: (examId: string) => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const { role } = useUserRole();
+  const canAccessSettings = role === "super_admin" || role === "admin";
   const isControlled = controlledExamId !== undefined;
   const [internalExam, setInternalExam] = useState<string>("");
   const selectedExam = isControlled ? controlledExamId : internalExam;
@@ -2921,12 +2924,14 @@ export function ExamDutiesTab({
                                   <Users className="size-3.5" />
                                   <span>Guest teachers</span>
                                 </span>
-                                <Link
-                                  href="/settings?tab=duty"
-                                  className="text-[12.5px] font-medium text-[var(--warning-text)] hover:underline"
-                                >
-                                  Edit in settings
-                                </Link>
+                                {canAccessSettings && (
+                                  <Link
+                                    href="/settings?tab=duty"
+                                    className="text-[12.5px] font-medium text-[var(--warning-text)] hover:underline"
+                                  >
+                                    Edit in settings
+                                  </Link>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>

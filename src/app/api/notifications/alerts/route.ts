@@ -3,18 +3,15 @@ import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-aut
 import { APP_ROLES } from "@/lib/schemas/api";
 import {
   getLightweightNotificationAlertsResult,
-  type NotificationAlertItem,
   type UserRoleContext,
 } from "@/lib/dashboard/dashboard-service";
+import {
+  getCachedNotificationAlerts,
+  setCachedNotificationAlerts,
+} from "@/lib/notifications/alerts-cache";
 import type { UserRole } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
-
-const ALERTS_CACHE_TTL_MS = 60_000; // 60 seconds per-user isolate cache
-const alertsCache = new Map<
-  string,
-  { alerts: NotificationAlertItem[]; expiresAt: number }
->();
 
 export async function GET() {
   try {
@@ -24,9 +21,9 @@ export async function GET() {
 
     const role = resolvedRole as UserRole;
     const cacheKey = `${user.id}:${role}`;
-    const cached = alertsCache.get(cacheKey);
-    if (cached && Date.now() < cached.expiresAt) {
-      return NextResponse.json({ success: true, alerts: cached.alerts });
+    const cached = getCachedNotificationAlerts(cacheKey);
+    if (cached) {
+      return NextResponse.json({ success: true, alerts: cached });
     }
 
     let assignments: { class_id: string; section_id: string }[] = [];
@@ -53,13 +50,7 @@ export async function GET() {
 
     // Only cache clean results so transient DB errors never get pinned for 60s
     if (!hadError && !assignmentLookupFailed) {
-      if (alertsCache.size > 200) {
-        alertsCache.clear();
-      }
-      alertsCache.set(cacheKey, {
-        alerts,
-        expiresAt: Date.now() + ALERTS_CACHE_TTL_MS,
-      });
+      setCachedNotificationAlerts(cacheKey, alerts);
     }
 
     return NextResponse.json({ success: true, alerts });

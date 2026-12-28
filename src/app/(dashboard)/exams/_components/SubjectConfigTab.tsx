@@ -327,17 +327,21 @@ function buildEditFromConfigOrSubject(
   };
 }
 
-function buildStandardEdit(pairedCfg?: ExamSubjectConfig | null): SubjectEdit {
+function buildStandardEdit(
+  pairedCfg?: ExamSubjectConfig | null,
+  defaultFullMarks = 100
+): SubjectEdit {
   const { autoPassMarks } = computeCombinedWeightedMarks({
-    ownFullMarks: 100,
+    ownFullMarks: defaultFullMarks,
     ownWeightPercent: 100,
     pairedFullMarks: pairedCfg?.full_marks ?? null,
     pairedWeightPercent: pairedCfg ? pairedCfg.weight_percent : null,
   });
+  const fullStr = formatTwoDecimals(defaultFullMarks);
   return {
-    full_marks: "100.00",
+    full_marks: fullStr,
     pass_marks: formatTwoDecimals(autoPassMarks),
-    theory_marks: "100.00",
+    theory_marks: fullStr,
     mcq_marks: "0.00",
     practical_marks: "0.00",
     weight_percent: "100.00",
@@ -1173,17 +1177,20 @@ export function SubjectConfigTab({
   };
 
   const handleResetToStandardMarks = () => {
+    const standardFull = isMctExam ? 20 : 100;
+    const standardFullLabel = formatTwoDecimals(standardFull);
     const edits: Record<string, SubjectEdit> = {};
     subjects.forEach((sub) => {
       edits[sub.id] = buildStandardEdit(
-        pairedConfigBySubjectId.get(sub.id) ?? null
+        pairedConfigBySubjectId.get(sub.id) ?? null,
+        standardFull
       );
     });
     setConfigEdits(edits);
     toast.success(
       showPassMarks
-        ? "Reset all subjects to 100.00 full / 100.00% weight with auto 33% pass marks"
-        : "Reset all subjects to 100.00 full / 100.00% weight"
+        ? `Reset all subjects to ${standardFullLabel} full / 100.00% weight with auto 33% pass marks`
+        : `Reset all subjects to ${standardFullLabel} full / 100.00% weight`
     );
   };
 
@@ -2039,7 +2046,7 @@ export function SubjectConfigTab({
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={handleResetToStandardMarks}>
                   <RotateCcw />
-                  <span>Reset to standard marks (100.00)</span>
+                  <span>Reset to standard marks ({isMctExam ? "20.00" : "100.00"})</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel>All-class automation</DropdownMenuLabel>

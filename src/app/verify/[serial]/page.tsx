@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -18,10 +19,19 @@ import {
   XCircle,
   AlertTriangle,
   FileText,
-  ArrowLeft,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const branding = await getPublicSchoolBranding();
+  const schoolName = formatInstitutionName(branding.name, INSTITUTION_DEFAULTS.name);
+  return {
+    title: {
+      absolute: `Verification Result — ${schoolName}`,
+    },
+  };
+}
 
 interface VerificationPayload {
   valid?: boolean;
@@ -29,7 +39,9 @@ interface VerificationPayload {
   serial_number?: string | null;
   document_type?: string | null;
   holder_name?: string | null;
+  student_roll?: string | null;
   class_name?: string | null;
+  exam_name?: string | null;
   academic_year?: string | null;
   issued_at?: string | null;
   institution_name?: string | null;
@@ -173,7 +185,7 @@ export default async function VerifyDocumentPage({
               <AlertTriangle className="size-5 text-[var(--warning-text)] shrink-0 mt-0.5" />
               <div>
                 <h2 className="text-[15px] font-semibold text-[var(--warning-text)]">
-                  Too Many Verification Requests
+                  Too many verification requests
                 </h2>
                 <p className="text-[13px] text-[var(--warning-text)]/90 mt-1 leading-relaxed">
                   Please wait a minute before checking another serial number.
@@ -185,7 +197,7 @@ export default async function VerifyDocumentPage({
               <AlertTriangle className="size-5 text-[var(--warning-text)] shrink-0 mt-0.5" />
               <div>
                 <h2 className="text-[15px] font-semibold text-[var(--warning-text)]">
-                  Verification Service Unavailable
+                  Verification service unavailable
                 </h2>
                 <p className="text-[13px] text-[var(--warning-text)]/90 mt-1 leading-relaxed">
                   The public registry could not be queried right now. Please try again shortly or contact the office.
@@ -198,7 +210,7 @@ export default async function VerifyDocumentPage({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-[15px] font-semibold text-[var(--success-text)]">
-                    Verified Authentic Document
+                    Verified authentic document
                   </h2>
                   <Badge variant="success" dot className="text-[13px] h-6">
                     Valid
@@ -215,7 +227,7 @@ export default async function VerifyDocumentPage({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-[15px] font-semibold text-[var(--danger-text)]">
-                    Document Revoked or Voided
+                    Document revoked or voided
                   </h2>
                   <Badge variant="destructive" dot className="text-[13px] h-6">
                     Invalid
@@ -232,7 +244,7 @@ export default async function VerifyDocumentPage({
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-[15px] font-semibold text-foreground">
-                    Record Not Found
+                    Record not found
                   </h2>
                   <Badge variant="neutral" className="text-[13px] h-6">
                     Unverified
@@ -252,7 +264,7 @@ export default async function VerifyDocumentPage({
           <div className="p-5 sm:p-6 space-y-4">
             <dl className="divide-y divide-border text-sm">
               <div className="py-3 flex items-center justify-between gap-4 first:pt-0">
-                <dt className="text-[13px] text-text-muted">Serial Number</dt>
+                <dt className="text-[13px] text-text-muted">Serial number</dt>
                 <dd className="font-mono font-semibold text-foreground tabular-nums text-right break-all">
                   {result?.serial_number || decodedSerial || "—"}
                 </dd>
@@ -261,18 +273,27 @@ export default async function VerifyDocumentPage({
               {isFound && (
                 <>
                   <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-[13px] text-text-muted">Document Type</dt>
+                    <dt className="text-[13px] text-text-muted">Document type</dt>
                     <dd className="font-semibold text-foreground text-right">
                       {formatDocumentType(result?.document_type)}
                     </dd>
                   </div>
 
                   <div className="py-3 flex items-center justify-between gap-4">
-                    <dt className="text-[13px] text-text-muted">Holder Name</dt>
+                    <dt className="text-[13px] text-text-muted">Holder name</dt>
                     <dd className="font-semibold text-foreground text-right">
                       {result?.holder_name || "—"}
                     </dd>
                   </div>
+
+                  {result?.student_roll && (
+                    <div className="py-3 flex items-center justify-between gap-4">
+                      <dt className="text-[13px] text-text-muted">Roll number</dt>
+                      <dd className="font-mono font-medium text-foreground tabular-nums text-right">
+                        {result.student_roll}
+                      </dd>
+                    </div>
+                  )}
 
                   {result?.class_name && (
                     <div className="py-3 flex items-center justify-between gap-4">
@@ -283,9 +304,18 @@ export default async function VerifyDocumentPage({
                     </div>
                   )}
 
+                  {result?.exam_name && (
+                    <div className="py-3 flex items-center justify-between gap-4">
+                      <dt className="text-[13px] text-text-muted">Examination</dt>
+                      <dd className="font-medium text-foreground text-right">
+                        {result.exam_name}
+                      </dd>
+                    </div>
+                  )}
+
                   {result?.academic_year && (
                     <div className="py-3 flex items-center justify-between gap-4">
-                      <dt className="text-[13px] text-text-muted">Academic Year</dt>
+                      <dt className="text-[13px] text-text-muted">Academic year</dt>
                       <dd className="font-mono font-medium text-foreground tabular-nums text-right">
                         {result.academic_year}
                       </dd>
@@ -293,7 +323,7 @@ export default async function VerifyDocumentPage({
                   )}
 
                   <div className="py-3 flex items-center justify-between gap-4 last:pb-0">
-                    <dt className="text-[13px] text-text-muted">Issued Date</dt>
+                    <dt className="text-[13px] text-text-muted">Issued date</dt>
                     <dd className="font-mono font-medium text-foreground tabular-nums text-right">
                       {formatIssuedDate(result?.issued_at)}
                     </dd>
@@ -302,14 +332,7 @@ export default async function VerifyDocumentPage({
               )}
             </dl>
 
-            <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
-              <Link
-                href="/verify"
-                className="taste-link inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--gw-link)] min-h-11"
-              >
-                <ArrowLeft className="size-3.5" aria-hidden="true" />
-                <span>Check another serial</span>
-              </Link>
+            <div className="pt-4 border-t border-border flex items-center justify-end">
               <Link
                 href="/"
                 className="taste-link inline-flex items-center text-[14px] font-medium text-text-secondary hover:text-[var(--gw-link)] min-h-11"

@@ -160,7 +160,7 @@ export function renderRoomIsometricSvg(
   const f2 = iso(roomW, roomD, 0);
   const f3 = iso(0, roomD, 0);
   parts.push(
-    `<polygon points="${poly([f0, f1, f2, f3])}" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.6" stroke-linejoin="round" />`
+    `<polygon points="${poly([f0, f1, f2, f3])}" fill="#E8EEF5" stroke="#475569" stroke-width="1.6" stroke-linejoin="round" />`
   );
 
   // Subtle floor blueprint grid lines
@@ -169,7 +169,7 @@ export function renderRoomIsometricSvg(
     const gStart = iso(aisleCenterX, frontMargin - 10, 0);
     const gEnd = iso(aisleCenterX, roomD - 8, 0);
     parts.push(
-      `<line x1="${gStart[0].toFixed(1)}" y1="${gStart[1].toFixed(1)}" x2="${gEnd[0].toFixed(1)}" y2="${gEnd[1].toFixed(1)}" stroke="#CBD5E1" stroke-width="1" stroke-dasharray="5 5" />`
+      `<line x1="${gStart[0].toFixed(1)}" y1="${gStart[1].toFixed(1)}" x2="${gEnd[0].toFixed(1)}" y2="${gEnd[1].toFixed(1)}" stroke="#64748B" stroke-width="1" stroke-dasharray="5 5" />`
     );
   }
 
@@ -180,7 +180,7 @@ export function renderRoomIsometricSvg(
   const w2 = iso(roomW, 0, wallH);
   const w3 = iso(0, 0, wallH);
   parts.push(
-    `<polygon points="${poly([w0, w1, w2, w3])}" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.2" />`
+    `<polygon points="${poly([w0, w1, w2, w3])}" fill="#CBD5E1" stroke="#475569" stroke-width="1.2" />`
   );
 
   // Whiteboard mounted on front wall
@@ -236,8 +236,8 @@ export function renderRoomIsometricSvg(
     iso(podX + podW, podY, 0),
   ];
   parts.push(
-    `<polygon points="${poly(pFront)}" fill="#334155" stroke="#1E293B" stroke-width="1" />`,
-    `<polygon points="${poly(pRight)}" fill="#475569" stroke="#1E293B" stroke-width="1" />`,
+    `<polygon points="${poly(pFront)}" fill="#1E293B" stroke="#0F172A" stroke-width="1" />`,
+    `<polygon points="${poly(pRight)}" fill="#334155" stroke="#0F172A" stroke-width="1" />`,
     `<polygon points="${poly(pTop)}" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.3" />`
   );
   const pMid = iso(podX + podW / 2, podY + podD / 2, podH);
@@ -261,7 +261,7 @@ export function renderRoomIsometricSvg(
     const s1 = iso(bx + benchW + 4, by + 4, 0);
     const s2 = iso(bx + benchW + 4, by + benchD + 4, 0);
     const s3 = iso(bx + 4, by + benchD + 4, 0);
-    parts.push(`<polygon points="${poly([s0, s1, s2, s3])}" fill="#CBD5E1" opacity="0.45" />`);
+    parts.push(`<polygon points="${poly([s0, s1, s2, s3])}" fill="#64748B" opacity="0.45" />`);
 
     // 3D Extruded Front Edge (wy = by + benchD) & Right Edge (wx = bx + benchW)
     const eFront = [
@@ -283,9 +283,9 @@ export function renderRoomIsometricSvg(
       iso(bx, by, 0),
     ];
     parts.push(
-      `<polygon points="${poly(eLeft)}" fill="#94A3B8" stroke="#475569" stroke-width="0.9" stroke-linejoin="round" />`,
-      `<polygon points="${poly(eRight)}" fill="#64748B" stroke="#334155" stroke-width="0.9" stroke-linejoin="round" />`,
-      `<polygon points="${poly(eFront)}" fill="#475569" stroke="#1E293B" stroke-width="1" stroke-linejoin="round" />`
+      `<polygon points="${poly(eLeft)}" fill="#64748B" stroke="#1E293B" stroke-width="0.9" stroke-linejoin="round" />`,
+      `<polygon points="${poly(eRight)}" fill="#475569" stroke="#0F172A" stroke-width="0.9" stroke-linejoin="round" />`,
+      `<polygon points="${poly(eFront)}" fill="#334155" stroke="#0F172A" stroke-width="1" stroke-linejoin="round" />`
     );
 
     // Render each seat compartment on the desk top
@@ -304,7 +304,7 @@ export function renderRoomIsometricSvg(
       ];
 
       parts.push(
-        `<polygon points="${poly(seatPoly)}" fill="${pal ? pal.fill : "#FFFFFF"}" stroke="${pal ? pal.stroke : "#CBD5E1"}" stroke-width="1.2" stroke-linejoin="round" />`
+        `<polygon points="${poly(seatPoly)}" fill="${pal ? pal.fill : "#FFFFFF"}" stroke="${pal ? pal.stroke : "#64748B"}" stroke-width="1.2" stroke-linejoin="round" />`
       );
 
       // Class top color strip along back edge of seat
@@ -329,13 +329,13 @@ export function renderRoomIsometricSvg(
           `<g class="pd-seat-label-group">
             <rect x="${(center[0] - 28).toFixed(1)}" y="${(center[1] - 19).toFixed(1)}" width="56" height="33" rx="3.5" fill="#FFFFFF" fill-opacity="0.94" stroke="${pal.stroke}" stroke-width="0.9" />
             <text x="${center[0].toFixed(1)}" y="${(center[1] - 10.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="${pal.accent}" data-emphasis="true">${escapeHtml(pal.marker)} ${escapeHtml(clsTag)}</text>
-            <text x="${center[0].toFixed(1)}" y="${(center[1] - 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="10.2" font-weight="700" fill="#111827" class="pd-seat-roll" data-emphasis="true">${escapeHtml(rollStr)}</text>
-            <text x="${center[0].toFixed(1)}" y="${(center[1] + 9).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="6.8" fill="#475569">${escapeHtml(nameStr)}</text>
+            <text x="${center[0].toFixed(1)}" y="${(center[1] - 0.5).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="10.2" font-weight="700" fill="#090D16" class="pd-seat-roll" data-emphasis="true">${escapeHtml(rollStr)}</text>
+            <text x="${center[0].toFixed(1)}" y="${(center[1] + 9).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="6.8" fill="#1E293B">${escapeHtml(nameStr)}</text>
           </g>`
         );
       } else {
         parts.push(
-          `<text x="${center[0].toFixed(1)}" y="${center[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="7.5" fill="#94A3B8">Empty</text>`
+          `<text x="${center[0].toFixed(1)}" y="${center[1].toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="7.5" fill="#334155">Empty</text>`
         );
       }
     }
@@ -347,7 +347,7 @@ export function renderRoomIsometricSvg(
         const pA = iso(dx, by, bz);
         const pB = iso(dx, by + benchD, bz);
         parts.push(
-          `<line x1="${pA[0].toFixed(1)}" y1="${pA[1].toFixed(1)}" x2="${pB[0].toFixed(1)}" y2="${pB[1].toFixed(1)}" stroke="#334155" stroke-width="1.3" stroke-dasharray="3 2" />`
+          `<line x1="${pA[0].toFixed(1)}" y1="${pA[1].toFixed(1)}" x2="${pB[0].toFixed(1)}" y2="${pB[1].toFixed(1)}" stroke="#0F172A" stroke-width="1.3" stroke-dasharray="3 2" />`
         );
       }
     }
@@ -411,15 +411,15 @@ export function renderRoomTopDownSvg(
 
   // Room outer walls
   parts.push(
-    `<rect x="6" y="6" width="${svgW - 12}" height="${svgH - 12}" rx="8" fill="#FFFFFF" stroke="#1E293B" stroke-width="2.5" />`
+    `<rect x="6" y="6" width="${svgW - 12}" height="${svgH - 12}" rx="8" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.5" />`
   );
 
   // Whiteboard & Invigilator Podium at top center
   const boardW = Math.min(280, svgW * 0.48);
   const boardX = (svgW - boardW) / 2;
   parts.push(
-    `<rect x="${boardX}" y="12" width="${boardW}" height="14" rx="2" fill="#F1F5F9" stroke="#3B49DF" stroke-width="1.4" />`,
-    `<text x="${svgW / 2}" y="19" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#1E293B">▲ WHITEBOARD ▲</text>`,
+    `<rect x="${boardX}" y="12" width="${boardW}" height="14" rx="2" fill="#E2E8F0" stroke="#3B49DF" stroke-width="1.4" />`,
+    `<text x="${svgW / 2}" y="19" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#0F172A">▲ WHITEBOARD ▲</text>`,
     `<rect x="${svgW / 2 - 68}" y="31" width="136" height="22" rx="4" fill="#FEF08A" stroke="#CA8A04" stroke-width="1.4" />`,
     `<text x="${svgW / 2}" y="42" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#713F12">INVIGILATOR DESK</text>`
   );
@@ -437,7 +437,7 @@ export function renderRoomTopDownSvg(
   for (let c = 0; c < cols; c++) {
     const cx = padLeft + c * (benchW + aisleX) + benchW / 2;
     parts.push(
-      `<text x="${cx}" y="${frontZoneH - 8}" text-anchor="middle" font-size="8" font-weight="700" fill="#64748B">COLUMN ${c + 1}</text>`
+      `<text x="${cx}" y="${frontZoneH - 8}" text-anchor="middle" font-size="8" font-weight="700" fill="#1E293B">COLUMN ${c + 1}</text>`
     );
   }
 
@@ -445,7 +445,7 @@ export function renderRoomTopDownSvg(
   for (let r = 0; r < rows; r++) {
     const ry = frontZoneH + r * (benchH + rowGapY) + benchH / 2;
     parts.push(
-      `<text x="21" y="${ry}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="#64748B">R${r + 1}</text>`
+      `<text x="21" y="${ry}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="#1E293B">R${r + 1}</text>`
     );
   }
 
@@ -456,12 +456,12 @@ export function renderRoomTopDownSvg(
 
     // Outer bench frame
     parts.push(
-      `<rect x="${bx}" y="${by}" width="${benchW}" height="${benchH}" rx="5" fill="#F8FAFC" stroke="#334155" stroke-width="1.4" />`
+      `<rect x="${bx}" y="${by}" width="${benchW}" height="${benchH}" rx="5" fill="#E2E8F0" stroke="#0F172A" stroke-width="1.4" />`
     );
 
     // Bench number pill top-left overlapping frame
     parts.push(
-      `<rect x="${bx + 6}" y="${by - 7}" width="38" height="13" rx="3" fill="#1E293B" />`,
+      `<rect x="${bx + 6}" y="${by - 7}" width="38" height="13" rx="3" fill="#0F172A" />`,
       `<text x="${bx + 25}" y="${by - 0.5}" text-anchor="middle" dominant-baseline="central" font-size="7.5" font-weight="700" fill="#FFFFFF">B-${String(bench.benchNo).padStart(2, "0")}</text>`
     );
 
@@ -471,7 +471,7 @@ export function renderRoomTopDownSvg(
       const pal = occ ? getClassPalette(occ.colorIndex) : null;
 
       parts.push(
-        `<rect x="${sx + 2}" y="${by + 6}" width="${seatW - 4}" height="${benchH - 9}" rx="3" fill="${pal ? pal.fill : "#FFFFFF"}" stroke="${pal ? pal.stroke : "#CBD5E1"}" stroke-width="1" />`
+        `<rect x="${sx + 2}" y="${by + 6}" width="${seatW - 4}" height="${benchH - 9}" rx="3" fill="${pal ? pal.fill : "#FFFFFF"}" stroke="${pal ? pal.stroke : "#64748B"}" stroke-width="1" />`
       );
 
       if (occ && pal) {
@@ -482,13 +482,13 @@ export function renderRoomTopDownSvg(
 
         parts.push(
           `<text x="${cx}" y="${by + 16}" text-anchor="middle" dominant-baseline="central" font-size="8" font-weight="700" fill="${pal.accent}" data-emphasis="true">${escapeHtml(pal.marker)} ${escapeHtml(clsTag)}</text>`,
-          `<text x="${cx}" y="${by + 30}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#111827" class="pd-seat-roll" data-emphasis="true">${escapeHtml(rollStr)}</text>`,
-          `<text x="${cx}" y="${by + 44}" text-anchor="middle" dominant-baseline="central" font-size="7.5" fill="#475569">${escapeHtml(nameStr)}</text>`,
-          `<rect x="${sx + seatW - 14}" y="${by + 9}" width="8" height="8" rx="1.5" fill="#FFFFFF" stroke="#64748B" stroke-width="0.9" />`
+          `<text x="${cx}" y="${by + 30}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="#090D16" class="pd-seat-roll" data-emphasis="true">${escapeHtml(rollStr)}</text>`,
+          `<text x="${cx}" y="${by + 44}" text-anchor="middle" dominant-baseline="central" font-size="7.5" fill="#1E293B">${escapeHtml(nameStr)}</text>`,
+          `<rect x="${sx + seatW - 14}" y="${by + 9}" width="8" height="8" rx="1.5" fill="#FFFFFF" stroke="#1E293B" stroke-width="0.9" />`
         );
       } else {
         parts.push(
-          `<text x="${sx + seatW / 2}" y="${by + benchH / 2 + 2}" text-anchor="middle" dominant-baseline="central" font-size="8" fill="#94A3B8">Empty Seat</text>`
+          `<text x="${sx + seatW / 2}" y="${by + benchH / 2 + 2}" text-anchor="middle" dominant-baseline="central" font-size="8" fill="#334155">Empty Seat</text>`
         );
       }
     }

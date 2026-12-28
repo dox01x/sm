@@ -125,7 +125,11 @@ export function PortalHeader({
             title="View student profile details"
           >
             <div className="size-6.5 rounded-md bg-[var(--primary-tint)] border border-primary/20 text-primary flex items-center justify-center font-semibold text-[13px] shrink-0">
-              {student.name ? student.name.charAt(0).toUpperCase() : "S"}
+              {(() => {
+                const cleaned = (student.name || "").replace(/^\[[^\]]*\]\s*/, "").trim();
+                const letter = cleaned.match(/[A-Za-z0-9]/)?.[0] || student.name?.match(/[A-Za-z0-9]/)?.[0];
+                return (letter || "S").toUpperCase();
+              })()}
             </div>
             <div className="hidden md:block">
               <span className="text-foreground font-semibold block leading-tight">

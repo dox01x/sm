@@ -56,6 +56,15 @@
         "value": "great vibes",
         "createdAt": "2026-12-24T15:25:51.405Z",
         "reason": "User provided certificate reference image; print-only calligraphic recipient name"
+      },
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/styles/print-docs.css"
+        ],
+        "createdAt": "2026-12-27T08:17:30.533Z",
+        "reason": "Pre-existing table cell column divider (.pd-inv-summary-strip td border-right) in print CSS, not a rounded box side-tab"
       }
     ]
   }

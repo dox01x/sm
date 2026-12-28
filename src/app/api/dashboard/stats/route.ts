@@ -156,7 +156,7 @@ export async function GET(request: NextRequest) {
       getStaffMetrics(supabase),
       getAttendanceMetrics(supabase, bounds, filters, roleContext, classOptionsPromise, rosterPromise),
       getFinanceMetrics(supabase, bounds, filters, roleContext, rosterPromise, sharedRecentPaymentsPromise, classOptionsPromise),
-      getAcademicMetrics(supabase, bounds, roleContext),
+      getAcademicMetrics(supabase, bounds, roleContext, rosterPromise),
       getOperationsMetrics(supabase, roleContext, sharedNoticesPromise),
       getActivityFeed(supabase, roleContext, 8, sharedNoticesPromise, sharedRecentPaymentsPromise),
     ]);

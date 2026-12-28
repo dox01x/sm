@@ -575,6 +575,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
                 <PerformanceTimelineCard
                   className="w-full"
                   canViewFinance={canViewFinance}
+                  canViewAttendance={role === "super_admin" || role === "admin" || role === "class_teacher"}
                   collectionTrend={data.finance?.collectionTrend ?? []}
                   attendanceTrend={data.attendance.attendanceTrend}
                   cashCollection={data.finance?.cashCollection ?? 0}
@@ -583,7 +584,7 @@ export function DashboardView({ initialData, role, userName }: Props) {
                   onDateClick={(d) => {
                     if (canViewFinance) {
                       router.push(`/finance/daily-closing?date=${encodeURIComponent(d)}`);
-                    } else {
+                    } else if (role === "super_admin" || role === "admin" || role === "class_teacher") {
                       router.push(`/attendance?date=${encodeURIComponent(d)}`);
                     }
                   }}

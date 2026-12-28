@@ -259,7 +259,7 @@ export default function MonthlyReportPage() {
                       {formatTaka(report.net_balance)}
                     </p>
                     <p className="text-xs text-text-muted mt-1">
-                      {report.salary_summary.total_teachers} Teachers • {report.salary_summary.total_staff} Staff
+                      {report.salary_summary.total_teachers} {report.salary_summary.total_teachers === 1 ? "Teacher" : "Teachers"} • {report.salary_summary.total_staff} Staff
                     </p>
                   </div>
                 </div>

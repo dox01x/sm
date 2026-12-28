@@ -402,7 +402,7 @@ ${fontFaceRules.join("\n")}
 }
 html, body {
   background: #ffffff !important;
-  color: #111827;
+  color: #090D16;
   font-family: var(--p-font-sans) !important;
   font-weight: 450 !important;
   font-variation-settings: "GRAD" 0 !important;

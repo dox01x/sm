@@ -136,6 +136,7 @@ const feeDetailItemSchema = z.object({
     .default(0),
   month: z.coerce.number().int().min(1).max(12).optional().nullable(),
   year: z.coerce.number().int().min(2000).max(2100).optional().nullable(),
+  exam_id: optionalNullableUuid,
   exam_name: z.string().trim().max(120).optional().nullable(),
   description: z.string().trim().max(500).optional().nullable(),
 });
@@ -316,7 +317,7 @@ export const attendanceBatchSchema = z
           class_id: z.uuid("Invalid class_id"),
           section_id: z.uuid("Invalid section_id"),
           att_date: isoDateSchema,
-          status: z.enum(["P", "A"]),
+          status: z.enum(["P", "A", "L"]),
         })
       )
       .max(5000)
@@ -339,6 +340,37 @@ export const attendanceBatchSchema = z
   });
 
 export type AttendanceBatchInput = z.infer<typeof attendanceBatchSchema>;
+
+export const attendanceQrScanSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, "QR code or Student ID is required")
+    .max(512, "QR payload is too long"),
+  att_date: isoDateSchema.optional(),
+  mode: z.enum(["auto", "P", "L", "A"]).optional().default("auto"),
+  late_after: z
+    .string()
+    .trim()
+    .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Late cutoff time must be in HH:MM format")
+    .optional()
+    .default("08:30"),
+  class_id: optionalNullableUuid,
+  section_id: optionalNullableUuid,
+  restrict_to_scope: z.boolean().optional().default(false),
+});
+
+export type AttendanceQrScanInput = z.infer<typeof attendanceQrScanSchema>;
+
+export const attendanceMarkRemainingSchema = z.object({
+  class_id: z.uuid("Invalid class_id"),
+  section_id: z.uuid("Invalid section_id"),
+  att_date: isoDateSchema,
+  status: z.enum(["A", "P", "L"]).optional().default("A"),
+  source: z.enum(["manual", "qr"]).optional().default("manual"),
+});
+
+export type AttendanceMarkRemainingInput = z.infer<typeof attendanceMarkRemainingSchema>;
 
 // ---------------------------------------------------------------------------
 // Yearly Promotion (/api/promotion/yearly)

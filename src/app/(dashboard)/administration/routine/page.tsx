@@ -823,20 +823,20 @@ export default function RoutinePage() {
                 />
                 {viewMode === "class" ? (
                     <>
-                        <Select value={selectedClass} onValueChange={setSelectedClass}><SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Select Class" /></SelectTrigger><SelectContent>{classes.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}</SelectContent></Select>
-                        <Select value={selectedSection} onValueChange={setSelectedSection}><SelectTrigger className="w-full sm:w-[160px]"><SelectValue placeholder="Select Section" /></SelectTrigger><SelectContent>{sections.map((s) => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}</SelectContent></Select>
+                        <Select value={selectedClass} onValueChange={setSelectedClass}><SelectTrigger aria-label="Select class" className="w-full sm:w-[160px]"><SelectValue placeholder="Select Class" /></SelectTrigger><SelectContent>{classes.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}</SelectContent></Select>
+                        <Select value={selectedSection} onValueChange={setSelectedSection}><SelectTrigger aria-label="Select section" className="w-full sm:w-[160px]"><SelectValue placeholder="Select Section" /></SelectTrigger><SelectContent>{sections.map((s) => (<SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>))}</SelectContent></Select>
                         {selectedClass && selectedSection && (
-                            <div className="flex items-center gap-1.5 flex-wrap border border-border rounded-xl px-2 py-1 bg-card">
+                            <div className="flex items-center gap-1.5 flex-wrap border border-border rounded-2xl px-2 py-1 bg-card">
                                 <span className="text-xs text-muted-foreground font-medium">Copy Day:</span>
                                 <Select value={copyFromDay} onValueChange={setCopyFromDay}>
-                                    <SelectTrigger className="h-7 w-[105px]"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger aria-label="Copy routine from day" className="h-7 w-[105px]"><SelectValue /></SelectTrigger>
                                     <SelectContent>
                                         {workingDays.map((d, idx) => (<SelectItem key={idx} value={String(idx)}>{d}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
                                 <span className="text-xs text-muted-foreground">to</span>
                                 <Select value={copyToDay} onValueChange={setCopyToDay}>
-                                    <SelectTrigger className="h-7 w-[105px]"><SelectValue /></SelectTrigger>
+                                    <SelectTrigger aria-label="Copy routine to day" className="h-7 w-[105px]"><SelectValue /></SelectTrigger>
                                     <SelectContent>
                                         {workingDays.map((d, idx) => (<SelectItem key={idx} value={String(idx)}>{d}</SelectItem>))}
                                     </SelectContent>
@@ -869,7 +869,7 @@ export default function RoutinePage() {
                     <p style={{ fontSize: 12, margin: "4px 0 0" }}>{schoolInfo.address}</p>
                 )}
                 {formatInstitutionContactLine(schoolInfo) && (
-                    <p style={{ fontSize: 11, margin: "2px 0 0", color: "#334155" }}>
+                    <p style={{ fontSize: 11, margin: "2px 0 0", color: "#111827" }}>
                         {formatInstitutionContactLine(schoolInfo)}
                     </p>
                 )}
@@ -921,7 +921,7 @@ export default function RoutinePage() {
                                     return (
                                         <div
                                             key={slot.period}
-                                            className={`rounded-xl border p-3.5 space-y-2.5 bg-card ${anyConflict
+                                            className={`rounded-2xl border p-3.5 space-y-2.5 bg-card ${anyConflict
                                                 ? "border-[var(--danger-border)] bg-[var(--danger-bg)]/40"
                                                 : anyWarning
                                                     ? "border-[var(--warning-border)] bg-[var(--warning-bg)]/40"
@@ -1107,7 +1107,7 @@ export default function RoutinePage() {
 
                 </>
             ) : (
-                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-xl bg-card shadow-[var(--shadow-card)] no-print">
+                <div className="flex flex-col items-center justify-center py-16 text-center border border-border rounded-2xl bg-card shadow-[var(--shadow-card)] no-print">
                     <CalendarCheck className="h-12 w-12 text-muted-foreground mb-4" />
                     <h3 className="font-semibold text-lg mb-1">{viewMode === "class" ? "Select Class & Section" : "Select a Teacher"}</h3>
                     <p className="text-sm text-muted-foreground max-w-sm">{viewMode === "class" ? "Choose a class and section to view or manage the weekly routine." : "Choose a teacher to view their weekly schedule."}</p>
@@ -1213,7 +1213,7 @@ export default function RoutinePage() {
                     min-width: max-content;
                     border-collapse: separate;
                     border-spacing: 0;
-                    font-size: 12px;
+                    font-size: 13px;
                 }
                 .routine-table th, .routine-table td {
                     border-right: 1px solid var(--border);
@@ -1231,9 +1231,7 @@ export default function RoutinePage() {
                     background: var(--muted);
                     color: var(--foreground);
                     font-weight: 600;
-                    font-size: 11px;
-                    text-transform: uppercase;
-                    letter-spacing: 0.06em;
+                    font-size: 13px;
                     width: 86px;
                     min-width: 86px;
                     border-color: var(--border) !important;
@@ -1241,7 +1239,7 @@ export default function RoutinePage() {
                 .period-header {
                     background: var(--muted);
                     color: var(--foreground);
-                    font-size: 11px;
+                    font-size: 13px;
                     padding: 8px 6px;
                     min-width: 100px;
                     border-color: var(--border) !important;
@@ -1251,9 +1249,7 @@ export default function RoutinePage() {
                 .day-cell {
                     background: var(--surface-sunken);
                     font-weight: 500;
-                    font-size: 11px;
-                    text-transform: uppercase;
-                    letter-spacing: 0.04em;
+                    font-size: 13px;
                     white-space: nowrap;
                     color: var(--foreground);
                 }
@@ -1269,7 +1265,7 @@ export default function RoutinePage() {
                 .period-cell {
                     position: relative;
                     min-height: 60px;
-                    transition: all 0.15s ease;
+                    transition: background-color 0.15s ease, box-shadow 0.15s ease;
                     cursor: pointer;
                     background: var(--surface);
                 }
@@ -1298,21 +1294,20 @@ export default function RoutinePage() {
                 /* Cell content */
                 .cell-content { position: relative; }
                 .subject-name {
-                    font-weight: 450;
-                    font-size: 11.5px;
-                    line-height: 1.3;
+                    font-weight: 500;
+                    font-size: 13px;
+                    line-height: 1.35;
                     color: var(--foreground);
                 }
                 .teacher-name {
-                    font-size: 10px;
+                    font-size: 13px;
                     color: var(--text-muted);
                     margin-top: 2px;
                     font-weight: 400;
                 }
                 .teacher-phone {
-                    font-size: 9px;
+                    font-size: 13px;
                     color: var(--text-muted);
-                    opacity: 0.65;
                     margin-top: 1px;
                 }
                 .empty-cell-btn {

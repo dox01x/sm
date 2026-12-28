@@ -31,10 +31,25 @@ import {
     CalendarCheck,
     ListChecks,
     Plus,
+    QrCode,
     RotateCw,
 } from "lucide-react";
 import type { AttendanceFilterState } from "./attendance-filters";
 import { AttendanceManualTab } from "./attendance-manual-tab";
+
+const AttendanceQrScanTab = dynamic(
+    () => import("./attendance-qr-scan-tab").then((m) => m.AttendanceQrScanTab),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="space-y-4">
+                <Skeleton className="h-20 w-full rounded-2xl" />
+                <Skeleton className="h-28 w-full rounded-2xl" />
+                <Skeleton className="h-80 w-full rounded-2xl" />
+            </div>
+        ),
+    }
+);
 
 const AttendanceReportTab = dynamic(
     () => import("./attendance-report-tab").then((m) => m.AttendanceReportTab),
@@ -63,7 +78,7 @@ interface AttendanceClientProps {
 type PendingScopeSwitch =
     | { type: "class"; value: string }
     | { type: "section"; value: string }
-    | { type: "tab"; value: "manual" | "report" }
+    | { type: "tab"; value: "manual" | "scan" | "report" }
     | { type: "yearMonth"; year: number; month: number }
     | { type: "date"; isoDate: string }
     | null;
@@ -148,7 +163,7 @@ export function AttendanceClient({
     const [month, setMonth] = useState(initialDate.month);
     const [selectedDay, setSelectedDay] = useState(initialDate.day);
     const [activeTab, setActiveTab] = useUrlTab(
-        ["manual", "report"] as const,
+        ["manual", "scan", "report"] as const,
         "manual"
     );
 
@@ -322,7 +337,12 @@ export function AttendanceClient({
     };
 
     const handleTabSelect = (nextTabId: string) => {
-        const nextTab = nextTabId === "report" ? "report" : "manual";
+        const nextTab =
+            nextTabId === "report"
+                ? "report"
+                : nextTabId === "scan"
+                  ? "scan"
+                  : "manual";
         if (nextTab === activeTab) return;
         if (hasUnsavedEdits && activeTab === "manual") {
             setPendingSwitch({ type: "tab", value: nextTab });
@@ -461,6 +481,11 @@ export function AttendanceClient({
                 id: "manual",
                 label: "Take attendance",
                 icon: <ListChecks className="size-4" strokeWidth={1.75} />,
+            },
+            {
+                id: "scan",
+                label: "Scan QR",
+                icon: <QrCode className="size-4" strokeWidth={1.75} />,
             },
             {
                 id: "report",
@@ -622,6 +647,22 @@ export function AttendanceClient({
                                 onDateSelect={handleDateSelect}
                                 onDirtyChange={setHasUnsavedEdits}
                                 onSaveComplete={handleDataChange}
+                                onOpenQrScanner={() => handleTabSelect("scan")}
+                            />
+                        </div>
+                    ) : activeTab === "scan" ? (
+                        <div
+                            id="attendance-panel-scan"
+                            role="tabpanel"
+                            aria-labelledby="tab-scan"
+                        >
+                            <AttendanceQrScanTab
+                                filters={filters}
+                                selectedDay={selectedDay}
+                                classNameLabel={selectedClassObj?.name}
+                                sectionNameLabel={selectedSectionObj?.name}
+                                onDateSelect={handleDateSelect}
+                                onDataChange={handleDataChange}
                             />
                         </div>
                     ) : (

@@ -219,17 +219,17 @@ export const PRINT_DOCS_CSS = `
   --p-font-mono: var(--p-font-sans);
 
   --p-paper: #ffffff;   /* Crisp white document paper */
-  --p-ink: #111827;     /* Crisp charcoal primary ink */
-  --p-ink-2: #334155;   /* Secondary labels & metadata */
-  --p-ink-3: #475569;   /* Footnotes, captions & tertiary text */
-  --p-rule: #1E293B;    /* Primary structural rules */
-  --p-hair: #475569;    /* Crisp hairlines & secondary print dividers */
-  --p-table-border: #334155; /* High-contrast print table grid borders */
-  --p-fill: #F8FAFC;    /* Subtle table header & banner fills */
-  --p-fill-2: #F1F5F9;  /* Inactive periods, breaks, weekends */
+  --p-ink: #090D16;     /* Crisp near-black primary ink */
+  --p-ink-2: #111827;   /* Secondary labels & metadata */
+  --p-ink-3: #1E293B;   /* Footnotes, captions & tertiary text */
+  --p-rule: #0F172A;    /* Primary structural rules */
+  --p-hair: #1E293B;    /* Crisp hairlines & secondary print dividers */
+  --p-table-border: #1E293B; /* High-contrast print table grid borders */
+  --p-fill: #E2E8F0;    /* Crisp table header & banner fills */
+  --p-fill-2: #CBD5E1;  /* Inactive periods, breaks, weekends */
   --p-accent: #3B49DF;  /* Deep Slate Indigo site primary accent */
   --p-danger: #B91C1C;  /* Semantic print danger ink */
-  --p-border: #475569;  /* Clean paper preview borders */
+  --p-border: #1E293B;  /* Clean paper preview borders */
 }
 
 *, *::before, *::after {
@@ -251,7 +251,7 @@ html, body {
   @bottom-right {
     content: "Page " counter(page) " of " counter(pages);
     font-size: 7.5pt;
-    color: #64748B;
+    color: #1E293B;
     font-family: system-ui, sans-serif;
   }
 }
@@ -262,7 +262,7 @@ html, body {
   @bottom-right {
     content: "Page " counter(page) " of " counter(pages);
     font-size: 7.5pt;
-    color: #64748B;
+    color: #1E293B;
     font-family: system-ui, sans-serif;
   }
 }
@@ -349,17 +349,17 @@ html, body {
 .receipt-root,
 .salary-slip-root {
   --p-paper: #ffffff;
-  --p-ink: #111827;
-  --p-ink-2: #334155;
-  --p-ink-3: #475569;
-  --p-rule: #1E293B;
-  --p-hair: #475569;
-  --p-table-border: #334155;
-  --p-fill: #F8FAFC;
-  --p-fill-2: #F1F5F9;
+  --p-ink: #090D16;
+  --p-ink-2: #111827;
+  --p-ink-3: #1E293B;
+  --p-rule: #0F172A;
+  --p-hair: #1E293B;
+  --p-table-border: #1E293B;
+  --p-fill: #E2E8F0;
+  --p-fill-2: #CBD5E1;
   --p-accent: #3B49DF;
   --p-danger: #B91C1C;
-  --p-border: #475569;
+  --p-border: #1E293B;
 }
 
 .receipt-root,
@@ -884,7 +884,7 @@ html, body {
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--p-ink-3);
-  opacity: 0.55;
+  opacity: 0.85;
   text-align: center;
   line-height: 1.15;
   margin: 0 auto;
@@ -1128,26 +1128,34 @@ html, body {
 }
 
 /* ==========================================================================
-   ID Card (CR80: 85.6mm × 53.98mm) (Section 3.5)
+   ID Card — Vertical CR80 Institutional Badge (53.98mm × 85.6mm)
    ========================================================================== */
 .pd-id-card {
-  width: 85.6mm;
-  height: 53.98mm;
-  border: 0.5pt solid var(--p-rule);
+  width: 53.98mm;
+  height: 85.6mm;
+  border: 0.45pt solid #475569;
+  border-radius: 2.8mm;
   box-sizing: border-box;
   overflow: hidden;
-  background: var(--p-paper);
+  background: #FFFFFF !important;
   position: relative;
   font-family: var(--p-font-sans);
   break-inside: avoid;
   page-break-inside: avoid;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+
+.pd-id-card * {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
 }
 
 .pd-id-crop {
   position: relative;
   display: inline-block;
-  width: 85.6mm;
-  height: 53.98mm;
+  width: 53.98mm;
+  height: 85.6mm;
   overflow: visible;
   break-inside: avoid;
   page-break-inside: avoid;
@@ -1158,121 +1166,1037 @@ html, body {
 .pd-id-crop-bl,
 .pd-id-crop-br {
   position: absolute;
-  width: 2.5mm;
-  height: 2.5mm;
+  width: 2.4mm;
+  height: 2.4mm;
   pointer-events: none;
   z-index: 5;
 }
 
 .pd-id-crop-tl {
-  top: -1.8mm;
-  left: -1.8mm;
+  top: -1.6mm;
+  left: -1.6mm;
   border-top: 0.4pt solid var(--p-rule);
   border-left: 0.4pt solid var(--p-rule);
 }
 
 .pd-id-crop-tr {
-  top: -1.8mm;
-  right: -1.8mm;
+  top: -1.6mm;
+  right: -1.6mm;
   border-top: 0.4pt solid var(--p-rule);
   border-right: 0.4pt solid var(--p-rule);
 }
 
 .pd-id-crop-bl {
-  bottom: -1.8mm;
-  left: -1.8mm;
+  bottom: -1.6mm;
+  left: -1.6mm;
   border-bottom: 0.4pt solid var(--p-rule);
   border-left: 0.4pt solid var(--p-rule);
 }
 
 .pd-id-crop-br {
-  bottom: -1.8mm;
-  right: -1.8mm;
+  bottom: -1.6mm;
+  right: -1.6mm;
   border-bottom: 0.4pt solid var(--p-rule);
   border-right: 0.4pt solid var(--p-rule);
 }
 
-.pd-id-stripe {
-  height: 1.5mm;
-  background-color: var(--p-rule);
+.pd-id-wave-top {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 100%;
+  height: 32.5mm;
+  display: block;
+  pointer-events: none;
+  z-index: 1;
 }
 
-.pd-id-photo {
-  width: 22mm;
-  height: 27.5mm;
-  border: 0.5pt solid var(--p-hair);
-  object-fit: cover;
-  background: var(--p-fill);
+.pd-id-wave-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 26.5mm;
+  display: block;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.pd-id-front-inner,
+.pd-id-back-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.pd-id-brand-header {
+  padding: 2.9mm 3.2mm 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 7.5pt;
-  color: var(--p-ink-3);
-  text-align: center;
+  gap: 1.8mm;
+  min-height: 11.4mm;
+  box-sizing: border-box;
+}
+
+.pd-id-brand-logo-wrap {
+  width: 6.8mm;
+  height: 6.8mm;
+  border-radius: 1.6mm;
+  background: rgba(255, 255, 255, 0.96) !important;
+  padding: 0.65mm;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.pd-id-brand-logo-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.pd-id-brand-mark {
+  width: 6.4mm;
+  height: 6.4mm;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pd-id-brand-text {
+  min-width: 0;
+  text-align: left;
+}
+
+.pd-id-brand-name {
+  margin: 0;
+  font-family: var(--p-font-sans);
+  font-size: 6.4pt;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  color: #FFFFFF !important;
+}
+
+.pd-id-brand-sub {
+  margin-top: 0.55mm;
+  font-family: var(--p-font-sans);
+  font-size: 4.7pt;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0.085em;
+  text-transform: uppercase;
+  color: #DCE4FF !important;
+}
+
+.pd-id-avatar-wrap {
+  margin: 4.5mm auto 0;
+  width: 19.6mm;
+  height: 19.6mm;
+  border-radius: 9999px;
+  border: 1mm solid #FFFFFF;
+  box-shadow: 0 0 0 0.45pt #64748B, 0 1.2mm 2.8mm rgba(25, 35, 92, 0.14);
+  background: #EEF2FF !important;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+.pd-id-avatar-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+}
+
+.pd-id-avatar-initials {
+  font-family: var(--p-font-sans);
+  font-size: 13pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #2635A8 !important;
+  line-height: 1;
+}
+
+.pd-id-identity {
+  margin-top: 2mm;
+  padding: 0 3.2mm;
+  text-align: center;
+}
+
+.pd-id-person-name {
+  margin: 0;
+  font-family: var(--p-font-sans);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.015em;
+  text-transform: uppercase;
+  color: #0F172A !important;
+}
+
+.pd-id-person-name-accent {
+  color: #2E3BB8 !important;
+}
+
+.pd-id-person-role {
+  margin-top: 0.65mm;
+  font-family: var(--p-font-sans);
+  font-size: 6.1pt;
+  font-weight: 500;
+  line-height: 1.22;
+  color: #1E293B !important;
+}
+
+.pd-id-meta-grid {
+  margin: 2.2mm 4.2mm 0;
+  display: grid;
+  grid-template-columns: 11.6mm 2.1mm 1fr;
+  row-gap: 0.82mm;
+  align-items: baseline;
+  font-family: var(--p-font-sans);
+  font-size: 6.1pt;
+  line-height: 1.26;
+  font-variant-numeric: tabular-nums;
+}
+
+.pd-id-meta-key {
+  font-weight: 700;
+  color: #0F172A !important;
+  white-space: nowrap;
+}
+
+.pd-id-meta-sep {
+  font-weight: 600;
+  color: #1E293B !important;
+  text-align: center;
+}
+
+.pd-id-meta-val {
+  font-weight: 500;
+  color: #111827 !important;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pd-id-meta-val--strong {
+  font-weight: 600;
+  color: #0F172A !important;
+}
+
+.pd-id-meta-val--accent {
+  font-weight: 600;
+  color: #2E3BB8 !important;
+}
+
+.pd-id-meta-val--wrap {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.pd-id-front-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.pd-id-site-line {
+  padding: 0 3.5mm 1.9mm;
+  text-align: center;
+  font-family: var(--p-font-sans);
+  font-size: 6.25pt;
+  font-weight: 600;
+  color: #0F172A !important;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pd-id-bar-bottom {
+  width: 46.5mm;
+  height: 3.1mm;
+  border-radius: 3.1mm 3.1mm 0 0;
+  background: linear-gradient(90deg, #19235C 0%, #2B39AF 52%, #3B49DF 100%) !important;
+}
+
+.pd-id-bar-top {
+  width: 46.5mm;
+  height: 3.1mm;
+  margin: 0 auto;
+  border-radius: 0 0 3.1mm 3.1mm;
+  background: linear-gradient(90deg, #3B49DF 0%, #2B39AF 48%, #19235C 100%) !important;
+  flex-shrink: 0;
+}
+
+.pd-id-back-bullets {
+  padding: 3.1mm 4.5mm 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.45mm;
+}
+
+.pd-id-back-bullet {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.7mm;
+  font-family: var(--p-font-sans);
+  font-size: 5.5pt;
+  font-weight: 450;
+  line-height: 1.32;
+  color: #111827 !important;
+  text-align: left;
+}
+
+.pd-id-back-dot {
+  width: 1.55mm;
+  height: 1.55mm;
+  border-radius: 9999px;
+  background: #3B49DF !important;
+  flex-shrink: 0;
+  margin-top: 0.8mm;
+}
+
+.pd-id-back-address {
+  margin: 1.6mm 4.5mm 0;
+  padding-top: 1.3mm;
+  border-top: 0.45pt solid #475569;
+  font-family: var(--p-font-sans);
+  font-size: 5.45pt;
+  line-height: 1.3;
+  color: #111827 !important;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pd-id-back-address-label {
+  font-weight: 700;
+  color: #0F172A !important;
+}
+
+.pd-id-qr-wrap {
+  margin: 2.4mm auto 0;
+  padding: 0.95mm;
+  border: 1.15pt solid #2E3BB8;
+  border-radius: 0.7mm;
+  background: #FFFFFF !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pd-id-qr-wrap .pd-qr-block {
+  margin: 0;
+}
+
+.pd-id-back-sig {
+  margin-top: 3mm;
+  text-align: center;
+  padding: 0 6mm;
+}
+
+.pd-id-back-sig-space {
+  height: 4mm;
+}
+
+.pd-id-back-sig-line {
+  width: 24mm;
+  margin: 0 auto 0.75mm;
+  border-top: 0.55pt solid #1E293B;
+}
+
+.pd-id-back-sig-title {
+  font-family: var(--p-font-sans);
+  font-size: 5.8pt;
+  font-weight: 600;
+  color: #0F172A !important;
+  line-height: 1.2;
+}
+
+.pd-id-back-sig-name {
+  font-family: var(--p-font-sans);
+  font-size: 5pt;
+  font-weight: 500;
+  color: #1E293B !important;
+  line-height: 1.15;
+  margin-top: 0.25mm;
+}
+
+.pd-id-back-dates-wrap {
+  position: absolute;
+  bottom: 3.2mm;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  z-index: 2;
+}
+
+.pd-id-back-dates {
+  display: grid;
+  grid-template-columns: auto 2.4mm auto;
+  row-gap: 0.8mm;
+  align-items: baseline;
+  font-family: var(--p-font-sans);
+  font-size: 6pt;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  color: #FFFFFF !important;
+}
+
+.pd-id-back-dates-key {
+  font-weight: 600;
+  color: #DCE4FF !important;
+  white-space: nowrap;
+}
+
+.pd-id-back-dates-sep {
+  font-weight: 600;
+  color: #A5B4FC !important;
+  text-align: center;
+}
+
+.pd-id-back-dates-val {
+  font-weight: 600;
+  color: #FFFFFF !important;
+  white-space: nowrap;
+}
+
+.pd-id-single-stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12mm 14mm;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 14mm 8mm;
+}
+
+.pd-id-single-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .pd-id-sheet {
   display: grid;
-  grid-template-columns: repeat(2, 85.6mm);
-  grid-template-rows: repeat(4, 53.98mm);
-  gap: 5mm 7mm;
+  grid-template-columns: repeat(3, 53.98mm);
+  grid-template-rows: repeat(3, 85.6mm);
+  gap: 5.2mm 6.5mm;
   justify-content: center;
   align-content: center;
   margin: 0 auto;
 }
 
 /* ==========================================================================
-   Admit Card (A5 Landscape, 2 per A4) (Section 3.4)
+   Admit Card — Ornate Colorful Institutional Card (Single A4 & 2-Up A4)
    ========================================================================== */
-.pd-admit-card {
+.pd-admit-card,
+.pd-ac-card {
   width: 100%;
   box-sizing: border-box;
-  padding: 3mm 5mm;
-  background: var(--p-paper);
+  position: relative;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+  color-adjust: exact !important;
 }
 
-.pd-admit-card .pd-header-compact-info h2 {
-  font-size: 15.5pt;
+.pd-ac-card,
+.pd-ac-card * {
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+  color-adjust: exact !important;
 }
 
-.pd-admit-card .pd-header-compact-info p {
-  font-size: 8pt;
-  margin-top: 0.7mm;
+.pd-ac-card {
+  background: #EEF2FF !important;
+  border: 2.2pt solid #1E2A78;
+  border-radius: 2mm;
+  padding: 1.6mm;
+  overflow: hidden;
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
-.pd-admit-card .pd-header-compact-info p.pd-header-compact-meta,
-.pd-admit-card .pd-header-compact-meta {
+.pd-ac-frame-mid {
+  border: 0.75pt dashed #C8922E;
+  border-radius: 1.2mm;
+  padding: 1.1mm;
+  background: #FDF6E3 !important;
+}
+
+.pd-ac-frame-inner {
+  position: relative;
+  background: #F8FAFF !important;
+  border: 1.1pt solid #C8922E;
+  border-radius: 0.8mm;
+  padding: 3.4mm 4mm 3mm;
+  overflow: hidden;
+}
+
+.pd-ac-card--compact .pd-ac-frame-inner {
+  padding: 2mm 2.8mm 1.8mm;
+}
+
+.pd-ac-corner {
+  position: absolute;
+  width: 9.5mm;
+  height: 9.5mm;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.pd-ac-card--compact .pd-ac-corner {
+  width: 7mm;
+  height: 7mm;
+}
+
+.pd-ac-corner--tl { top: 0.6mm; left: 0.6mm; }
+.pd-ac-corner--tr { top: 0.6mm; right: 0.6mm; transform: scaleX(-1); }
+.pd-ac-corner--bl { bottom: 0.6mm; left: 0.6mm; transform: scaleY(-1); }
+.pd-ac-corner--br { bottom: 0.6mm; right: 0.6mm; transform: scale(-1, -1); }
+
+.pd-ac-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.055;
+}
+
+.pd-ac-content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 2.6mm;
+}
+
+.pd-ac-card--compact .pd-ac-content {
+  gap: 1.35mm;
+}
+
+.pd-ac-header {
+  display: flex;
+  align-items: center;
+  gap: 3mm;
+  background: #1E2A78 !important;
+  color: #FFFFFF !important;
+  border-radius: 1.2mm;
+  border-bottom: 2pt solid #DFB04A;
+  padding: 2.8mm 4mm;
+}
+
+.pd-ac-card--compact .pd-ac-header {
+  padding: 1.7mm 3mm;
+  gap: 2.2mm;
+  border-bottom-width: 1.4pt;
+}
+
+.pd-ac-logo-wrap {
+  width: 13mm;
+  height: 13mm;
+  border-radius: 1.4mm;
+  background: #FFFFFF !important;
+  border: 0.8pt solid #DFB04A;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.8mm;
+  flex-shrink: 0;
+}
+
+.pd-ac-card--compact .pd-ac-logo-wrap {
+  width: 9.5mm;
+  height: 9.5mm;
+  padding: 0.5mm;
+}
+
+.pd-ac-logo-wrap img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.pd-ac-header-text {
+  flex: 1;
+  text-align: center;
+  min-width: 0;
+}
+
+.pd-ac-school-name {
+  margin: 0;
+  font-size: 14.5pt;
+  line-height: 1.15;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #FFFFFF !important;
+}
+
+.pd-ac-card--compact .pd-ac-school-name {
+  font-size: 11.2pt;
+}
+
+.pd-ac-school-address {
+  margin: 0.7mm 0 0;
+  font-size: 8.2pt;
+  line-height: 1.25;
+  color: #E0E7FF !important;
+}
+
+.pd-ac-school-contact {
+  margin: 0.45mm 0 0;
   font-size: 7.6pt;
-  margin-top: 0.4mm;
+  line-height: 1.25;
+  color: #FDE68A !important;
 }
 
-.pd-admit-photo-box {
-  width: 30mm;
-  height: 38mm;
-  border: 0.5pt solid var(--p-hair);
-  background: var(--p-fill);
+.pd-ac-card--compact .pd-ac-school-address {
+  font-size: 7pt;
+  margin-top: 0.35mm;
+}
+
+.pd-ac-card--compact .pd-ac-school-contact {
+  font-size: 6.5pt;
+  margin-top: 0.2mm;
+}
+
+.pd-ac-title-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5mm;
+  background: #E8EDFF !important;
+  border-top: 0.9pt solid #C8922E;
+  border-bottom: 0.9pt solid #C8922E;
+  padding: 1.35mm 3mm;
+  text-align: center;
+}
+
+.pd-ac-card--compact .pd-ac-title-ribbon {
+  padding: 0.75mm 2mm;
+}
+
+.pd-ac-title-diamond {
+  width: 2mm;
+  height: 2mm;
+  background: #C8922E !important;
+  transform: rotate(45deg);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.pd-ac-title {
+  margin: 0 !important;
+  font-size: 11.5pt !important;
+  letter-spacing: 0.09em !important;
+  text-transform: uppercase;
+  color: #172060 !important;
+  line-height: 1.2 !important;
+}
+
+.pd-ac-card--compact .pd-ac-title {
+  font-size: 9.4pt !important;
+}
+
+.pd-ac-card .pd-meta-row {
+  margin: 0 !important;
+  padding: 0.6mm 0.4mm !important;
+  background: transparent !important;
+  border: none !important;
+  justify-content: flex-end;
+  font-size: 8.2pt !important;
+  color: #0F172A !important;
+}
+
+.pd-ac-card--compact .pd-meta-row {
+  padding: 0.3mm 0.4mm !important;
+  font-size: 7.2pt !important;
+}
+
+.pd-ac-card .pd-meta-row strong {
+  color: #172060 !important;
+}
+
+/* Student Info (Result Card Alignment) + Photo & Signature Column */
+.pd-ac-hero-row {
+  display: flex;
+  align-items: stretch;
+  gap: 3.2mm;
+}
+
+.pd-ac-card--compact .pd-ac-hero-row {
+  gap: 2.5mm;
+}
+
+.pd-ac-bio-card {
+  flex: 1;
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 0.75pt solid #B6C2F0;
+  border-top: 1.8pt solid #2736A8;
+  border-radius: 1.2mm;
+  padding: 2mm 2.8mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.pd-ac-card--compact .pd-ac-bio-card {
+  padding: 1.2mm 2mm;
+}
+
+.pd-ac-bio-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.8pt;
+  line-height: 1.36;
+}
+
+.pd-ac-card--compact .pd-ac-bio-table {
+  font-size: 7.6pt;
+  line-height: 1.24;
+}
+
+.pd-ac-bio-table tr:not(:last-child) td {
+  border-bottom: 0.35pt solid rgba(49, 66, 196, 0.22);
+}
+
+.pd-ac-bio-table td {
+  padding: 1.1mm 0.8mm;
+  vertical-align: middle;
+  color: #111827;
+}
+
+.pd-ac-card--compact .pd-ac-bio-table td {
+  padding: 0.65mm 0.65mm;
+}
+
+.pd-ac-bio-label {
+  color: #111827 !important;
+  white-space: nowrap;
+  width: 1%;
+  padding-right: 1mm !important;
+}
+
+.pd-ac-bio-val {
+  color: #090D16 !important;
+}
+
+.pd-ac-bio-table td:nth-child(2):not([colspan]) {
+  padding-right: 2.8mm;
+}
+
+.pd-ac-bio-name {
+  font-size: 10pt !important;
+  color: #172060 !important;
+}
+
+.pd-ac-card--compact .pd-ac-bio-name {
+  font-size: 8.8pt !important;
+}
+
+.pd-ac-bio-roll {
+  color: #2736A8 !important;
+  font-size: 9.6pt !important;
+}
+
+.pd-ac-card--compact .pd-ac-bio-roll {
+  font-size: 8.6pt !important;
+}
+
+.pd-ac-clearance-pill {
+  display: inline-block;
+  padding: 0.25mm 1.5mm;
+  border-radius: 0.8mm;
+  font-size: 7.2pt;
+  background: #DCFCE7 !important;
+  color: #166534 !important;
+  border: 0.45pt solid #86EFAC;
+}
+
+.pd-ac-clearance-pill--override {
+  background: #FEF3C7 !important;
+  color: #92400E !important;
+  border-color: #FCD34D;
+}
+
+.pd-ac-media-col {
+  width: 28mm;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.8mm;
+}
+
+.pd-ac-card--compact .pd-ac-media-col {
+  width: 23.5mm;
+  gap: 1mm;
+}
+
+.pd-admit-photo-box,
+.pd-ac-photo-box {
+  width: 100%;
+  height: 31mm;
+  border: 1pt solid #2736A8;
+  border-radius: 1.2mm;
+  padding: 0.7mm;
+  background: #EEF2FF !important;
   display: flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  font-size: 8pt;
-  color: var(--p-ink-3);
-  margin-bottom: 2mm;
+  font-size: 7.2pt;
+  color: #1E293B;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
-.pd-admit-sig-box {
-  width: 30mm;
-  height: 10mm;
-  border: 0.5pt solid var(--p-hair);
-  background: var(--p-fill);
+.pd-ac-card--compact .pd-ac-photo-box {
+  height: 23mm;
+  padding: 0.5mm;
+  font-size: 6.4pt;
+}
+
+.pd-ac-photo-inner {
+  width: 100%;
+  height: 100%;
+  border: 0.5pt solid #DFB04A;
+  border-radius: 0.7mm;
+  background: #FFFFFF !important;
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  padding-bottom: 1mm;
+  overflow: hidden;
+}
+
+.pd-ac-photo-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+
+.pd-admit-sig-box,
+.pd-ac-sig-box {
+  width: 100%;
+  height: 10.5mm;
+  border: 0.75pt solid #8A9AE0;
+  border-radius: 1mm;
+  background: #FFFFFF !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0.8mm 1mm;
+  box-sizing: border-box;
+}
+
+.pd-ac-card--compact .pd-ac-sig-box {
+  height: 8.2mm;
+  padding: 0.5mm 0.8mm;
+}
+
+.pd-ac-sig-rule {
+  width: 86%;
+  border-top: 0.45pt dashed #334155;
+  margin-bottom: 0.5mm;
+}
+
+.pd-ac-sig-label {
+  font-size: 6.2pt;
+  color: #111827 !important;
+  letter-spacing: 0.02em;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.pd-ac-card--compact .pd-ac-sig-label {
+  font-size: 5.5pt;
+}
+
+/* Examination Schedule / Routine Block */
+.pd-ac-schedule-wrap {
+  border: 0.75pt solid #B6C2F0;
+  border-radius: 1.2mm;
+  overflow: hidden;
+  background: #FFFFFF !important;
+}
+
+.pd-ac-schedule-banner {
+  background: #1E2A78 !important;
+  color: #FFFFFF !important;
+  padding: 1.2mm 2.8mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 8pt;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-bottom: 1pt solid #DFB04A;
+}
+
+.pd-ac-card--compact .pd-ac-schedule-banner {
+  padding: 0.7mm 2mm;
   font-size: 7pt;
-  color: var(--p-ink-3);
+}
+
+.pd-ac-schedule-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 8.2pt;
+  line-height: 1.28;
+  margin: 0 !important;
+}
+
+.pd-ac-card--compact .pd-ac-schedule-table {
+  font-size: 7pt;
+  line-height: 1.2;
+}
+
+.pd-ac-schedule-table th {
+  background: #E0E7FF !important;
+  color: #172060 !important;
+  border: 0.5pt solid #C7D2FE !important;
+  padding: 1.15mm 1.8mm !important;
+  text-align: left;
+  font-size: 7.6pt !important;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.pd-ac-card--compact .pd-ac-schedule-table th {
+  padding: 0.65mm 1.2mm !important;
+  font-size: 6.5pt !important;
+}
+
+.pd-ac-schedule-table td {
+  border: 0.5pt solid #475569 !important;
+  padding: 1.1mm 1.8mm !important;
+  color: #090D16 !important;
+  background: #FFFFFF !important;
+}
+
+.pd-ac-card--compact .pd-ac-schedule-table td {
+  padding: 0.6mm 1.2mm !important;
+}
+
+.pd-ac-schedule-table tbody tr:nth-child(even) td {
+  background: #F5F7FF !important;
+}
+
+/* Verification QR & Authorized Signatures Footer */
+.pd-ac-footer-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 4mm;
+  padding-top: 1.2mm;
+}
+
+.pd-ac-card--compact .pd-ac-footer-row {
+  padding-top: 0.5mm;
+  gap: 3mm;
+}
+
+.pd-ac-qr-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #FFFFFF !important;
+  border: 0.75pt solid #B6C2F0;
+  border-radius: 1.2mm;
+  padding: 1.1mm;
+  margin-left: 7mm;
+  margin-bottom: 1.2mm;
+  flex-shrink: 0;
+}
+
+.pd-ac-card--compact .pd-ac-qr-card {
+  padding: 0.8mm;
+  margin-left: 6mm;
+  margin-bottom: 0.8mm;
+}
+
+.pd-ac-qr-card .pd-qr-block {
+  margin: 0;
+}
+
+.pd-ac-sigs {
+  flex: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 7mm;
+}
+
+.pd-ac-card--compact .pd-ac-sigs {
+  gap: 5mm;
+}
+
+.pd-ac-sig-item {
+  width: 38mm;
+  text-align: center;
+}
+
+.pd-ac-card--compact .pd-ac-sig-item {
+  width: 34mm;
+}
+
+.pd-ac-sig-space {
+  height: 10mm;
+}
+
+.pd-ac-card--compact .pd-ac-sig-space {
+  height: 7mm;
+}
+
+.pd-ac-sig-line {
+  border-top: 0.75pt solid #1E2A78;
+  padding-top: 0.8mm;
+}
+
+.pd-ac-sig-title {
+  font-size: 7.8pt;
+  color: #172060 !important;
+}
+
+.pd-ac-card--compact .pd-ac-sig-title {
+  font-size: 7pt;
+}
+
+.pd-ac-sig-sub {
+  font-size: 6.6pt;
+  color: #1E293B !important;
+  margin-top: 0.25mm;
 }
 
 /* ==========================================================================
@@ -1618,7 +2542,7 @@ p, li, .pd-info-grid, .pd-signatures, .pd-summary-box, .pd-form-row {
 .pd-ms-sheet .pd-doc-title {
   display: inline-block;
   font-size: 12.2pt;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.06em;
   padding: 0.85mm 6mm;
   border-top: 0.75pt solid var(--p-rule);
   border-bottom: 0.75pt solid var(--p-rule);
@@ -1626,10 +2550,13 @@ p, li, .pd-info-grid, .pd-signatures, .pd-summary-box, .pd-form-row {
 }
 
 .pd-ms-sheet .pd-meta-row {
-  font-size: 8.9pt;
-  margin-bottom: 2.2mm;
-  padding: 0.9mm 1.5mm;
-  border-bottom: 0.45pt solid var(--p-hair);
+  font-size: 8.6pt;
+  margin-bottom: 1.8mm;
+  padding: 0 0.5mm;
+}
+
+.pd-ms-sheet .pd-ms-meta-row--end {
+  justify-content: flex-end;
 }
 
 /* Header & Title — Spacious Tier (1–9 effective rows) */
@@ -1664,9 +2591,9 @@ p, li, .pd-info-grid, .pd-signatures, .pd-summary-box, .pd-form-row {
 }
 
 .pd-ms-sheet--spacious .pd-meta-row {
-  font-size: 9.2pt;
-  margin-bottom: 3mm;
-  padding: 1.2mm 1.8mm;
+  font-size: 8.8pt;
+  margin-bottom: 2.2mm;
+  padding: 0 0.5mm;
 }
 
 /* Header & Title — Compact Tier (16+ effective rows) */
@@ -1701,9 +2628,9 @@ p, li, .pd-info-grid, .pd-signatures, .pd-summary-box, .pd-form-row {
 }
 
 .pd-ms-sheet--compact .pd-meta-row {
-  font-size: 8.4pt;
-  margin-bottom: 2.4mm;
-  padding: 0.9mm 1.5mm;
+  font-size: 8.2pt;
+  margin-bottom: 1.6mm;
+  padding: 0 0.5mm;
 }
 
 /* Top Dual Block: Candidate Particulars + Top-Right Grading Scale */
@@ -1776,7 +2703,7 @@ p, li, .pd-info-grid, .pd-signatures, .pd-summary-box, .pd-form-row {
 }
 
 .pd-ms-bio-table tr:not(:last-child) td {
-  border-bottom: 0.3pt solid rgba(30, 41, 59, 0.42);
+  border-bottom: 0.3pt solid rgba(15, 23, 42, 0.65);
 }
 
 .pd-ms-bio-table td {
@@ -2330,7 +3257,7 @@ p, li, .pd-info-grid, .pd-signatures, .pd-summary-box, .pd-form-row {
 }
 
 .pd-inv-bio-table tr:not(:last-child) td {
-  border-bottom: 0.3pt solid rgba(30, 41, 59, 0.32);
+  border-bottom: 0.3pt solid rgba(15, 23, 42, 0.6);
 }
 
 .pd-inv-bio-table td {
@@ -2593,7 +3520,7 @@ p, li, .pd-info-grid, .pd-signatures, .pd-summary-box, .pd-form-row {
   gap: 2mm;
   padding: 1.5mm 2.6mm;
   font-size: 8.8pt;
-  border-bottom: 0.35pt solid rgba(30, 41, 59, 0.22);
+  border-bottom: 0.35pt solid rgba(15, 23, 42, 0.55);
 }
 
 .pd-payslip-row:last-child {
@@ -2729,9 +3656,9 @@ export const PRINT_ORNATE_CSS = `
 .pd-ornate-card,
 .pd-ornate-pos {
   --p-paper: #FAF6EC;
-  --p-ink: #172536;
-  --p-ink-2: #3A4656;
-  --p-ink-3: #576070;
+  --p-ink: #0D1724;
+  --p-ink-2: #1E293B;
+  --p-ink-3: #273447;
   --p-rule: #8A651D;
   --p-hair: rgba(138, 101, 29, 0.72);
   --p-table-border: rgba(110, 79, 18, 0.85);
@@ -2746,8 +3673,8 @@ export const PRINT_ORNATE_CSS = `
   --p-ornate-gold-light: #E2C374;
   --p-ornate-bronze: #8A651D;
   --p-ornate-bronze-dark: #6E4F12;
-  --p-ornate-ink: #172536;
-  --p-ornate-ink-2: #3A4656;
+  --p-ornate-ink: #0D1724;
+  --p-ornate-ink-2: #1E293B;
   color: var(--p-ornate-ink);
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
@@ -3291,8 +4218,8 @@ export const PRINT_ORNATE_CSS = `
 }
 
 .pd-id-card.pd-ornate--card {
-  width: 85.6mm;
-  height: 53.98mm;
+  width: 53.98mm;
+  height: 85.6mm;
   box-sizing: border-box;
   overflow: hidden;
   background-color: #FAF6EC !important;
@@ -3430,7 +4357,7 @@ export const PRINT_ORNATE_CSS = `
 .pd-ornate-frame .pd-footer,
 .pd-footer--ornate {
   border-top-color: rgba(138, 101, 29, 0.42);
-  color: #4A5464;
+  color: #1E293B;
 }
 
 .pd-page--ornate .pd-cut-line,
@@ -3712,17 +4639,17 @@ export const PRINT_MINIMAL_CSS = `
 .pd-minimal-shell,
 .pd-minimal-surface {
   --p-paper: #ffffff;
-  --p-ink: #111827;
-  --p-ink-2: #334155;
-  --p-ink-3: #64748B;
-  --p-rule: #1E293B;
-  --p-hair: #475569;
-  --p-table-border: #334155;
-  --p-fill: #F8FAFC;
-  --p-fill-2: #F1F5F9;
+  --p-ink: #090D16;
+  --p-ink-2: #111827;
+  --p-ink-3: #1E293B;
+  --p-rule: #0F172A;
+  --p-hair: #1E293B;
+  --p-table-border: #1E293B;
+  --p-fill: #E2E8F0;
+  --p-fill-2: #CBD5E1;
   --p-accent: #3B49DF;
   --p-danger: #B91C1C;
-  --p-border: #475569;
+  --p-border: #1E293B;
   background: #ffffff !important;
   color: var(--p-ink);
   position: relative;
@@ -3795,7 +4722,7 @@ export const PRINT_MINIMAL_CSS = `
 .pd-minimal-shell .pd-table th,
 .pd-minimal-shell .pd-table-dense th,
 .pd-minimal-surface .pd-table th {
-  background-color: rgba(248, 250, 252, 0.88) !important;
+  background-color: rgba(226, 232, 240, 0.9) !important;
   border-color: var(--p-table-border);
   border-bottom: 1pt solid var(--p-rule);
   color: var(--p-ink) !important;
@@ -3821,7 +4748,7 @@ export const PRINT_MINIMAL_CSS = `
 .pd-page--minimal .pd-table tr.pd-total-row td,
 .pd-minimal-shell .pd-table tr.pd-total-row td,
 .pd-minimal-surface .pd-table tr.pd-total-row td {
-  background-color: rgba(248, 250, 252, 0.9) !important;
+  background-color: rgba(226, 232, 240, 0.92) !important;
   border-top: 0.85pt solid var(--p-rule);
 }
 
@@ -3844,7 +4771,7 @@ export const PRINT_MINIMAL_CSS = `
 
 .pd-page--minimal .pd-form-section-banner,
 .pd-minimal-shell .pd-form-section-banner {
-  background-color: rgba(248, 250, 252, 0.9) !important;
+  background-color: rgba(226, 232, 240, 0.92) !important;
   border-left: none;
   border-top: 0.75pt solid var(--p-rule);
   border-bottom: 0.5pt solid var(--p-hair);
@@ -3886,12 +4813,13 @@ export const PRINT_MINIMAL_CSS = `
 }
 
 .pd-id-card.pd-minimal-card {
-  width: 85.6mm;
-  height: 53.98mm;
+  width: 53.98mm;
+  height: 85.6mm;
   box-sizing: border-box;
   overflow: hidden;
   background: #ffffff !important;
-  border: 0.5pt solid #CBD5E1;
+  border: 0.45pt solid #475569;
+  border-radius: 2.8mm;
   position: relative;
 }
 
@@ -3905,7 +4833,7 @@ export const PRINT_MINIMAL_CSS = `
   box-sizing: border-box;
   overflow: hidden;
   background: #ffffff !important;
-  border: 0.6pt solid #CBD5E1;
+  border: 0.6pt solid #475569;
   border-top: 1.6pt solid var(--p-rule);
   position: relative;
 }
@@ -3938,13 +4866,13 @@ export function renderMinimalGeometricPatternSvg(
   options: MinimalGeometricOptions = {}
 ): string {
   const variant = options.variant || "document";
-  if (variant === "pos") {
+  if (variant === "pos" || (variant === "card" && !options.local)) {
     return "";
   }
   const opacity =
     variant === "compact" || variant === "card"
-      ? "0.05"
-      : "0.06";
+      ? "0.07"
+      : "0.08";
   const localCls = options.local ? " pd-minimal-bg--local" : "";
 
   const polygonPoints = (sides: number, radius: number, offsetDeg = 0): string =>
@@ -3969,10 +4897,10 @@ export function renderMinimalGeometricPatternSvg(
     const y1 = (180 + 46 * Math.sin(a)).toFixed(1);
     const x2 = (180 + 152 * Math.cos(a)).toFixed(1);
     const y2 = (180 + 152 * Math.sin(a)).toFixed(1);
-    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#94A3B8" stroke-width="0.6" stroke-dasharray="2.5 3.5"/>`;
+    return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#475569" stroke-width="0.6" stroke-dasharray="2.5 3.5"/>`;
   }).join("");
 
-  return `<div class="pd-minimal-bg pd-minimal-bg--${variant}${localCls}" aria-hidden="true" style="opacity:${opacity};"><svg class="pd-minimal-geo-svg" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg"><circle cx="180" cy="180" r="168" fill="none" stroke="#94A3B8" stroke-width="0.85"/><circle cx="180" cy="180" r="160" fill="none" stroke="#94A3B8" stroke-width="0.55" stroke-dasharray="2 4"/><polygon points="${outerOct}" fill="none" stroke="#94A3B8" stroke-width="0.8"/><polygon points="${sqA}" fill="none" stroke="#94A3B8" stroke-width="0.85"/><polygon points="${sqB}" fill="none" stroke="#94A3B8" stroke-width="0.85"/><polygon points="${midHexA}" fill="none" stroke="#94A3B8" stroke-width="0.7"/><polygon points="${midHexB}" fill="none" stroke="#94A3B8" stroke-width="0.7"/><circle cx="180" cy="180" r="102" fill="none" stroke="#94A3B8" stroke-width="0.6"/><polygon points="${innerSqA}" fill="none" stroke="#94A3B8" stroke-width="0.75"/><polygon points="${innerSqB}" fill="none" stroke="#94A3B8" stroke-width="0.75"/>${spokes}<polygon points="${coreDiamond}" fill="none" stroke="#94A3B8" stroke-width="0.8"/><polygon points="${coreDiamondRot}" fill="none" stroke="#94A3B8" stroke-width="0.8"/><circle cx="180" cy="180" r="24" fill="none" stroke="#94A3B8" stroke-width="0.7"/><circle cx="180" cy="180" r="6" fill="none" stroke="#94A3B8" stroke-width="0.75"/></svg></div>`;
+  return `<div class="pd-minimal-bg pd-minimal-bg--${variant}${localCls}" aria-hidden="true" style="opacity:${opacity};"><svg class="pd-minimal-geo-svg" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg"><circle cx="180" cy="180" r="168" fill="none" stroke="#475569" stroke-width="0.85"/><circle cx="180" cy="180" r="160" fill="none" stroke="#475569" stroke-width="0.55" stroke-dasharray="2 4"/><polygon points="${outerOct}" fill="none" stroke="#475569" stroke-width="0.8"/><polygon points="${sqA}" fill="none" stroke="#475569" stroke-width="0.85"/><polygon points="${sqB}" fill="none" stroke="#475569" stroke-width="0.85"/><polygon points="${midHexA}" fill="none" stroke="#475569" stroke-width="0.7"/><polygon points="${midHexB}" fill="none" stroke="#475569" stroke-width="0.7"/><circle cx="180" cy="180" r="102" fill="none" stroke="#475569" stroke-width="0.6"/><polygon points="${innerSqA}" fill="none" stroke="#475569" stroke-width="0.75"/><polygon points="${innerSqB}" fill="none" stroke="#475569" stroke-width="0.75"/>${spokes}<polygon points="${coreDiamond}" fill="none" stroke="#475569" stroke-width="0.8"/><polygon points="${coreDiamondRot}" fill="none" stroke="#475569" stroke-width="0.8"/><circle cx="180" cy="180" r="24" fill="none" stroke="#475569" stroke-width="0.7"/><circle cx="180" cy="180" r="6" fill="none" stroke="#475569" stroke-width="0.75"/></svg></div>`;
 }
 
 let ornateSvgSeq = 0;
@@ -4617,11 +5545,11 @@ export function renderQrSvg(codeText: string, label = "Verify Online", options: 
     }
 
     const sizeStyle = options.sizeMm ? ` style="width:${options.sizeMm}mm;height:${options.sizeMm}mm;"` : "";
-    const styledSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="pd-qr-svg"${sizeStyle} viewBox="0 0 ${totalSize} ${totalSize}" shape-rendering="crispEdges" role="img" aria-label="Verification QR Code"><rect width="${totalSize}" height="${totalSize}" fill="#ffffff"/><path d="${path}" fill="#111827"/></svg>`;
+    const styledSvg = `<svg xmlns="http://www.w3.org/2000/svg" class="pd-qr-svg"${sizeStyle} viewBox="0 0 ${totalSize} ${totalSize}" shape-rendering="crispEdges" role="img" aria-label="Verification QR Code"><rect width="${totalSize}" height="${totalSize}" fill="#ffffff"/><path d="${path}" fill="#090D16"/></svg>`;
 
     const codeLine = options.hideCodeText
       ? ""
-      : `<br/><span class="pd-mono" style="font-size:6.8pt;color:#475569;">${escapeHtml(trimmed)}</span>`;
+      : `<br/><span class="pd-mono" style="font-size:6.8pt;color:#1E293B;">${escapeHtml(trimmed)}</span>`;
 
     return `
       <div class="pd-qr-block">

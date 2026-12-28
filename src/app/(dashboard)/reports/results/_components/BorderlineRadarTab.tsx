@@ -100,7 +100,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           type="button"
           aria-pressed={riskTierFilter === "HIGH"}
           onClick={() => setRiskTierFilter(riskTierFilter === "HIGH" ? "all" : "HIGH")}
-          className={`w-full text-left rounded-xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`w-full text-left rounded-2xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             riskTierFilter === "HIGH"
               ? "border-[var(--danger-border)] bg-[var(--danger-bg)]"
               : "border-border hover:border-border-strong hover:bg-surface-hover/50"
@@ -129,7 +129,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           type="button"
           aria-pressed={riskTierFilter === "MODERATE"}
           onClick={() => setRiskTierFilter(riskTierFilter === "MODERATE" ? "all" : "MODERATE")}
-          className={`w-full text-left rounded-xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`w-full text-left rounded-2xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             riskTierFilter === "MODERATE"
               ? "border-[var(--warning-border)] bg-[var(--warning-bg)]"
               : "border-border hover:border-border-strong hover:bg-surface-hover/50"
@@ -158,7 +158,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           type="button"
           aria-pressed={riskTierFilter === "STABLE"}
           onClick={() => setRiskTierFilter(riskTierFilter === "STABLE" ? "all" : "STABLE")}
-          className={`w-full text-left rounded-xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`w-full text-left rounded-2xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             riskTierFilter === "STABLE"
               ? "border-[var(--info-border)] bg-[var(--info-bg)]"
               : "border-border hover:border-border-strong hover:bg-surface-hover/50"
@@ -187,7 +187,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
           type="button"
           aria-pressed={riskTierFilter === "HIGH_ACHIEVER"}
           onClick={() => setRiskTierFilter(riskTierFilter === "HIGH_ACHIEVER" ? "all" : "HIGH_ACHIEVER")}
-          className={`w-full text-left rounded-xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`w-full text-left rounded-2xl border bg-card text-card-foreground shadow-[var(--shadow-card)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             riskTierFilter === "HIGH_ACHIEVER"
               ? "border-[var(--success-border)] bg-[var(--success-bg)]"
               : "border-border hover:border-border-strong hover:bg-surface-hover/50"
@@ -214,7 +214,7 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
       </div>
 
       {/* Remedial Cohort Action Banner */}
-      <div className="rounded-xl border border-border bg-card p-4 sm:p-5">
+      <div className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">

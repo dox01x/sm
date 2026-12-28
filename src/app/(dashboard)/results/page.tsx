@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { getDhakaDateString } from "@/lib/date-utils";
 import { generateDocumentCode } from "@/lib/document-codes";
+import { printHtmlDirectly } from "@/lib/print-utils";
 import {
     resolveSemesterAttendanceWindow,
     summarizeCohortAttendance,
@@ -24,7 +25,6 @@ import {
     deduplicateGradingRules,
     compareStudentRoll,
 } from "@/lib/class-normalization";
-import { printHtmlDirectly } from "@/lib/print-utils";
 import type {
     SchoolInfo as PrintSchoolInfo,
     MarksheetPrintData,
@@ -117,6 +117,8 @@ export default function ResultsPage() {
     const [emptyReason, setEmptyReason] = useState<string | null>(null);
     const [reportStudent, setReportStudent] = useState<StudentRankedResult | null>(null);
     const [reportPreviewHtml, setReportPreviewHtml] = useState("");
+    const [reportPrintHtml, setReportPrintHtml] = useState("");
+    const [printingReport, setPrintingReport] = useState(false);
     const [printPreviewMounted, setPrintPreviewMounted] = useState(false);
     const [printPreview, setPrintPreview] = useState<{ open: boolean; title: string; html: string; landscape?: boolean }>({
         open: false,
@@ -456,8 +458,8 @@ export default function ResultsPage() {
                 optionalContextOverride
                     ? Promise.resolve(optionalContextOverride)
                     : activeExamSubjects.some((s) => s.is_optional)
-                      ? fetchOptionalSubjectMap(studentIds, resolvedMarkYear)
-                      : Promise.resolve({ byStudent: new Map<string, Set<string>>(), hasAnyAssignments: false }),
+                        ? fetchOptionalSubjectMap(studentIds, resolvedMarkYear)
+                        : Promise.resolve({ byStudent: new Map<string, Set<string>>(), hasAnyAssignments: false }),
                 examAttendanceOverride
                     ? Promise.resolve(examAttendanceOverride)
                     : fetchExamAttendanceMap(examId, studentIds),
@@ -516,10 +518,10 @@ export default function ResultsPage() {
                     const componentConfig =
                         exam?.exam_type !== "mct"
                             ? resolveEffectiveExamComponents({
-                                  subject,
-                                  examConfig: sC ?? null,
-                                  effectiveFullMarks: rawSemFullMarks,
-                              })
+                                subject,
+                                examConfig: sC ?? null,
+                                effectiveFullMarks: rawSemFullMarks,
+                            })
                             : undefined;
 
                     let wO = 0;
@@ -1247,19 +1249,19 @@ export default function ResultsPage() {
                 const clsStudentIdsForMarks = studentsList.map((s) => s.id);
                 const targetExamIdsForClass = isFinal
                     ? exams
-                          .filter((e) => e.exam_type === "semester" || e.exam_type === "mct")
-                          .map((e) => e.id)
+                        .filter((e) => e.exam_type === "semester" || e.exam_type === "mct")
+                        .map((e) => e.id)
                     : (() => {
-                          const pairedMct =
-                              selectedExamObj?.exam_type === "semester"
-                                  ? exams.find(
-                                        (e) =>
-                                            e.exam_type === "mct" &&
-                                            e.term === selectedExamObj.term
-                                    )
-                                  : null;
-                          return pairedMct ? [selectedExam, pairedMct.id] : [selectedExam];
-                      })();
+                        const pairedMct =
+                            selectedExamObj?.exam_type === "semester"
+                                ? exams.find(
+                                    (e) =>
+                                        e.exam_type === "mct" &&
+                                        e.term === selectedExamObj.term
+                                )
+                                : null;
+                        return pairedMct ? [selectedExam, pairedMct.id] : [selectedExam];
+                    })();
                 const clsPrefetchedMarks = await fetchMarksForExams(
                     targetExamIdsForClass,
                     clsStudentIdsForMarks,
@@ -1268,8 +1270,8 @@ export default function ResultsPage() {
                 // Never persist 0/F rows for classes that have 0 direct exam marks in this session
                 const hasDirectExamMarks = isFinal
                     ? clsPrefetchedMarks.some((m) =>
-                          exams.some((e) => e.id === m.exam_id && e.exam_type === "semester")
-                      )
+                        exams.some((e) => e.id === m.exam_id && e.exam_type === "semester")
+                    )
                     : clsPrefetchedMarks.some((m) => m.exam_id === selectedExam);
                 if (!hasDirectExamMarks) {
                     skippedNoMarksClasses++;
@@ -1659,18 +1661,17 @@ export default function ResultsPage() {
     useEffect(() => {
         if (!reportStudent) {
             setReportPreviewHtml("");
+            setReportPrintHtml("");
             return;
         }
         let cancelled = false;
         void import("@/lib/print-document-builder")
-            .then(({ renderSingleMarksheetBodyHtml }) => {
+            .then(({ renderSingleMarksheetBodyHtml, generateMarksheetHtml }) => {
                 if (cancelled) return;
-                setReportPreviewHtml(
-                    renderSingleMarksheetBodyHtml(
-                        schoolInfo as unknown as PrintSchoolInfo,
-                        buildMarksheetDataRef.current(reportStudent)
-                    )
-                );
+                const marksheetData = buildMarksheetDataRef.current(reportStudent);
+                const printSchool = schoolInfo as unknown as PrintSchoolInfo;
+                setReportPreviewHtml(renderSingleMarksheetBodyHtml(printSchool, marksheetData));
+                setReportPrintHtml(generateMarksheetHtml(printSchool, marksheetData));
             })
             .catch(() => {
                 if (!cancelled) {
@@ -1696,116 +1697,123 @@ export default function ResultsPage() {
     ]);
 
     const handlePrint = async (r: StudentRankedResult) => {
+        if (printingReport) return;
+        setPrintingReport(true);
         try {
-            const { generateMarksheetHtml } = await import("@/lib/print-document-builder");
-            const html = generateMarksheetHtml(
-                schoolInfo as unknown as PrintSchoolInfo,
-                buildMarksheetData(r)
-            );
+            let html = reportPrintHtml;
+            if (!html) {
+                const { generateMarksheetHtml } = await import("@/lib/print-document-builder");
+                html = generateMarksheetHtml(
+                    schoolInfo as unknown as PrintSchoolInfo,
+                    buildMarksheetData(r)
+                );
+            }
             printHtmlDirectly(html);
         } catch {
             toast.error("Failed to prepare marksheet for printing. Please try again.");
+        } finally {
+            setTimeout(() => setPrintingReport(false), 300);
         }
     };
 
     const handlePrintAll = async () => {
         try {
-        const cn = classes.find((c) => c.id === selectedClass)?.name || "Class";
-        const sn =
-            selectedSection && selectedSection !== "all"
-                ? sections.find((s) => s.id === selectedSection)?.name || ""
-                : "All Sections";
-        const rawExamName = selectedExamObj?.name || "Examination";
-        const examLabel = isFinal ? "Final Result" : rawExamName;
+            const cn = classes.find((c) => c.id === selectedClass)?.name || "Class";
+            const sn =
+                selectedSection && selectedSection !== "all"
+                    ? sections.find((s) => s.id === selectedSection)?.name || ""
+                    : "All Sections";
+            const rawExamName = selectedExamObj?.name || "Examination";
+            const examLabel = isFinal ? "Final Result" : rawExamName;
 
-        const sorted = [...filteredResults].sort(
-            (a, b) => compareStudentRoll(a.student.roll, b.student.roll)
-        );
+            const sorted = [...filteredResults].sort(
+                (a, b) => compareStudentRoll(a.student.roll, b.student.roll)
+            );
 
-        const includeSubjects = !isFinal && currentClassSubjects.length > 0 && sorted.some((r) => r.subjects.length > 0);
-        const subjectCols = includeSubjects
-            ? currentClassSubjects.map((sub) => {
-                const matchedCalc = sorted.flatMap((r) => r.subjects).find((rs) => rs.subject.id === sub.id);
-
-                return {
-                    subjectId: sub.id,
-                    subjectName: sub.name,
-                    shortName: sub.name.length > 14 ? `${sub.name.slice(0, 12)}.` : sub.name,
-                    fullMarks: matchedCalc?.weightedFull ?? sub.full_marks,
-                };
-            })
-            : [];
-
-        const rows = sorted.map((r) => ({
-            rollNumber: r.student.roll,
-            studentName: r.student.name,
-            subjectScores: includeSubjects
+            const includeSubjects = !isFinal && currentClassSubjects.length > 0 && sorted.some((r) => r.subjects.length > 0);
+            const subjectCols = includeSubjects
                 ? currentClassSubjects.map((sub) => {
-                    const found = r.subjects.find((rs) => rs.subject.id === sub.id);
-                    if (!found) return { obtainedMarks: null };
-                    const matchedPair = found.isPaired
-                        ? r.pairedSubjects?.find(
-                              (p) =>
-                                  p.paper1Subject.id === sub.id ||
-                                  p.paper2Subject.id === sub.id
-                          )
-                        : undefined;
-                    const effectiveGrade = matchedPair ? matchedPair.grade : found.grade;
-                    const effectivePassed = matchedPair
-                        ? matchedPair.isPass && matchedPair.grade !== "F"
-                        : found.grade !== "F";
+                    const matchedCalc = sorted.flatMap((r) => r.subjects).find((rs) => rs.subject.id === sub.id);
+
                     return {
-                        obtainedMarks: found.weightedObtained,
-                        grade: effectiveGrade,
-                        isPassed: effectivePassed,
+                        subjectId: sub.id,
+                        subjectName: sub.name,
+                        shortName: sub.name.length > 14 ? `${sub.name.slice(0, 12)}.` : sub.name,
+                        fullMarks: matchedCalc?.weightedFull ?? sub.full_marks,
                     };
                 })
-                : [],
-            totalObtained: r.totalMarks,
-            totalFullMarks: r.totalFullMarks,
-            percentage: r.percentage,
-            gpa: r.displayGpa,
-            overallGrade: r.grade,
-            isPassed: r.grade !== "F",
-            meritPosition: showPosition || isFinal ? (r.position ?? null) : null,
-        }));
+                : [];
 
-        const passedCount = sorted.filter((r) => r.grade !== "F").length;
-        const highestTotal = sorted.length > 0 ? Math.max(...sorted.map((r) => r.totalMarks)) : null;
+            const rows = sorted.map((r) => ({
+                rollNumber: r.student.roll,
+                studentName: r.student.name,
+                subjectScores: includeSubjects
+                    ? currentClassSubjects.map((sub) => {
+                        const found = r.subjects.find((rs) => rs.subject.id === sub.id);
+                        if (!found) return { obtainedMarks: null };
+                        const matchedPair = found.isPaired
+                            ? r.pairedSubjects?.find(
+                                (p) =>
+                                    p.paper1Subject.id === sub.id ||
+                                    p.paper2Subject.id === sub.id
+                            )
+                            : undefined;
+                        const effectiveGrade = matchedPair ? matchedPair.grade : found.grade;
+                        const effectivePassed = matchedPair
+                            ? matchedPair.isPass && matchedPair.grade !== "F"
+                            : found.grade !== "F";
+                        return {
+                            obtainedMarks: found.weightedObtained,
+                            grade: effectiveGrade,
+                            isPassed: effectivePassed,
+                        };
+                    })
+                    : [],
+                totalObtained: r.totalMarks,
+                totalFullMarks: r.totalFullMarks,
+                percentage: r.percentage,
+                gpa: r.displayGpa,
+                overallGrade: r.grade,
+                isPassed: r.grade !== "F",
+                meritPosition: showPosition || isFinal ? (r.position ?? null) : null,
+            }));
 
-        const displaySessionYear =
-            resolvedAcademicYear ||
-            (selectedAcademicYear === "all"
-                ? schoolInfo?.current_academic_year || String(new Date().getFullYear())
-                : selectedAcademicYear);
+            const passedCount = sorted.filter((r) => r.grade !== "F").length;
+            const highestTotal = sorted.length > 0 ? Math.max(...sorted.map((r) => r.totalMarks)) : null;
 
-        const { generateTabulationSheetHtml } = await import("@/lib/print-document-builder");
-        const html = generateTabulationSheetHtml(
-            schoolInfo as unknown as PrintSchoolInfo,
-            {
-                examName: examLabel,
-                className: cn,
-                sectionName: sn,
-                sessionYear: displaySessionYear,
-                subjects: subjectCols,
-                rows,
-                summary: {
-                    totalCandidates: sorted.length,
-                    passedCount,
-                    failedCount: sorted.length - passedCount,
-                    passRate: sorted.length > 0 ? (passedCount / sorted.length) * 100 : 0,
-                    highestTotal,
-                },
-            }
-        );
+            const displaySessionYear =
+                resolvedAcademicYear ||
+                (selectedAcademicYear === "all"
+                    ? schoolInfo?.current_academic_year || String(new Date().getFullYear())
+                    : selectedAcademicYear);
 
-        setPrintPreviewMounted(true);
-        setPrintPreview({
-            open: true,
-            title: `Tabulation Sheet — ${cn} (${examLabel})`,
-            html,
-            landscape: true,
-        });
+            const { generateTabulationSheetHtml } = await import("@/lib/print-document-builder");
+            const html = generateTabulationSheetHtml(
+                schoolInfo as unknown as PrintSchoolInfo,
+                {
+                    examName: examLabel,
+                    className: cn,
+                    sectionName: sn,
+                    sessionYear: displaySessionYear,
+                    subjects: subjectCols,
+                    rows,
+                    summary: {
+                        totalCandidates: sorted.length,
+                        passedCount,
+                        failedCount: sorted.length - passedCount,
+                        passRate: sorted.length > 0 ? (passedCount / sorted.length) * 100 : 0,
+                        highestTotal,
+                    },
+                }
+            );
+
+            setPrintPreviewMounted(true);
+            setPrintPreview({
+                open: true,
+                title: `Tabulation Sheet — ${cn} (${examLabel})`,
+                html,
+                landscape: true,
+            });
         } catch {
             toast.error("Failed to prepare tabulation sheet. Please try again.");
         }
@@ -1813,26 +1821,26 @@ export default function ResultsPage() {
 
     const handlePrintAllCards = async () => {
         try {
-        const sorted = [...filteredResults].sort(
-            (a, b) => compareStudentRoll(a.student.roll, b.student.roll)
-        );
-        if (sorted.length === 0) return;
+            const sorted = [...filteredResults].sort(
+                (a, b) => compareStudentRoll(a.student.roll, b.student.roll)
+            );
+            if (sorted.length === 0) return;
 
-        const cn = classes.find((c) => c.id === selectedClass)?.name || "Class";
-        const en = isFinal ? "Final_Result" : (selectedExamObj?.name || "Exam").replace(/\s+/g, "_");
-        const { generateBulkMarksheetsHtml } = await import("@/lib/print-document-builder");
-        const html = generateBulkMarksheetsHtml(
-            schoolInfo as unknown as PrintSchoolInfo,
-            sorted.map((r) => buildMarksheetData(r)),
-            { title: `Report_Cards_${cn}_${en}` }
-        );
-        setPrintPreviewMounted(true);
-        setPrintPreview({
-            open: true,
-            title: `Marksheet Cards (${sorted.length}) — ${cn}`,
-            html,
-            landscape: false,
-        });
+            const cn = classes.find((c) => c.id === selectedClass)?.name || "Class";
+            const en = isFinal ? "Final_Result" : (selectedExamObj?.name || "Exam").replace(/\s+/g, "_");
+            const { generateBulkMarksheetsHtml } = await import("@/lib/print-document-builder");
+            const html = generateBulkMarksheetsHtml(
+                schoolInfo as unknown as PrintSchoolInfo,
+                sorted.map((r) => buildMarksheetData(r)),
+                { title: `Report_Cards_${cn}_${en}` }
+            );
+            setPrintPreviewMounted(true);
+            setPrintPreview({
+                open: true,
+                title: `Marksheet Cards (${sorted.length}) — ${cn}`,
+                html,
+                landscape: false,
+            });
         } catch {
             toast.error("Failed to prepare report cards. Please try again.");
         }
@@ -2315,13 +2323,13 @@ export default function ResultsPage() {
                         <div className="flex items-center gap-2">
                             <Button
                                 type="button"
-                                variant="outline"
                                 size="sm"
-                                className="min-h-[44px] sm:min-h-0 rounded-[var(--r-md)]"
-                                onClick={() => reportStudent && handlePrint(reportStudent)}
+                                disabled={!reportPreviewHtml || printingReport}
+                                className="min-h-[44px] sm:min-h-0 gap-1.5 px-3.5 rounded-[var(--r-md)]"
+                                onClick={() => reportStudent && void handlePrint(reportStudent)}
                             >
-                                <Printer size={15} strokeWidth={1.5} className="mr-1.5" />
-                                Print
+                                <Printer size={15} strokeWidth={1.6} />
+                                <span>Print</span>
                             </Button>
                             <DialogClose asChild>
                                 <Button
@@ -2340,7 +2348,7 @@ export default function ResultsPage() {
                         <div className="w-full overflow-x-auto p-3 sm:p-5 bg-surface-sunken">
                             {reportPreviewHtml ? (
                                 <div
-                                    className="pd-page pd-ms-preview-host min-w-[680px] w-full bg-white text-[#111827] border border-border rounded-xl shadow-[var(--shadow-card)] mx-auto p-3 sm:p-5 [--p-paper:#ffffff] [--p-ink:#111827] [--p-ink-2:#334155] [--p-ink-3:#475569] [--p-fill:#F8FAFC] [--p-fill-2:#F1F5F9] [--p-hair:#475569] [--p-border:#475569] [--p-table-border:#334155] [--p-rule:#1E293B] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
+                                    className="pd-page pd-ms-preview-host min-w-[680px] w-full bg-white text-[#090D16] border border-border rounded-xl shadow-[var(--shadow-card)] mx-auto p-3 sm:p-5 [--p-paper:#ffffff] [--p-ink:#090D16] [--p-ink-2:#111827] [--p-ink-3:#1E293B] [--p-fill:#E2E8F0] [--p-fill-2:#CBD5E1] [--p-hair:#1E293B] [--p-border:#1E293B] [--p-table-border:#1E293B] [--p-rule:#0F172A] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
                                     style={{ maxWidth: "740px" }}
                                     dangerouslySetInnerHTML={{
                                         __html: reportPreviewHtml,

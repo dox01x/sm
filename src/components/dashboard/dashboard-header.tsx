@@ -81,7 +81,7 @@ export function getDashboardPrimaryAction(
   const validRole = isValidRole(role) ? role : null;
   if (!validRole) return null;
 
-  if (isNavItemVisible(validRole, "/students")) {
+  if (validRole === "super_admin" || validRole === "admin") {
     return {
       label: "Add student",
       href: "/students?action=new",

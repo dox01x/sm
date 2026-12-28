@@ -5,6 +5,8 @@ import { formatZodError } from "@/lib/schemas/api";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 
 import { generateDocumentCode, isNonSequentialRandomCode } from "@/lib/document-codes";
+import { loadAdmitEligibilityBatch, type AdmitStudentRow } from "@/lib/exams/admit-card-server";
+import { isUuid } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +65,23 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      auth.role === "class_teacher" &&
+      rawBody &&
+      typeof rawBody === "object" &&
+      "certificate_type" in rawBody &&
+      (rawBody as { certificate_type?: unknown }).certificate_type !== "ADMIT"
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Forbidden: class teachers can only issue Examination Admit Cards for their assigned students",
+        },
+        { status: 403 }
+      );
+    }
+
     const parsed = issueCertificateSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
@@ -80,6 +99,17 @@ export async function POST(request: Request) {
       academic_year,
       metadata,
     } = parsed.data;
+
+    if (auth.role === "class_teacher" && certificate_type !== "ADMIT") {
+      return NextResponse.json(
+        {
+          success: false,
+          error:
+            "Forbidden: class teachers can only issue Examination Admit Cards for their assigned students",
+        },
+        { status: 403 }
+      );
+    }
 
     const restrictedCertificateTypes = new Set(["TC", "CHARACTER", "TESTIMONIAL"]);
     if (
@@ -120,6 +150,24 @@ export async function POST(request: Request) {
     let resolvedClassName = class_name ?? null;
 
     if (student_id) {
+      let assignedSet: Set<string> | null = null;
+      if (auth.role === "class_teacher") {
+        const { data: assigned, error: assignErr } = await getAssignedClasses(db, auth.user.id);
+        if (assignErr) {
+          return NextResponse.json(
+            { success: false, error: sanitizeApiError(assignErr, "Failed to verify class teacher permissions") },
+            { status: 500 }
+          );
+        }
+        if (assigned.length === 0) {
+          return NextResponse.json(
+            { success: false, error: "Forbidden: You can only issue certificates for your assigned students" },
+            { status: 403 }
+          );
+        }
+        assignedSet = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+      }
+
       const { data: studentRow, error: studentErr } = await db
         .from("students")
         .select("id, name, roll, class_id, section_id, classes(name)")
@@ -134,6 +182,12 @@ export async function POST(request: Request) {
       }
 
       if (!studentRow) {
+        if (auth.role === "class_teacher") {
+          return NextResponse.json(
+            { success: false, error: "Forbidden: You can only issue certificates for your assigned students" },
+            { status: 403 }
+          );
+        }
         return NextResponse.json(
           { success: false, error: "Student not found" },
           { status: 404 }
@@ -143,15 +197,7 @@ export async function POST(request: Request) {
       const stu = studentRow as unknown as StudentLookupRow;
 
       if (auth.role === "class_teacher") {
-        const { data: assigned, error: assignErr } = await getAssignedClasses(db, auth.user.id);
-        if (assignErr) {
-          return NextResponse.json(
-            { success: false, error: sanitizeApiError(assignErr, "Failed to verify class teacher permissions") },
-            { status: 500 }
-          );
-        }
-        const assignedSet = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
-        if (assigned.length === 0 || !assignedSet.has(`${stu.class_id}:${stu.section_id}`)) {
+        if (!assignedSet || !assignedSet.has(`${stu.class_id}:${stu.section_id}`)) {
           return NextResponse.json(
             { success: false, error: "Forbidden: You can only issue certificates for your assigned students" },
             { status: 403 }
@@ -163,6 +209,64 @@ export async function POST(request: Request) {
       resolvedStudentRoll = stu.roll ?? resolvedStudentRoll;
       const clsRel = Array.isArray(stu.classes) ? stu.classes[0] : stu.classes;
       resolvedClassName = clsRel?.name ?? resolvedClassName;
+
+      // Enforce exam fee payment / Super Admin override gate on ADMIT issuance
+      if (certificate_type === "ADMIT") {
+        const metaExamId =
+          typeof metadata.exam_id === "string" ? metadata.exam_id.trim() : "";
+        if (!metaExamId || !isUuid(metaExamId)) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: "EXAM_FEE_UNPAID",
+              error:
+                "Exam selection (metadata.exam_id) is required to issue an Examination Admit Card.",
+            },
+            { status: 400 }
+          );
+        }
+        const admitStudentRow: AdmitStudentRow = {
+          id: stu.id,
+          student_id: null,
+          name: stu.name,
+          roll: stu.roll,
+          class_id: stu.class_id,
+          section_id: stu.section_id,
+          father_name: null,
+          mother_name: null,
+          date_of_birth: null,
+          group_name: null,
+          photo_url: null,
+          classes: stu.classes,
+          sections: null,
+        };
+        const { exam, eligibilityByStudentId } = await loadAdmitEligibilityBatch({
+          supabase: db,
+          examId: metaExamId,
+          students: [admitStudentRow],
+          academicYearOverride: academic_year ?? null,
+        });
+        const elig = eligibilityByStudentId.get(stu.id);
+        if (!exam || !elig || !elig.eligible) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: "EXAM_FEE_UNPAID",
+              error: `Admit card blocked: fee for ${exam?.name || "this examination"} is unpaid and no Super Admin override has been approved.`,
+            },
+            { status: 403 }
+          );
+        }
+      }
+    } else if (certificate_type === "ADMIT") {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "EXAM_FEE_UNPAID",
+          error: "student_id and metadata.exam_id are required to issue an Examination Admit Card.",
+        },
+        { status: 400 }
+      );
     }
 
     const prefix = CERTIFICATE_PREFIX_MAP[certificate_type];

@@ -38,11 +38,14 @@ import {
   roundCurrency,
 } from "@/lib/finance-utils";
 import type { Database } from "@/lib/database.types";
+import { PaymentGatewayManager } from "@/lib/payment/gateway-manager";
 
 interface PortalStudent {
   id: string;
   class_id: string;
   section_id: string | null;
+  roll?: string | null;
+  fees_start_month?: number | null;
   residence_type?: string | null;
   uses_transport?: boolean | null;
   classes: { id: string; name: string } | null;
@@ -95,11 +98,13 @@ interface PortalMarkRow {
 
 interface PortalResultRow {
   exam_id: string;
+  academic_year?: string | null;
   gpa?: number | null;
   grade?: string | null;
   total_marks?: number | null;
   total_full_marks?: number | null;
   percentage?: number | null;
+  position?: number | null;
   exams?: { id: string; name: string; exam_type?: string | null; term?: string | null } | null;
   [key: string]: unknown;
 }
@@ -559,6 +564,138 @@ export async function GET(request: NextRequest) {
         targetAcademicYear && resultsConcreteYears.length > 0
           ? rawResultsRows.filter((r) => (r.academic_year || "").trim() === targetAcademicYear)
           : rawResultsRows;
+
+      // Compute merit position within the student's class for each published exam result
+      if (results.length > 0 && student.class_id) {
+        const resultExamIds = Array.from(new Set(results.map((r) => r.exam_id).filter(Boolean)));
+        try {
+          const { data: classPeers } = await supabase
+            .from("students")
+            .select("id, roll")
+            .eq("class_id", student.class_id);
+
+          const peerRollMap = new Map<string, string>();
+          for (const p of (classPeers || []) as Array<{ id: string; roll?: string | null }>) {
+            peerRollMap.set(p.id, String(p.roll ?? ""));
+          }
+          if (!peerRollMap.has(studentId)) {
+            peerRollMap.set(studentId, String(student.roll ?? ""));
+          }
+          const classStudentIds = Array.from(peerRollMap.keys());
+
+          const peerResultRows: Array<{
+            student_id: string;
+            exam_id: string;
+            academic_year?: string | null;
+            gpa?: number | null;
+            grade?: string | null;
+            total_marks?: number | null;
+          }> = [];
+
+          const PEER_CHUNK = 200;
+          for (let i = 0; i < classStudentIds.length; i += PEER_CHUNK) {
+            const chunk = classStudentIds.slice(i, i + PEER_CHUNK);
+            const { data: chunkRows } = await supabase
+              .from("results")
+              .select("student_id, exam_id, academic_year, gpa, grade, total_marks")
+              .in("exam_id", resultExamIds)
+              .in("student_id", chunk);
+            if (Array.isArray(chunkRows)) {
+              peerResultRows.push(
+                ...(chunkRows as Array<{
+                  student_id: string;
+                  exam_id: string;
+                  academic_year?: string | null;
+                  gpa?: number | null;
+                  grade?: string | null;
+                  total_marks?: number | null;
+                }>)
+              );
+            }
+          }
+
+          results = results.map((resRow) => {
+            const resYear = (resRow.academic_year || "").trim();
+            const examRows = peerResultRows.filter((pr) => pr.exam_id === resRow.exam_id);
+            const hasConcreteYears = examRows.some((pr) => Boolean((pr.academic_year || "").trim()));
+            const scopedRows =
+              resYear && hasConcreteYears
+                ? examRows.filter((pr) => (pr.academic_year || "").trim() === resYear)
+                : examRows;
+
+            const deduped = new Map<
+              string,
+              { student_id: string; gpa: number; grade: string; total_marks: number; roll: string }
+            >();
+            for (const pr of scopedRows) {
+              if (!deduped.has(pr.student_id)) {
+                deduped.set(pr.student_id, {
+                  student_id: pr.student_id,
+                  gpa: Number(pr.gpa ?? 0),
+                  grade: String(pr.grade ?? ""),
+                  total_marks: Number(pr.total_marks ?? 0),
+                  roll: peerRollMap.get(pr.student_id) ?? "",
+                });
+              }
+            }
+            if (!deduped.has(studentId)) {
+              deduped.set(studentId, {
+                student_id: studentId,
+                gpa: Number(resRow.gpa ?? 0),
+                grade: String(resRow.grade ?? ""),
+                total_marks: Number(resRow.total_marks ?? 0),
+                roll: String(student.roll ?? ""),
+              });
+            }
+
+            const isFailRow = (entry: { grade: string; gpa: number }) =>
+              entry.grade === "F" || entry.gpa <= 0;
+
+            const compareRolls = (a: string, b: string) => {
+              const na = Number.parseInt(a, 10);
+              const nb = Number.parseInt(b, 10);
+              if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) {
+                return na - nb;
+              }
+              return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+            };
+
+            const sorted = Array.from(deduped.values()).sort((a, b) => {
+              const aFail = isFailRow(a);
+              const bFail = isFailRow(b);
+              if (!aFail && bFail) return -1;
+              if (aFail && !bFail) return 1;
+              if (b.gpa !== a.gpa) return b.gpa - a.gpa;
+              if (b.total_marks !== a.total_marks) return b.total_marks - a.total_marks;
+              return compareRolls(a.roll, b.roll);
+            });
+
+            let position: number | null = null;
+            let currentRank = 1;
+            sorted.forEach((entry, idx) => {
+              if (idx > 0) {
+                const prev = sorted[idx - 1];
+                const sameTier = isFailRow(entry) === isFailRow(prev);
+                const sameScore =
+                  sameTier && entry.gpa === prev.gpa && entry.total_marks === prev.total_marks;
+                if (!sameScore) {
+                  currentRank = idx + 1;
+                }
+              }
+              if (entry.student_id === studentId) {
+                position = currentRank;
+              }
+            });
+
+            return {
+              ...resRow,
+              position,
+            };
+          });
+        } catch (rankErr) {
+          console.warn("[Portal Data] Optional merit position calculation failed:", rankErr);
+        }
+      }
     }
 
     // 4. Attendance aggregation (already fetched in Stage 2)
@@ -692,7 +829,12 @@ export async function GET(request: NextRequest) {
       { monthlyFeeMatcher: isApplicableStudentMonthlyFee }
     );
 
-    // Build 12-month schedule for the academic year
+    const rawFeesStartMonth = Number(student.fees_start_month ?? 1);
+    const feesStartMonth = Number.isFinite(rawFeesStartMonth)
+      ? Math.min(12, Math.max(1, Math.trunc(rawFeesStartMonth)))
+      : 1;
+
+    // Build monthly schedule for the student's enrolled months in the academic year
     const monthsBreakdown: {
       month: number;
       monthName: string;
@@ -705,7 +847,7 @@ export async function GET(request: NextRequest) {
     let totalMonthlyScheduledDue = 0;
     let totalMonthlyPaid = 0;
 
-    for (let m = 1; m <= 12; m++) {
+    for (let m = feesStartMonth; m <= 12; m++) {
       const mName = getMonthName(m);
       const isPaid = paymentSummary.paidMonths.includes(m);
       const part = paymentSummary.partiallyPaidMonths[m];
@@ -936,6 +1078,7 @@ export async function GET(request: NextRequest) {
         payments: validPayments,
         feeStructures,
         dues: duesSummary,
+        availableGateways: PaymentGatewayManager.getAvailableOnlineGateways(),
       },
       classRoutine: {
         routines: classRoutines,

@@ -436,9 +436,9 @@ registerE2ETest({
       path.join(process.cwd(), "src/app/verify/[serial]/page.tsx"),
       "utf8"
     );
-    assert.ok(verifyPageSrc.includes("Verified Authentic Document"));
-    assert.ok(verifyPageSrc.includes("Document Revoked or Voided"));
-    assert.ok(verifyPageSrc.includes("Record Not Found"));
+    assert.ok(verifyPageSrc.includes("Verified authentic document"));
+    assert.ok(verifyPageSrc.includes("Document revoked or voided"));
+    assert.ok(verifyPageSrc.includes("Record not found"));
   },
 });
 

@@ -90,14 +90,14 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
     :root {
       --p-font-sans: 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       --p-paper: #ffffff;
-      --p-ink: #111827;
-      --p-ink-2: #334155;
-      --p-ink-3: #475569;
-      --p-rule: #1E293B;
-      --p-hair: #475569;
-      --p-table-border: #334155;
-      --p-fill: #F8FAFC;
-      --p-fill-2: #F1F5F9;
+      --p-ink: #090D16;
+      --p-ink-2: #111827;
+      --p-ink-3: #1E293B;
+      --p-rule: #0F172A;
+      --p-hair: #1E293B;
+      --p-table-border: #1E293B;
+      --p-fill: #E2E8F0;
+      --p-fill-2: #CBD5E1;
       --p-accent: #3B49DF;
     }
     @page {
@@ -254,7 +254,7 @@ function getSharedPrintCss(orientation: "landscape" | "portrait" = "portrait") {
       background: transparent !important;
     }
     table.data-table th {
-      background-color: rgba(248, 250, 252, 0.88) !important;
+      background-color: rgba(226, 232, 240, 0.9) !important;
       color: var(--p-ink) !important;
       font-weight: 600;
       font-variation-settings: "GRAD" 0;
@@ -475,7 +475,7 @@ function renderHeader(meta: PrintReportMeta, title: string): string {
       </div>
       <div style="margin: 2.2mm 0 3.5mm; border-top: 1pt solid var(--p-rule);"></div>
       <div class="report-title">${escapeHtml(title)}</div>
-      ${metaPieces.length > 0 ? `<div class="pd-meta-row" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5mm 4mm;">${metaPieces.join("<span>&middot;</span>")}</div>` : ""}
+      ${metaPieces.length > 0 ? `<div class="pd-meta-row" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5mm 6mm;">${metaPieces.join("")}</div>` : ""}
     </div>
   `;
 }
@@ -547,7 +547,9 @@ export function generateStudentFailureReportHtml(
                   `${escapeHtml(sub.name)}${sub.isOptional ? ` <span class="subject-opt-note">(Opt)</span>` : ""}`
               )
               .join(", ")}</span>`
-          : `<span class="all-passed-text">Passed all assessed subjects</span>`;
+          : st.totalSubjectsAssessed === 0
+            ? `<span style="color: var(--p-ink-3);">Not assessed</span>`
+            : `<span class="all-passed-text">Passed all assessed subjects</span>`;
 
       return `
         <tr>
@@ -737,7 +739,9 @@ export function generateComprehensiveAnalyticsReportHtml(
                   `${escapeHtml(sub.name)}${sub.isOptional ? ` <span class="subject-opt-note">(Opt)</span>` : ""}`
               )
               .join(", ")}</span>`
-          : `<span class="all-passed-text">Passed all assessed subjects</span>`;
+          : st.totalSubjectsAssessed === 0
+            ? `<span style="color: var(--p-ink-3);">Not assessed</span>`
+            : `<span class="all-passed-text">Passed all assessed subjects</span>`;
 
       return `
         <tr>

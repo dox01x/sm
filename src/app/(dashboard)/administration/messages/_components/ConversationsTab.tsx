@@ -295,7 +295,7 @@ export function ConversationsTab({
       toast.success(
         json.smsDispatched
           ? "Conversation started and SMS copy sent to guardian"
-          : "Conversation started â€” visible in the Guardian Portal"
+          : "Conversation started — visible in the Guardian Portal"
       );
       onStatsRefresh?.();
     } catch (err) {
@@ -503,7 +503,7 @@ export function ConversationsTab({
                   </div>
                   <p className="text-[12.5px] text-text-secondary mt-1 truncate">
                     {t.students?.name || "Student"}
-                    {t.classes?.name ? ` (${t.classes.name})` : ""} Â· {t.teachers?.name || "School Office"}
+                    {t.classes?.name ? ` (${t.classes.name})` : ""} · {t.teachers?.name || "School Office"}
                   </p>
                   {t.last_preview && (
                     <p className="text-[12.5px] text-text-muted mt-1 line-clamp-1">
@@ -540,9 +540,9 @@ export function ConversationsTab({
                     </h2>
                     <p className="text-[13px] text-text-secondary truncate">
                       {activeThread.students?.name || "Guardian"}
-                      {activeThread.classes?.name ? ` Â· ${activeThread.classes.name}` : ""}
-                      {activeThread.students?.roll ? ` Â· Roll ${activeThread.students.roll}` : ""}
-                      {activeThread.teachers?.name ? ` Â· ${activeThread.teachers.name}` : " Â· School Office"}
+                      {activeThread.classes?.name ? ` · ${activeThread.classes.name}` : ""}
+                      {activeThread.students?.roll ? ` · Roll ${activeThread.students.roll}` : ""}
+                      {activeThread.teachers?.name ? ` · ${activeThread.teachers.name}` : " · School Office"}
                     </p>
                   </div>
 
@@ -597,7 +597,7 @@ export function ConversationsTab({
                           className={cn("flex flex-col", isStaff ? "items-end" : "items-start")}
                         >
                           <span className="text-[13px] text-text-muted mb-1 tabular-nums">
-                            {m.sender_name} Â· {new Date(m.created_at).toLocaleString("en-GB")}
+                            {m.sender_name} · {new Date(m.created_at).toLocaleString("en-GB")}
                           </span>
                           <div
                             className={cn(
@@ -727,7 +727,7 @@ export function ConversationsTab({
                   {filteredStudents.slice(0, 100).map((s) => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.name}
-                      {s.class_name ? ` â€” ${s.class_name}` : ""}
+                      {s.class_name ? ` — ${s.class_name}` : ""}
                       {s.roll ? ` (Roll ${s.roll})` : ""}
                     </SelectItem>
                   ))}

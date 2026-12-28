@@ -106,6 +106,7 @@ export async function POST(request: Request) {
       name: name.trim(),
       exam_type,
       term: isStandalone ? null : (term ?? 1),
+      is_published: false,
     };
 
     const { data: newExam, error } = await supabase

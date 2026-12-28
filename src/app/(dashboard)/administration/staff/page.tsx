@@ -257,7 +257,11 @@ export default function StaffPage() {
                       })),
                       school
                     );
-                    if (html) printHtml(html);
+                    if (html) {
+                      printHtml(html, {
+                        title: `Staff ID Cards (${filteredStaff.length})`,
+                      });
+                    }
                   } catch {
                     toast.error("Failed to prepare ID cards for printing. Please try again.");
                   }

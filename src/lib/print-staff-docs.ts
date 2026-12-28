@@ -55,7 +55,9 @@ export async function printStaffIdCardDocument(
     },
     schoolInfo
   );
-  printHtml(html);
+  printHtml(html, {
+    title: `${person.roleType === "staff" ? "Staff" : "Faculty"} ID Card (CR80) — ${person.name}`,
+  });
 }
 
 /**
@@ -157,5 +159,7 @@ export async function reprintSalarySlipDocument(
   }
 
   const html = generateSalarySlipHtml(slipData, { school: schoolWithSignatories ?? undefined });
-  printHtml(html);
+  printHtml(html, {
+    title: `Salary Payslip — ${staff.name}`,
+  });
 }

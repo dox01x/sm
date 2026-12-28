@@ -90,7 +90,7 @@ export function PortalSummaryStrip({
     {
       id: "class_routine",
       label: "Today's classes",
-      value: `${todayPeriodsCount} Periods`,
+      value: `${todayPeriodsCount} ${todayPeriodsCount === 1 ? "Period" : "Periods"}`,
       valueClass: "text-foreground",
       hint: "See routine",
       cellBorderClass: "",
@@ -212,7 +212,11 @@ export function PortalSummaryStrip({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start sm:items-center gap-4 min-w-0">
               <div className="size-14 rounded-2xl bg-[var(--accent)] border border-primary/20 text-[var(--accent-foreground)] font-semibold text-xl sm:text-2xl flex items-center justify-center shrink-0">
-                {student.name ? student.name.charAt(0).toUpperCase() : "S"}
+                {(() => {
+                  const cleaned = (student.name || "").replace(/^\[[^\]]*\]\s*/, "").trim();
+                  const letter = cleaned.match(/[A-Za-z0-9]/)?.[0] || student.name?.match(/[A-Za-z0-9]/)?.[0];
+                  return (letter || "S").toUpperCase();
+                })()}
               </div>
               <div className="min-w-0 space-y-1">
                 <div className="flex items-center gap-2.5 flex-wrap">

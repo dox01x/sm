@@ -381,11 +381,11 @@ export function DueRemindersTab({
             <span className="font-semibold text-foreground">
               {filteredList.length} overdue {filteredList.length === 1 ? "account" : "accounts"}
             </span>
-            <span className="text-text-muted">Â·</span>
+            <span className="text-text-muted">·</span>
             <span>Total due: {formatTaka(totalOutstanding)}</span>
             {selectedIds.length > 0 && (
               <>
-                <span className="text-text-muted">Â·</span>
+                <span className="text-text-muted">·</span>
                 <span className="text-primary font-semibold">{selectedIds.length} selected</span>
               </>
             )}
@@ -459,7 +459,7 @@ export function DueRemindersTab({
                       <div className="min-w-0">
                         <p className="text-sm font-semibold text-foreground truncate">{studentName}</p>
                         <p className="text-[13px] text-text-secondary tabular-nums">
-                          {item.class_name} Â· Roll {item.student_info?.roll || "N/A"}
+                          {item.class_name} · Roll {item.student_info?.roll || "N/A"}
                         </p>
                         <p className="text-[13px] font-mono text-text-muted tabular-nums mt-0.5">
                           {phone || "No guardian phone on file"}

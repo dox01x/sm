@@ -537,9 +537,9 @@ export async function getStudentMetrics(
       female++;
     } else if (rawGender === "other") {
       other++;
-    } else if (sectionName.includes("boy") || sectionName === "b") {
+    } else if (sectionName.includes("boy")) {
       male++;
-    } else if (sectionName.includes("girl") || sectionName === "g") {
+    } else if (sectionName.includes("girl")) {
       female++;
     } else if (rawGender) {
       other++;
@@ -1419,7 +1419,8 @@ export async function getFinanceMetrics(
 export async function getAcademicMetrics(
   supabase: SupabaseClient<Database>,
   bounds: DateRangeBounds,
-  roleContext: UserRoleContext
+  roleContext: UserRoleContext,
+  preloadedStudents?: StudentRosterRow[] | PromiseLike<StudentRosterRow[]>
 ) {
   const gradeOrder = ["A+", "A", "A-", "B", "C", "D", "F"] as const;
   const gradeColors: Record<string, string> = {
@@ -1432,7 +1433,12 @@ export async function getAcademicMetrics(
     "F": "var(--chart-5)",
   };
 
-  if (roleContext.role === "accountant") {
+  const assignedSet = buildAssignedSectionSet(roleContext);
+  const assignedClassIds = assignedSet
+    ? Array.from(new Set((roleContext.assignedClasses ?? []).map((a) => a.class_id)))
+    : [];
+
+  if (roleContext.role === "accountant" || (assignedSet && assignedSet.size === 0)) {
     return {
       totalExams: 0,
       upcomingExams: [],
@@ -1454,44 +1460,72 @@ export async function getAcademicMetrics(
     roleContext.role === "admin" ||
     roleContext.role === "exam_controller";
 
-  const examsQuery = supabase.from("exams").select("id", { count: "exact", head: true });
+  const scopedStudentIds =
+    assignedSet && preloadedStudents
+      ? (await Promise.resolve(preloadedStudents))
+          .filter((s) => isRowInAssignedScope(assignedSet, s.class_id, s.section_id))
+          .map((s) => s.id)
+      : null;
+
+  const examsQuery = supabase.from("exams").select("id, is_published");
   const scopedExamsQuery = canViewUnpublishedExams
     ? examsQuery
     : examsQuery.eq("is_published", true);
 
-  const [examsRes, schedulesRes, resultsRes, pendingMarksRes] = await Promise.all([
-    // 1. Total configured exams count (head-only avoids fetching unused rows)
+  let schedulesQuery = supabase
+    .from("exam_schedules")
+    .select("exam_date, start_time, end_time, class_id, subject_id, classes(name), subjects(name)")
+    .gte("exam_date", actualTodayIso)
+    .order("exam_date", { ascending: true })
+    .limit(6);
+  if (assignedSet && assignedClassIds.length > 0) {
+    schedulesQuery = schedulesQuery.in("class_id", assignedClassIds);
+  }
+
+  const subjectConfigQuery =
+    assignedSet && assignedClassIds.length > 0
+      ? supabase
+          .from("exam_subject_config")
+          .select("id, subjects!inner(class_id)", { count: "exact", head: true })
+          .in("subjects.class_id", assignedClassIds)
+      : supabase
+          .from("exam_subject_config")
+          .select("id", { count: "exact", head: true });
+
+  const [examsRes, schedulesRes, pendingMarksRes] = await Promise.all([
     scopedExamsQuery,
-
-    // 2. Upcoming exam schedules (anchored to actual Dhaka today)
-    supabase
-      .from("exam_schedules")
-      .select("exam_date, start_time, end_time, class_id, subject_id, classes(name), subjects(name)")
-      .gte("exam_date", actualTodayIso)
-      .order("exam_date", { ascending: true })
-      .limit(6),
-
-    // 3. Results count
-    fetchAllPages<ResultGradeRow>((from, to) =>
-      supabase
-        .from("results")
-        .select("id, gpa, grade")
-        .order("id", { ascending: true })
-        .range(from, to)
-    ),
-
-    // 4. Configured subjects count (head-only count avoids fetching unused joined rows)
-    supabase
-      .from("exam_subject_config")
-      .select("id", { count: "exact", head: true }),
+    schedulesQuery,
+    subjectConfigQuery,
   ]);
+
+  const allowedExamIds = !canViewUnpublishedExams
+    ? (examsRes.data || []).map((e) => e.id)
+    : null;
+
+  const resultsRes =
+    (scopedStudentIds && scopedStudentIds.length === 0) ||
+    (allowedExamIds && allowedExamIds.length === 0)
+      ? { data: [] as ResultGradeRow[], error: null }
+      : await fetchAllPages<ResultGradeRow>((from, to) => {
+          let q = supabase
+            .from("results")
+            .select("id, gpa, grade")
+            .order("id", { ascending: true });
+          if (scopedStudentIds) {
+            q = q.in("student_id", scopedStudentIds);
+          }
+          if (allowedExamIds) {
+            q = q.in("exam_id", allowedExamIds);
+          }
+          return q.range(from, to);
+        });
 
   if (examsRes.error) console.error("[dashboard-service] getAcademicMetrics exams error:", examsRes.error);
   if (schedulesRes.error) console.error("[dashboard-service] getAcademicMetrics schedules error:", schedulesRes.error);
   if (resultsRes.error) console.error("[dashboard-service] getAcademicMetrics results error:", resultsRes.error);
   if (pendingMarksRes.error) console.error("[dashboard-service] getAcademicMetrics exam_subject_config error:", pendingMarksRes.error);
 
-  const totalExams = examsRes.count ?? 0;
+  const totalExams = (examsRes.data || []).length;
   const schedules: ExamScheduleRow[] = (schedulesRes.data || []) as ExamScheduleRow[];
   const results = resultsRes.data || [];
   const configuredSubjectsCount = pendingMarksRes.count ?? 0;
@@ -1978,7 +2012,9 @@ export async function getLightweightNotificationAlertsResult(
     classes: NameRelation;
   };
 
-  const [pendingOrdersRes, pendingLeavesRes, todayAttRes, nextExamRes] =
+  const needsAdmitOverrides = roleContext.role === "super_admin";
+
+  const [pendingOrdersRes, pendingLeavesRes, todayAttRes, nextExamRes, pendingAdmitOverridesRes] =
     await Promise.all([
       needsFinance
         ? supabase
@@ -2017,6 +2053,23 @@ export async function getLightweightNotificationAlertsResult(
           .order("exam_date", { ascending: true })
           .limit(1)
         : Promise.resolve({ data: [] as Array<{ exam_date: string; start_time: string | null; classes: NameRelation; subjects: NameRelation }>, error: null }),
+      needsAdmitOverrides
+        ? (async () => {
+            try {
+              // eslint-disable-next-line @typescript-eslint/no-explicit-any
+              const untyped = supabase as unknown as { from: (t: string) => any };
+              const res = await untyped
+                .from("admit_card_override_requests")
+                .select("id", { count: "exact", head: true })
+                .eq("status", "pending");
+              return res.error
+                ? { count: 0, error: null }
+                : { count: res.count ?? 0, error: null };
+            } catch {
+              return { count: 0, error: null };
+            }
+          })()
+        : Promise.resolve({ count: 0, error: null }),
     ]);
 
   const hadError = Boolean(
@@ -2025,6 +2078,18 @@ export async function getLightweightNotificationAlertsResult(
     todayAttRes.error ||
     nextExamRes.error
   );
+
+  const pendingAdmitOverrideCount = pendingAdmitOverridesRes.count ?? 0;
+  if (needsAdmitOverrides && pendingAdmitOverrideCount > 0) {
+    alerts.push({
+      id: "alert-admit-card-overrides",
+      priority: "warning",
+      title: `${pendingAdmitOverrideCount} admit card override request${pendingAdmitOverrideCount === 1 ? "" : "s"}`,
+      description: "Cashier requested admit card clearance for unpaid exam fees.",
+      actionLabel: "Review requests",
+      actionHref: "/admit-cards?view=overrides",
+    });
+  }
 
   const pendingOrdersCount = !pendingOrdersRes.error ? (pendingOrdersRes.count ?? 0) : 0;
   if (needsFinance && pendingOrdersCount > 0) {

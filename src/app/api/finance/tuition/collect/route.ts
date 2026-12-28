@@ -24,12 +24,20 @@ import { formatZodError, tuitionCollectSchema } from '@/lib/schemas/api';
 import { matchesClassName } from '@/lib/class-normalization';
 import { writeFinanceAuditLog } from '@/lib/finance-audit';
 import { runInBackground } from '@/lib/cloudflare-runtime';
+import { isPerExamFee, type PaymentRecord } from '@/lib/finance/due-calculator';
+import {
+  resolveSettledAdmitCardExams,
+  type AdmitExamDescriptor,
+  type AdmitFeeStructureRow,
+  type SettledAdmitCardExam,
+} from '@/lib/exams/admit-card-eligibility';
 
 interface FeeDetailItem {
   type: string;
   amount: number;
   month?: number;
   year?: number;
+  exam_id?: string;
   exam_name?: string;
   description?: string;
 }
@@ -249,8 +257,8 @@ export async function POST(request: Request) {
           let key: string;
           if (fd.month) {
             key = `${fd.type.toLowerCase().trim()}__${fd.month}__${fd.year || parsedYear}`;
-          } else if (fd.exam_name) {
-            key = `${fd.type.toLowerCase().trim()}__${fd.exam_name.toLowerCase().trim()}__${fd.year || parsedYear}`;
+          } else if (fd.exam_name || fd.exam_id) {
+            key = `${fd.type.toLowerCase().trim()}__${(fd.exam_name || fd.exam_id || '').toLowerCase().trim()}__${fd.year || parsedYear}`;
           } else {
             key = `${fd.type.toLowerCase().trim()}__yearly__${fd.year || parsedYear}`;
           }
@@ -295,8 +303,8 @@ export async function POST(request: Request) {
         if (!isAdHocFee) {
           if (item.month) {
             key = `${fType}__${item.month}__${parsedYear}`;
-          } else if (item.exam_name) {
-            key = `${fType}__${item.exam_name.toLowerCase().trim()}__${parsedYear}`;
+          } else if (item.exam_name || item.exam_id) {
+            key = `${fType}__${(item.exam_name || item.exam_id || '').toLowerCase().trim()}__${parsedYear}`;
           } else {
             key = `${fType}__yearly__${parsedYear}`;
           }
@@ -346,6 +354,7 @@ export async function POST(request: Request) {
           amount: itemAmount,
           month: item.month ?? undefined,
           year: item.year ?? parsedYear,
+          exam_id: item.exam_id ?? undefined,
           exam_name: item.exam_name ?? undefined,
           description: item.description ?? undefined,
         });
@@ -679,6 +688,89 @@ export async function POST(request: Request) {
         // Non-blocking: student_fee_dues may not exist in older fixtures
       }
 
+      // 11b. Resolve settled exam fees from actual saved DB state so post-payment UI
+      // can offer "Print Admit Card" strictly for fully settled exam(s) of this student.
+      let settledAdmitCardExams: SettledAdmitCardExam[] = [];
+      const hasExamFeeItem = validatedFeeDetails.some((fd) => isPerExamFee(fd.type));
+      if (hasExamFeeItem && tuitionResult) {
+        try {
+          const readDb = tryCreateAdminClient(supabase);
+          const [examsRes, activeFeeRes, savedPaymentsRes] = await Promise.all([
+            readDb.from('exams').select('id, name, exam_type, term'),
+            readDb
+              .from('fee_structure')
+              .select('class_name, fee_type, amount, academic_year, is_active')
+              .eq('is_active', true),
+            readDb
+              .from('tuition_payments')
+              .select(
+                'id, receipt_number, student_id, year, month, fee_type, payment_date, amount_due, amount_paid, fine, discount, status, note, void_reason, fee_details'
+              )
+              .eq('student_id', student_id)
+              .eq('year', parsedYear),
+          ]);
+
+          if (examsRes.error || activeFeeRes.error || savedPaymentsRes.error) {
+            console.warn('[tuition/collect] Admit card settlement lookup error:', {
+              examsError: examsRes.error?.message,
+              feeError: activeFeeRes.error?.message,
+              paymentsError: savedPaymentsRes.error?.message,
+            });
+            settledAdmitCardExams = [];
+          } else {
+            const dbExams = (examsRes.data || []) as AdmitExamDescriptor[];
+            const dbFeeStructures = (
+              activeFeeRes.data && activeFeeRes.data.length > 0
+                ? activeFeeRes.data
+                : (allYearFees || []).map((f) => ({
+                    ...f,
+                    academic_year: parsedYear.toString(),
+                    is_active: true,
+                  }))
+            ) as AdmitFeeStructureRow[];
+            const savedPayments = (savedPaymentsRes.data || []) as (PaymentRecord & {
+              receipt_number?: string | null;
+            })[];
+
+            const savedCurrentPayment: PaymentRecord & { receipt_number?: string | null } =
+              savedPayments.find(
+                (p) =>
+                  (tuitionResult?.id && p.id === tuitionResult.id) ||
+                  p.receipt_number === receipt_number
+              ) || {
+                id: tuitionResult.id,
+                receipt_number,
+                student_id,
+                year: parsedYear,
+                month: primary_month,
+                fee_type,
+                payment_date: paymentDateIso,
+                amount_due: total_amount_due,
+                amount_paid: parsedAmountPaid,
+                fine: parsedFine,
+                discount: parsedDiscount,
+                status: 'completed',
+                note: note || null,
+                void_reason: null,
+                fee_details: validatedFeeDetails,
+              };
+
+            settledAdmitCardExams = resolveSettledAdmitCardExams({
+              studentId: student_id,
+              className: studentClassName,
+              academicYear: parsedYear,
+              payment: savedCurrentPayment,
+              allStudentPayments: savedPayments.length > 0 ? savedPayments : [savedCurrentPayment],
+              feeStructures: dbFeeStructures,
+              exams: dbExams,
+            });
+          }
+        } catch (err: unknown) {
+          console.warn('[tuition/collect] Admit card settlement check warning:', err);
+          settledAdmitCardExams = [];
+        }
+      }
+
       // 12. SMS Confirmation (Fire-and-forget)
       try {
         const { data: schoolData } = await supabase
@@ -707,7 +799,10 @@ export async function POST(request: Request) {
       const responsePayload = {
         success: true,
         data: tuitionResult,
-      } as unknown as ApiResponse<TuitionPayment>;
+        settled_admit_card_exams: settledAdmitCardExams,
+      } as unknown as ApiResponse<TuitionPayment> & {
+        settled_admit_card_exams: SettledAdmitCardExam[];
+      };
 
       if (idempotencyKey) {
         await completeIdempotencyLock(lockDb, idempotencyKey, 200, responsePayload, idempLockToken);

@@ -68,7 +68,7 @@ export function FinancePulseCard({
         </div>
 
         <p className="text-[13px] text-text-muted tabular-nums">
-          Today Â· Cash {todayBreakdown.cash.toLocaleString()} Â· Digital{" "}
+          Today · Cash {todayBreakdown.cash.toLocaleString()} · Digital{" "}
           {todayBreakdown.online.toLocaleString()}
         </p>
       </div>

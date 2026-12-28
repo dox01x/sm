@@ -11,6 +11,7 @@ export * from "./currency-to-words";
 export * from "./templates/academic-docs";
 export * from "./templates/certificate-classic";
 export * from "./templates/seat-plan-visual";
+export * from "./templates/hall-attendance-sheet";
 
 // Finance Templates
 export * from "./templates/finance-docs";

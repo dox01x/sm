@@ -27,6 +27,32 @@ function mapVisibilityToAudience(visibility: string): string {
   return "all";
 }
 
+async function logCalendarActivity(
+  supabase: { rpc: (...args: never[]) => unknown },
+  params: {
+    action: string;
+    targetId: string;
+    summary: string;
+    metadata?: Record<string, unknown>;
+  }
+): Promise<void> {
+  try {
+    await (supabase.rpc as (fn: string, args: Record<string, unknown>) => Promise<unknown>)(
+      "write_activity_log",
+      {
+        p_action: params.action,
+        p_module: "calendar",
+        p_target_table: "academic_calendar_events",
+        p_target_id: params.targetId,
+        p_summary: params.summary,
+        p_metadata: params.metadata ?? {},
+      }
+    );
+  } catch {
+    // Best-effort audit logging
+  }
+}
+
 export async function GET(req: Request) {
   const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher", "accountant"]);
   if (auth instanceof NextResponse) return auth;
@@ -89,7 +115,7 @@ export async function POST(req: Request) {
     }
     if (notice?.id) {
       linkedNoticeId = notice.id;
-      invalidatePublicNoticesCache();
+      await invalidatePublicNoticesCache();
       revalidatePath("/");
       revalidatePath("/notices");
     }
@@ -118,6 +144,13 @@ export async function POST(req: Request) {
   if (error) {
     return NextResponse.json({ error: sanitizeApiError(error, "Failed to create event") }, { status: 500 });
   }
+
+  await logCalendarActivity(auth.supabase, {
+    action: "CREATE",
+    targetId: String(data?.id ?? ""),
+    summary: `Created calendar event "${ev.title}" (${ev.start_date}).`,
+    metadata: { category: ev.category, visibility: ev.visibility, linked_notice_id: linkedNoticeId },
+  });
 
   return NextResponse.json({ success: true, event: data }, { status: 201 });
 }
@@ -156,6 +189,14 @@ export async function PUT(req: Request) {
   if (error) {
     return NextResponse.json({ error: sanitizeApiError(error, "Failed to update event") }, { status: 500 });
   }
+
+  await logCalendarActivity(auth.supabase, {
+    action: "UPDATE",
+    targetId: String(ev.id),
+    summary: `Updated calendar event "${ev.title}" (${ev.start_date}).`,
+    metadata: { category: ev.category, visibility: ev.visibility },
+  });
+
   return NextResponse.json({ success: true, event: data });
 }
 
@@ -172,5 +213,12 @@ export async function DELETE(req: Request) {
   if (error) {
     return NextResponse.json({ error: sanitizeApiError(error, "Failed to delete event") }, { status: 500 });
   }
+
+  await logCalendarActivity(auth.supabase, {
+    action: "DELETE",
+    targetId: body.id,
+    summary: `Deleted calendar event ${body.id}.`,
+  });
+
   return NextResponse.json({ success: true });
 }

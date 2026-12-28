@@ -213,7 +213,7 @@ export function StudentCombobox({
                         {student.student_id ? ` · ${student.student_id}` : ""}
                       </div>
                       {student.father_name && (
-                        <div className="text-[11.5px] text-text-muted truncate">
+                        <div className="text-xs text-text-muted truncate">
                           S/O · D/O {student.father_name}
                         </div>
                       )}

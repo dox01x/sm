@@ -261,15 +261,15 @@ function formatEventDateSpan(startDate: string, endDate?: string | null): string
   if (e === s) return startLabel;
   const [ey, em, ed] = e.split("-").map(Number);
   if (!ey || !em || !ed) return startLabel;
-  if (sy === ey && sm === em) return `${startLabel}â€“${ed}`;
-  return `${startLabel} â€“ ${CALENDAR_MONTH_SHORT[em - 1]} ${ed}`;
+  if (sy === ey && sm === em) return `${startLabel}–${ed}`;
+  return `${startLabel} – ${CALENDAR_MONTH_SHORT[em - 1]} ${ed}`;
 }
 
 function formatEventTimeRange(ev: AcademicCalendarEventItem): string {
   if (ev.is_all_day !== false && !ev.start_time) return "All day";
   const s = ev.start_time ? String(ev.start_time).slice(0, 5) : "";
   const e = ev.end_time ? String(ev.end_time).slice(0, 5) : "";
-  if (s && e) return `${s} â€“ ${e}`;
+  if (s && e) return `${s} – ${e}`;
   if (s) return s;
   return "All day";
 }
@@ -445,7 +445,7 @@ export function AttendanceCalendar({
     if (subtitle) return subtitle;
     if (monthSummary.recorded === 0) {
       return monthEvents.length > 0
-        ? `No attendance recorded Â· ${monthEvents.length} academic ${monthEvents.length === 1 ? "event" : "events"}`
+        ? `No attendance recorded · ${monthEvents.length} academic ${monthEvents.length === 1 ? "event" : "events"}`
         : "No attendance recorded this month";
     }
     const parts: string[] = [
@@ -457,7 +457,7 @@ export function AttendanceCalendar({
     if (monthSummary.rate !== null) {
       parts.push(`${monthSummary.rate}% rate`);
     }
-    return parts.join(" Â· ");
+    return parts.join(" · ");
   }, [subtitle, monthSummary, monthEvents.length]);
 
   return (
@@ -470,7 +470,7 @@ export function AttendanceCalendar({
               {CALENDAR_MONTH_NAMES[viewMonth - 1]} {viewYear}
             </h2>
             <span className="text-[13px] font-medium text-text-muted">
-              Â· {title}
+              · {title}
             </span>
           </div>
           <p className="text-[13px] text-text-secondary tabular-nums mt-0.5">
@@ -572,7 +572,7 @@ export function AttendanceCalendar({
                     }
                   }
                 }}
-                aria-label={ariaParts.join(" Â· ")}
+                aria-label={ariaParts.join(" · ")}
                 aria-pressed={isSelected}
                 className={cn(
                   "group relative flex flex-col justify-between text-left p-1.5 sm:p-2 transition-colors duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
@@ -749,7 +749,7 @@ export function AttendanceCalendar({
                         <Clock className="size-3" strokeWidth={1.75} />
                         {formatEventTimeRange(ev)}
                       </span>
-                      <span aria-hidden="true">Â·</span>
+                      <span aria-hidden="true">·</span>
                       <span>
                         {formatEventDateSpan(ev.start_date, ev.end_date)}
                       </span>

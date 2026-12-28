@@ -15,11 +15,20 @@ export function subscribePrintPreview(listener: PrintPreviewListener): () => voi
   };
 }
 
+function decodeBasicHtmlEntities(value: string): string {
+  return value
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&#x27;/gi, "'");
+}
+
 export function inferPrintTitle(html: string): string {
   const match = html.match(/<title[^>]*>([^<]+)<\/title>/i);
   const raw = match?.[1]?.trim();
   if (!raw) return "Document Print Preview";
-  return raw.replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  return decodeBasicHtmlEntities(raw).replace(/_/g, " ").replace(/\s+/g, " ").trim();
 }
 
 export function inferPrintLandscape(html: string): boolean {

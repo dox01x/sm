@@ -15,40 +15,32 @@ export interface PublicNoticeItem {
   created_at: string;
 }
 
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const EDGE_CACHE_KEY = "public_notices_v1";
 const EDGE_CACHE_TTL_SECONDS = 300;
-let cachedNotices: {
-  data: PublicNoticeItem[];
-  queryLimit: number;
-  expiresAt: number;
-} | null = null;
 let inFlightNotices: {
   promise: Promise<PublicNoticeItem[]>;
   queryLimit: number;
 } | null = null;
 let noticesCacheGeneration = 0;
 
-export function invalidatePublicNoticesCache(): void {
+function hasEdgeCacheRuntime(): boolean {
+  return typeof caches !== "undefined";
+}
+
+export async function invalidatePublicNoticesCache(): Promise<void> {
   noticesCacheGeneration += 1;
-  cachedNotices = null;
   inFlightNotices = null;
-  void deleteEdgeCache(EDGE_CACHE_KEY);
+  await deleteEdgeCache(EDGE_CACHE_KEY);
 }
 
 /**
  * Safely retrieves published public notices (audience: all, parents, students)
  * for unauthenticated institutional landing pages.
+ *
+ * Avoids long-lived module-level memory caching so mutations in separately
+ * bundled Next.js Route Handlers immediately reflect on RSC pages.
  */
 export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
-  if (
-    cachedNotices &&
-    Date.now() < cachedNotices.expiresAt &&
-    limit <= cachedNotices.queryLimit
-  ) {
-    return cachedNotices.data.slice(0, limit);
-  }
-
   if (inFlightNotices && limit <= inFlightNotices.queryLimit) {
     const items = await inFlightNotices.promise;
     return items.slice(0, limit);
@@ -69,18 +61,9 @@ export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
   const generationAtStart = noticesCacheGeneration;
 
   const runLookup = async (): Promise<PublicNoticeItem[]> => {
-    const commitCache = (
-      rows: PublicNoticeItem[],
-      resolvedLimit: number,
-      writeEdge: boolean
-    ) => {
+    const commitEdgeCache = (rows: PublicNoticeItem[], resolvedLimit: number) => {
       if (noticesCacheGeneration !== generationAtStart) return;
-      cachedNotices = {
-        data: rows,
-        queryLimit: resolvedLimit,
-        expiresAt: Date.now() + CACHE_TTL_MS,
-      };
-      if (writeEdge) {
+      if (hasEdgeCacheRuntime()) {
         writeEdgeCache(
           EDGE_CACHE_KEY,
           { data: rows, queryLimit: resolvedLimit },
@@ -89,13 +72,14 @@ export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
       }
     };
 
-    const edgeHit = await readEdgeCache<{
-      data: PublicNoticeItem[];
-      queryLimit: number;
-    }>(EDGE_CACHE_KEY);
-    if (edgeHit && Array.isArray(edgeHit.data) && limit <= edgeHit.queryLimit) {
-      commitCache(edgeHit.data, edgeHit.queryLimit, false);
-      return edgeHit.data;
+    if (hasEdgeCacheRuntime()) {
+      const edgeHit = await readEdgeCache<{
+        data: PublicNoticeItem[];
+        queryLimit: number;
+      }>(EDGE_CACHE_KEY);
+      if (edgeHit && Array.isArray(edgeHit.data) && limit <= edgeHit.queryLimit) {
+        return edgeHit.data;
+      }
     }
 
     try {
@@ -111,7 +95,7 @@ export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
 
         if (!error && Array.isArray(data)) {
           const normalized = mapRows(data as Array<Record<string, unknown>>);
-          commitCache(normalized, queryLimit, true);
+          commitEdgeCache(normalized, queryLimit);
           return normalized;
         }
       }
@@ -130,14 +114,14 @@ export async function getPublicNotices(limit = 5): Promise<PublicNoticeItem[]> {
         .limit(queryLimit);
 
       if (error || !Array.isArray(data)) {
-        return cachedNotices?.data ?? [];
+        return [];
       }
 
       const normalized = mapRows(data as Array<Record<string, unknown>>);
-      commitCache(normalized, queryLimit, true);
+      commitEdgeCache(normalized, queryLimit);
       return normalized;
     } catch {
-      return cachedNotices?.data ?? [];
+      return [];
     }
   };
 

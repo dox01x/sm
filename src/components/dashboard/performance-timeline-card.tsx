@@ -53,6 +53,7 @@ interface AttendanceTrendItem {
 
 interface PerformanceTimelineCardProps {
   canViewFinance: boolean;
+  canViewAttendance?: boolean;
   collectionTrend: CollectionTrendItem[];
   attendanceTrend: AttendanceTrendItem[];
   cashCollection: number;
@@ -144,6 +145,7 @@ function AttendanceTimelineTooltip({
 
 export function PerformanceTimelineCard({
   canViewFinance,
+  canViewAttendance = true,
   collectionTrend,
   attendanceTrend,
   cashCollection,
@@ -183,7 +185,7 @@ export function PerformanceTimelineCard({
 
   return (
     <section
-      aria-label="Fees and attendance chart"
+      aria-label={canViewFinance ? "Fees and attendance chart" : "Attendance trend chart"}
       className={cn(
         DASH_CARD,
         "p-4 sm:p-6 flex flex-col justify-between",
@@ -372,7 +374,7 @@ export function PerformanceTimelineCard({
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(v) =>
-                        `${v >= 1000 ? `${Math.round(v / 1000)}k` : v}`
+                        `${v >= 1000 ? `${Number((v / 1000).toFixed(1))}k` : v}`
                       }
                     />
                     <RechartsTooltip
@@ -392,7 +394,7 @@ export function PerformanceTimelineCard({
                         strokeDasharray="4 4"
                         label={{
                           value: `Avg BDT ${avgDailyCollection.toLocaleString()}`,
-                          position: "insideTopRight",
+                          position: "insideTopLeft",
                           fill: "var(--text-muted)",
                           fontSize: 11,
                         }}
@@ -705,16 +707,18 @@ export function PerformanceTimelineCard({
                   periodAverageRate > 0 ? ` · ${periodAverageRate}% avg` : ""
                 }`}
           </span>
-          <Link
-            href={
-              effectiveMode === "finance"
-                ? "/finance/payments"
-                : "/attendance?tab=report"
-            }
-            className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
-          >
-            {effectiveMode === "finance" ? "All payments" : "Attendance report"}
-          </Link>
+          {(effectiveMode === "finance" || canViewAttendance) && (
+            <Link
+              href={
+                effectiveMode === "finance"
+                  ? "/finance/payments"
+                  : "/attendance?tab=report"
+              }
+              className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+            >
+              {effectiveMode === "finance" ? "All payments" : "Attendance report"}
+            </Link>
+          )}
         </div>
       </div>
     </section>

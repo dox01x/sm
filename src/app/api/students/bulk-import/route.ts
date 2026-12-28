@@ -127,6 +127,23 @@ export async function POST(req: Request) {
     }
   }
 
+  try {
+    await auth.supabase.rpc("write_activity_log" as never, {
+      p_action: "BULK_IMPORT",
+      p_module: "students",
+      p_target_table: "students",
+      p_target_id: "bulk",
+      p_summary: `Bulk imported ${inserted.length} student(s) (${errors.length} failed).`,
+      p_metadata: {
+        imported_count: inserted.length,
+        failed_count: errors.length,
+        total_rows: parsed.data.rows.length,
+      },
+    } as never);
+  } catch {
+    // Best-effort audit logging
+  }
+
   return NextResponse.json({
     success: true,
     imported_count: inserted.length,

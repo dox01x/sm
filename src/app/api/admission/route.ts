@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkDistributedRateLimit, extractClientIp } from "@/lib/rate-limit";
+import { formatZodError } from "@/lib/schemas/api";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { generateDocumentCode } from "@/lib/document-codes";
 import {
@@ -13,6 +16,189 @@ import {
 } from "@/lib/admission";
 
 export const dynamic = "force-dynamic";
+
+const ALLOWED_FILTER_STATUSES = new Set([
+  "new",
+  "contacted",
+  "admitted",
+  "declined",
+  "pending",
+  "reviewed",
+  "approved",
+  "rejected",
+]);
+
+const admissionPatchSchema = z.object({
+  id: z.uuid("Valid application id is required"),
+  status: z.enum(["pending", "reviewed", "approved", "rejected"]),
+  notes: z.string().trim().max(2000).optional().nullable(),
+});
+
+interface AdmissionDbClient {
+  from: (table: string) => any; // eslint-disable-line @typescript-eslint/no-explicit-any
+}
+
+/**
+ * Admin review endpoint: list online admission applications.
+ */
+export async function GET(request: NextRequest) {
+  try {
+    const auth = await requireRole(["super_admin", "admin"]);
+    if (auth instanceof NextResponse) return auth;
+
+    const { searchParams } = new URL(request.url);
+    const statusParam = searchParams.get("status")?.trim().toLowerCase() ?? "";
+    if (statusParam && statusParam !== "all" && !ALLOWED_FILTER_STATUSES.has(statusParam)) {
+      return NextResponse.json(
+        { success: false, error: "Invalid admission status filter" },
+        { status: 400 }
+      );
+    }
+
+    let db: AdmissionDbClient;
+    try {
+      db = createAdminClient() as unknown as AdmissionDbClient;
+    } catch {
+      db = auth.supabase as unknown as AdmissionDbClient;
+    }
+
+    let query = db
+      .from("admission_applications")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (statusParam && statusParam !== "all") {
+      query = query.eq("status", statusParam);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(error, "Failed to load admission applications") },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: data ?? [],
+      applications: data ?? [],
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(err, "Failed to load admission applications") },
+      { status: 500 }
+    );
+  }
+}
+
+/**
+ * Admin review endpoint: update online admission application status & review notes.
+ */
+export async function PATCH(request: NextRequest) {
+  try {
+    const auth = await requireRole(["super_admin", "admin"]);
+    if (auth instanceof NextResponse) return auth;
+
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: "Invalid JSON request body" },
+        { status: 400 }
+      );
+    }
+
+    const parsed = admissionPatchSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { success: false, error: formatZodError(parsed.error) },
+        { status: 400 }
+      );
+    }
+
+    const { id, status, notes } = parsed.data;
+
+    let db: AdmissionDbClient;
+    try {
+      db = createAdminClient() as unknown as AdmissionDbClient;
+    } catch {
+      db = auth.supabase as unknown as AdmissionDbClient;
+    }
+
+    const updatePayload: Record<string, unknown> = {
+      status,
+      updated_at: new Date().toISOString(),
+    };
+    if (notes !== undefined) {
+      updatePayload.notes = notes || null;
+    }
+
+    let { data: updated, error } = await db
+      .from("admission_applications")
+      .update(updatePayload)
+      .eq("id", id)
+      .select("*")
+      .maybeSingle();
+
+    // Graceful fallback if notes column is not yet migrated in an older database
+    if (
+      error &&
+      "notes" in updatePayload &&
+      (error.code === "42703" || String(error.message || "").includes("notes"))
+    ) {
+      const { notes: _omitted, ...fallbackPayload } = updatePayload;
+      void _omitted;
+      const retry = await db
+        .from("admission_applications")
+        .update(fallbackPayload)
+        .eq("id", id)
+        .select("*")
+        .maybeSingle();
+      updated = retry.data;
+      error = retry.error;
+    }
+
+    if (error) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(error, "Failed to update admission application") },
+        { status: 500 }
+      );
+    }
+    if (!updated) {
+      return NextResponse.json(
+        { success: false, error: "Admission application not found" },
+        { status: 404 }
+      );
+    }
+
+    try {
+      await auth.supabase.rpc("write_activity_log" as never, {
+        p_action: "UPDATE",
+        p_module: "admissions",
+        p_target_table: "admission_applications",
+        p_target_id: id,
+        p_summary: `Updated admission application ${updated.reference || id} status to ${status}.`,
+        p_metadata: { status, notes: notes ?? null },
+      } as never);
+    } catch {
+      // Best-effort audit logging
+    }
+
+    return NextResponse.json({
+      success: true,
+      data: updated,
+      application: updated,
+    });
+  } catch (err: unknown) {
+    return NextResponse.json(
+      { success: false, error: sanitizeApiError(err, "Failed to update admission application") },
+      { status: 500 }
+    );
+  }
+}
 
 interface InsertCapableClient {
   from: (table: string) => {

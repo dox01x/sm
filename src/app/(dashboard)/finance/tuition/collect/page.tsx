@@ -29,6 +29,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
 import { createClient } from '@/lib/supabase/client';
@@ -51,6 +60,8 @@ import {
   Smartphone,
   Building2,
   FileText,
+  IdCard,
+  ChevronDown,
   Lock,
   Calculator,
 } from "lucide-react";
@@ -81,6 +92,10 @@ import {
   type PartialPaidMonth,
   type PaymentRecord,
 } from '@/lib/finance/due-calculator';
+import {
+  resolveSettledAdmitCardExams,
+  type SettledAdmitCardExam,
+} from '@/lib/exams/admit-card-eligibility';
 import type { Database } from '@/lib/database.types';
 import type { FeeDetailItem, PaymentStatus, TuitionReceiptData } from '@/types/finance';
 
@@ -179,6 +194,7 @@ function resolveTuitionFeeRate(
 interface CollectPaymentApiResponse {
   success?: boolean;
   error?: string;
+  settled_admit_card_exams?: SettledAdmitCardExam[];
   data?: {
     receipt_number: string;
     fee_type: string;
@@ -303,6 +319,15 @@ export default function CollectTuitionPage() {
   const [receiptMode, setReceiptMode] = useState<'new' | 'historical'>('new');
   const [showReceipt, setShowReceipt] = useState(false);
   const [receiptFormat, setReceiptFormat] = useState<ReceiptFormat>('standard');
+  const [settledAdmitCardExams, setSettledAdmitCardExams] = useState<SettledAdmitCardExam[]>([]);
+  const [generatingAdmitExamId, setGeneratingAdmitExamId] = useState<string | null>(null);
+  const [admitCardPreview, setAdmitCardPreview] = useState<{
+    open: boolean;
+    title: string;
+    html: string;
+  }>({ open: false, title: '', html: '' });
+  const admitVerifySeqRef = useRef(0);
+  const admitGenerateSeqRef = useRef(0);
   const [schoolInfo, setSchoolInfo] = useState<SchoolHeaderInfo | null>(null);
   const [initDone, setInitDone] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
@@ -334,6 +359,11 @@ export default function CollectTuitionPage() {
     setSelectedExamForFee({});
     setLastReceipt(null);
     setShowReceipt(false);
+    admitVerifySeqRef.current += 1;
+    admitGenerateSeqRef.current += 1;
+    setSettledAdmitCardExams([]);
+    setGeneratingAdmitExamId(null);
+    setAdmitCardPreview({ open: false, title: '', html: '' });
   }, []);
 
   // Keyboard shortcut `/` focuses student search when not inside an input
@@ -352,7 +382,7 @@ export default function CollectTuitionPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Init â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Init ────────────────────────
   const runInit = useCallback(async (isCancelled?: () => boolean) => {
     setInitError(null);
     try {
@@ -419,7 +449,7 @@ export default function CollectTuitionPage() {
     [fees, student]
   );
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Compute paid months & arrears â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Compute paid months & arrears ────────────────────────
   useEffect(() => {
     const yr = parseInt(paymentYear, 10);
     if (!Number.isFinite(yr) || yr < 2000 || yr > 2100) return;
@@ -438,7 +468,7 @@ export default function CollectTuitionPage() {
     setTotalArrears(summary.totalArrears);
   }, [pastPayments, paymentYear, tuitionFeeRate]);
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Remove fully paid months & auto-uncheck cleared tuition â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Remove fully paid months & auto-uncheck cleared tuition ────────────────────────
   useEffect(() => {
     setPaymentMonths((prev) => {
       const cleaned = prev.filter((m) => !paidMonths.includes(parseInt(m, 10)));
@@ -465,7 +495,7 @@ export default function CollectTuitionPage() {
     }
   }, [paidMonths, currentMonth]);
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Load student data â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Load student data ────────────────────────
   const selectStudentDetail = useCallback(async (
     studentDetail: SelectedStudentDetail,
     syncDropdowns: boolean
@@ -716,13 +746,13 @@ export default function CollectTuitionPage() {
     }
   };
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Auto-load from URL (after init completes) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Auto-load from URL (after init completes) ────────────────────────
   useEffect(() => {
     if (!initDone || didAutoLoadRef.current || typeof window === 'undefined') return;
     didAutoLoadRef.current = true;
 
     const params = new URLSearchParams(window.location.search);
-    const sid = params.get('student_id');
+    const sid = params.get('student_id') || params.get('studentId');
     if (sid) {
       void loadStudentData(sid, true);
       window.history.replaceState({}, '', '/finance/tuition/collect');
@@ -797,7 +827,7 @@ export default function CollectTuitionPage() {
     };
   }, [student?.id, studentClassName, paymentYear, supabase]);
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Class/Section handlers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Class/Section handlers ────────────────────────
   const handleClassChange = async (classId: string) => {
     const seq = ++classSeqRef.current;
     sectionSeqRef.current += 1;
@@ -813,15 +843,20 @@ export default function CollectTuitionPage() {
     setSearchMatches([]);
     resetBilling();
 
-    const [secRes, stuRes] = await Promise.all([
-      supabase.from('sections').select('id, name').eq('class_id', classId),
-      supabase.from('students').select('id, name, roll, student_id').eq('class_id', classId).order('roll'),
-    ]);
-    if (seq !== classSeqRef.current) return;
-    if (secRes.error) toast.error(secRes.error.message || 'Failed to load sections');
-    if (stuRes.error) toast.error(stuRes.error.message || 'Failed to load students');
-    if (secRes.data) setSections(secRes.data);
-    if (stuRes.data) setStudentsList(sortStudentsByRoll(stuRes.data));
+    try {
+      const [secRes, stuRes] = await Promise.all([
+        supabase.from('sections').select('id, name').eq('class_id', classId),
+        supabase.from('students').select('id, name, roll, student_id').eq('class_id', classId).order('roll'),
+      ]);
+      if (seq !== classSeqRef.current) return;
+      if (secRes.error) toast.error(secRes.error.message || 'Failed to load sections');
+      if (stuRes.error) toast.error(stuRes.error.message || 'Failed to load students');
+      if (secRes.data) setSections(secRes.data);
+      if (stuRes.data) setStudentsList(sortStudentsByRoll(stuRes.data));
+    } catch (err: unknown) {
+      if (seq !== classSeqRef.current) return;
+      toast.error(err instanceof Error ? err.message : 'Failed to load class students');
+    }
   };
 
   const handleSectionChange = async (sectionId: string) => {
@@ -836,18 +871,23 @@ export default function CollectTuitionPage() {
     setSearchMatches([]);
     resetBilling();
 
-    let query = supabase
-      .from('students')
-      .select('id, name, roll, student_id')
-      .eq('class_id', selectedClassId);
-    if (sectionId !== 'all') {
-      if (sectionId === 'none') query = query.is('section_id', null);
-      else query = query.eq('section_id', sectionId);
+    try {
+      let query = supabase
+        .from('students')
+        .select('id, name, roll, student_id')
+        .eq('class_id', selectedClassId);
+      if (sectionId !== 'all') {
+        if (sectionId === 'none') query = query.is('section_id', null);
+        else query = query.eq('section_id', sectionId);
+      }
+      const { data, error } = await query.order('roll');
+      if (seq !== sectionSeqRef.current) return;
+      if (error) toast.error(error.message || 'Failed to load students');
+      if (data) setStudentsList(sortStudentsByRoll(data));
+    } catch (err: unknown) {
+      if (seq !== sectionSeqRef.current) return;
+      toast.error(err instanceof Error ? err.message : 'Failed to load students');
     }
-    const { data, error } = await query.order('roll');
-    if (seq !== sectionSeqRef.current) return;
-    if (error) toast.error(error.message || 'Failed to load students');
-    if (data) setStudentsList(sortStudentsByRoll(data));
   };
 
   const handleStudentDropdownChange = (studentId: string) => {
@@ -865,7 +905,7 @@ export default function CollectTuitionPage() {
     void loadStudentData(searchId, false, true, false);
   };
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Exact Calculations (Synced With Server) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Exact Calculations (Synced With Server) ────────────────────────
   const activeFees = useMemo(
     () =>
       fees.filter((f) => {
@@ -966,6 +1006,7 @@ export default function CollectTuitionPage() {
             type: f.type,
             amount: roundCurrency(Math.max(0, Number(f.amount) || 0)),
             year: yr,
+            exam_id: examId,
             exam_name: exam?.name || '',
             displayLabel: `${f.label} (${exam?.name || 'Exam'})`,
           });
@@ -1183,7 +1224,7 @@ export default function CollectTuitionPage() {
     printHtml(html);
   };
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ View Past Receipt â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── View Past Receipt ────────────────────────
   const handleViewReceipt = (p: TuitionPaymentRow) => {
     const isVoid = isPaymentVoid(p);
     const statusValue: PaymentStatus = isVoid
@@ -1225,12 +1266,79 @@ export default function CollectTuitionPage() {
     setLastReceipt(receiptData);
     setReceiptMode('historical');
     setShowReceipt(true);
+    setAdmitCardPreview({ open: false, title: '', html: '' });
+
+    const verifySeq = ++admitVerifySeqRef.current;
+    admitGenerateSeqRef.current += 1;
+    setGeneratingAdmitExamId(null);
+    setSettledAdmitCardExams([]);
+
+    const targetStudentId = p.student_id || student?.id || '';
+    const receiptNet = roundCurrency(
+      Number(p.amount_due || 0) + Number(p.fine || 0) - Number(p.discount || 0)
+    );
+    const receiptRemaining = roundCurrency(Math.max(0, receiptNet - Number(p.amount_paid || 0)));
+
+    // Never show Print Admit Card on a voided or partial receipt itself
+    if (!isVoid && receiptRemaining <= 0 && targetStudentId && examList.length > 0) {
+      const paymentRecord = toPaymentRecord(p);
+      const className = getJoinedName(student?.classes) || p.class_name || '';
+      const candidateExams = resolveSettledAdmitCardExams({
+        studentId: targetStudentId,
+        className,
+        academicYear: p.year,
+        payment: paymentRecord,
+        allStudentPayments: pastPayments.map(toPaymentRecord),
+        feeStructures: [],
+        exams: examList,
+      });
+
+      if (candidateExams.length > 0) {
+        void (async () => {
+          try {
+            const checks = await Promise.all(
+              candidateExams.map(async (candidate): Promise<SettledAdmitCardExam | null> => {
+                const params = new URLSearchParams({
+                  exam_id: candidate.exam_id,
+                  student_id: targetStudentId,
+                  academic_year: String(p.year),
+                });
+                const res = await fetch(`/api/exams/admit-cards/eligibility?${params.toString()}`);
+                if (!res.ok) return null;
+                const json = (await res.json()) as {
+                  success?: boolean;
+                  data?: {
+                    students?: Array<{
+                      id: string;
+                      eligibility?: { isFeePaid?: boolean } | null;
+                    }>;
+                  };
+                };
+                const stuRow = json.data?.students?.find((s) => s.id === targetStudentId);
+                return json.success && stuRow?.eligibility?.isFeePaid === true
+                  ? { ...candidate, academic_year: String(p.year) }
+                  : null;
+              })
+            );
+            if (verifySeq !== admitVerifySeqRef.current) return;
+            setSettledAdmitCardExams(
+              checks.filter((item): item is SettledAdmitCardExam => item !== null)
+            );
+          } catch {
+            if (verifySeq === admitVerifySeqRef.current) {
+              setSettledAdmitCardExams([]);
+            }
+          }
+        })();
+      }
+    }
+
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   };
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Submit Payment â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Submit Payment ────────────────────────
   const validateBeforeSubmit = (): boolean => {
     if (!student) {
       toast.error("Please search and select a student first");
@@ -1285,11 +1393,12 @@ export default function CollectTuitionPage() {
     setSubmitting(true);
     try {
       const feeDetails: FeeDetailItem[] = billableLineItems.map(
-        ({ type, amount, month, year, exam_name, description }) => ({
+        ({ type, amount, month, year, exam_id, exam_name, description }) => ({
           type,
           amount,
           ...(month !== undefined ? { month } : {}),
           ...(year !== undefined ? { year } : {}),
+          ...(exam_id ? { exam_id } : {}),
           ...(exam_name ? { exam_name } : {}),
           ...(description ? { description } : {}),
         })
@@ -1386,6 +1495,20 @@ export default function CollectTuitionPage() {
         setLastReceipt(receiptData);
         setLastPrintedReceipt(receiptData);
         setReceiptMode('new');
+        admitVerifySeqRef.current += 1;
+        admitGenerateSeqRef.current += 1;
+        setGeneratingAdmitExamId(null);
+        const verifiedSettledExams = Array.isArray(result.settled_admit_card_exams)
+          ? result.settled_admit_card_exams.filter(
+              (item) =>
+                item &&
+                typeof item.exam_id === 'string' &&
+                typeof item.exam_name === 'string' &&
+                item.student_id === student.id
+            )
+          : [];
+        setSettledAdmitCardExams(verifiedSettledExams);
+        setAdmitCardPreview({ open: false, title: '', html: '' });
         setShowReceipt(true);
 
         const { data: updatedPast, error: refreshError } = await supabase
@@ -1423,7 +1546,7 @@ export default function CollectTuitionPage() {
     }
   };
 
-  // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ Void Payment Action â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ──────────────────────── Void Payment Action ────────────────────────
   const handleOpenVoidDialog = (payment: TuitionPaymentRow) => {
     setPaymentToVoid(payment);
     setVoidReason('');
@@ -1496,6 +1619,60 @@ export default function CollectTuitionPage() {
     printHtmlDirectly(html);
   };
 
+  const receiptStudentName = lastReceipt?.student?.name;
+  const receiptYear = lastReceipt?.year;
+  const activeStudentName = student?.name;
+
+  const handlePrintAdmitCard = useCallback(
+    async (target: SettledAdmitCardExam) => {
+      if (!target.student_id || !target.exam_id) return;
+      const genSeq = ++admitGenerateSeqRef.current;
+      setGeneratingAdmitExamId(target.exam_id);
+      const sessionYearStr =
+        target.academic_year || (receiptYear ? String(receiptYear) : undefined);
+      try {
+        const res = await fetch('/api/exams/admit-cards/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            exam_id: target.exam_id,
+            student_ids: [target.student_id],
+            layout: 'single',
+            ...(sessionYearStr && /^\d{4}$/.test(sessionYearStr)
+              ? { academic_year: sessionYearStr }
+              : {}),
+          }),
+        });
+        const json = (await res.json()) as {
+          success?: boolean;
+          error?: string;
+          data?: { html: string; exam_name?: string };
+        };
+        if (genSeq !== admitGenerateSeqRef.current) return;
+        if (!res.ok || !json.success || !json.data?.html) {
+          toast.error(json.error || 'Unable to generate admit card');
+          return;
+        }
+        const studentLabel = receiptStudentName || activeStudentName || 'Student';
+        const examLabel = json.data.exam_name || target.exam_name;
+        setAdmitCardPreview({
+          open: true,
+          title: `Admit Card — ${studentLabel} (${examLabel})`,
+          html: json.data.html,
+        });
+      } catch {
+        if (genSeq === admitGenerateSeqRef.current) {
+          toast.error('Network error while generating admit card');
+        }
+      } finally {
+        if (genSeq === admitGenerateSeqRef.current) {
+          setGeneratingAdmitExamId(null);
+        }
+      }
+    },
+    [receiptStudentName, receiptYear, activeStudentName]
+  );
+
   const handleReprintLastReceipt = () => {
     if (!lastPrintedReceipt) return;
     const html = generateTuitionReceiptHtml(lastPrintedReceipt, {
@@ -1508,6 +1685,11 @@ export default function CollectTuitionPage() {
 
   const handleBackToForm = () => {
     setShowReceipt(false);
+    admitVerifySeqRef.current += 1;
+    admitGenerateSeqRef.current += 1;
+    setGeneratingAdmitExamId(null);
+    setSettledAdmitCardExams([]);
+    setAdmitCardPreview({ open: false, title: '', html: '' });
     if (receiptMode === 'new') {
       setDiscount('');
       setAmountPaidStr('');
@@ -1549,66 +1731,83 @@ export default function CollectTuitionPage() {
     return Array.from(years).sort((a, b) => b - a);
   }, [currentYear, paymentYear, pastPayments]);
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• RECEIPT VIEW â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ═══════════════════════ RECEIPT VIEW ═══════════════════════
   if (showReceipt && lastReceipt) {
     const isVoidOrRefunded = lastReceipt.status === 'void' || lastReceipt.status === 'refunded';
+    const eligibleSettledExams = isVoidOrRefunded ? [] : settledAdmitCardExams;
+    const isGeneratingAdmitCard = generatingAdmitExamId !== null;
+
     return (
       <div className="space-y-6 max-w-4xl mx-auto pb-12">
-        <div className="bg-card border border-border rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-[var(--shadow-card)]">
-          <div className="flex items-center gap-3">
-            <div
-              className={`w-9 h-9 rounded-md flex items-center justify-center font-semibold ${
-                isVoidOrRefunded
-                  ? 'bg-[var(--danger-bg)] text-[var(--danger-text)]'
-                  : 'bg-[var(--success-bg)] text-[var(--success-text)]'
-              }`}
-            >
-              {isVoidOrRefunded ? (
-                <Ban size={18} strokeWidth={2} />
-              ) : (
-                <CheckCircle2 size={18} strokeWidth={2} />
-              )}
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="gw-display text-[22px] sm:text-[26px] leading-[1.15] text-foreground">
-                  Receipt #{lastReceipt.receipt_number}
-                </h1>
-                {isVoidOrRefunded && (
-                  <Badge
-                    variant="outline"
-                    className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px]"
-                  >
-                    {lastReceipt.status}
-                  </Badge>
+        <div className="bg-card border border-border rounded-2xl p-4 space-y-3.5 shadow-[var(--shadow-card)]">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-9 h-9 rounded-lg shrink-0 flex items-center justify-center font-semibold ${
+                  isVoidOrRefunded
+                    ? 'bg-[var(--danger-bg)] text-[var(--danger-text)]'
+                    : 'bg-[var(--success-bg)] text-[var(--success-text)]'
+                }`}
+              >
+                {isVoidOrRefunded ? (
+                  <Ban size={18} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 size={18} strokeWidth={1.75} aria-hidden="true" />
                 )}
               </div>
-              <p className="text-xs text-muted-foreground font-mono tabular-nums">
-                {lastReceipt.student?.name} â€¢ Class: {lastReceipt.student?.class_name} â€¢ Paid:{' '}
-                {formatTaka(lastReceipt.amount_paid)}
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="gw-display text-[22px] sm:text-[26px] leading-[1.15] text-foreground">
+                    Receipt #{lastReceipt.receipt_number}
+                  </h1>
+                  {isVoidOrRefunded && (
+                    <Badge
+                      variant="outline"
+                      className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px]"
+                    >
+                      {lastReceipt.status}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[13px] text-text-muted mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <span className="truncate max-w-full">{lastReceipt.student?.name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>Class: {lastReceipt.student?.class_name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Paid:{' '}
+                    <span className="font-medium text-foreground tabular-nums">
+                      {formatTaka(lastReceipt.amount_paid)}
+                    </span>
+                  </span>
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="flex items-center bg-surface-sunken p-1 rounded-md text-xs">
+            <div
+              className="flex items-center bg-surface-sunken p-1 rounded-lg text-xs shrink-0 self-start sm:self-auto"
+              role="group"
+              aria-label="Receipt print format"
+            >
               {(['standard', 'dual', 'pos'] as const).map((fmt) => (
                 <button
                   key={fmt}
                   type="button"
                   onClick={() => setReceiptFormat(fmt)}
-                  className={`px-3 py-1.5 rounded font-semibold transition-colors ${
+                  className={`px-3 py-1.5 rounded-md font-medium transition-colors cursor-pointer ${
                     receiptFormat === fmt
-                      ? 'bg-background text-foreground'
-                      : 'text-muted-foreground hover:text-foreground'
+                      ? 'bg-background text-foreground font-semibold'
+                      : 'text-text-muted hover:text-foreground'
                   }`}
                 >
                   {fmt === 'standard' ? 'Standard A4' : fmt === 'dual' ? 'Dual Copy' : 'POS Slip'}
                 </button>
               ))}
             </div>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          <div className="pt-3 border-t border-border flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -1625,23 +1824,84 @@ export default function CollectTuitionPage() {
               >
                 New Collection
               </Button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
-                className="flex-auto sm:flex-none min-w-fit bg-primary text-primary-foreground hover:bg-primary-hover shadow-none px-5"
+                className="flex-auto sm:flex-none min-w-fit bg-primary text-primary-foreground hover:bg-primary-hover shadow-none px-4 gap-2"
                 onClick={handlePrint}
               >
-                <Printer size={16} strokeWidth={2} className="mr-2" /> Print Receipt
+                <Printer className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Print Receipt</span>
               </Button>
+
+              {eligibleSettledExams.length === 1 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isGeneratingAdmitCard}
+                  onClick={() => void handlePrintAdmitCard(eligibleSettledExams[0])}
+                  title={`Print Admit Card — ${eligibleSettledExams[0].exam_name}`}
+                  aria-label={`Print Admit Card for ${eligibleSettledExams[0].exam_name}`}
+                  className="flex-auto sm:flex-none min-w-fit gap-2 border-primary/40 bg-[var(--primary-pale)] text-foreground hover:bg-primary/15 hover:text-foreground dark:bg-primary/15 dark:border-primary/45 dark:text-foreground dark:hover:bg-primary/25 shadow-none px-4"
+                >
+                  {isGeneratingAdmitCard ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <IdCard className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{isGeneratingAdmitCard ? 'Generating...' : 'Print Admit Card'}</span>
+                </Button>
+              )}
+
+              {eligibleSettledExams.length > 1 && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isGeneratingAdmitCard}
+                      aria-label="Print Admit Card for paid examinations"
+                      className="flex-auto sm:flex-none min-w-fit gap-2 border-primary/40 bg-[var(--primary-pale)] text-foreground hover:bg-primary/15 hover:text-foreground dark:bg-primary/15 dark:border-primary/45 dark:text-foreground dark:hover:bg-primary/25 shadow-none px-4"
+                    >
+                      {isGeneratingAdmitCard ? (
+                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <IdCard className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                      <span>{isGeneratingAdmitCard ? 'Generating...' : 'Print Admit Card'}</span>
+                      <ChevronDown className="size-4 opacity-75" strokeWidth={1.75} aria-hidden="true" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="min-w-[14rem]">
+                    <DropdownMenuLabel>Paid examinations</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {eligibleSettledExams.map((exam) => (
+                      <DropdownMenuItem
+                        key={exam.exam_id}
+                        disabled={isGeneratingAdmitCard}
+                        onSelect={() => void handlePrintAdmitCard(exam)}
+                      >
+                        <IdCard className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                        <span className="truncate">{exam.exam_name}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+
               <Button
                 type="button"
                 variant="secondary"
-                className="flex-auto sm:flex-none min-w-fit shadow-none px-4"
+                className="flex-auto sm:flex-none min-w-fit shadow-none px-4 gap-2"
                 onClick={() => {
                   handlePrint();
                   handleNewCollection(true);
                 }}
               >
-                <Printer size={15} strokeWidth={2} className="mr-2" /> Print &amp; Collect Next
+                <Printer className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Print &amp; Collect Next</span>
               </Button>
             </div>
           </div>
@@ -1650,11 +1910,19 @@ export default function CollectTuitionPage() {
         <div className="bg-surface-sunken p-4 sm:p-8 rounded-lg flex justify-center">
           <PrintReceipt data={lastReceipt} format={receiptFormat} className="w-full max-w-3xl" />
         </div>
+
+        <PrintPreviewModal
+          open={admitCardPreview.open}
+          onOpenChange={(open) => setAdmitCardPreview((prev) => ({ ...prev, open }))}
+          title={admitCardPreview.title}
+          html={admitCardPreview.html}
+          landscape={false}
+        />
       </div>
     );
   }
 
-  // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• MAIN FORM â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+  // ═══════════════════════ MAIN FORM ═══════════════════════
   const hasMonthlyFeeSelected = activeFees.some((f) => isMonthlyFee(f.type));
   const selectedMonthNamesSummary = activeMonths
     .map((m) => new Date(2000, parseInt(m, 10) - 1).toLocaleString('en-US', { month: 'short' }))
@@ -1705,8 +1973,8 @@ export default function CollectTuitionPage() {
         </div>
       )}
 
-      {/* â”€â”€â”€ Fast Student Finder Bar â”€â”€â”€ */}
-      <div className="bg-card rounded-xl border border-border p-5 space-y-4">
+      {/* ─── Fast Student Finder Bar ─── */}
+      <div className="bg-card rounded-2xl border border-border p-5 space-y-4">
         <div className="flex flex-wrap gap-3 items-end">
           <div className="flex-1 min-w-[140px]">
             <Label
@@ -1831,8 +2099,8 @@ export default function CollectTuitionPage() {
             <div className="flex items-center justify-between gap-2 px-1">
               <p className="text-xs font-semibold text-foreground">
                 {searchMatches.length === 1
-                  ? '1 matching student â€” click to load:'
-                  : `${searchMatches.length} matching students â€” select one:`}
+                  ? '1 matching student — click to load:'
+                  : `${searchMatches.length} matching students — select one:`}
               </p>
               <Button
                 type="button"
@@ -1868,7 +2136,7 @@ export default function CollectTuitionPage() {
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-text-muted">
                       <span>
                         {matchClass}
-                        {matchSection ? ` â€¢ ${matchSection}` : ''}
+                        {matchSection ? ` • ${matchSection}` : ''}
                       </span>
                       {match.student_id && <span className="font-mono">ID: {match.student_id}</span>}
                       {match.father_name && <span>Father: {match.father_name}</span>}
@@ -1881,7 +2149,7 @@ export default function CollectTuitionPage() {
         )}
       </div>
 
-      {/* â”€â”€â”€ Main Counter Workspace â”€â”€â”€ */}
+      {/* ─── Main Counter Workspace ─── */}
       {!student ? (
         <EmptyState
           icons={[Receipt, Search, UserCircle]}
@@ -1910,7 +2178,7 @@ export default function CollectTuitionPage() {
                     <p className="text-xs text-text-muted truncate">
                       {getJoinedName(student.classes)}
                       {getJoinedName(student.sections)
-                        ? ` â€¢ ${getJoinedName(student.sections)}`
+                        ? ` • ${getJoinedName(student.sections)}`
                         : ''}
                     </p>
                   </div>
@@ -1930,13 +2198,13 @@ export default function CollectTuitionPage() {
                   <div>
                     <p className="text-text-muted font-medium">Roll Number</p>
                     <p className="font-mono font-semibold text-foreground mt-0.5 tabular-nums">
-                      {student.roll || 'â€”'}
+                      {student.roll || '—'}
                     </p>
                   </div>
                   <div>
                     <p className="text-text-muted font-medium">Student ID</p>
                     <p className="font-mono font-semibold text-foreground mt-0.5 truncate">
-                      {student.student_id || 'â€”'}
+                      {student.student_id || '—'}
                     </p>
                   </div>
                   {student.father_name && (
@@ -2052,7 +2320,7 @@ export default function CollectTuitionPage() {
                             variant="outline"
                             className="bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)] text-xs px-2 py-0.5 tabular-nums"
                           >
-                            {getMonthName(mNum).slice(0, 3)} â€¢ Due: {formatTaka(info.remaining)}
+                            {getMonthName(mNum).slice(0, 3)} • Due: {formatTaka(info.remaining)}
                           </Badge>
                         );
                       })}
@@ -2262,11 +2530,11 @@ export default function CollectTuitionPage() {
                             disabled={isPaid}
                             aria-label={
                               isPaid
-                                ? `${monthShort} â€” Paid`
+                                ? `${monthShort} — Paid`
                                 : partialInfo
-                                  ? `${monthShort} â€” Partial due ${formatTaka(partialInfo.remaining)}${isSelected ? ', selected' : ''}`
+                                  ? `${monthShort} — Partial due ${formatTaka(partialInfo.remaining)}${isSelected ? ', selected' : ''}`
                                   : isSelected
-                                    ? `${monthShort} â€” Selected`
+                                    ? `${monthShort} — Selected`
                                     : monthShort
                             }
                             aria-pressed={!isPaid ? isSelected : undefined}
@@ -2833,7 +3101,7 @@ export default function CollectTuitionPage() {
         </div>
       )}
 
-      {/* â”€â”€â”€ PRE-COMMIT PAYMENT CONFIRMATION DIALOG â”€â”€â”€ */}
+      {/* ─── PRE-COMMIT PAYMENT CONFIRMATION DIALOG ─── */}
       <AlertDialog
         open={confirmDialogOpen}
         onOpenChange={(open) => {
@@ -2860,7 +3128,7 @@ export default function CollectTuitionPage() {
                 <span className="text-text-muted shrink-0">Class / Roll</span>
                 <span className="font-medium text-foreground text-right min-w-0 break-words">
                   {getJoinedName(student.classes) || 'N/A'}
-                  {getJoinedName(student.sections) ? ` (${getJoinedName(student.sections)})` : ''} â€¢ Roll{' '}
+                  {getJoinedName(student.sections) ? ` (${getJoinedName(student.sections)})` : ''} • Roll{' '}
                   {student.roll || student.student_id || 'N/A'}
                 </span>
               </div>
@@ -2869,7 +3137,7 @@ export default function CollectTuitionPage() {
                 <span className="font-medium text-foreground text-right min-w-0 break-words">
                   {billableLineItems.length} {billableLineItems.length === 1 ? 'item' : 'items'}
                   {hasMonthlyFeeSelected && activeMonths.length > 0
-                    ? ` â€¢ ${selectedMonthNamesSummary}`
+                    ? ` • ${selectedMonthNamesSummary}`
                     : ''}
                 </span>
               </div>
@@ -2961,7 +3229,7 @@ export default function CollectTuitionPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* â”€â”€â”€ VOID PAYMENT DIALOG â”€â”€â”€ */}
+      {/* ─── VOID PAYMENT DIALOG ─── */}
       <Credenza open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
         <CredenzaContent className="sm:max-w-[440px] border-border">
           <CredenzaHeader>

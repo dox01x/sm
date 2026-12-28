@@ -185,7 +185,23 @@ export async function GET(request: NextRequest) {
         if (aExact !== bExact) return aExact ? -1 : 1;
         return a.name.localeCompare(b.name);
     });
+    const resolveStudentHref = (studentId: string): string | null => {
+        const encoded = encodeURIComponent(studentId);
+        if (canAccessRoute(role, "/students")) {
+            return `/students?studentId=${encoded}`;
+        }
+        if (role === "accountant") {
+            return `/finance/tuition/collect?studentId=${encoded}`;
+        }
+        if (role === "exam_controller") {
+            return `/admit-cards?studentId=${encoded}`;
+        }
+        return null;
+    };
+
     for (const s of studentRows) {
+        const href = resolveStudentHref(s.id);
+        if (!href) continue;
         add({
             type: "student",
             id: s.id,
@@ -199,7 +215,7 @@ export async function GET(request: NextRequest) {
                 ]
                     .filter(Boolean)
                     .join(" · ") || null,
-            href: `/students?studentId=${encodeURIComponent(s.id)}`,
+            href,
         });
     }
 

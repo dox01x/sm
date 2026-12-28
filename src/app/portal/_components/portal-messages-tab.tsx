@@ -299,7 +299,7 @@ export function PortalMessagesTab() {
                           className={cn("flex flex-col", isGuardian ? "items-end" : "items-start")}
                         >
                           <span className="text-[13px] text-text-muted mb-1 tabular-nums">
-                            {m.sender_name} Â· {new Date(m.created_at).toLocaleString("en-GB")}
+                            {m.sender_name} · {new Date(m.created_at).toLocaleString("en-GB")}
                           </span>
                           <div
                             className={cn(
@@ -319,6 +319,9 @@ export function PortalMessagesTab() {
 
                 <div className="p-4 border-t border-border flex items-end gap-2">
                   <Textarea
+                    id="portal-msg-reply"
+                    name="reply"
+                    aria-label="Write a reply"
                     rows={2}
                     value={replyText}
                     onChange={(e) => setReplyText(e.target.value)}
@@ -376,6 +379,7 @@ export function PortalMessagesTab() {
               </Label>
               <Input
                 id="portal-msg-subject"
+                name="subject"
                 value={newSubject}
                 onChange={(e) => setNewSubject(e.target.value)}
                 placeholder="e.g. Leave request or fee inquiry"
@@ -388,6 +392,7 @@ export function PortalMessagesTab() {
               </Label>
               <Textarea
                 id="portal-msg-body"
+                name="body"
                 rows={4}
                 value={newBody}
                 onChange={(e) => setNewBody(e.target.value)}

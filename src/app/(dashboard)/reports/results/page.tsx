@@ -1437,20 +1437,24 @@ export default function ResultsReportsPage() {
       return;
     }
 
-    let filterLabel = "All Students";
-    if (studentFilter === "failed") {
-      filterLabel = `Failed in 1+ Subjects (${classOverview.failedAnyCount} of ${studentFailureList.length})`;
-    } else if (studentFilter === "passed") {
-      filterLabel = `Passed All Subjects (${classOverview.passedAllCount} of ${studentFailureList.length})`;
-    }
-    if (studentSearchQuery.trim()) {
-      filterLabel += ` [Search: "${studentSearchQuery.trim()}"]`;
-    }
+    try {
+      let filterLabel = "All Students";
+      if (studentFilter === "failed") {
+        filterLabel = `Failed in 1+ Subjects (${classOverview.failedAnyCount} of ${studentFailureList.length})`;
+      } else if (studentFilter === "passed") {
+        filterLabel = `Passed All Subjects (${classOverview.passedAllCount} of ${studentFailureList.length})`;
+      }
+      if (studentSearchQuery.trim()) {
+        filterLabel += ` [Search: "${studentSearchQuery.trim()}"]`;
+      }
 
-    const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta(orientation, filterLabel);
-    const html = generateStudentFailureReportHtml(filteredStudentFailureList, classOverview, meta);
-    printHtml(html);
+      const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta(orientation, filterLabel);
+      const html = generateStudentFailureReportHtml(filteredStudentFailureList, classOverview, meta);
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 2. Print All Students (Complete Roster)
@@ -1459,10 +1463,14 @@ export default function ResultsReportsPage() {
       toast.error("No student records available to print.");
       return;
     }
-    const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta(orientation, `All Assessed Students (${studentFailureList.length})`);
-    const html = generateStudentFailureReportHtml(studentFailureList, classOverview, meta);
-    printHtml(html);
+    try {
+      const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta(orientation, `All Assessed Students (${studentFailureList.length})`);
+      const html = generateStudentFailureReportHtml(studentFailureList, classOverview, meta);
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 3. Print Failed Students Only
@@ -1473,13 +1481,17 @@ export default function ResultsReportsPage() {
       toast.info("No failed students found.");
       return;
     }
-    const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta(
-      orientation,
-      `Failed Students Remedial Roster (${failedList.length} of ${studentFailureList.length})`
-    );
-    const html = generateStudentFailureReportHtml(failedList, classOverview, meta);
-    printHtml(html);
+    try {
+      const { generateStudentFailureReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta(
+        orientation,
+        `Failed Students Remedial Roster (${failedList.length} of ${studentFailureList.length})`
+      );
+      const html = generateStudentFailureReportHtml(failedList, classOverview, meta);
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 4. Print Subject Difficulty Rankings
@@ -1488,10 +1500,14 @@ export default function ResultsReportsPage() {
       toast.error("No subject statistics available to print.");
       return;
     }
-    const { generateSubjectDifficultyReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta(orientation, "Subject Difficulty Rankings");
-    const html = generateSubjectDifficultyReportHtml(subjectStats, classOverview, meta);
-    printHtml(html);
+    try {
+      const { generateSubjectDifficultyReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta(orientation, "Subject Difficulty Rankings");
+      const html = generateSubjectDifficultyReportHtml(subjectStats, classOverview, meta);
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 5. Print Comprehensive Full Analytical Report (Multi-page)
@@ -1500,15 +1516,19 @@ export default function ResultsReportsPage() {
       toast.error("Data is not ready to print.");
       return;
     }
-    const { generateComprehensiveAnalyticsReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta(orientation, `Comprehensive Report (${studentFailureList.length} Students)`);
-    const html = generateComprehensiveAnalyticsReportHtml(
-      studentFailureList,
-      subjectStats,
-      classOverview,
-      meta
-    );
-    printHtml(html);
+    try {
+      const { generateComprehensiveAnalyticsReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta(orientation, `Comprehensive Report (${studentFailureList.length} Students)`);
+      const html = generateComprehensiveAnalyticsReportHtml(
+        studentFailureList,
+        subjectStats,
+        classOverview,
+        meta
+      );
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 6. Print Specific Subject Failed Students (From Modal)
@@ -1517,22 +1537,30 @@ export default function ResultsReportsPage() {
       toast.info(`No failed students to print for ${subject.subjectName}.`);
       return;
     }
-    const { generateSubjectFailedStudentsHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta(
-      "portrait",
-      `Subject Failed Students: ${subject.failedStudents.length}`
-    );
-    const html = generateSubjectFailedStudentsHtml(subject, classOverview, meta);
-    printHtml(html);
+    try {
+      const { generateSubjectFailedStudentsHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta(
+        "portrait",
+        `Subject Failed Students: ${subject.failedStudents.length}`
+      );
+      const html = generateSubjectFailedStudentsHtml(subject, classOverview, meta);
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 7. Print GPA Distribution
   const handlePrintGpaDistribution = async () => {
     if (!classOverview || !comprehensiveAnalytics) return;
-    const { generateGpaDistributionReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta("portrait", "Grade & GPA Distribution Analysis");
-    const html = generateGpaDistributionReportHtml(comprehensiveAnalytics.gpaDistribution, classOverview, meta);
-    printHtml(html);
+    try {
+      const { generateGpaDistributionReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta("portrait", "Grade & GPA Distribution Analysis");
+      const html = generateGpaDistributionReportHtml(comprehensiveAnalytics.gpaDistribution, classOverview, meta);
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 8. Print Remedial Coaching Roster
@@ -1542,42 +1570,54 @@ export default function ResultsReportsPage() {
   ) => {
     if (!classOverview || !comprehensiveAnalytics) return;
 
-    const typeTitle =
-      typeFilter === "near_fail"
-        ? "Near-Fail Remedial Coaching Roster"
-        : typeFilter === "marginal_pass"
-          ? "Marginal-Pass Student Monitoring Roster"
-          : "Remedial & Borderline Intervention Roster";
+    try {
+      const typeTitle =
+        typeFilter === "near_fail"
+          ? "Near-Fail Remedial Coaching Roster"
+          : typeFilter === "marginal_pass"
+            ? "Marginal-Pass Student Monitoring Roster"
+            : "Remedial & Borderline Intervention Roster";
 
-    const fullTitle = subjectFilterName ? `${typeTitle}: ${subjectFilterName}` : typeTitle;
-    const { generateRemedialRosterReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta("portrait", fullTitle);
-    const html = generateRemedialRosterReportHtml(
-      comprehensiveAnalytics.borderlineRadar,
-      subjectFilterName,
-      typeFilter,
-      classOverview,
-      meta
-    );
-    printHtml(html);
+      const fullTitle = subjectFilterName ? `${typeTitle}: ${subjectFilterName}` : typeTitle;
+      const { generateRemedialRosterReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta("portrait", fullTitle);
+      const html = generateRemedialRosterReportHtml(
+        comprehensiveAnalytics.borderlineRadar,
+        subjectFilterName,
+        typeFilter,
+        classOverview,
+        meta
+      );
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 9. Print Compare Sections
   const handlePrintSectionBenchmark = async () => {
     if (!classOverview || !comprehensiveAnalytics) return;
-    const { generateSectionBenchmarkReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta("landscape", "Cross-Section Academic Comparative Benchmark");
-    const html = generateSectionBenchmarkReportHtml(comprehensiveAnalytics.sectionBenchmark, classOverview, meta);
-    printHtml(html);
+    try {
+      const { generateSectionBenchmarkReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta("landscape", "Cross-Section Academic Comparative Benchmark");
+      const html = generateSectionBenchmarkReportHtml(comprehensiveAnalytics.sectionBenchmark, classOverview, meta);
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 10. Print Merit & Excellence Roster
   const handlePrintMeritExcellence = async () => {
     if (!classOverview || !comprehensiveAnalytics) return;
-    const { generateMeritExcellenceReportHtml } = await import("@/lib/results-report-template");
-    const meta = getPrintMeta("portrait", "Official Class Merit & Subject Champions Roster");
-    const html = generateMeritExcellenceReportHtml(comprehensiveAnalytics.meritExcellence, classOverview, meta);
-    printHtml(html);
+    try {
+      const { generateMeritExcellenceReportHtml } = await import("@/lib/results-report-template");
+      const meta = getPrintMeta("portrait", "Official Class Merit & Subject Champions Roster");
+      const html = generateMeritExcellenceReportHtml(comprehensiveAnalytics.meritExcellence, classOverview, meta);
+      printHtml(html);
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
+    }
   };
 
   // 11. Print Longitudinal Growth Roster / Marginal Pass Trajectory
@@ -1589,30 +1629,34 @@ export default function ResultsReportsPage() {
       toast.error("Comparison is not ready yet.");
       return;
     }
-    const tpl = await import("@/lib/results-report-template");
-    if (mode === "deteriorating") {
-      const count = longitudinalGrowth.chronicFailureAnalytics?.deterioratedCount || 0;
-      const meta = getPrintMeta(
-        orientation,
-        `Persistent Deteriorating Failures (Score Decreased) Report (${count} Cases)`
-      );
-      const html = tpl.generateDeterioratingFailuresReportHtml(longitudinalGrowth, classOverview, meta, true);
-      printHtml(html);
-    } else if (mode === "marginal") {
-      const count = longitudinalGrowth.marginalPassAnalytics?.totalMarginalCases || 0;
-      const meta = getPrintMeta(
-        orientation,
-        `Low-Pass Subject Progress (${count})`
-      );
-      const html = tpl.generateMarginalPassReportHtml(longitudinalGrowth, classOverview, meta);
-      printHtml(html);
-    } else {
-      const meta = getPrintMeta(
-        orientation,
-        `Student Progress List (${longitudinalGrowth.allStudents.length})`
-      );
-      const html = tpl.generateLongitudinalGrowthReportHtml(longitudinalGrowth, classOverview, meta);
-      printHtml(html);
+    try {
+      const tpl = await import("@/lib/results-report-template");
+      if (mode === "deteriorating") {
+        const count = longitudinalGrowth.chronicFailureAnalytics?.deterioratedCount || 0;
+        const meta = getPrintMeta(
+          orientation,
+          `Persistent Deteriorating Failures (Score Decreased) Report (${count} Cases)`
+        );
+        const html = tpl.generateDeterioratingFailuresReportHtml(longitudinalGrowth, classOverview, meta, true);
+        printHtml(html);
+      } else if (mode === "marginal") {
+        const count = longitudinalGrowth.marginalPassAnalytics?.totalMarginalCases || 0;
+        const meta = getPrintMeta(
+          orientation,
+          `Low-Pass Subject Progress (${count})`
+        );
+        const html = tpl.generateMarginalPassReportHtml(longitudinalGrowth, classOverview, meta);
+        printHtml(html);
+      } else {
+        const meta = getPrintMeta(
+          orientation,
+          `Student Progress List (${longitudinalGrowth.allStudents.length})`
+        );
+        const html = tpl.generateLongitudinalGrowthReportHtml(longitudinalGrowth, classOverview, meta);
+        printHtml(html);
+      }
+    } catch {
+      toast.error("Failed to generate print preview. Please try again.");
     }
   };
 
@@ -2080,7 +2124,7 @@ export default function ResultsReportsPage() {
       )}
 
       {/* Cohort Selector Card */}
-      <div className="bg-card rounded-xl border border-border p-4 sm:p-5">
+      <div className="bg-card rounded-2xl border border-border p-4 sm:p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="results-report-class" className="text-[13px] text-muted-foreground">
@@ -2223,7 +2267,7 @@ export default function ResultsReportsPage() {
 
       {/* Initial Prompt State */}
       {!analyzed && !analyzing && (
-        <div className="rounded-xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
+        <div className="rounded-2xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
           <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
             <BarChart2 className="w-6 h-6" />
           </div>
@@ -2252,7 +2296,7 @@ export default function ResultsReportsPage() {
 
       {/* Empty Result State after Analyze */}
       {analyzed && !analyzing && !classOverview && (
-        <div className="rounded-xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)] space-y-2">
+        <div className="rounded-2xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)] space-y-2">
           <div className="w-10 h-10 rounded-lg bg-surface-sunken text-muted-foreground flex items-center justify-center mx-auto">
             <BarChart2 className="w-5 h-5" />
           </div>

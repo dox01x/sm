@@ -9,6 +9,8 @@ import { fetchAllPages } from '@/lib/supabase/fetch-all';
 interface CategoryAmountRow {
   category: string;
   amount: number;
+  reference_type?: string | null;
+  reference_id?: string | null;
 }
 
 interface FeeStructureRow {
@@ -22,6 +24,7 @@ interface StudentClassRow {
 }
 
 interface TuitionPaymentRow {
+  id: string;
   amount_due: number;
   amount_paid: number;
   month: number | null;
@@ -63,7 +66,7 @@ export async function GET(request: Request) {
       stdsRes
     ] = await Promise.all([
       fetchAllPages<CategoryAmountRow>((from, to) =>
-        supabase.from('income_entries').select('category, amount').match({ month, year }).order('id').range(from, to)
+        supabase.from('income_entries').select('category, amount, reference_type, reference_id').match({ month, year }).order('id').range(from, to)
       ),
       fetchAllPages<CategoryAmountRow>((from, to) =>
         supabase.from('expense_entries').select('category, amount').match({ month, year }).order('id').range(from, to)
@@ -82,7 +85,7 @@ export async function GET(request: Request) {
         }
       })(),
       fetchAllPages<TuitionPaymentRow>((from, to) =>
-        supabase.from('tuition_payments').select('amount_due, amount_paid, month, fee_type, fee_details, status, note, void_reason').eq('year', year).order('id').range(from, to)
+        supabase.from('tuition_payments').select('id, amount_due, amount_paid, month, fee_type, fee_details, status, note, void_reason').eq('year', year).order('id').range(from, to)
       ),
       fetchAllPages<FeeStructureRow>((from, to) =>
         supabase.from('fee_structure').select('class_name, amount').match({ fee_type: 'tuition', academic_year: year.toString(), is_active: true }).order('id').range(from, to)
@@ -108,10 +111,70 @@ export async function GET(request: Request) {
     let total_income = 0;
     let total_expense = 0;
 
+    const tuitionById = new Map<string, TuitionPaymentRow>();
+    tuitionPayments.forEach((p) => {
+      if (p.id) tuitionById.set(p.id, p);
+    });
+
+    const normalizeIncomeHeadCategory = (rawType?: string | null): string => {
+      const normalized = (rawType || "").trim().toLowerCase();
+      if (!normalized) return "other";
+      if (normalized === "tuition" || normalized.includes("tuition")) return "tuition";
+      if (normalized === "admission") return "admission";
+      if (normalized.includes("exam")) return "exam";
+      if (normalized === "session") return "session";
+      if (normalized === "hostel") return "hostel";
+      if (normalized === "transport") return "transport";
+      if (normalized === "sports") return "sports";
+      if (normalized === "course") return "course";
+      return normalized;
+    };
+
     incomeEntries.forEach((item) => {
-        const amt = roundCurrency(item.amount);
-        incomeMap.set(item.category, roundCurrency((incomeMap.get(item.category) || 0) + amt));
-        total_income = roundCurrency(total_income + amt);
+      const amt = roundCurrency(item.amount);
+      total_income = roundCurrency(total_income + amt);
+
+      // Decompose multi-head tuition receipts into their underlying fee categories
+      // so Tuition / Exam / Session fees are never lumped into "Other".
+      const linkedPayment =
+        item.reference_type === "tuition_payment" && item.reference_id
+          ? tuitionById.get(item.reference_id)
+          : undefined;
+      const details = Array.isArray(linkedPayment?.fee_details)
+        ? (linkedPayment.fee_details as Array<{ type?: string; fee_type?: string; amount?: number }>)
+        : [];
+
+      if (
+        linkedPayment &&
+        (linkedPayment.fee_type === "multiple" || item.category === "other") &&
+        details.length > 0 &&
+        amt > 0
+      ) {
+        const validLines = details
+          .map((d) => ({
+            cat: normalizeIncomeHeadCategory(d.type || d.fee_type),
+            rawAmt: roundCurrency(Number(d.amount) || 0),
+          }))
+          .filter((d) => d.rawAmt > 0);
+        const rawSum = validLines.reduce((acc, d) => roundCurrency(acc + d.rawAmt), 0);
+
+        if (validLines.length > 0 && rawSum > 0) {
+          let allocated = 0;
+          validLines.forEach((line, idx) => {
+            const share =
+              idx === validLines.length - 1
+                ? roundCurrency(amt - allocated)
+                : roundCurrency((amt * line.rawAmt) / rawSum);
+            allocated = roundCurrency(allocated + share);
+            if (share > 0) {
+              incomeMap.set(line.cat, roundCurrency((incomeMap.get(line.cat) || 0) + share));
+            }
+          });
+          return;
+        }
+      }
+
+      incomeMap.set(item.category, roundCurrency((incomeMap.get(item.category) || 0) + amt));
     });
 
     expenseEntries.forEach((item) => {

@@ -1196,7 +1196,7 @@ export function generateDailyClosingHtml(
               <td>
                 <div class="pd-inv-summary-label">Fee Collections</div>
                 <div class="pd-inv-summary-val pd-num" data-emphasis="true">${formatTaka(data.tuition_collected)}</div>
-                <div class="pd-inv-summary-sub">${data.tuition_count} receipt(s) &bull; Cash ${formatTaka(cashIncome)}</div>
+                <div class="pd-inv-summary-sub">${data.tuition_count} ${data.tuition_count === 1 ? "receipt" : "receipts"} &bull; Cash ${formatTaka(cashIncome)}</div>
               </td>
               <td>
                 <div class="pd-inv-summary-label">Total Outflows</div>
@@ -1215,7 +1215,7 @@ export function generateDailyClosingHtml(
         ${tuitionRows ? `
           <div style="margin-bottom: 4mm;">
             <div class="pd-section-title" style="font-size: 9pt; text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 1.6mm;">
-              Fee Collections
+              Fee Collections (${data.tuition_count})
             </div>
             <table class="pd-inv-table">
               <thead>
@@ -1408,7 +1408,7 @@ export function generateMonthlyReportHtml(
           <div><strong>MONTH &amp; YEAR:</strong> ${escapeHtml(getMonthName(data.month))} ${data.year}</div>
           <div><strong>TOTAL INCOME:</strong> ${formatTaka(totalIncome)}</div>
           <div><strong>TOTAL EXPENSE:</strong> ${formatTaka(totalExpense)}</div>
-          <div><strong>NET BALANCE:</strong> ${formatTaka(data.net_balance)}</div>
+          <div><strong>NET BALANCE:</strong> ${formatZeroSafeSignedTaka(data.net_balance, false)}</div>
         </div>
 
         <table class="pd-inv-summary-strip">
@@ -1422,7 +1422,7 @@ export function generateMonthlyReportHtml(
               <td>
                 <div class="pd-inv-summary-label">Payroll Disbursed</div>
                 <div class="pd-inv-summary-val pd-num" data-emphasis="true">${formatTaka(data.salary_summary?.total_paid || 0)}</div>
-                <div class="pd-inv-summary-sub">${data.salary_summary?.total_teachers || 0} Teachers &bull; ${data.salary_summary?.total_staff || 0} Staff</div>
+                <div class="pd-inv-summary-sub">${data.salary_summary?.total_teachers || 0} ${(data.salary_summary?.total_teachers || 0) === 1 ? "Teacher" : "Teachers"} &bull; ${data.salary_summary?.total_staff || 0} Staff</div>
               </td>
               <td>
                 <div class="pd-inv-summary-label">Net Balance</div>
@@ -1558,7 +1558,7 @@ export function generateYearlyReportHtml(
           <div><strong>FISCAL YEAR:</strong> ${data.year}</div>
           <div><strong>OPENING RESERVE:</strong> ${formatTaka(data.start_balance)}</div>
           <div><strong>TOTAL INCOME:</strong> ${formatTaka(data.total_income)}</div>
-          <div><strong>NET BALANCE:</strong> ${formatTaka(data.net_balance)}</div>
+          <div><strong>NET BALANCE:</strong> ${formatZeroSafeSignedTaka(data.net_balance, false)}</div>
         </div>
 
         <table class="pd-inv-summary-strip">

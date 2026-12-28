@@ -156,7 +156,7 @@ export function ComposeBroadcastTab({
                 id: s.id,
                 name: s.name,
                 phone: (s.phone || "").trim(),
-                subtitle: [cls?.name, s.roll ? `Roll ${s.roll}` : null].filter(Boolean).join(" Â· "),
+                subtitle: [cls?.name, s.roll ? `Roll ${s.roll}` : null].filter(Boolean).join(" · "),
                 classId: s.class_id || "",
               } as SimplePerson & { classId: string };
             })
@@ -260,7 +260,7 @@ export function ComposeBroadcastTab({
     const clsName =
       classId !== "all"
         ? classes.find((c) => c.id === classId)?.name || ""
-        : sampleRecipient?.subtitle?.split(" Â· ")[0] || "Class";
+        : sampleRecipient?.subtitle?.split(" · ")[0] || "Class";
     return raw
       .replace(/\{student_name\}/gi, sampleRecipient?.name || "Student Name")
       .replace(/\{class_name\}/gi, clsName)
@@ -496,7 +496,7 @@ export function ComposeBroadcastTab({
               Message text
             </Label>
             <span className="text-[13px] text-text-muted tabular-nums">
-              {charCount} chars Â· {smsSegments} SMS {smsSegments === 1 ? "part" : "parts"}
+              {charCount} chars · {smsSegments} SMS {smsSegments === 1 ? "part" : "parts"}
             </span>
           </div>
           <Textarea
@@ -577,7 +577,7 @@ export function ComposeBroadcastTab({
               {resolvedRecipients.slice(0, 40).map((person) => {
                 const personalized = (messageText.trim() || "")
                   .replace(/\{student_name\}/gi, person.name)
-                  .replace(/\{class_name\}/gi, person.subtitle?.split(" Â· ")[0] || "")
+                  .replace(/\{class_name\}/gi, person.subtitle?.split(" · ")[0] || "")
                   .replace(/\{school_name\}/gi, schoolName);
                 const waUrl = personalized ? buildWhatsAppUrl(person.phone, personalized) : "";
                 const smsUri = personalized ? buildSimSmsUri(person.phone, personalized) : "";
@@ -606,7 +606,7 @@ export function ComposeBroadcastTab({
                           </a>
                         </Button>
                       ) : (
-                        <Button type="button" size="sm" variant="outline" disabled className="h-8 px-2">
+                        <Button type="button" size="sm" variant="outline" disabled aria-label={`WhatsApp unavailable for ${person.name}`} className="h-8 px-2">
                           <MessageCircle className="size-3.5" />
                         </Button>
                       )}
@@ -623,7 +623,7 @@ export function ComposeBroadcastTab({
                           </a>
                         </Button>
                       ) : (
-                        <Button type="button" size="sm" variant="outline" disabled className="h-8 px-2">
+                        <Button type="button" size="sm" variant="outline" disabled aria-label={`SIM SMS unavailable for ${person.name}`} className="h-8 px-2">
                           <Smartphone className="size-3.5" />
                         </Button>
                       )}

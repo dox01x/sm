@@ -59,7 +59,9 @@ interface VerifyResultPayload {
   serial_number?: string | null;
   document_type?: string | null;
   holder_name?: string | null;
+  student_roll?: string | null;
   class_name?: string | null;
+  exam_name?: string | null;
   academic_year?: string | null;
   issued_at?: string | null;
   institution_name?: string | null;
@@ -149,11 +151,11 @@ export function VerifyPageClient({
         tabIndex={-1}
         className={cn(GW_WRAP, "flex-1 py-10 sm:py-16 space-y-10 scroll-mt-20 outline-none")}
       >
-        <header className="pb-6 border-b border-border space-y-2 max-w-[62ch]">
+        <header className="pb-6 border-b border-border space-y-2">
           <h1 className="gw-display text-[clamp(2rem,3.5vw,2.75rem)] font-normal text-foreground leading-[1.12]">
             Verify a document
           </h1>
-          <p className="text-[16px] text-text-secondary leading-[1.6]">
+          <p className="text-[16px] text-text-secondary leading-[1.6] max-w-[62ch]">
             Check a certificate, marksheet, receipt, or payslip.
           </p>
         </header>
@@ -245,10 +247,10 @@ export function VerifyPageClient({
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <span className="text-[15px] font-medium">
                       {isValid
-                        ? "Verified Authentic Document"
+                        ? "Verified authentic document"
                         : isRevoked
-                          ? "Document Revoked or Voided"
-                          : "Record Not Found"}
+                          ? "Document revoked or voided"
+                          : "Record not found"}
                     </span>
                     <Badge
                       variant={isValid ? "success" : isRevoked ? "destructive" : "neutral"}
@@ -279,11 +281,27 @@ export function VerifyPageClient({
                           {inlineResult.holder_name || "—"}
                         </dd>
                       </div>
+                      {inlineResult.student_roll && (
+                        <div className="py-3 flex justify-between gap-4">
+                          <dt className="text-text-muted">Roll number</dt>
+                          <dd className="font-mono font-medium text-right tabular-nums">
+                            {inlineResult.student_roll}
+                          </dd>
+                        </div>
+                      )}
                       {inlineResult.class_name && (
                         <div className="py-3 flex justify-between gap-4">
                           <dt className="text-text-muted">Class</dt>
                           <dd className="font-medium text-right">
                             {inlineResult.class_name}
+                          </dd>
+                        </div>
+                      )}
+                      {inlineResult.exam_name && (
+                        <div className="py-3 flex justify-between gap-4">
+                          <dt className="text-text-muted">Examination</dt>
+                          <dd className="font-medium text-right">
+                            {inlineResult.exam_name}
                           </dd>
                         </div>
                       )}

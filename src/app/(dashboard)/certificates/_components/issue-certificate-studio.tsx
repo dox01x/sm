@@ -515,7 +515,7 @@ export function IssueCertificateStudio({
                           <Trophy className="size-3.5 text-primary shrink-0" strokeWidth={1.75} />
                         )}
                       </div>
-                      <div className="text-[11.5px] text-text-muted mt-0.5 line-clamp-1">
+                      <div className="text-xs text-text-muted mt-0.5 line-clamp-1">
                         {meta.description}
                       </div>
                     </button>
@@ -598,7 +598,7 @@ export function IssueCertificateStudio({
                     Merit achievement details
                   </span>
                   {studentContext && studentContext.exam_results.length > 0 && (
-                    <span className="text-[11.5px] text-text-muted tabular-nums">
+                    <span className="text-xs text-text-muted tabular-nums">
                       {studentContext.exam_results.length} exam record
                       {studentContext.exam_results.length === 1 ? "" : "s"} found
                     </span>
@@ -832,7 +832,7 @@ export function IssueCertificateStudio({
               {showCustomization && (
                 <div className="p-3.5 space-y-3 bg-background border-t border-border">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11.5px] text-text-muted">
+                    <span className="text-xs text-text-muted">
                       Leave any field blank to use automated defaults
                     </span>
                     <button

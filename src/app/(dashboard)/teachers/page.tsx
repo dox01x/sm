@@ -272,7 +272,11 @@ export default function TeachersPage() {
                       })),
                       school
                     );
-                    if (html) printHtml(html);
+                    if (html) {
+                      printHtml(html, {
+                        title: `Faculty ID Cards (${filteredTeachers.length})`,
+                      });
+                    }
                   } catch {
                     toast.error("Failed to prepare ID cards for printing. Please try again.");
                   }

@@ -110,7 +110,7 @@ export function RecentReceiptsCard({
                     </p>
                     <p className="text-[13px] text-text-muted truncate mt-0.5 tabular-nums">
                       {tx.className}
-                      {tx.roll ? ` (${tx.roll})` : ""} Â· #{tx.receiptNumber}
+                      {tx.roll ? ` (${tx.roll})` : ""} · #{tx.receiptNumber}
                     </p>
                   </div>
                   <div className="text-right shrink-0">
@@ -161,7 +161,7 @@ export function RecentReceiptsCard({
                           </span>
                           <span className="block text-[12.5px] text-text-muted tabular-nums">
                             {tx.className}
-                            {tx.roll ? ` Â· Roll ${tx.roll}` : ""}
+                            {tx.roll ? ` · Roll ${tx.roll}` : ""}
                           </span>
                         </button>
                       </td>

@@ -8,7 +8,7 @@ export default function ReportsIndexPage() {
     <div className="space-y-6">
       <PageHeader title={ROUTE_TERMINOLOGY["/reports"]?.title ?? "Reports & Analytics"} />
 
-      <div className="bg-card border border-border rounded-xl overflow-hidden divide-y divide-border">
+      <div className="bg-card border border-border rounded-2xl shadow-[var(--shadow-card)] overflow-hidden divide-y divide-border">
         {REPORT_CATEGORIES.map((cat) => {
           const title = ROUTE_TERMINOLOGY[cat.href]?.title ?? cat.title;
           return (

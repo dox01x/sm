@@ -20,7 +20,7 @@ import {
   renderDocFooter,
 } from '@/lib/print/core';
 import { generateLedgerVoucherHtml } from '@/lib/finance-receipt-template';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Label } from '@/components/ui/label';
@@ -475,6 +475,9 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                 <DialogTitle className="text-base font-semibold text-foreground">
                   New {isIncome ? "Income" : "Expense"} Record
                 </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Enter category, amount, date, payment method, and description for this ledger record.
+                </DialogDescription>
               </DialogHeader>
               <form noValidate onSubmit={handleSubmit} className="space-y-4 pt-2">
                 <div className="grid grid-cols-2 gap-3">

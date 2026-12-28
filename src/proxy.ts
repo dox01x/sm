@@ -36,6 +36,7 @@ const PROTECTED_PREFIXES = [
   "/classes",
   "/subjects",
   "/exams",
+  "/admit-cards",
   "/marks",
   "/results",
   "/finance",
@@ -75,6 +76,23 @@ export async function proxy(request: NextRequest) {
   sanitizedHeaders.delete(INTERNAL_AUTH_HEADER);
 
   try {
+    // Immediately redirect unauthenticated visitors on /portal (excluding /portal/login)
+    // when no portal_session cookie is present, preventing a blank/title flash.
+    if (
+      (pathname === "/portal" || pathname.startsWith("/portal/")) &&
+      pathname !== "/portal/login" &&
+      !request.cookies.get("portal_session")?.value
+    ) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/portal/login";
+      loginUrl.search = "";
+      const redirectResponse = NextResponse.redirect(loginUrl);
+      redirectResponse.headers.set("X-Frame-Options", "DENY");
+      redirectResponse.headers.set("X-Content-Type-Options", "nosniff");
+      redirectResponse.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+      return redirectResponse;
+    }
+
     // Public landing page, student portal routes, document verification routes,
     // and any non-protected route with no Supabase session cookie do not require
     // updateSession()/auth.getUser().
