@@ -6,6 +6,11 @@ import { ChevronRight, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import {
+  CrossfadeIcon,
+  ExpandableSurface,
+  useRubberBand,
+} from "@/components/motion/ux-primitives";
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -91,9 +96,8 @@ function useSidebarContext() {
 /* ─── Shared item styling ───────────────────────────────────── */
 
 const itemBaseClasses = cn(
-  "group/sidebar-item relative flex w-full items-center gap-2.5 rounded-lg px-3",
+  "ux-pressable group/sidebar-item relative flex w-full items-center gap-2.5 rounded-lg px-3",
   "leading-none outline-none select-none whitespace-nowrap",
-  "transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)]",
   "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-sidebar",
   "disabled:pointer-events-none disabled:opacity-40"
 );
@@ -262,18 +266,37 @@ SidebarHeader.displayName = "SidebarHeader";
 export const SidebarNav = React.forwardRef<HTMLDivElement, SidebarNavProps>(
   ({ className, children, ...props }, ref) => {
     const { navId } = useSidebarContext();
+    const { scrollRef, contentRef, canScrollStart, canScrollEnd } =
+      useRubberBand<HTMLDivElement>({ axis: "y", maxOffset: 18 });
+
+    const setMergedRef = React.useCallback(
+      (node: HTMLDivElement | null) => {
+        scrollRef.current = node;
+        if (typeof ref === "function") {
+          ref(node);
+        } else if (ref) {
+          ref.current = node;
+        }
+      },
+      [ref, scrollRef]
+    );
+
     return (
       <div
-        ref={ref}
+        ref={setMergedRef}
         id={navId}
         data-slot="sidebar-nav"
+        data-mask-start={canScrollStart ? "true" : undefined}
+        data-mask-end={canScrollEnd ? "true" : undefined}
         className={cn(
-          "min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain py-3 thin-scrollbar sidebar-nav",
+          "min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain py-3 thin-scrollbar sidebar-nav ux-mask-scroll-y",
           className
         )}
         {...props}
       >
-        {children}
+        <div ref={contentRef} className="min-h-full">
+          {children}
+        </div>
       </div>
     );
   }
@@ -592,17 +615,14 @@ export const SidebarNested = React.forwardRef<
             </span>
           </span>
         </button>
-        {open && (
+        <ExpandableSurface open={open} id={contentId}>
           <div
-            id={contentId}
             data-slot="sidebar-nested-content"
-            className="overflow-hidden animate-in fade-in duration-150"
+            className="relative ml-5 mt-0.5 mb-1 flex flex-col gap-0.5 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-[var(--sidebar-border)]"
           >
-            <div className="relative ml-5 mt-0.5 mb-1 flex flex-col gap-0.5 pl-3 before:absolute before:inset-y-1 before:left-0 before:w-px before:bg-[var(--sidebar-border)]">
-              {children}
-            </div>
+            {children}
           </div>
-        )}
+        </ExpandableSurface>
       </div>
     );
   }
@@ -635,19 +655,19 @@ export const SidebarToggle = React.forwardRef<
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-expanded={!collapsed}
           className={cn(
-            "flex size-8 shrink-0 items-center justify-center rounded-lg outline-none cursor-pointer",
+            "ux-pressable flex size-8 shrink-0 items-center justify-center rounded-lg outline-none cursor-pointer",
             "text-[var(--sidebar-icons)] hover:bg-[var(--sidebar-hover)] hover:text-foreground",
             "focus-visible:ring-2 focus-visible:ring-ring",
-            "transition-colors duration-150",
             className
           )}
           {...props}
         >
-          {collapsed ? (
-            <PanelLeftOpen className="size-4" strokeWidth={1.75} />
-          ) : (
-            <PanelLeftClose className="size-4" strokeWidth={1.75} />
-          )}
+          <CrossfadeIcon
+            active={collapsed}
+            first={<PanelLeftClose className="size-4" strokeWidth={1.75} />}
+            second={<PanelLeftOpen className="size-4" strokeWidth={1.75} />}
+            className="text-[16px]"
+          />
         </button>
       </TooltipTrigger>
       <TooltipContent side="right">

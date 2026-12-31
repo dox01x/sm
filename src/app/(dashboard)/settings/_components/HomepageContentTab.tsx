@@ -181,12 +181,7 @@ export function HomepageContentTab({
       {/* Linked Database Sources */}
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className={SURFACE_SECTION_TITLE}>Synced from existing tables</h2>
-            <p className="text-[13.5px] text-text-secondary mt-1">
-              Institution profile, notices, grading rules, and office working days are pulled automatically from their own database tables.
-            </p>
-          </div>
+          <h2 className={SURFACE_SECTION_TITLE}>Linked data sources</h2>
           <Button
             asChild
             variant="outline"
@@ -253,10 +248,9 @@ export function HomepageContentTab({
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border">
           <h2 className={SURFACE_SECTION_TITLE}>Homepage about section</h2>
-          <p className="text-[13.5px] text-text-secondary mt-1">
-            Edit the About heading, narrative paragraphs, principles, and branches shown on the public homepage. You can use{" "}
-            <code>{"{institution_name}"}</code>, <code>{"{location}"}</code>, or{" "}
-            <code>{"{established_year}"}</code> to pull live values from School Profile.
+          <p className="text-[13px] text-text-muted mt-1">
+            Placeholders: <code>{"{institution_name}"}</code>, <code>{"{location}"}</code>,{" "}
+            <code>{"{established_year}"}</code>
           </p>
         </div>
 

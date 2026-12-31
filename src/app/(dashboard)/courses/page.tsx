@@ -36,6 +36,7 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { SURFACE_CARD } from "@/components/ui/surface";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
+import { compareStudentRoll } from "@/lib/class-normalization";
 import { createClient } from "@/lib/supabase/client";
 import { getDhakaDateString } from "@/lib/date-utils";
 import { useUserRole } from "@/lib/hooks/use-user-role";
@@ -185,7 +186,11 @@ export default function CoursesPage() {
           toast.error("Failed to load students list.");
           return;
         }
-        setStudents((data as Array<{ id: string; name: string; student_id: string | null; roll: string }>) ?? []);
+        setStudents(
+          (((data as Array<{ id: string; name: string; student_id: string | null; roll: string }>) ?? []).sort(
+            (a, b) => compareStudentRoll(a.roll, b.roll)
+          ))
+        );
       } catch {
         toast.error("Failed to load students list.");
       }
@@ -358,7 +363,6 @@ export default function CoursesPage() {
       <PageHeader
         icon={BookMarked}
         title={ROUTE_TERMINOLOGY["/courses"].title}
-        subtitle="Manage parallel courses such as Hifz, Spoken English, and co-curricular programmes separately from academic classes."
         actions={
           canManageCourses ? (
             <Button type="button" onClick={() => setCreateOpen(true)} className="gap-1.5">

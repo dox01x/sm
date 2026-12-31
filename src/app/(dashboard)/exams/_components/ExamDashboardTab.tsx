@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { useQuery } from "@tanstack/react-query";
-import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import {
   ResponsiveContainer,
   BarChart,
@@ -16,47 +15,67 @@ import {
   Tooltip as RechartsTooltip,
 } from "recharts";
 import {
-  Award,
-  Plus,
-  ArrowUpRight,
   AlertCircle,
-  RefreshCw,
-  FileSpreadsheet,
-  CreditCard,
-  ClipboardCheck,
+  Armchair,
+  ArrowUpRight,
+  Award,
+  CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  CreditCard,
+  FileCheck2,
+  FileSpreadsheet,
+  Plus,
+  RefreshCw,
+  SlidersHorizontal,
+  UserCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { queryKeys } from "@/lib/queries/query-keys";
-import { getDhakaDateString } from "@/lib/date-utils";
+import {
+  formatDhakaDate,
+  formatTime12,
+  getDhakaDateString,
+} from "@/lib/date-utils";
 import {
   pickDefaultExamId,
   type ExamDateRange,
 } from "@/lib/exams/exam-status";
 import {
-  filterDisplayClasses,
-  sortClassesByGrade,
-} from "@/lib/class-normalization";
+  computeExamDashboardMetrics,
+  type ExamDashboardClassRow,
+  type ExamDashboardConfigRow,
+  type ExamDashboardMarkRow,
+  type ExamDashboardPayload,
+  type ExamDashboardResultRow,
+  type ExamDashboardScheduleRow,
+  type ExamDashboardStudentRow,
+  type ExamDashboardSubjectRow,
+  type GradeDistributionItem,
+  type ReadinessStageId,
+} from "@/lib/exams/exam-dashboard-metrics";
 import { isNavItemVisible } from "@/lib/rbac";
 import { useUserRole } from "@/lib/hooks/use-user-role";
+import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import type { Exam } from "@/lib/database.types";
 import { cn } from "@/lib/utils";
 import {
   DASH_CARD,
+  DASH_LINK,
   DASH_SECTION_TITLE,
 } from "@/components/dashboard/dashboard-chrome";
-import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
+import {
+  CHART_BAR_CURSOR,
+  DashboardChartTooltip,
+} from "@/components/dashboard/chart-tooltip";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/ui/empty-state";
-import {
-  CHART_BAR_CURSOR,
-  CHART_TOOLTIP_STYLE,
-  CHART_TOOLTIP_ITEM_STYLE,
-  CHART_TOOLTIP_LABEL_STYLE,
-} from "@/components/dashboard/chart-tooltip";
 import {
   Select,
   SelectContent,
@@ -65,124 +84,65 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-interface ClassRow {
-  id: string;
-  name: string;
-  numeric_value: number | null;
-}
-
-interface SubjectRow {
-  id: string;
-  name: string;
-  class_id: string;
-  group_name: string | null;
-}
-
-interface StudentRow {
-  id: string;
-  class_id: string;
-  section_id: string;
-  group_name: string | null;
-}
-
-interface ConfigRow {
-  id: string;
-  exam_id: string;
-  subject_id: string;
-  full_marks: number;
-  weight_percent: number;
-}
-
-interface MarkRow {
-  id: string;
-  student_id: string;
-  subject_id: string;
-  exam_id: string;
-  academic_year: string;
-  total: number;
-}
-
-interface ResultRow {
-  id: string;
-  student_id: string;
-  exam_id: string;
-  academic_year: string;
-  total_marks: number;
-  gpa: number;
-  grade: string;
-}
-
-interface ScheduleRow {
-  id: string;
-  exam_id: string;
-  class_id: string;
-  subject_id: string;
-  exam_date: string;
-}
-
-interface ExamDashboardPayload {
-  currentAcademicYear: string;
-  classes: ClassRow[];
-  subjects: SubjectRow[];
-  students: StudentRow[];
-  configs: ConfigRow[];
-  marks: MarkRow[];
-  results: ResultRow[];
-  schedules: ScheduleRow[];
-  seatPlansCount: number;
-  dutiesCount: number;
-  paperDistCount: number;
-  paperReturnedCount: number;
-}
-
-interface SubjectProgressItem {
-  subjectId: string;
-  subjectName: string;
-  groupName: string | null;
-  enteredCount: number;
-  expectedCount: number;
-  pct: number;
-  status: "Complete" | "Partial" | "Pending" | "No Students";
-}
-
-interface ClassTrackerGroup {
-  classId: string;
-  className: string;
-  studentCount: number;
-  completedSubjects: number;
-  totalSubjects: number;
-  subjects: SubjectProgressItem[];
-}
-
-const GRADE_ORDER = ["A+", "A", "A-", "B", "C", "D", "F"] as const;
-
-const GRADE_COLORS: Record<(typeof GRADE_ORDER)[number], string> = {
-  "A+": "var(--chart-1)",
-  A: "var(--chart-3)",
-  "A-": "var(--chart-2)",
-  B: "var(--chart-6)",
-  C: "var(--chart-7)",
-  D: "var(--chart-4)",
-  F: "var(--chart-5)",
+const STAGE_ICONS: Record<ReadinessStageId, typeof SlidersHorizontal> = {
+  config: SlidersHorizontal,
+  schedule: CalendarDays,
+  seatPlan: Armchair,
+  duties: UserCheck,
+  papers: FileCheck2,
+  publish: Award,
 };
 
-function selectYearRows<T extends { academic_year: string }>(
-  rows: T[],
-  preferredYear: string
-): { rows: T[]; resolvedYear: string } {
-  if (rows.length === 0) return { rows: [], resolvedYear: preferredYear };
-  const matched = rows.filter((r) => r.academic_year === preferredYear);
-  if (matched.length > 0) {
-    return { rows: matched, resolvedYear: preferredYear };
-  }
-  const years = Array.from(
-    new Set(rows.map((r) => r.academic_year).filter(Boolean))
-  ).sort((a, b) => b.localeCompare(a));
-  const latestYear = years[0] || preferredYear;
-  return {
-    rows: latestYear ? rows.filter((r) => r.academic_year === latestYear) : rows,
-    resolvedYear: latestYear,
-  };
+function GradeBarTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: Array<{ payload?: GradeDistributionItem }>;
+}) {
+  if (!active || !payload?.length || !payload[0]?.payload) return null;
+  const item = payload[0].payload;
+  return (
+    <DashboardChartTooltip
+      title={`Grade ${item.grade}`}
+      rows={[
+        {
+          label: "Students",
+          value: item.count.toLocaleString(),
+          color: item.color,
+        },
+        {
+          label: "Share",
+          value: `${item.sharePct.toFixed(1)}%`,
+        },
+      ]}
+    />
+  );
+}
+
+function ExamDashboardSkeleton() {
+  return (
+    <div
+      className="space-y-6"
+      aria-busy="true"
+      aria-label="Loading examination overview"
+    >
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <Skeleton className="h-32 rounded-2xl" />
+        <Skeleton className="h-32 rounded-2xl" />
+        <Skeleton className="h-32 rounded-2xl" />
+        <Skeleton className="h-32 rounded-2xl" />
+      </div>
+      <Skeleton className="h-44 rounded-2xl" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <Skeleton className="lg:col-span-7 h-96 rounded-2xl" />
+        <div className="lg:col-span-5 space-y-5">
+          <Skeleton className="h-72 rounded-2xl" />
+          <Skeleton className="h-56 rounded-2xl" />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function ExamDashboardTab({
@@ -206,9 +166,14 @@ export function ExamDashboardTab({
 }) {
   const [classFilter, setClassFilter] = useState<string>("all");
   const [pendingOnly, setPendingOnly] = useState<boolean>(false);
+  const [expandedClassIds, setExpandedClassIds] = useState<Set<string> | null>(
+    null
+  );
   const prefersReducedMotion = useReducedMotion();
   const { role } = useUserRole();
   const canViewStudents = !role || isNavItemVisible(role, "/students");
+  const canViewResultReports =
+    !role || isNavItemVisible(role, "/reports/results");
   const supabase = useMemo(() => createClient(), []);
   const todayIso = getDhakaDateString();
 
@@ -238,6 +203,8 @@ export function ExamDashboardTab({
 
   useEffect(() => {
     setClassFilter("all");
+    setPendingOnly(false);
+    setExpandedClassIds(null);
   }, [activeExamId]);
 
   const activeExam = useMemo(
@@ -275,61 +242,61 @@ export function ExamDashboardTab({
           .select("current_academic_year")
           .limit(1)
           .maybeSingle(),
-        fetchAllPages<ClassRow>((from, to) =>
+        fetchAllPages<ExamDashboardClassRow>((from, to) =>
           supabase
             .from("classes")
             .select("id, name, numeric_value")
             .order("numeric_value", { ascending: true })
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: ClassRow[] | null;
+            data: ExamDashboardClassRow[] | null;
             error: PostgrestError | null;
           }>
         ),
-        fetchAllPages<SubjectRow>((from, to) =>
+        fetchAllPages<ExamDashboardSubjectRow>((from, to) =>
           supabase
             .from("subjects")
             .select("id, name, class_id, group_name")
             .order("name", { ascending: true })
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: SubjectRow[] | null;
+            data: ExamDashboardSubjectRow[] | null;
             error: PostgrestError | null;
           }>
         ),
-        fetchAllPages<StudentRow>((from, to) =>
+        fetchAllPages<ExamDashboardStudentRow>((from, to) =>
           supabase
             .from("students")
-            .select("id, class_id, section_id, group_name")
+            .select("id, class_id, section_id, group_name, status")
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: StudentRow[] | null;
+            data: ExamDashboardStudentRow[] | null;
             error: PostgrestError | null;
           }>
         ),
-        fetchAllPages<ConfigRow>((from, to) =>
+        fetchAllPages<ExamDashboardConfigRow>((from, to) =>
           supabase
             .from("exam_subject_config")
             .select("id, exam_id, subject_id, full_marks, weight_percent")
             .eq("exam_id", activeExamId)
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: ConfigRow[] | null;
+            data: ExamDashboardConfigRow[] | null;
             error: PostgrestError | null;
           }>
         ),
-        fetchAllPages<MarkRow>((from, to) =>
+        fetchAllPages<ExamDashboardMarkRow>((from, to) =>
           supabase
             .from("marks")
             .select("id, student_id, subject_id, exam_id, academic_year, total")
             .eq("exam_id", activeExamId)
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: MarkRow[] | null;
+            data: ExamDashboardMarkRow[] | null;
             error: PostgrestError | null;
           }>
         ),
-        fetchAllPages<ResultRow>((from, to) =>
+        fetchAllPages<ExamDashboardResultRow>((from, to) =>
           supabase
             .from("results")
             .select(
@@ -338,19 +305,22 @@ export function ExamDashboardTab({
             .eq("exam_id", activeExamId)
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: ResultRow[] | null;
+            data: ExamDashboardResultRow[] | null;
             error: PostgrestError | null;
           }>
         ),
-        fetchAllPages<ScheduleRow>((from, to) =>
+        fetchAllPages<ExamDashboardScheduleRow>((from, to) =>
           supabase
             .from("exam_schedules")
-            .select("id, exam_id, class_id, subject_id, exam_date")
+            .select(
+              "id, exam_id, class_id, subject_id, exam_date, start_time, end_time"
+            )
             .eq("exam_id", activeExamId)
             .order("exam_date", { ascending: true })
+            .order("start_time", { ascending: true })
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: ScheduleRow[] | null;
+            data: ExamDashboardScheduleRow[] | null;
             error: PostgrestError | null;
           }>
         ),
@@ -398,7 +368,7 @@ export function ExamDashboardTab({
         throw new Error(`Exam schedules: ${schedulesRes.error.message}`);
       }
 
-      const fallbackYear = String(new Date().getFullYear());
+      const fallbackYear = todayIso.slice(0, 4);
       const currentAcademicYear =
         schoolRes.data?.current_academic_year?.trim() || fallbackYear;
 
@@ -414,267 +384,21 @@ export function ExamDashboardTab({
         seatPlansCount: seatPlansRes.error ? 0 : (seatPlansRes.count ?? 0),
         dutiesCount: dutiesRes.error ? 0 : (dutiesRes.count ?? 0),
         paperDistCount: paperAllRes.error ? 0 : (paperAllRes.count ?? 0),
-        paperReturnedCount: paperReturnedRes.error ? 0 : (paperReturnedRes.count ?? 0),
+        paperReturnedCount: paperReturnedRes.error
+          ? 0
+          : (paperReturnedRes.count ?? 0),
       };
     },
   });
 
   const computed = useMemo(() => {
     if (!data) return null;
-
-    const studentCountByClassId = new Map<string, number>();
-    const studentsByClassId = new Map<string, StudentRow[]>();
-    for (const s of data.students) {
-      if (!s.class_id) continue;
-      studentCountByClassId.set(
-        s.class_id,
-        (studentCountByClassId.get(s.class_id) ?? 0) + 1
-      );
-      const list = studentsByClassId.get(s.class_id) || [];
-      list.push(s);
-      studentsByClassId.set(s.class_id, list);
-    }
-
-    const displayClasses = sortClassesByGrade(
-      filterDisplayClasses(data.classes, studentCountByClassId)
-    );
-
-    const { rows: scopedMarks, resolvedYear: marksResolvedYear } = selectYearRows(
-      data.marks,
-      data.currentAcademicYear
-    );
-    // Align results to the same academic year as marks whenever marks exist, preventing mixed-year dashboards
-    const targetResultsYear =
-      scopedMarks.length > 0 ? marksResolvedYear : data.currentAcademicYear;
-    const { rows: scopedResults } = selectYearRows(
-      data.results,
-      targetResultsYear
-    );
-
-    const markKeys = new Set<string>();
-    const markedSubjectIds = new Set<string>();
-    for (const m of scopedMarks) {
-      markKeys.add(`${m.student_id}::${m.subject_id}`);
-      markedSubjectIds.add(m.subject_id);
-    }
-
-    const configuredSubjectIds = new Set(data.configs.map((c) => c.subject_id));
-    const hasExamConfigs = configuredSubjectIds.size > 0;
-
-    const subjectsByClassId = new Map<string, SubjectRow[]>();
-    for (const subj of data.subjects) {
-      const list = subjectsByClassId.get(subj.class_id) || [];
-      list.push(subj);
-      subjectsByClassId.set(subj.class_id, list);
-    }
-
-    const classGroups: ClassTrackerGroup[] = [];
-    let totalExaminees = 0;
-    let totalEnteredMarks = 0;
-    let totalExpectedMarks = 0;
-
-    let totalActiveClassesCount = 0;
-
-    for (const cls of displayClasses) {
-      const classStudents = studentsByClassId.get(cls.id) || [];
-      const classSubjects = subjectsByClassId.get(cls.id) || [];
-      if (classStudents.length > 0 && classSubjects.length > 0) {
-        totalActiveClassesCount++;
-      }
-      const configuredForClass = classSubjects.filter((s) =>
-        configuredSubjectIds.has(s.id)
-      );
-      const hasMarksForClass = classSubjects.some((s) =>
-        markedSubjectIds.has(s.id)
-      );
-
-      let trackedSubjects: SubjectRow[] = [];
-      if (configuredForClass.length > 0) {
-        trackedSubjects = configuredForClass;
-      } else if (!hasExamConfigs || hasMarksForClass) {
-        trackedSubjects = classSubjects;
-      }
-
-      if (classStudents.length === 0 || trackedSubjects.length === 0) {
-        continue;
-      }
-
-      const isConfiguredOrActiveClass =
-        configuredForClass.length > 0 || !hasExamConfigs || hasMarksForClass;
-
-      if (isConfiguredOrActiveClass) {
-        totalExaminees += classStudents.length;
-      }
-
-      const subjectItems: SubjectProgressItem[] = trackedSubjects.map((subj) => {
-        const normGroup = (subj.group_name || "").trim();
-        const isGroupSpecific =
-          Boolean(normGroup) &&
-          normGroup.toLowerCase() !== "common" &&
-          normGroup.toLowerCase() !== "none";
-        const applicableStudents = isGroupSpecific
-          ? classStudents.filter(
-              (st) =>
-                (st.group_name || "").trim().toLowerCase() ===
-                normGroup.toLowerCase()
-            )
-          : classStudents;
-
-        const targetCohort = isGroupSpecific
-          ? applicableStudents
-          : classStudents;
-        const expectedCount = targetCohort.length;
-
-        let enteredCount = 0;
-        for (const st of targetCohort) {
-          if (markKeys.has(`${st.id}::${subj.id}`)) {
-            enteredCount++;
-          }
-        }
-
-        const effectiveExpected =
-          expectedCount > 0 ? expectedCount : enteredCount > 0 ? enteredCount : 0;
-
-        totalEnteredMarks += enteredCount;
-        totalExpectedMarks += effectiveExpected;
-
-        const pct =
-          effectiveExpected > 0
-            ? Math.min(
-                100,
-                Math.round((enteredCount / effectiveExpected) * 100)
-              )
-            : 0;
-
-        let status: SubjectProgressItem["status"] = "Pending";
-        if (effectiveExpected === 0) {
-          status = "No Students";
-        } else if (enteredCount >= effectiveExpected) {
-          status = "Complete";
-        } else if (enteredCount > 0) {
-          status = "Partial";
-        }
-
-        return {
-          subjectId: subj.id,
-          subjectName: subj.name,
-          groupName: isGroupSpecific ? normGroup : null,
-          enteredCount,
-          expectedCount: effectiveExpected,
-          pct,
-          status,
-        };
-      });
-
-      const activeSubjects = subjectItems.filter(
-        (s) => s.expectedCount > 0 || s.enteredCount > 0
-      );
-      const completedSubjects = activeSubjects.filter(
-        (s) => s.status === "Complete"
-      ).length;
-
-      classGroups.push({
-        classId: cls.id,
-        className: cls.name,
-        studentCount: classStudents.length,
-        completedSubjects,
-        totalSubjects: activeSubjects.length,
-        subjects: subjectItems,
-      });
-    }
-
-    const marksProgressPct =
-      totalExpectedMarks > 0
-        ? Math.min(
-            100,
-            Math.round((totalEnteredMarks / totalExpectedMarks) * 100)
-          )
-        : 0;
-
-    const resultByStudent = new Map<string, ResultRow>();
-    for (const r of scopedResults) {
-      if (!resultByStudent.has(r.student_id)) {
-        resultByStudent.set(r.student_id, r);
-      }
-    }
-    const dedupedResults = Array.from(resultByStudent.values());
-    const hasResults = dedupedResults.length > 0;
-
-    let passedCount = 0;
-    let gpaSum = 0;
-    const gradeCounts: Record<(typeof GRADE_ORDER)[number], number> = {
-      "A+": 0,
-      A: 0,
-      "A-": 0,
-      B: 0,
-      C: 0,
-      D: 0,
-      F: 0,
-    };
-
-    for (const r of dedupedResults) {
-      const normalizedGrade = (r.grade || "").trim().toUpperCase();
-      let resolvedGrade: (typeof GRADE_ORDER)[number];
-
-      if (Object.hasOwn(gradeCounts, normalizedGrade)) {
-        resolvedGrade = normalizedGrade as (typeof GRADE_ORDER)[number];
-      } else {
-        const gpaVal = Number(r.gpa || 0);
-        if (gpaVal >= 5.0) resolvedGrade = "A+";
-        else if (gpaVal >= 4.0) resolvedGrade = "A";
-        else if (gpaVal >= 3.5) resolvedGrade = "A-";
-        else if (gpaVal >= 3.0) resolvedGrade = "B";
-        else if (gpaVal >= 2.0) resolvedGrade = "C";
-        else if (gpaVal >= 1.0) resolvedGrade = "D";
-        else resolvedGrade = "F";
-      }
-
-      gradeCounts[resolvedGrade]++;
-      if (resolvedGrade !== "F") {
-        passedCount++;
-      }
-      gpaSum += Number(r.gpa || 0);
-    }
-
-    const passRate = hasResults
-      ? Math.round((passedCount / dedupedResults.length) * 1000) / 10
-      : 0;
-    const avgGpa = hasResults ? gpaSum / dedupedResults.length : 0;
-
-    const gradeDistribution = GRADE_ORDER.map((grade) => ({
-      grade,
-      count: gradeCounts[grade],
-      color: GRADE_COLORS[grade],
-    }));
-
-    const totalSubjectsCount = classGroups.reduce(
-      (sum, g) => sum + g.totalSubjects,
-      0
-    );
-    const completedSubjectsCount = classGroups.reduce(
-      (sum, g) => sum + g.completedSubjects,
-      0
-    );
-
-    return {
-      currentAcademicYear: data.currentAcademicYear,
-      totalExaminees,
-      configuredSubjectsCount: data.configs.length,
-      totalEnteredMarks,
-      totalExpectedMarks,
-      marksProgressPct,
-      hasResults,
-      resultsCount: dedupedResults.length,
-      passRate,
-      avgGpa,
-      gradeDistribution,
-      classGroups,
-      totalActiveClassesCount,
-      totalSubjectsCount,
-      completedSubjectsCount,
-      scheduledPapersCount: data.schedules.length,
-    };
-  }, [data]);
+    return computeExamDashboardMetrics(data, {
+      activeExamId,
+      isPublished: Boolean(activeExam?.is_published),
+      todayIso,
+    });
+  }, [data, activeExamId, activeExam?.is_published, todayIso]);
 
   const effectiveClassFilter = useMemo(() => {
     if (!computed || classFilter === "all") return "all";
@@ -683,11 +407,22 @@ export function ExamDashboardTab({
       : "all";
   }, [computed, classFilter]);
 
+  // Scope the Pending toggle count to the active class filter so the badge always matches the visible view
+  const scopedPendingSubjectsCount = useMemo(() => {
+    if (!computed) return 0;
+    if (effectiveClassFilter === "all") return computed.pendingSubjectsCount;
+    const match = computed.classGroups.find(
+      (g) => g.classId === effectiveClassFilter
+    );
+    return match ? match.pendingSubjects : 0;
+  }, [computed, effectiveClassFilter]);
+
   const filteredClassGroups = useMemo(() => {
     if (!computed) return [];
-    return computed.classGroups
+    const filtered = computed.classGroups
       .filter(
-        (g) => effectiveClassFilter === "all" || g.classId === effectiveClassFilter
+        (g) =>
+          effectiveClassFilter === "all" || g.classId === effectiveClassFilter
       )
       .map((g) => {
         if (!pendingOnly) return g;
@@ -697,93 +432,58 @@ export function ExamDashboardTab({
         return { ...g, subjects: remaining };
       })
       .filter((g) => g.subjects.length > 0);
+
+    // Surface lowest-completion bottlenecks first when focusing on pending items
+    if (pendingOnly) {
+      return [...filtered].sort((a, b) => {
+        if (a.completionPct !== b.completionPct) {
+          return a.completionPct - b.completionPct;
+        }
+        return b.pendingSubjects - a.pendingSubjects;
+      });
+    }
+    return filtered;
   }, [computed, effectiveClassFilter, pendingOnly]);
 
-  const kpiItems: ExamKpiItem[] = useMemo(() => {
-    if (!computed) return [];
-    const passDisplay = computed.hasResults
-      ? Number.isInteger(computed.passRate)
-        ? `${computed.passRate}`
-        : computed.passRate.toFixed(1)
-      : "Pending";
+  // Default expansion: show first incomplete class (or all when filtered to 1-2 classes)
+  const resolvedExpandedClassIds = useMemo(() => {
+    if (expandedClassIds !== null) return expandedClassIds;
+    const defaults = new Set<string>();
+    if (filteredClassGroups.length === 0) return defaults;
+    if (effectiveClassFilter !== "all" || filteredClassGroups.length <= 2) {
+      for (const g of filteredClassGroups) defaults.add(g.classId);
+      return defaults;
+    }
+    const firstIncomplete = filteredClassGroups.find(
+      (g) => g.status !== "Complete"
+    );
+    defaults.add((firstIncomplete ?? filteredClassGroups[0]).classId);
+    return defaults;
+  }, [expandedClassIds, filteredClassGroups, effectiveClassFilter]);
 
-    return [
-      {
-        id: "exam-kpi-examinees",
-        label: "Examinees",
-        value: computed.totalExaminees.toLocaleString(),
-        badge: {
-          text: `${computed.classGroups.length} ${
-            computed.classGroups.length === 1 ? "class" : "classes"
-          }`,
-          tone: "neutral",
-        },
-        primaryFact: `${computed.scheduledPapersCount} scheduled paper${
-          computed.scheduledPapersCount === 1 ? "" : "s"
-        }`,
-        secondaryFact: activeExam?.name.replace(/\bSEMESTER\b/g, "Semester"),
-      },
-      {
-        id: "exam-kpi-subjects",
-        label: "Subjects set",
-        value: computed.configuredSubjectsCount.toLocaleString(),
-        badge:
-          computed.configuredSubjectsCount > 0
-            ? { text: "Ready", tone: "accent" }
-            : { text: "Default", tone: "neutral" },
-        primaryFact: "Full marks & weight rules",
-        secondaryFact: "Adjust marks per class",
-        onClick: () => onSelectTab?.("subjectConfig"),
-      },
-      {
-        id: "exam-kpi-marks",
-        label: "Marks entered",
-        value: computed.marksProgressPct,
-        unit: "%",
-        progressPct: computed.marksProgressPct,
-        badge: {
-          text: `${computed.completedSubjectsCount}/${computed.totalSubjectsCount} subjects`,
-          tone:
-            computed.marksProgressPct === 100
-              ? "success"
-              : computed.marksProgressPct > 0
-                ? "warning"
-                : "neutral",
-        },
-        primaryFact: `${computed.totalEnteredMarks.toLocaleString()} of ${computed.totalExpectedMarks.toLocaleString()} entries saved`,
-        href: `/marks?examId=${encodeURIComponent(activeExamId)}`,
-      },
-      {
-        id: "exam-kpi-results",
-        label: "Pass rate",
-        value: passDisplay,
-        unit: computed.hasResults ? "%" : undefined,
-        badge: computed.hasResults
-          ? {
-              text: `Avg GPA ${computed.avgGpa.toFixed(2)}`,
-              tone: "success",
-            }
-          : { text: "Unpublished", tone: "neutral" },
-        primaryFact: computed.hasResults
-          ? `${computed.resultsCount.toLocaleString()} students graded`
-          : "Process results after marks entry",
-        secondaryFact: "Results & marksheets",
-        href: `/results?examId=${encodeURIComponent(activeExamId)}`,
-      },
-    ];
-  }, [computed, activeExam, activeExamId, onSelectTab]);
+  const toggleClassRow = (classId: string) => {
+    setExpandedClassIds((prev) => {
+      const next = new Set(prev ?? resolvedExpandedClassIds);
+      if (next.has(classId)) next.delete(classId);
+      else next.add(classId);
+      return next;
+    });
+  };
+
+  const allVisibleExpanded =
+    filteredClassGroups.length > 0 &&
+    filteredClassGroups.every((g) => resolvedExpandedClassIds.has(g.classId));
+
+  const toggleExpandAllVisible = () => {
+    if (allVisibleExpanded) {
+      setExpandedClassIds(new Set());
+    } else {
+      setExpandedClassIds(new Set(filteredClassGroups.map((g) => g.classId)));
+    }
+  };
 
   if ((loading && exams.length === 0) || isResolvingDefaultExam) {
-    return (
-      <div className="space-y-5">
-        <Skeleton className="h-32 rounded-2xl" />
-        <Skeleton className="h-11 w-full rounded-xl" />
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <Skeleton className="lg:col-span-7 h-80 rounded-2xl" />
-          <Skeleton className="lg:col-span-5 h-80 rounded-2xl" />
-        </div>
-      </div>
-    );
+    return <ExamDashboardSkeleton />;
   }
 
   if (exams.length === 0) {
@@ -791,7 +491,7 @@ export function ExamDashboardTab({
       <EmptyState
         icon={ClipboardCheck}
         title="No examinations created yet"
-        description="Create an exam to set subject marks, seats, room duties, and enter marks."
+        description="Create an exam term to configure subject marks, schedule papers, allocate seats, assign duties, and publish results."
         action={{
           label: "Create first exam",
           icon: Plus,
@@ -803,17 +503,40 @@ export function ExamDashboardTab({
     );
   }
 
+  const encodedExamId = encodeURIComponent(activeExamId);
+  const marksRoute = activeExamId ? `/marks?examId=${encodedExamId}` : "/marks";
+  const resultsRoute = activeExamId
+    ? `/results?examId=${encodedExamId}`
+    : "/results";
+  const publishRoute = activeExamId
+    ? `/results/publish?examId=${encodedExamId}`
+    : "/results/publish";
+  const admitRoute = activeExamId
+    ? `/admit-cards?examId=${encodedExamId}`
+    : "/admit-cards";
+
+  const gradeChartSummary = computed?.hasResults
+    ? `Grade distribution for ${computed.resultsCount} graded students: ${computed.gradeDistribution
+        .filter((g) => g.count > 0)
+        .map((g) => `${g.grade} ${g.count}`)
+        .join(", ")}`
+    : "Grade distribution chart";
+
   return (
     <div className="space-y-6">
       {/* Error state with explicit retry */}
       {isError && (
-        <div className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div
+          role="alert"
+          className="rounded-2xl border border-[var(--danger-border)] bg-[var(--danger-bg)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-start sm:items-center gap-3 min-w-0">
             <AlertCircle
-              className="size-5 text-[var(--danger-text)] shrink-0"
+              className="size-5 text-[var(--danger-text)] shrink-0 mt-0.5 sm:mt-0"
               strokeWidth={1.75}
+              aria-hidden="true"
             />
-            <p className="text-sm font-medium text-foreground truncate">
+            <p className="text-sm font-medium text-foreground break-words">
               {error instanceof Error
                 ? error.message
                 : "Failed to load examination metrics"}
@@ -825,11 +548,12 @@ export function ExamDashboardTab({
             size="sm"
             onClick={() => void refetch()}
             disabled={isFetching}
-            className="gap-1.5 shrink-0 border-border-strong bg-card"
+            className="gap-1.5 shrink-0 border-border-strong bg-card min-h-11 sm:min-h-9"
           >
             <RefreshCw
               className={cn("size-4", isFetching && "animate-spin")}
               strokeWidth={1.75}
+              aria-hidden="true"
             />
             <span>Retry</span>
           </Button>
@@ -837,300 +561,504 @@ export function ExamDashboardTab({
       )}
 
       {/* Loading skeleton */}
-      {isLoading && !computed && (
-        <div className="space-y-5">
-          <Skeleton className="h-32 rounded-2xl" />
-          <Skeleton className="h-11 w-full rounded-xl" />
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <Skeleton className="lg:col-span-7 h-80 rounded-2xl" />
-            <Skeleton className="lg:col-span-5 h-80 rounded-2xl" />
-          </div>
-        </div>
-      )}
+      {isLoading && !computed && <ExamDashboardSkeleton />}
 
       {computed && (
         <>
-          {/* 1. Unified Hairline KPI Strip */}
-          <ExamKpiStrip
-            items={kpiItems}
-            ariaLabel="Selected examination summary metrics"
-          />
-
-          {/* 2. 6-Stage Exam Readiness Pipeline */}
-          {(() => {
-            const configuredClassCount = new Set(
-              data?.configs
-                .map((c) => data.subjects.find((s) => s.id === c.subject_id)?.class_id)
-                .filter(Boolean)
-            ).size;
-            const totalClassCount =
-              computed.totalActiveClassesCount ||
-              computed.classGroups.length ||
-              (data?.classes.length ?? 0);
-            const scheduleDatesCount = new Set((data?.schedules || []).map((s) => s.exam_date)).size;
-            const scheduledSlotsCount = data?.schedules.length ?? 0;
-            const seatCount = data?.seatPlansCount ?? 0;
-            const dutyCount = data?.dutiesCount ?? 0;
-            const paperTotal = data?.paperDistCount ?? 0;
-            const paperRet = data?.paperReturnedCount ?? 0;
-            const isPublished = Boolean(activeExam?.is_published);
-
-            type StageItem = {
-              id: string;
-              label: string;
-              detail: string;
-              done: boolean;
-              partial?: boolean;
-              tab?: string;
-              href?: string;
-            };
-
-            const stages: StageItem[] = [
-              {
-                id: "config",
-                label: "Subjects & marks",
-                detail:
-                  configuredClassCount > 0
-                    ? `${configuredClassCount}/${totalClassCount} classes`
-                    : "Using defaults",
-                done:
-                  totalClassCount > 0 &&
-                  configuredClassCount > 0 &&
-                  configuredClassCount >= totalClassCount,
-                partial:
-                  configuredClassCount > 0 && configuredClassCount < totalClassCount,
-                tab: "subjectConfig",
-              },
-              {
-                id: "schedule",
-                label: "Exam schedule",
-                detail:
-                  scheduleDatesCount > 0
-                    ? `${scheduleDatesCount} date${scheduleDatesCount === 1 ? "" : "s"} · ${scheduledSlotsCount} slot${scheduledSlotsCount === 1 ? "" : "s"}`
-                    : "Not scheduled",
-                done: scheduleDatesCount > 0,
-                tab: "schedule",
-              },
-              {
-                id: "seatPlan",
-                label: "Seat plan",
-                detail:
-                  seatCount > 0
-                    ? `${seatCount} room block${seatCount === 1 ? "" : "s"}`
-                    : "Not allocated",
-                done: seatCount > 0,
-                tab: "seatPlan",
-              },
-              {
-                id: "duties",
-                label: "Exam duty",
-                detail:
-                  dutyCount > 0
-                    ? `${dutyCount} assignment${dutyCount === 1 ? "" : "s"}`
-                    : "Unassigned",
-                done: dutyCount > 0,
-                tab: "examDuties",
-              },
-              {
-                id: "papers",
-                label: "Paper checking",
-                detail:
-                  paperTotal > 0
-                    ? `${paperRet}/${paperTotal} returned`
-                    : "Not distributed",
-                done:
-                  paperTotal > 0 &&
-                  paperRet >= paperTotal &&
-                  (scheduledSlotsCount === 0 || paperTotal >= scheduledSlotsCount),
-                partial:
-                  paperTotal > 0 &&
-                  (paperRet < paperTotal ||
-                    (scheduledSlotsCount > 0 && paperTotal < scheduledSlotsCount)),
-                tab: "paperChecking",
-              },
-              {
-                id: "publish",
-                label: "Marks & publish",
-                detail: isPublished
-                  ? "Published live"
-                  : `${computed.marksProgressPct}% marks entered`,
-                done: isPublished,
-                partial: !isPublished && computed.marksProgressPct > 0,
-                href:
-                  computed.marksProgressPct >= 100
-                    ? `/results/publish?examId=${encodeURIComponent(activeExamId)}`
-                    : `/marks?examId=${encodeURIComponent(activeExamId)}`,
-              },
-            ];
-
-            const completedCount = stages.filter((s) => s.done).length;
-            const nextStage = stages.find((s) => !s.done);
-
-            return (
-              <section
-                aria-label="Examination readiness pipeline"
-                className={cn(DASH_CARD, "overflow-hidden")}
+          {/* 1. CONSOLIDATED HAIRLINE KPI STRIP */}
+          <section aria-label="Examination key metrics">
+            <div
+              className={cn(
+                DASH_CARD,
+                "overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4",
+                "[&>*]:border-border",
+                "max-sm:[&>*:not(:first-child)]:border-t",
+                "sm:max-xl:[&>*:nth-child(2n)]:border-l sm:max-xl:[&>*:nth-child(n+3)]:border-t",
+                "xl:[&>*:not(:first-child)]:border-l"
+              )}
+            >
+              {/* Cell 1: Candidates */}
+              <button
+                type="button"
+                onClick={() => onSelectTab?.("subjectConfig")}
+                className="group flex flex-col p-4 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring cursor-pointer"
               >
-                <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h2 className={DASH_SECTION_TITLE}>Examination readiness</h2>
-                    <Badge
-                      variant={completedCount === stages.length ? "success" : "neutral"}
-                      className="tabular-nums"
-                    >
-                      {completedCount} of {stages.length} complete
-                    </Badge>
-                  </div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {canViewStudents && (
-                      <Button asChild variant="outline" size="sm" className="h-9 rounded-lg border-border-strong bg-card gap-1.5">
-                        <Link
-                          href={
-                            activeExamId
-                              ? `/admit-cards?examId=${encodeURIComponent(activeExamId)}`
-                              : "/admit-cards"
-                          }
-                        >
-                          <CreditCard className="size-3.5 text-text-secondary" strokeWidth={1.75} />
-                          <span>Admit cards</span>
-                        </Link>
-                      </Button>
+                <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+                  <span className="text-[13px] font-semibold text-text-muted group-hover:text-[var(--link)] transition-colors truncate">
+                    Candidates
+                  </span>
+                  <span className="text-xs font-semibold text-text-muted tabular-nums whitespace-nowrap shrink-0">
+                    {computed.classGroups.length}{" "}
+                    {computed.classGroups.length === 1 ? "class" : "classes"}
+                  </span>
+                </div>
+                <p className="kpi-value mt-2.5 text-[26px] sm:text-[31px] leading-[1.08] font-medium tracking-[-0.025em] text-foreground tabular-nums truncate">
+                  {computed.totalExaminees.toLocaleString()}
+                </p>
+                <p className="mt-auto pt-3 text-[13px] text-text-secondary tabular-nums truncate w-full">
+                  {computed.configuredSubjectsCount > 0
+                    ? `${computed.configuredSubjectsCount} subject rules · ${computed.scheduledPapersCount} slots`
+                    : `${computed.totalSubjectsCount} active subjects · ${computed.scheduledPapersCount} slots`}
+                </p>
+              </button>
+
+              {/* Cell 2: Marks entered */}
+              <Link
+                href={marksRoute}
+                className="group flex flex-col p-4 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              >
+                <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+                  <span className="text-[13px] font-semibold text-text-muted group-hover:text-[var(--link)] transition-colors truncate">
+                    Marks entered
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs font-semibold tabular-nums whitespace-nowrap shrink-0",
+                      computed.marksProgressPct >= 100
+                        ? "text-[var(--success-text)]"
+                        : computed.marksProgressPct > 0
+                          ? "text-[var(--warning-text)]"
+                          : "text-text-muted"
                     )}
-                    <Button asChild variant="outline" size="sm" className="h-9 rounded-lg border-border-strong bg-card gap-1.5">
-                      <Link href={`/results?examId=${encodeURIComponent(activeExamId)}`}>
-                        <FileSpreadsheet className="size-3.5 text-text-secondary" strokeWidth={1.75} />
-                        <span>Results</span>
+                  >
+                    {computed.completedSubjectsCount}/
+                    {computed.totalSubjectsCount} subjects
+                  </span>
+                </div>
+                <p className="kpi-value mt-2.5 text-[26px] sm:text-[31px] leading-[1.08] font-medium tracking-[-0.025em] text-foreground tabular-nums truncate">
+                  {computed.marksProgressPct}%
+                </p>
+                <p className="mt-auto pt-3 text-[13px] text-text-secondary tabular-nums truncate w-full">
+                  {computed.totalEnteredMarks.toLocaleString()} of{" "}
+                  {computed.totalExpectedMarks.toLocaleString()} entries
+                </p>
+              </Link>
+
+              {/* Cell 3: Paper checking */}
+              <button
+                type="button"
+                onClick={() => onSelectTab?.("paperChecking")}
+                className="group flex flex-col p-4 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+                  <span className="text-[13px] font-semibold text-text-muted group-hover:text-[var(--link)] transition-colors truncate">
+                    Paper checking
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs font-semibold tabular-nums whitespace-nowrap shrink-0",
+                      computed.paperDistCount > 0 &&
+                        computed.paperReturnedCount >= computed.paperDistCount
+                        ? "text-[var(--success-text)]"
+                        : computed.paperDistCount > 0
+                          ? "text-[var(--warning-text)]"
+                          : "text-text-muted"
+                    )}
+                  >
+                    {computed.paperDistCount > 0
+                      ? `${computed.paperReturnPct}% returned`
+                      : "Not distributed"}
+                  </span>
+                </div>
+                <p className="kpi-value mt-2.5 text-[26px] sm:text-[31px] leading-[1.08] font-medium tracking-[-0.025em] text-foreground tabular-nums truncate">
+                  {computed.paperDistCount > 0
+                    ? `${computed.paperReturnedCount}/${computed.paperDistCount}`
+                    : "—"}
+                </p>
+                <p className="mt-auto pt-3 text-[13px] text-text-secondary tabular-nums truncate w-full">
+                  {computed.paperDistCount === 0
+                    ? "Distribute scripts to examiners"
+                    : computed.paperReturnedCount >= computed.paperDistCount
+                      ? "All distributed scripts returned"
+                      : `${computed.paperDistCount - computed.paperReturnedCount} bundle${computed.paperDistCount - computed.paperReturnedCount === 1 ? "" : "s"} awaiting return`}
+                </p>
+              </button>
+
+              {/* Cell 4: Result standing */}
+              <Link
+                href={resultsRoute}
+                className="group flex flex-col p-4 sm:p-6 text-left min-w-0 transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              >
+                <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+                  <span className="text-[13px] font-semibold text-text-muted group-hover:text-[var(--link)] transition-colors truncate">
+                    Result standing
+                  </span>
+                  <span
+                    className={cn(
+                      "text-xs font-semibold tabular-nums whitespace-nowrap shrink-0",
+                      computed.hasResults
+                        ? computed.passRate >= 80
+                          ? "text-[var(--success-text)]"
+                          : "text-[var(--warning-text)]"
+                        : "text-text-muted"
+                    )}
+                  >
+                    {computed.hasResults
+                      ? `GPA ${computed.avgGpa.toFixed(2)}`
+                      : `Year ${computed.resolvedAcademicYear}`}
+                  </span>
+                </div>
+                <p className="kpi-value mt-2.5 text-[26px] sm:text-[31px] leading-[1.08] font-medium tracking-[-0.025em] text-foreground tabular-nums truncate">
+                  {computed.hasResults
+                    ? `${computed.passRate.toFixed(1)}%`
+                    : activeExam?.is_published
+                      ? "Published"
+                      : "Pending"}
+                </p>
+                <p className="mt-auto pt-3 text-[13px] text-text-secondary tabular-nums truncate w-full">
+                  {computed.hasResults
+                    ? `${computed.aPlusCount} A+ · ${computed.failCount} failed · ${computed.resultsCount.toLocaleString()} graded`
+                    : "Generate results once marks are entered"}
+                </p>
+              </Link>
+            </div>
+          </section>
+
+          {/* 2. 6-STAGE EXAMINATION READINESS PIPELINE */}
+          <section
+            aria-label="Examination readiness pipeline"
+            className={cn(DASH_CARD, "overflow-hidden")}
+          >
+            <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3 min-w-0">
+                <h2 className={DASH_SECTION_TITLE}>Examination readiness</h2>
+                <Badge
+                  variant={
+                    computed.completedStagesCount === computed.stages.length
+                      ? "success"
+                      : "neutral"
+                  }
+                  className="tabular-nums"
+                >
+                  {computed.completedStagesCount} of {computed.stages.length}{" "}
+                  ready
+                </Badge>
+
+                {/* Compact 6-segment progress indicator */}
+                <div
+                  role="progressbar"
+                  aria-label={`Examination readiness: ${computed.completedStagesCount} of ${computed.stages.length} stages ready across ${computed.totalActiveClassesCount} active classes`}
+                  aria-valuemin={0}
+                  aria-valuemax={computed.stages.length}
+                  aria-valuenow={computed.completedStagesCount}
+                  className="hidden sm:flex items-center gap-1"
+                >
+                  {computed.stages.map((stage) => (
+                    <span
+                      key={stage.id}
+                      aria-hidden="true"
+                      className={cn(
+                        "h-1.5 w-6 rounded-full transition-colors duration-200",
+                        stage.done
+                          ? "bg-[var(--success)]"
+                          : stage.partial
+                            ? "bg-[var(--warning)]"
+                            : stage.id === computed.nextStage?.id
+                              ? "bg-primary/60"
+                              : "bg-secondary"
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {canViewStudents && (
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11 sm:min-h-9 h-11 sm:h-9 rounded-lg border-border-strong bg-card gap-1.5"
+                  >
+                    <Link href={admitRoute}>
+                      <CreditCard
+                        className="size-4 text-text-secondary"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                      <span>Admit cards</span>
+                    </Link>
+                  </Button>
+                )}
+
+                <Button
+                  asChild
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11 sm:min-h-9 h-11 sm:h-9 rounded-lg border-border-strong bg-card gap-1.5"
+                >
+                  <Link href={resultsRoute}>
+                    <FileSpreadsheet
+                      className="size-4 text-text-secondary"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <span>Results</span>
+                  </Link>
+                </Button>
+
+                {computed.nextStage ? (
+                  computed.nextStage.href ? (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="min-h-11 sm:min-h-9 h-11 sm:h-9 rounded-lg gap-1.5"
+                    >
+                      <Link href={computed.nextStage.href}>
+                        <span>Continue: {computed.nextStage.label}</span>
+                        <ArrowUpRight
+                          className="size-4"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
                       </Link>
                     </Button>
-                    {nextStage &&
-                      (nextStage.href ? (
-                        <Button asChild size="sm" className="h-9 rounded-lg gap-1.5">
-                          <Link href={nextStage.href}>
-                            <span>Continue: {nextStage.label}</span>
-                            <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
-                          </Link>
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => nextStage.tab && onSelectTab?.(nextStage.tab)}
-                          className="h-9 rounded-lg gap-1.5"
-                        >
-                          <span>Continue: {nextStage.label}</span>
-                          <ArrowUpRight className="size-3.5" strokeWidth={1.75} />
-                        </Button>
-                      ))}
-                  </div>
-                </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() =>
+                        computed.nextStage?.tab &&
+                        onSelectTab?.(computed.nextStage.tab)
+                      }
+                      className="min-h-11 sm:min-h-9 h-11 sm:h-9 rounded-lg gap-1.5"
+                    >
+                      <span>Continue: {computed.nextStage.label}</span>
+                      <ArrowUpRight
+                        className="size-4"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </Button>
+                  )
+                ) : (
+                  <Button
+                    asChild
+                    size="sm"
+                    className="min-h-11 sm:min-h-9 h-11 sm:h-9 rounded-lg gap-1.5"
+                  >
+                    <Link href={publishRoute}>
+                      <span>View published results</span>
+                      <ArrowUpRight
+                        className="size-4"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-border">
-                  {stages.map((stage, idx) => {
-                    const inner = (
-                      <div className="flex flex-col gap-1.5 text-left h-full">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-[12.5px] font-semibold text-text-muted tabular-nums">
-                            Step {idx + 1}
-                          </span>
-                          {stage.done ? (
-                            <CheckCircle2
-                              className="size-4 text-[var(--success)] shrink-0"
-                              strokeWidth={2}
-                            />
-                          ) : stage.partial ? (
-                            <span className="size-2.5 rounded-full bg-[var(--warning)] shrink-0" />
-                          ) : (
-                            <span className="size-2.5 rounded-full border border-border-strong shrink-0" />
-                          )}
-                        </div>
-                        <span className="text-[14px] font-semibold text-foreground group-hover:text-[var(--link)] transition-colors">
-                          {stage.label}
-                        </span>
-                        <span className="text-[13px] text-text-secondary tabular-nums">
-                          {stage.detail}
-                        </span>
-                      </div>
-                    );
+            <div
+              className={cn(
+                "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6",
+                "[&>*]:border-border",
+                "max-sm:[&>*:not(:first-child)]:border-t",
+                "sm:max-lg:[&>*:nth-child(2n)]:border-l sm:max-lg:[&>*:nth-child(n+3)]:border-t",
+                "lg:max-xl:[&>*:not(:nth-child(3n+1))]:border-l lg:max-xl:[&>*:nth-child(n+4)]:border-t",
+                "xl:[&>*:not(:first-child)]:border-l"
+              )}
+            >
+              {computed.stages.map((stage) => {
+                const StageIcon = STAGE_ICONS[stage.id];
+                const isNext = computed.nextStage?.id === stage.id;
+                const statusLabel = stage.done
+                  ? "Ready"
+                  : stage.partial
+                    ? "In progress"
+                    : isNext
+                      ? "Next up"
+                      : "Pending";
 
-                    const cellClass =
-                      "group block w-full p-4 hover:bg-[var(--primary-pale)]/60 dark:hover:bg-[var(--accent)]/40 transition-colors cursor-pointer";
-
-                    return stage.href ? (
-                      <Link key={stage.id} href={stage.href} className={cellClass}>
-                        {inner}
-                      </Link>
-                    ) : (
-                      <button
-                        key={stage.id}
-                        type="button"
-                        onClick={() => stage.tab && onSelectTab?.(stage.tab)}
-                        className={cellClass}
+                const inner = (
+                  <div className="flex flex-col gap-2 text-left h-full">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={cn(
+                          "inline-flex size-8 items-center justify-center rounded-lg border transition-colors",
+                          stage.done
+                            ? "border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-text)]"
+                            : isNext
+                              ? "border-primary/25 bg-[var(--accent)] text-[var(--accent-foreground)]"
+                              : "border-border bg-surface-sunken text-text-secondary"
+                        )}
                       >
-                        {inner}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })()}
+                        <StageIcon
+                          className="size-4"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      </span>
 
-          {/* 3. Operational Overview Grid */}
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 text-xs font-medium",
+                          stage.done
+                            ? "text-[var(--success-text)]"
+                            : stage.partial
+                              ? "text-[var(--warning-text)]"
+                              : isNext
+                                ? "text-[var(--link)]"
+                                : "text-text-muted"
+                        )}
+                      >
+                        {stage.done ? (
+                          <CheckCircle2
+                            className="size-3.5 shrink-0"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                        ) : stage.partial ? (
+                          <Clock
+                            className="size-3.5 shrink-0"
+                            strokeWidth={2}
+                            aria-hidden="true"
+                          />
+                        ) : isNext ? (
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full bg-primary shrink-0"
+                          />
+                        ) : (
+                          <span
+                            aria-hidden="true"
+                            className="size-2 rounded-full border border-border-strong shrink-0"
+                          />
+                        )}
+                        <span>{statusLabel}</span>
+                      </span>
+                    </div>
+
+                    <div className="space-y-0.5 pt-0.5">
+                      <span
+                        className={cn(
+                          "block text-[14px] font-semibold transition-colors",
+                          isNext
+                            ? "text-[var(--link)]"
+                            : "text-foreground group-hover:text-[var(--link)]"
+                        )}
+                      >
+                        {stage.label}
+                      </span>
+                      <span className="block text-[13px] text-text-secondary tabular-nums">
+                        {stage.detail}
+                      </span>
+                    </div>
+                  </div>
+                );
+
+                const cellClass = cn(
+                  "group block w-full p-4 sm:p-5 transition-colors duration-150 motion-reduce:transition-none cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                  isNext
+                    ? "bg-[var(--primary-pale)]/55 dark:bg-[var(--accent)]/35 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]/55"
+                    : "hover:bg-[var(--primary-pale)]/60 dark:hover:bg-[var(--accent)]/40"
+                );
+
+                return stage.href ? (
+                  <Link key={stage.id} href={stage.href} className={cellClass}>
+                    {inner}
+                  </Link>
+                ) : (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    onClick={() => stage.tab && onSelectTab?.(stage.tab)}
+                    className={cellClass}
+                  >
+                    {inner}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* 3. BALANCED 12-COLUMN OPERATIONAL WORKSPACE */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Left (7 cols): Class-wise marks submission */}
+            {/* LEFT (7 cols): Compact Expandable Class-wise Marks Ledger */}
             <section
               aria-label="Class-wise marks submission"
               className={cn(DASH_CARD, "lg:col-span-7 overflow-hidden")}
             >
               <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <h2 className={DASH_SECTION_TITLE}>
                     Class-wise marks submission
                   </h2>
                   <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
                     {computed.completedSubjectsCount} of{" "}
-                    {computed.totalSubjectsCount} subjects completed across{" "}
-                    {computed.classGroups.length}{" "}
-                    {computed.classGroups.length === 1 ? "class" : "classes"}
+                    {computed.totalSubjectsCount} subjects complete
+                    {computed.pendingSubjectsCount > 0
+                      ? ` · ${computed.pendingSubjectsCount} remaining`
+                      : " · All complete"}
                   </p>
                 </div>
 
                 {computed.classGroups.length > 0 && (
                   <div className="flex items-center gap-2 flex-wrap">
+                    {/* Fast 2-way All / Pending switcher */}
+                    <div
+                      role="group"
+                      aria-label="Filter marks by completion status"
+                      className="inline-flex items-center rounded-lg border border-border-strong bg-background p-0.5"
+                    >
+                      <button
+                        type="button"
+                        aria-pressed={!pendingOnly}
+                        onClick={() => {
+                          setPendingOnly(false);
+                          setExpandedClassIds(null);
+                        }}
+                        className={cn(
+                          "px-3 min-h-10 sm:min-h-8 rounded-md text-[13px] font-medium transition-colors cursor-pointer",
+                          !pendingOnly
+                            ? "bg-primary text-primary-foreground"
+                            : "text-text-secondary hover:text-foreground"
+                        )}
+                      >
+                        All
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={pendingOnly}
+                        onClick={() => {
+                          setPendingOnly(true);
+                          setExpandedClassIds(null);
+                        }}
+                        className={cn(
+                          "px-3 min-h-10 sm:min-h-8 rounded-md text-[13px] font-medium transition-colors cursor-pointer tabular-nums",
+                          pendingOnly
+                            ? "bg-primary text-primary-foreground"
+                            : "text-text-secondary hover:text-foreground"
+                        )}
+                      >
+                        Pending
+                        {scopedPendingSubjectsCount > 0
+                          ? ` (${scopedPendingSubjectsCount})`
+                          : ""}
+                      </button>
+                    </div>
+
                     <Select
                       value={effectiveClassFilter}
-                      onValueChange={setClassFilter}
+                      onValueChange={(value) => {
+                        setClassFilter(value);
+                        setExpandedClassIds(null);
+                      }}
                     >
                       <SelectTrigger
                         aria-label="Filter marks submission by class"
-                        className="h-9 w-[150px] rounded-lg border-border-strong bg-card text-[13px]"
+                        className="h-11 sm:h-9 w-[148px] rounded-lg border-border-strong bg-card text-[13px]"
                       >
                         <SelectValue placeholder="All classes" />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent align="end">
                         <SelectItem value="all">All classes</SelectItem>
                         {computed.classGroups.map((g) => (
                           <SelectItem key={g.classId} value={g.classId}>
                             {g.className}
                           </SelectItem>
                         ))}
-                      </SelectContent>
-                    </Select>
-
-                    <Select
-                      value={pendingOnly ? "pending" : "all"}
-                      onValueChange={(v) => setPendingOnly(v === "pending")}
-                    >
-                      <SelectTrigger
-                        aria-label="Filter marks submission by status"
-                        size="sm"
-                        className="h-9 w-[144px] rounded-lg border-border-strong bg-card text-[13px]"
-                      >
-                        <SelectValue placeholder="All subjects" />
-                      </SelectTrigger>
-                      <SelectContent align="end">
-                        <SelectItem value="all">All subjects</SelectItem>
-                        <SelectItem value="pending">Pending only</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1140,14 +1068,15 @@ export function ExamDashboardTab({
               {computed.classGroups.length === 0 ? (
                 <div className="py-12 px-5 text-center space-y-3">
                   <p className="text-[14px] text-text-muted">
-                    No classes or subjects added for this exam yet.
+                    No active classes or subjects are linked to this examination
+                    yet.
                   </p>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={() => onSelectTab?.("subjectConfig")}
-                    className="border-border-strong"
+                    className="border-border-strong min-h-11 sm:min-h-9"
                   >
                     Configure subjects
                   </Button>
@@ -1159,6 +1088,7 @@ export function ExamDashboardTab({
                       <CheckCircle2
                         className="size-7 text-[var(--success-text)] mx-auto"
                         strokeWidth={1.75}
+                        aria-hidden="true"
                       />
                       <p className="text-[14px] font-medium text-foreground">
                         All subjects in this view have complete marks
@@ -1176,242 +1106,694 @@ export function ExamDashboardTab({
                     onClick={() => {
                       setClassFilter("all");
                       setPendingOnly(false);
+                      setExpandedClassIds(null);
                     }}
+                    className="min-h-11 sm:min-h-9"
                   >
                     {pendingOnly ? "Show all subjects" : "Show all classes"}
                   </Button>
                 </div>
               ) : (
-                <div className="divide-y divide-border">
-                  {filteredClassGroups.map((group) => {
-                    const allDone =
-                      group.totalSubjects > 0 &&
-                      group.completedSubjects === group.totalSubjects;
-                    return (
-                      <div key={group.classId}>
-                        <div className="px-5 sm:px-6 py-3 bg-background/60 border-b border-border flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <span className="text-[14px] font-semibold text-foreground truncate">
-                              {group.className}
-                            </span>
-                            <span className="text-[13px] text-text-muted tabular-nums">
-                              · {group.studentCount} students
-                            </span>
-                          </div>
-                          <Badge
-                            variant={
-                              allDone
-                                ? "success"
-                                : group.completedSubjects > 0
-                                  ? "warning"
-                                  : "neutral"
-                            }
-                            className="tabular-nums shrink-0"
+                <>
+                  {filteredClassGroups.length > 1 && (
+                    <div className="px-5 sm:px-6 py-1.5 bg-surface-sunken/70 border-b border-border flex items-center justify-between gap-2 text-xs text-text-muted">
+                      <span className="tabular-nums">
+                        Showing {filteredClassGroups.length}{" "}
+                        {filteredClassGroups.length === 1 ? "class" : "classes"}
+                        {pendingOnly ? " · lowest completion first" : ""}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={toggleExpandAllVisible}
+                        className="font-medium text-[var(--link)] hover:underline cursor-pointer min-h-11 sm:min-h-8 inline-flex items-center"
+                      >
+                        {allVisibleExpanded ? "Collapse all" : "Expand all"}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="divide-y divide-border">
+                    {filteredClassGroups.map((group) => {
+                      const isExpanded = resolvedExpandedClassIds.has(
+                        group.classId
+                      );
+                      const panelId = `class-subjects-${group.classId}`;
+                      const statusVariant =
+                        group.status === "Complete"
+                          ? "success"
+                          : group.status === "In progress"
+                            ? "warning"
+                            : "neutral";
+                      const classFillScale =
+                        Math.max(
+                          group.completionPct,
+                          group.enteredMarks > 0 ? 5 : 0
+                        ) / 100;
+
+                      return (
+                        <div key={group.classId}>
+                          <button
+                            type="button"
+                            aria-expanded={isExpanded}
+                            aria-controls={panelId}
+                            onClick={() => toggleClassRow(group.classId)}
+                            className="group w-full px-5 sm:px-6 py-3.5 min-h-12 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 text-left transition-colors duration-150 motion-reduce:transition-none hover:bg-[var(--primary-pale)]/55 dark:hover:bg-[var(--accent)]/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring cursor-pointer"
                           >
-                            {group.completedSubjects}/{group.totalSubjects} done
-                          </Badge>
-                        </div>
-
-                        <div className="divide-y divide-border">
-                          {group.subjects.map((subj) => {
-                            const statusVariant =
-                              subj.status === "Complete"
-                                ? "success"
-                                : subj.status === "Partial"
-                                  ? "warning"
-                                  : "neutral";
-                            const marksHref = `/marks?examId=${encodeURIComponent(
-                              activeExamId
-                            )}&classId=${encodeURIComponent(
-                              group.classId
-                            )}&subjectId=${encodeURIComponent(subj.subjectId)}`;
-
-                            return (
-                              <Link
-                                key={subj.subjectId}
-                                href={marksHref}
-                                className="group flex items-center justify-between gap-3 px-5 sm:px-6 py-3 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] transition-colors"
-                              >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="text-[14px] font-medium text-foreground group-hover:text-[var(--link)] transition-colors truncate">
-                                      {subj.subjectName}
-                                    </span>
-                                    {subj.groupName && (
-                                      <Badge
-                                        variant="outline"
-                                        className="h-5 px-1.5 text-[13px]"
-                                      >
-                                        {subj.groupName}
-                                      </Badge>
-                                    )}
-                                  </div>
-                                  <div className="flex items-center gap-2.5 mt-1.5">
-                                    <div className="flex-1 max-w-[180px] h-1.5 rounded-full bg-secondary overflow-hidden">
-                                      <div
-                                        className="h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none"
-                                        style={{
-                                          width: `${Math.max(
-                                            subj.pct,
-                                            subj.enteredCount > 0 ? 5 : 0
-                                          )}%`,
-                                          backgroundColor:
-                                            subj.status === "Complete"
-                                              ? "var(--chart-3)"
-                                              : subj.status === "Partial"
-                                                ? "var(--chart-4)"
-                                                : "var(--chart-7)",
-                                        }}
-                                      />
-                                    </div>
-                                    <span className="text-[13px] text-text-muted tabular-nums">
-                                      {subj.enteredCount}/{subj.expectedCount}
-                                    </span>
-                                  </div>
+                            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                              {isExpanded ? (
+                                <ChevronDown
+                                  className="size-4 text-text-muted shrink-0"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <ChevronRight
+                                  className="size-4 text-text-muted shrink-0"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <span className="text-[14.5px] font-semibold text-foreground group-hover:text-[var(--link)] transition-colors truncate">
+                                    {group.className}
+                                  </span>
+                                  <span className="text-[13px] text-text-muted tabular-nums whitespace-nowrap">
+                                    {group.studentCount} students
+                                  </span>
                                 </div>
+                              </div>
+                            </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
-                                  <Badge variant={statusVariant}>
-                                    {subj.status}
-                                  </Badge>
-                                  <ArrowUpRight
-                                    className="size-4 text-text-muted group-hover:text-[var(--link)] group-hover:translate-x-1 transition-transform motion-reduce:transition-none"
-                                    strokeWidth={1.75}
+                            <div className="flex items-center gap-3 sm:gap-4 shrink-0 ml-6 sm:ml-0">
+                              <div className="flex items-center gap-2">
+                                <div className="w-20 sm:w-24 h-1.5 rounded-full bg-secondary overflow-hidden">
+                                  <div
+                                    className="h-full w-full rounded-full origin-left transition-transform duration-200 motion-reduce:transition-none"
+                                    style={{
+                                      transform: `scaleX(${classFillScale})`,
+                                      backgroundColor:
+                                        group.status === "Complete"
+                                          ? "var(--success)"
+                                          : group.status === "In progress"
+                                            ? "var(--primary)"
+                                            : "var(--chart-7)",
+                                    }}
                                   />
                                 </div>
-                              </Link>
-                            );
-                          })}
+                                <span className="text-[13px] font-medium text-foreground tabular-nums w-9 text-right">
+                                  {group.completionPct}%
+                                </span>
+                              </div>
+
+                              <Badge
+                                variant={statusVariant}
+                                className="tabular-nums"
+                              >
+                                {pendingOnly
+                                  ? `${group.subjects.length} pending`
+                                  : `${group.completedSubjects}/${group.totalSubjects}`}
+                              </Badge>
+                            </div>
+                          </button>
+
+                          {isExpanded && (
+                            <div
+                              id={panelId}
+                              className="border-t border-border bg-surface-sunken/40 divide-y divide-border/80"
+                            >
+                              {group.subjects.map((subj) => {
+                                const subjVariant =
+                                  subj.status === "Complete"
+                                    ? "success"
+                                    : subj.status === "Partial"
+                                      ? "warning"
+                                      : "neutral";
+                                const marksHref = `/marks?examId=${encodedExamId}&classId=${encodeURIComponent(
+                                  group.classId
+                                )}&subjectId=${encodeURIComponent(
+                                  subj.subjectId
+                                )}`;
+                                const subjFillScale =
+                                  Math.max(
+                                    subj.pct,
+                                    subj.enteredCount > 0 ? 5 : 0
+                                  ) / 100;
+
+                                return (
+                                  <Link
+                                    key={subj.subjectId}
+                                    href={marksHref}
+                                    className="group flex items-center justify-between gap-3 pl-10 sm:pl-12 pr-5 sm:pr-6 py-3 min-h-12 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-[13.5px] font-medium text-foreground group-hover:text-[var(--link)] transition-colors truncate">
+                                          {subj.subjectName}
+                                        </span>
+                                        {subj.groupName && (
+                                          <Badge
+                                            variant="outline"
+                                            className="h-6 px-1.5 text-xs"
+                                          >
+                                            {subj.groupName}
+                                          </Badge>
+                                        )}
+                                      </div>
+                                      <div className="flex items-center gap-2.5 mt-1">
+                                        <div className="flex-1 max-w-[150px] h-1.5 rounded-full bg-secondary overflow-hidden">
+                                          <div
+                                            className="h-full w-full rounded-full origin-left transition-transform duration-200 motion-reduce:transition-none"
+                                            style={{
+                                              transform: `scaleX(${subjFillScale})`,
+                                              backgroundColor:
+                                                subj.status === "Complete"
+                                                  ? "var(--chart-3)"
+                                                  : subj.status === "Partial"
+                                                    ? "var(--chart-4)"
+                                                    : "var(--chart-7)",
+                                            }}
+                                          />
+                                        </div>
+                                        <span className="text-xs text-text-muted tabular-nums">
+                                          {subj.enteredCount}/
+                                          {subj.expectedCount}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <Badge variant={subjVariant}>
+                                        {subj.status}
+                                      </Badge>
+                                      <ArrowUpRight
+                                        className="size-4 text-text-muted group-hover:text-[var(--link)] transition-colors"
+                                        strokeWidth={1.75}
+                                        aria-hidden="true"
+                                      />
+                                    </div>
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
             </section>
 
-            {/* Right (5 cols): Grade distribution */}
-            <section
-              aria-label="Grade distribution"
-              className={cn(DASH_CARD, "lg:col-span-5 overflow-hidden")}
-            >
-              <div className="px-5 sm:px-6 py-4 border-b border-border flex items-center justify-between gap-2">
-                <div>
-                  <h2 className={DASH_SECTION_TITLE}>Grade distribution</h2>
-                  <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
-                    {computed.hasResults
-                      ? `${computed.resultsCount.toLocaleString()} students graded`
-                      : "Results not yet processed"}
-                  </p>
+            {/* RIGHT (5 cols): Dual Analytical & Exam-Day Logistics Stack */}
+            <div className="lg:col-span-5 space-y-5 min-w-0">
+              {/* Card A: Grade distribution & standing */}
+              <section
+                aria-label="Grade distribution"
+                className={cn(DASH_CARD, "overflow-hidden")}
+              >
+                <div className="px-5 sm:px-6 py-4 border-b border-border flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className={DASH_SECTION_TITLE}>Grade distribution</h2>
+                    <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
+                      {computed.hasResults
+                        ? `${computed.resultsCount.toLocaleString()} students graded`
+                        : "Results not yet processed"}
+                    </p>
+                  </div>
+                  <Link
+                    href={resultsRoute}
+                    className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+                  >
+                    Open results
+                  </Link>
                 </div>
-                {computed.hasResults && (
-                  <Badge variant="success" className="tabular-nums">
-                    GPA {computed.avgGpa.toFixed(2)}
-                  </Badge>
-                )}
-              </div>
 
-              <div className="p-5 sm:p-6">
                 {!computed.hasResults ? (
-                  <div className="py-12 text-center space-y-3">
-                    <div className="size-10 rounded-lg bg-[var(--accent)] flex items-center justify-center mx-auto text-[var(--accent-foreground)]">
-                      <Award className="size-5" strokeWidth={1.75} />
+                  <div className="p-6 text-center space-y-3">
+                    <div className="size-10 rounded-xl bg-[var(--accent)] flex items-center justify-center mx-auto text-[var(--accent-foreground)]">
+                      <Award
+                        className="size-5"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                     </div>
-                    <p className="text-[14px] font-medium text-foreground">
-                      No results generated yet
-                    </p>
-                    <p className="text-[13px] text-text-muted max-w-xs mx-auto">
-                      Once teachers finish entering subject marks, process and
-                      publish results to inspect grade spread.
-                    </p>
-                    <Button
-                      asChild
-                      variant="outline"
-                      size="sm"
-                      className="border-border-strong"
-                    >
-                      <Link
-                        href={`/results?examId=${encodeURIComponent(
-                          activeExamId
-                        )}`}
+                    <div className="space-y-1">
+                      <p className="text-[14.5px] font-semibold text-foreground">
+                        No results processed yet
+                      </p>
+                      <p className="text-[13px] text-text-muted max-w-xs mx-auto tabular-nums">
+                        {computed.marksProgressPct > 0
+                          ? `${computed.marksProgressPct}% of subject marks are entered. Process results when teachers finish submitting.`
+                          : "Once teachers enter subject marks, process results to review pass rate and grade distribution."}
+                      </p>
+                    </div>
+                    <div className="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="border-border-strong min-h-11 sm:min-h-9"
                       >
-                        Process results
-                      </Link>
-                    </Button>
+                        <Link href={resultsRoute}>Process results</Link>
+                      </Button>
+                    </div>
                   </div>
                 ) : (
-                  <div className="space-y-5">
-                    <div className="h-64 w-full min-w-0">
-                      <ResponsiveContainer
-                        width="100%"
-                        height={256}
-                        minWidth={0}
-                      >
-                        <BarChart
-                          data={computed.gradeDistribution}
-                          margin={{ top: 8, right: 8, left: -20, bottom: 0 }}
+                  <div>
+                    {/* Flush hairline 4-stat standing strip (no nested card border) */}
+                    <dl className="grid grid-cols-2 sm:grid-cols-4 border-b border-border divide-y sm:divide-y-0 sm:divide-x divide-border bg-surface-sunken/40">
+                      <div className="px-3 py-3 text-center">
+                        <dt className="text-xs font-medium text-text-muted">
+                          Pass rate
+                        </dt>
+                        <dd className="text-[15px] font-semibold text-[var(--success-text)] tabular-nums mt-0.5">
+                          {computed.passRate.toFixed(1)}%
+                        </dd>
+                      </div>
+                      <div className="px-3 py-3 text-center max-sm:border-l max-sm:border-border">
+                        <dt className="text-xs font-medium text-text-muted">
+                          Avg GPA
+                        </dt>
+                        <dd className="text-[15px] font-semibold text-foreground tabular-nums mt-0.5">
+                          {computed.avgGpa.toFixed(2)}
+                        </dd>
+                      </div>
+                      <div className="px-3 py-3 text-center">
+                        <dt className="text-xs font-medium text-text-muted">
+                          A+ grades
+                        </dt>
+                        <dd className="text-[15px] font-semibold text-[var(--link)] tabular-nums mt-0.5">
+                          {computed.aPlusCount}
+                        </dd>
+                      </div>
+                      <div className="px-3 py-3 text-center max-sm:border-l max-sm:border-border">
+                        <dt className="text-xs font-medium text-text-muted">
+                          Failed
+                        </dt>
+                        <dd
+                          className={cn(
+                            "text-[15px] font-semibold tabular-nums mt-0.5",
+                            computed.failCount > 0
+                              ? "text-[var(--danger-text)]"
+                              : "text-text-muted"
+                          )}
                         >
-                          <CartesianGrid
-                            stroke="var(--border)"
-                            strokeDasharray="3 3"
-                            vertical={false}
-                            opacity={0.75}
-                          />
-                          <XAxis
-                            dataKey="grade"
-                            tick={{ fill: "var(--text-muted)", fontSize: 12 }}
-                            tickLine={false}
-                            axisLine={false}
-                          />
-                          <YAxis
-                            allowDecimals={false}
-                            tick={{ fill: "var(--text-muted)", fontSize: 11 }}
-                            tickLine={false}
-                            axisLine={false}
-                          />
-                          <RechartsTooltip
-                            cursor={CHART_BAR_CURSOR}
-                            contentStyle={CHART_TOOLTIP_STYLE}
-                            itemStyle={CHART_TOOLTIP_ITEM_STYLE}
-                            labelStyle={CHART_TOOLTIP_LABEL_STYLE}
-                            formatter={(value) => [value ?? 0, "Students"]}
-                          />
-                          <Bar
-                            dataKey="count"
-                            radius={[6, 6, 0, 0]}
-                            isAnimationActive={!prefersReducedMotion}
+                          {computed.failCount}
+                        </dd>
+                      </div>
+                    </dl>
+
+                    <div
+                      className="p-5 sm:p-6"
+                      role="img"
+                      aria-label={gradeChartSummary}
+                    >
+                      <div className="h-52 w-full min-w-0">
+                        <ResponsiveContainer
+                          width="100%"
+                          height={208}
+                          minWidth={0}
+                        >
+                          <BarChart
+                            data={computed.gradeDistribution}
+                            margin={{ top: 6, right: 6, left: -22, bottom: 0 }}
                           >
-                            {computed.gradeDistribution.map((entry) => (
-                              <Cell key={entry.grade} fill={entry.color} />
-                            ))}
-                          </Bar>
-                        </BarChart>
-                      </ResponsiveContainer>
+                            <CartesianGrid
+                              stroke="var(--border)"
+                              strokeDasharray="3 3"
+                              vertical={false}
+                              opacity={0.75}
+                            />
+                            <XAxis
+                              dataKey="grade"
+                              tick={{ fill: "var(--text-muted)", fontSize: 12 }}
+                              tickLine={false}
+                              axisLine={false}
+                            />
+                            <YAxis
+                              allowDecimals={false}
+                              tick={{ fill: "var(--text-muted)", fontSize: 11 }}
+                              tickLine={false}
+                              axisLine={false}
+                            />
+                            <RechartsTooltip
+                              cursor={CHART_BAR_CURSOR}
+                              content={<GradeBarTooltip />}
+                            />
+                            <Bar
+                              dataKey="count"
+                              radius={[6, 6, 0, 0]}
+                              isAnimationActive={!prefersReducedMotion}
+                            >
+                              {computed.gradeDistribution.map((entry) => (
+                                <Cell key={entry.grade} fill={entry.color} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-4 sm:grid-cols-7 gap-2 sm:gap-0 sm:rounded-xl sm:border sm:border-border sm:divide-x sm:divide-border sm:overflow-hidden">
-                      {computed.gradeDistribution.map((item) => (
+                    {/* Flush bottom hairline grade tally */}
+                    <div className="border-t border-border grid grid-cols-4 sm:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-border bg-surface-sunken/30">
+                      {computed.gradeDistribution.map((item, idx) => (
                         <div
                           key={item.grade}
-                          className="py-2.5 px-1.5 text-center bg-card max-sm:rounded-lg max-sm:border max-sm:border-border"
+                          className={cn(
+                            "py-2.5 px-1 text-center",
+                            idx % 4 !== 0 && "max-sm:border-l max-sm:border-border"
+                          )}
                         >
                           <span
-                            className="text-[13px] font-semibold block"
+                            className="text-xs font-semibold block"
                             style={{ color: item.color }}
                           >
                             {item.grade}
                           </span>
-                          <span className="text-[14px] font-semibold text-foreground tabular-nums">
+                          <span className="text-[14px] font-semibold text-foreground tabular-nums block">
                             {item.count}
+                          </span>
+                          <span className="text-xs text-text-muted tabular-nums block">
+                            {Math.round(item.sharePct)}%
                           </span>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
+              </section>
+
+              {/* Card B: Exam schedule & hall logistics */}
+              <section
+                aria-label="Exam schedule and hall logistics"
+                className={cn(DASH_CARD, "overflow-hidden")}
+              >
+                <div className="px-5 sm:px-6 py-4 border-b border-border flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <h2 className={DASH_SECTION_TITLE}>
+                      Schedule &amp; logistics
+                    </h2>
+                    {computed.scheduleFocus.mode === "today" && (
+                      <Badge variant="default" dot>
+                        Today
+                      </Badge>
+                    )}
+                    {computed.scheduleFocus.mode === "upcoming" && (
+                      <Badge variant="info">Upcoming</Badge>
+                    )}
+                    {computed.scheduleFocus.mode === "past" && (
+                      <Badge variant="neutral">Completed</Badge>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab?.("schedule")}
+                    className={cn(
+                      DASH_LINK,
+                      "whitespace-nowrap shrink-0 cursor-pointer"
+                    )}
+                  >
+                    Full schedule
+                  </button>
+                </div>
+
+                {computed.scheduleFocus.mode === "none" ? (
+                  <div className="px-5 sm:px-6 py-7 text-center space-y-2.5">
+                    <p className="text-[14px] font-medium text-foreground">
+                      No exam dates scheduled yet
+                    </p>
+                    <p className="text-[13px] text-text-muted">
+                      Add dates and shifts to generate admit cards, hall seats,
+                      and invigilation rosters.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onSelectTab?.("schedule")}
+                      className="border-border-strong min-h-11 sm:min-h-9"
+                    >
+                      Set up schedule
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {computed.scheduleFocus.days.map((day) => {
+                      const visibleSlots = day.slots.slice(0, 4);
+                      const hiddenCount = Math.max(
+                        0,
+                        day.slots.length - visibleSlots.length
+                      );
+
+                      return (
+                        <div key={day.date} className="px-5 sm:px-6 py-4">
+                          <div className="flex items-center justify-between gap-2 mb-2.5">
+                            <span className="text-[13.5px] font-semibold text-foreground tabular-nums">
+                              {formatDhakaDate(day.date, {
+                                weekday: "short",
+                                day: "2-digit",
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                            <span className="text-xs text-text-muted tabular-nums">
+                              {day.slots.length}{" "}
+                              {day.slots.length === 1 ? "paper" : "papers"}
+                            </span>
+                          </div>
+
+                          <ul className="space-y-2">
+                            {visibleSlots.map((slot) => {
+                              const timeWindow = slot.startTime
+                                ? slot.endTime
+                                  ? `${formatTime12(slot.startTime)} – ${formatTime12(slot.endTime)}`
+                                  : formatTime12(slot.startTime)
+                                : "";
+
+                              return (
+                                <li
+                                  key={slot.id}
+                                  className="flex items-center justify-between gap-3 text-[13.5px]"
+                                >
+                                  <div className="min-w-0 flex items-center gap-2">
+                                    <Badge
+                                      variant="neutral"
+                                      className="h-6 px-2 text-xs shrink-0"
+                                    >
+                                      {slot.className}
+                                    </Badge>
+                                    <span className="font-medium text-foreground truncate">
+                                      {slot.subjectName}
+                                    </span>
+                                  </div>
+                                  {timeWindow && (
+                                    <span className="text-xs text-text-muted tabular-nums whitespace-nowrap shrink-0">
+                                      {timeWindow}
+                                    </span>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ul>
+
+                          {hiddenCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => onSelectTab?.("schedule")}
+                              className="mt-1.5 min-h-11 sm:min-h-8 inline-flex items-center text-xs font-medium text-[var(--link)] hover:underline cursor-pointer"
+                            >
+                              +{hiddenCount} more{" "}
+                              {hiddenCount === 1 ? "paper" : "papers"} on this
+                              date
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Bottom 3-column Logistics Quick Strip */}
+                <div className="border-t border-border grid grid-cols-3 divide-x divide-border bg-surface-sunken/40">
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab?.("seatPlan")}
+                    className="group py-3 px-3 min-h-12 text-left transition-colors hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                  >
+                    <span className="block text-xs font-medium text-text-muted group-hover:text-[var(--link)] transition-colors truncate">
+                      Seat blocks
+                    </span>
+                    <span className="block text-[15px] font-semibold text-foreground tabular-nums mt-0.5">
+                      {computed.seatPlansCount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab?.("examDuties")}
+                    className="group py-3 px-3 min-h-12 text-left transition-colors hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                  >
+                    <span className="block text-xs font-medium text-text-muted group-hover:text-[var(--link)] transition-colors truncate">
+                      Duty roster
+                    </span>
+                    <span className="block text-[15px] font-semibold text-foreground tabular-nums mt-0.5">
+                      {computed.dutiesCount}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab?.("paperChecking")}
+                    className="group py-3 px-3 min-h-12 text-left transition-colors hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring cursor-pointer"
+                  >
+                    <span className="block text-xs font-medium text-text-muted group-hover:text-[var(--link)] transition-colors truncate">
+                      Scripts returned
+                    </span>
+                    <span className="block text-[15px] font-semibold text-foreground tabular-nums mt-0.5">
+                      {computed.paperReturnedCount}/{computed.paperDistCount}
+                    </span>
+                  </button>
+                </div>
+              </section>
+            </div>
+          </div>
+
+          {/* 4. CLASS-WISE RESULT SUMMARY TABLE (Only rendered when graded results exist) */}
+          {computed.classResultSummaries.length > 0 && (
+            <section
+              aria-label="Class-wise result summary"
+              className={cn(DASH_CARD, "overflow-hidden")}
+            >
+              <div className="px-5 sm:px-6 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className={DASH_SECTION_TITLE}>
+                    Class-wise result summary
+                  </h2>
+                  <p className="text-[13px] text-text-muted mt-0.5 tabular-nums">
+                    Academic year {computed.resolvedAcademicYear} ·{" "}
+                    {computed.classResultSummaries.length}{" "}
+                    {computed.classResultSummaries.length === 1
+                      ? "class"
+                      : "classes"}{" "}
+                    graded
+                  </p>
+                </div>
+                {canViewResultReports && (
+                  <Link
+                    href={`/reports/results?examId=${encodedExamId}`}
+                    className={cn(DASH_LINK, "whitespace-nowrap shrink-0")}
+                  >
+                    Result analytics
+                  </Link>
+                )}
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-surface-sunken/85 border-b border-border text-[13px] font-semibold text-text-muted">
+                      <th scope="col" className="py-3 pl-5 sm:pl-6 pr-3">
+                        Class
+                      </th>
+                      <th scope="col" className="py-3 px-3 text-right">
+                        Graded
+                      </th>
+                      <th scope="col" className="py-3 px-3 text-right">
+                        Passed
+                      </th>
+                      <th scope="col" className="py-3 px-3 text-right">
+                        Failed
+                      </th>
+                      <th scope="col" className="py-3 px-3 text-right">
+                        A+
+                      </th>
+                      <th scope="col" className="py-3 px-3">
+                        Pass rate
+                      </th>
+                      <th scope="col" className="py-3 px-3 text-right">
+                        Avg GPA
+                      </th>
+                      <th
+                        scope="col"
+                        className="py-3 pl-3 pr-5 sm:pr-6 text-right"
+                      >
+                        Sheet
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border text-[13.5px]">
+                    {computed.classResultSummaries.map((row) => (
+                      <tr
+                        key={row.classId}
+                        className="hover:bg-[var(--primary-pale)]/55 dark:hover:bg-[var(--accent)]/40 transition-colors"
+                      >
+                        <td className="py-3 pl-5 sm:pl-6 pr-3 font-semibold text-foreground whitespace-nowrap">
+                          {row.className}
+                        </td>
+                        <td className="py-3 px-3 text-right text-text-secondary tabular-nums">
+                          {row.gradedCount}
+                        </td>
+                        <td className="py-3 px-3 text-right text-[var(--success-text)] font-medium tabular-nums">
+                          {row.passedCount}
+                        </td>
+                        <td
+                          className={cn(
+                            "py-3 px-3 text-right font-medium tabular-nums",
+                            row.failCount > 0
+                              ? "text-[var(--danger-text)]"
+                              : "text-text-muted"
+                          )}
+                        >
+                          {row.failCount}
+                        </td>
+                        <td className="py-3 px-3 text-right text-foreground font-medium tabular-nums">
+                          {row.aPlusCount}
+                        </td>
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-20 h-1.5 rounded-full bg-secondary overflow-hidden shrink-0">
+                              <div
+                                className="h-full w-full rounded-full origin-left"
+                                style={{
+                                  transform: `scaleX(${Math.min(100, row.passRate) / 100})`,
+                                  backgroundColor:
+                                    row.passRate >= 80
+                                      ? "var(--success)"
+                                      : row.passRate >= 60
+                                        ? "var(--warning)"
+                                        : "var(--danger)",
+                                }}
+                              />
+                            </div>
+                            <span className="font-medium text-foreground tabular-nums">
+                              {row.passRate.toFixed(1)}%
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-semibold text-foreground tabular-nums">
+                          {row.avgGpa.toFixed(2)}
+                        </td>
+                        <td className="py-2 pl-3 pr-5 sm:pr-6 text-right whitespace-nowrap">
+                          <Link
+                            href={`/results?examId=${encodedExamId}&classId=${encodeURIComponent(row.classId)}`}
+                            className="inline-flex items-center gap-1 min-h-11 sm:min-h-8 text-[13px] font-medium text-[var(--link)] hover:underline"
+                          >
+                            <span>View</span>
+                            <ArrowUpRight
+                              className="size-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </section>
-          </div>
+          )}
         </>
       )}
     </div>

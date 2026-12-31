@@ -1,201 +1,450 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useMemo } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  Banknote,
-  BarChart2,
+  Bell,
   CalendarCheck,
   ClipboardList,
-  FileText,
-  GraduationCap,
-  LayoutGrid,
+  Home,
+  KeyRound,
+  LogOut,
+  Monitor,
+  Moon,
   PenLine,
   Receipt,
-  Wallet,
+  Settings,
+  ShieldCheck,
+  Sun,
+  User,
+  X,
 } from "lucide-react";
+import { useTheme } from "next-themes";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { formatDhakaDate } from "@/lib/date-utils";
 import { useUserRole } from "@/lib/hooks/use-user-role";
-import { isNavItemVisible } from "@/lib/rbac";
-import { isActive } from "@/config/navigation";
-import { NAV_GROUP_LABELS, ROUTE_TERMINOLOGY } from "@/config/terminology";
+import { isNavItemVisible, ROLE_LABELS_EN, type UserRole } from "@/lib/rbac";
+import { createClient } from "@/lib/supabase/client";
+import { SlideDrawer } from "@/components/motion/slide-drawer";
 
-interface MobileNavCandidate {
+interface PrimaryRoleAction {
   label: string;
-  fullTitle?: string;
-  icon: LucideIcon;
   href: string;
-  exact?: boolean;
-  matchPrefixes?: string[];
+  icon: LucideIcon;
 }
 
-/**
- * Prioritized primary mobile navigation candidates.
- * Every slot is strictly filtered through `isNavItemVisible(role, href)`
- * so no role ever sees a tab it cannot access, with Dashboard centered:
- * - super_admin / admin: Students, Attendance, Dashboard, Exams, Finance
- * - class_teacher: Students, Dashboard, Attendance, Marks
- * - exam_controller: Exams, Marks, Dashboard, Results, Reports
- * - accountant: Finance, Collect, Dashboard, Ledger, Reports
- */
-const DASHBOARD_ITEM: MobileNavCandidate = {
-  label: ROUTE_TERMINOLOGY["/dashboard"].title,
-  icon: LayoutGrid,
-  href: "/dashboard",
-  exact: true,
-};
+interface MobileNoticeRow {
+  id: string;
+  title: string;
+  content: string | null;
+  priority: string | null;
+  created_at: string;
+}
 
-const SECONDARY_CANDIDATES: MobileNavCandidate[] = [
-  {
-    label: ROUTE_TERMINOLOGY["/students"].title,
-    icon: GraduationCap,
-    href: "/students",
-  },
-  {
-    label: "Attendance",
-    fullTitle: ROUTE_TERMINOLOGY["/attendance"].title,
-    icon: CalendarCheck,
-    href: "/attendance",
-  },
-  {
-    label: "Exams",
-    fullTitle: ROUTE_TERMINOLOGY["/exams"].title,
-    icon: ClipboardList,
-    href: "/exams",
-    matchPrefixes: ["/exams", "/marks", "/results", "/administration/exam-schedule"],
-  },
-  {
-    label: NAV_GROUP_LABELS.finance,
-    fullTitle: ROUTE_TERMINOLOGY["/finance"].title,
-    icon: Wallet,
-    href: "/finance",
-    matchPrefixes: ["/finance"],
-  },
-  {
-    label: "Marks",
-    fullTitle: ROUTE_TERMINOLOGY["/marks"].title,
-    icon: PenLine,
-    href: "/marks",
-  },
-  {
-    label: "Results",
-    fullTitle: ROUTE_TERMINOLOGY["/results"].title,
-    icon: BarChart2,
-    href: "/results",
-    matchPrefixes: ["/results"],
-  },
-  {
-    label: "Collect",
-    fullTitle: ROUTE_TERMINOLOGY["/finance/tuition/collect"].title,
-    icon: Receipt,
-    href: "/finance/tuition/collect",
-  },
-  {
-    label: "Ledger",
-    fullTitle: ROUTE_TERMINOLOGY["/finance/ledger"].title,
-    icon: Banknote,
-    href: "/finance/ledger",
-  },
-  {
-    label: "Reports",
-    fullTitle: ROUTE_TERMINOLOGY["/reports"].title,
-    icon: FileText,
-    href: "/reports",
-  },
-];
+function getPrimaryActionForRole(role: UserRole): PrimaryRoleAction {
+  switch (role) {
+    case "super_admin":
+    case "admin":
+    case "accountant":
+      return {
+        label: "Collect Fee",
+        href: "/finance/tuition/collect",
+        icon: Receipt,
+      };
+    case "class_teacher":
+      return {
+        label: "Attendance",
+        href: "/attendance",
+        icon: CalendarCheck,
+      };
+    case "subject_teacher":
+      return {
+        label: "Marks",
+        href: "/marks",
+        icon: PenLine,
+      };
+    case "exam_controller":
+      return {
+        label: "Exams",
+        href: "/exams",
+        icon: ClipboardList,
+      };
+  }
+}
+
+const THEME_OPTIONS = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
+] as const;
 
 export function MobileBottomNav() {
   const pathname = usePathname();
-  const { role, loading } = useUserRole();
+  const router = useRouter();
+  const { role, fullName, email, loading } = useUserRole();
+  const { theme, setTheme } = useTheme();
+  const supabase = useMemo(() => createClient(), []);
+  const queryClient = useQueryClient();
 
-  const navItems = useMemo(() => {
-    if (loading || !role) return [];
-    const others = SECONDARY_CANDIDATES.filter((item) =>
-      isNavItemVisible(role, item.href)
-    ).slice(0, 4);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [noticesOpen, setNoticesOpen] = useState(false);
+  const [notices, setNotices] = useState<MobileNoticeRow[]>([]);
+  const [noticesLoading, setNoticesLoading] = useState(false);
+  const [noticesError, setNoticesError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
 
-    const visible = [...others];
-    if (isNavItemVisible(role, DASHBOARD_ITEM.href)) {
-      visible.splice(Math.floor(others.length / 2), 0, DASHBOARD_ITEM);
-    }
-
-    const visibleHrefs = visible.map((v) => v.href);
-
-    return visible.map((item) => {
-      if (!pathname) return { ...item, active: false };
-      if (isActive(item.href, pathname, item.exact)) {
-        return { ...item, active: true };
+  useEffect(() => {
+    if ((!profileOpen && !noticesOpen) || typeof window === "undefined") return;
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setProfileOpen(false);
+        setNoticesOpen(false);
       }
-      if (!item.matchPrefixes) return { ...item, active: false };
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [profileOpen, noticesOpen]);
 
-      // Only activate via broad prefix if no sibling visible tab is a more specific match
-      const siblingMatchesDirectly = visibleHrefs.some(
-        (otherHref) =>
-          otherHref !== item.href &&
-          (pathname === otherHref || pathname.startsWith(otherHref + "/"))
-      );
-      if (siblingMatchesDirectly) return { ...item, active: false };
+  const openNoticesSheet = useCallback(async () => {
+    setNoticesOpen(true);
+    setNoticesLoading(true);
+    setNoticesError(null);
+    try {
+      const { data, error } = await supabase
+        .from("notices")
+        .select("id, title, content, priority, created_at")
+        .eq("is_published", true)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      if (error) {
+        setNoticesError("Could not load school notices. Please try again.");
+        setNotices([]);
+        return;
+      }
+      setNotices((data as MobileNoticeRow[] | null) ?? []);
+    } catch {
+      setNoticesError("Could not load school notices. Please try again.");
+      setNotices([]);
+    } finally {
+      setNoticesLoading(false);
+    }
+  }, [supabase]);
 
-      const matchedPrefix = item.matchPrefixes.some(
-        (p) => pathname === p || pathname.startsWith(p + "/")
-      );
-      return { ...item, active: matchedPrefix };
-    });
-  }, [role, loading, pathname]);
+  const handleSignOut = useCallback(async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        toast.error("Failed to sign out. Please try again.");
+        setSigningOut(false);
+        return;
+      }
+      queryClient.clear();
+      setProfileOpen(false);
+      toast.success("Signed out successfully");
+      router.push("/login");
+      router.refresh();
+    } catch {
+      toast.error("Network error while signing out.");
+      setSigningOut(false);
+    }
+  }, [signingOut, supabase, queryClient, router]);
 
-  if (navItems.length === 0) return null;
+  if (loading || !role) return null;
+
+  const primaryAction = getPrimaryActionForRole(role);
+  const PrimaryIcon = primaryAction.icon;
+  const canOpenNoticeRoute = isNavItemVisible(role, "/administration/notice");
+  const canOpenSettings = isNavItemVisible(role, "/settings");
+
+  const isHomeActive = pathname === "/dashboard";
+  const isPrimaryActive =
+    pathname === primaryAction.href ||
+    Boolean(pathname?.startsWith(`${primaryAction.href}/`));
+  const isNoticesActive =
+    canOpenNoticeRoute &&
+    (pathname === "/administration/notice" ||
+      Boolean(pathname?.startsWith("/administration/notice/")));
+
+  const displayName = fullName || email?.split("@")[0] || "Account";
+  const roleLabel = ROLE_LABELS_EN[role];
 
   return (
-    <nav
-      aria-label="Mobile Navigation"
-      className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card text-card-foreground border-t border-border pb-[env(safe-area-inset-bottom)]"
-    >
-      <div className="grid grid-flow-col auto-cols-fr items-stretch h-[64px] px-1 gap-0.5 max-w-full">
-        {navItems.map((item) => {
-          const Icon = item.icon;
-          return (
+    <>
+      <nav
+        aria-label="Mobile Navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card text-card-foreground border-t border-border pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-4 items-center h-[64px] px-2 gap-1 max-w-lg mx-auto">
+          {/* 1. Home */}
+          <Link
+            href="/dashboard"
+            prefetch={false}
+            aria-current={isHomeActive ? "page" : undefined}
+            className={cn(
+              "ux-pressable flex flex-col items-center justify-center min-h-[48px] rounded-xl select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              isHomeActive
+                ? "text-primary font-semibold"
+                : "text-text-secondary hover:text-foreground font-medium"
+            )}
+          >
+            <Home
+              size={20}
+              strokeWidth={isHomeActive ? 2.1 : 1.75}
+              aria-hidden="true"
+            />
+            <span className="mt-1 text-[12px] leading-none">Home</span>
+          </Link>
+
+          {/* 2. Highlighted Primary Role Action */}
+          <Link
+            href={primaryAction.href}
+            prefetch={false}
+            aria-current={isPrimaryActive ? "page" : undefined}
+            className={cn(
+              "ux-pressable flex flex-col items-center justify-center min-h-[48px] px-2 py-1 rounded-xl select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              "bg-primary text-primary-foreground hover:bg-primary-hover font-semibold"
+            )}
+          >
+            <PrimaryIcon size={19} strokeWidth={2} aria-hidden="true" />
+            <span className="mt-1 text-[12px] leading-none truncate max-w-full">
+              {primaryAction.label}
+            </span>
+          </Link>
+
+          {/* 3. Notices (Route if authorized, read-only sheet otherwise) */}
+          {canOpenNoticeRoute ? (
             <Link
-              key={item.href}
-              href={item.href}
+              href="/administration/notice"
               prefetch={false}
-              title={item.fullTitle ?? item.label}
-              aria-label={item.fullTitle ?? item.label}
-              aria-current={item.active ? "page" : undefined}
+              aria-current={isNoticesActive ? "page" : undefined}
               className={cn(
-                "group relative flex flex-col items-center justify-center min-w-0 w-full h-full min-h-[48px] px-0.5 py-1.5 rounded-lg transition-colors select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring active:scale-[0.97]",
-                item.active
-                  ? "text-[var(--link)] font-semibold"
+                "ux-pressable flex flex-col items-center justify-center min-h-[48px] rounded-xl select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                isNoticesActive
+                  ? "text-primary font-semibold"
                   : "text-text-secondary hover:text-foreground font-medium"
               )}
             >
-              <span className="relative flex items-center justify-center w-12 h-7 rounded-lg mb-1">
-                {item.active && (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--primary-tint)]"
-                  />
-                )}
-                <Icon
-                  size={19}
-                  strokeWidth={item.active ? 2 : 1.75}
-                  className={cn(
-                    "relative z-10 transition-colors",
-                    item.active
-                      ? "text-[var(--accent-foreground)]"
-                      : "text-text-muted group-hover:text-foreground"
-                  )}
-                  aria-hidden="true"
-                />
-              </span>
-              <span className="w-full px-0.5 text-center truncate text-[13px] leading-none">
-                {item.label}
-              </span>
+              <Bell
+                size={20}
+                strokeWidth={isNoticesActive ? 2.1 : 1.75}
+                aria-hidden="true"
+              />
+              <span className="mt-1 text-[12px] leading-none">Notices</span>
             </Link>
-          );
-        })}
-      </div>
-    </nav>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void openNoticesSheet()}
+              aria-expanded={noticesOpen}
+              className={cn(
+                "ux-pressable flex flex-col items-center justify-center min-h-[48px] rounded-xl select-none cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                noticesOpen
+                  ? "text-primary font-semibold"
+                  : "text-text-secondary hover:text-foreground font-medium"
+              )}
+            >
+              <Bell
+                size={20}
+                strokeWidth={noticesOpen ? 2.1 : 1.75}
+                aria-hidden="true"
+              />
+              <span className="mt-1 text-[12px] leading-none">Notices</span>
+            </button>
+          )}
+
+          {/* 4. Profile */}
+          <button
+            type="button"
+            onClick={() => setProfileOpen(true)}
+            aria-expanded={profileOpen}
+            className={cn(
+              "ux-pressable flex flex-col items-center justify-center min-h-[48px] rounded-xl select-none cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              profileOpen
+                ? "text-primary font-semibold"
+                : "text-text-secondary hover:text-foreground font-medium"
+            )}
+          >
+            <User
+              size={20}
+              strokeWidth={profileOpen ? 2.1 : 1.75}
+              aria-hidden="true"
+            />
+            <span className="mt-1 text-[12px] leading-none">Profile</span>
+          </button>
+        </div>
+      </nav>
+
+      {/* Read-only Notices Drawer for roles without Notice Board route */}
+      <SlideDrawer
+        open={noticesOpen}
+        onOpenChange={setNoticesOpen}
+        side="bottom"
+        ariaLabel="School notices"
+        backdropClassName="lg:hidden"
+        className="lg:hidden rounded-t-2xl px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] max-h-[80dvh] flex flex-col"
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-border">
+          <h2 className="text-[15px] font-semibold text-foreground">
+            School Notices
+          </h2>
+          <button
+            type="button"
+            onClick={() => setNoticesOpen(false)}
+            aria-label="Close notices"
+            className="size-9 inline-flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div className="overflow-y-auto divide-y divide-border mt-1">
+          {noticesLoading ? (
+            <p className="py-8 text-center text-sm text-text-muted">
+              Loading notices...
+            </p>
+          ) : noticesError ? (
+            <div role="alert" className="py-6 text-center space-y-2.5">
+              <p className="text-sm text-[var(--danger-text)]">{noticesError}</p>
+              <button
+                type="button"
+                onClick={() => void openNoticesSheet()}
+                className="inline-flex items-center justify-center rounded-lg border border-border bg-card px-3.5 py-2 text-xs font-medium text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : notices.length === 0 ? (
+            <p className="py-8 text-center text-sm text-text-muted">
+              No active school notices.
+            </p>
+          ) : (
+            notices.map((n) => (
+              <div key={n.id} className="py-3 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-foreground">
+                    {n.title}
+                  </p>
+                  <span className="text-xs text-text-muted shrink-0 tabular-nums">
+                    {formatDhakaDate(n.created_at)}
+                  </span>
+                </div>
+                {n.content && (
+                  <p className="text-xs text-text-secondary line-clamp-2">
+                    {n.content}
+                  </p>
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      </SlideDrawer>
+
+      {/* Profile & Account Drawer */}
+      <SlideDrawer
+        open={profileOpen}
+        onOpenChange={setProfileOpen}
+        side="bottom"
+        ariaLabel="Account and preferences"
+        backdropClassName="lg:hidden"
+        className="lg:hidden rounded-t-2xl px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))]"
+      >
+        <div className="flex items-center justify-between pb-3 border-b border-border">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="size-10 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] font-semibold text-base flex items-center justify-center shrink-0">
+              {displayName.charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground truncate">
+                {displayName}
+              </p>
+              <p className="text-xs text-text-muted inline-flex items-center gap-1">
+                <ShieldCheck size={12.5} aria-hidden="true" />
+                {roleLabel}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setProfileOpen(false)}
+            aria-label="Close profile menu"
+            className="size-9 inline-flex items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="py-3 space-y-3">
+          <div>
+            <p className="text-xs font-medium text-text-muted mb-1.5">
+              Appearance
+            </p>
+            <div
+              role="radiogroup"
+              aria-label="Theme mode"
+              className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-surface-sunken p-1"
+            >
+              {THEME_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const active = (theme ?? "light") === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setTheme(opt.value)}
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 min-h-[40px] rounded-lg text-xs transition-colors cursor-pointer",
+                      active
+                        ? "bg-primary text-primary-foreground font-semibold"
+                        : "text-text-secondary hover:text-foreground font-medium"
+                    )}
+                  >
+                    <Icon size={14} aria-hidden="true" />
+                    <span>{opt.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            {canOpenSettings && (
+              <Link
+                href="/settings"
+                onClick={() => setProfileOpen(false)}
+                className="flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-sm font-medium text-foreground hover:bg-surface-hover transition-colors"
+              >
+                <Settings size={17} className="text-text-muted" aria-hidden="true" />
+                <span>Settings</span>
+              </Link>
+            )}
+            <Link
+              href="/reset-password"
+              onClick={() => setProfileOpen(false)}
+              className="flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-sm font-medium text-foreground hover:bg-surface-hover transition-colors"
+            >
+              <KeyRound size={17} className="text-text-muted" aria-hidden="true" />
+              <span>Change Password</span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              disabled={signingOut}
+              className="w-full flex items-center gap-3 px-3 min-h-[44px] rounded-xl text-sm font-medium text-[var(--danger-text)] hover:bg-[var(--danger-bg)] transition-colors cursor-pointer"
+            >
+              <LogOut size={17} aria-hidden="true" />
+              <span>{signingOut ? "Signing out..." : "Sign out"}</span>
+            </button>
+          </div>
+        </div>
+      </SlideDrawer>
+    </>
   );
 }

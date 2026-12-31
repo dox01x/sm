@@ -6,12 +6,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { cn, escapeHtml } from "@/lib/utils";
-import { generateDocumentCode } from "@/lib/document-codes";
+import { compareStudentRoll } from "@/lib/class-normalization";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
 } from "@/components/dashboard/dashboard-chrome";
-import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
 import { SaveChangesBar } from "@/components/ui/save-changes-bar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,7 +31,6 @@ import {
   Trash2,
   Printer,
   Tag,
-  FileText,
   ChevronDown,
   Clock,
   Eye,
@@ -83,7 +81,6 @@ import { printHtml } from "@/lib/print-utils";
 import {
   renderCompactHeader,
   renderDocTitle,
-  renderDocFooter,
   renderSignatureBlocks,
   renderMinimalGeometricPatternSvg,
   wrapInPrintHtml,
@@ -423,7 +420,9 @@ export function SeatPlanTab({
       setSections(fetchedSections);
       setSubjects(subjectsRes.data || []);
       setStudents(
-        (studentsRes.data || []).filter((s) => isStudentActive(s.status))
+        (studentsRes.data || [])
+          .filter((s) => isStudentActive(s.status))
+          .sort((a, b) => compareStudentRoll(a.roll, b.roll))
       );
     } catch {
       toast.error("Failed to load base data for seat plan");
@@ -1126,95 +1125,6 @@ export function SeatPlanTab({
     return unallocated;
   }, [customDemands, allocations, classes, sections]);
 
-  const seatKpiItems: ExamKpiItem[] = useMemo(() => {
-    const totalDemand = Object.values(customDemands).reduce(
-      (sum, v) => sum + (v || 0),
-      0
-    );
-    const totalSeated = allocations.reduce(
-      (sum, a) => sum + a.allocated_students,
-      0
-    );
-    const totalUnallocated = unallocatedDemands.reduce(
-      (sum, u) => sum + u.count,
-      0
-    );
-    const totalRoomCapacity = rooms.reduce(
-      (sum, r) => sum + (r.capacity || 0),
-      0
-    );
-    const utilizationPct =
-      totalRoomCapacity > 0
-        ? Math.round((totalSeated / totalRoomCapacity) * 100)
-        : 0;
-    const isCapacityExceeded =
-      totalRoomCapacity > 0 && totalSeated > totalRoomCapacity;
-    const seatedFromDemand = Math.max(0, totalDemand - totalUnallocated);
-    const allocatedPct =
-      totalDemand > 0
-        ? Math.min(100, Math.round((seatedFromDemand / totalDemand) * 100))
-        : 0;
-
-    return [
-      {
-        id: "seat-demand",
-        label: "Students in shift",
-        value: totalDemand.toLocaleString(),
-        badge: {
-          text: `${classDemands.length} ${classDemands.length === 1 ? "section" : "sections"
-            }`,
-          tone: "neutral",
-        },
-        primaryFact: "Total candidate seat demand",
-      },
-      {
-        id: "seat-allocated",
-        label: "Seats allocated",
-        value: totalSeated.toLocaleString(),
-        progressPct: allocatedPct,
-        badge: { text: `${allocatedPct}%`, tone: "accent" },
-        primaryFact: "Assigned to examination rooms",
-      },
-      {
-        id: "seat-unallocated",
-        label: "No seat yet",
-        value: totalUnallocated.toLocaleString(),
-        badge:
-          totalUnallocated === 0 && totalDemand > 0
-            ? { text: "All seated", tone: "success" }
-            : totalUnallocated > 0
-              ? { text: "Needs seats", tone: "warning" }
-              : { text: "No demand", tone: "neutral" },
-        primaryFact:
-          totalUnallocated > 0
-            ? `${unallocatedDemands.length} section${unallocatedDemands.length === 1 ? "" : "s"
-            } awaiting seats`
-            : totalDemand > 0
-              ? "Every shift candidate seated"
-              : "No classes scheduled for this shift",
-      },
-      {
-        id: "seat-capacity",
-        label: "Hall capacity",
-        value: `${totalSeated} / ${totalRoomCapacity}`,
-        badge: {
-          text: isCapacityExceeded
-            ? `${utilizationPct}% over`
-            : `${utilizationPct}% used`,
-          tone: isCapacityExceeded ? "danger" : "neutral",
-        },
-        primaryFact: `${rooms.length} configured room${rooms.length === 1 ? "" : "s"
-          }`,
-      },
-    ];
-  }, [
-    customDemands,
-    allocations,
-    unallocatedDemands,
-    rooms,
-    classDemands.length,
-  ]);
-
   const sectionTotalStudents = useMemo(() => {
     if (!manualClassId || !manualSectionId) return 0;
     return students.filter(
@@ -1711,163 +1621,6 @@ export function SeatPlanTab({
     printHtml(fullHtml);
   };
 
-  // Print Handler 3: Master Seat Plan Sheet
-  const handlePrintMasterSeatPlan = () => {
-    if (allocations.length === 0) {
-      toast.warning("No seat allocations found to print Master Sheet.");
-      return;
-    }
-
-    const currentExam = exams.find((e) => e.id === selectedExam);
-    const examName = currentExam ? currentExam.name : "EXAMINATION";
-    const shiftText = getShiftLabel(selectedShift);
-    const rangesMap = calculateAllocatedRanges();
-
-    let totalAllocated = 0;
-    let totalCapacity = 0;
-
-    const roomsMap = new Map<
-      string,
-      {
-        room: RoomCapacity;
-        items: {
-          className: string;
-          sectionName: string;
-          count: number;
-          rollRange: string;
-        }[];
-      }
-    >();
-
-    allocations.forEach((alloc) => {
-      if (alloc.allocated_students <= 0) return;
-      const room = rooms.find((r) => r.id === alloc.room_id);
-      const cls = classes.find((c) => c.id === alloc.class_id);
-      const sec = sections.find((s) => s.id === alloc.section_id);
-      if (!room || !cls || !sec) return;
-
-      totalAllocated += alloc.allocated_students;
-      const info = rangesMap.get(
-        `${alloc.room_id}||${alloc.class_id}||${alloc.section_id}`
-      );
-      const current = roomsMap.get(room.id) || { room, items: [] };
-      current.items.push({
-        className: cls.name,
-        sectionName: sec.name,
-        count: alloc.allocated_students,
-        rollRange: info?.rollRange || `Total: ${alloc.allocated_students}`,
-      });
-      roomsMap.set(room.id, current);
-    });
-
-    if (roomsMap.size === 0) {
-      toast.warning("No seat allocations found to print Master Sheet.");
-      return;
-    }
-
-    Array.from(roomsMap.values()).forEach(({ room }) => {
-      totalCapacity += room.capacity || 0;
-    });
-
-    const rowsHtml = Array.from(roomsMap.values())
-      .sort((a, b) => (a.room.order_index ?? 999) - (b.room.order_index ?? 999))
-      .map(({ room, items }) => {
-        const roomTotal = items.reduce((sum, i) => sum + i.count, 0);
-        const classesSummary = items
-          .map(
-            (i) =>
-              `${escapeHtml(i.className)} (${escapeHtml(
-                i.sectionName.replace(/^Section\s+/i, "")
-              )})`
-          )
-          .join(", ");
-        const rollRangesSummary = items
-          .map(
-            (i) =>
-              `<span>${escapeHtml(i.className)} (${escapeHtml(
-                i.sectionName.replace(/^Section\s+/i, "")
-              )}):</span> <span data-emphasis="true" style="font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums; color: var(--p-accent);">${escapeHtml(
-                i.rollRange
-              )}</span>`
-          )
-          .join("<br/>");
-
-        return `
-          <tr>
-            <td data-emphasis="true" style="color: var(--p-ink);">${escapeHtml(room.name)}</td>
-            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${room.capacity
-          }</td>
-            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${roomTotal}</td>
-            <td>${classesSummary}</td>
-            <td style="font-size: 8.5pt; line-height: 1.4;">${rollRangesSummary}</td>
-          </tr>
-        `;
-      })
-      .join("");
-
-    const headerHtml = renderCompactHeader(schoolInfo);
-    const titleHtml = renderDocTitle("MASTER EXAM SEAT PLAN SHEET");
-    const sigHtml = renderSignatureBlocks([
-      { title: "Exam Committee Member" },
-      { title: "Exam Controller" },
-      { title: "Principal" },
-    ]);
-    const footerHtml = renderDocFooter({
-      docNo: generateDocumentCode("SPL"),
-      timestamp: new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Dhaka" }),
-      website: schoolInfo?.website || undefined,
-    });
-
-    const bodyHtml = `
-      ${headerHtml}
-      ${titleHtml}
-      <div class="pd-meta-row" style="margin-bottom: 12px;">
-        <div><strong>EXAMINATION:</strong> ${escapeHtml(examName)}</div>
-        <div><strong>SHIFT:</strong> ${escapeHtml(shiftText)}</div>
-        <div><strong>TOTAL ROOMS:</strong> ${roomsMap.size}</div>
-        <div><strong>TOTAL CANDIDATES:</strong> ${totalAllocated}</div>
-      </div>
-      <table class="pd-table" style="margin-bottom: 8px;">
-        <thead>
-          <tr>
-            <th style="width: 18%;">Room Name</th>
-            <th style="text-align: center; width: 10%;">Capacity</th>
-            <th style="text-align: center; width: 12%;">Allocated</th>
-            <th style="width: 25%;">Classes & Sections</th>
-            <th style="width: 35%;">Roll Number Ranges</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-        </tbody>
-        <tfoot>
-          <tr class="pd-total-row">
-            <td data-emphasis="true">TOTAL SUMMARY</td>
-            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalCapacity}</td>
-            <td data-emphasis="true" style="text-align: center; font-family: var(--p-font-sans, 'Google Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif); font-variant-numeric: tabular-nums;">${totalAllocated}</td>
-            <td colspan="2" style="font-size: 8.5pt; color: var(--p-ink-2);">
-              Total ${roomsMap.size} examination hall(s) configured for ${escapeHtml(
-      examName
-    )}.
-            </td>
-          </tr>
-        </tfoot>
-      </table>
-      ${sigHtml}
-      ${footerHtml}
-    `;
-
-    const fullHtml = wrapInPrintHtml({
-      title: `Master Seat Plan - ${examName}`,
-      orientation: "landscape",
-      theme: "minimal",
-      minimalVariant: "landscape",
-      school: schoolInfo,
-      body: bodyHtml,
-    });
-    printHtml(fullHtml, { title: `Master Seat Plan — ${examName}`, landscape: true });
-  };
-
   const visualRoomsAuditData = useMemo<VisualRoomAuditData[]>(() => {
     if (allocations.length === 0) return [];
 
@@ -2224,88 +1977,31 @@ export function SeatPlanTab({
                   <ChevronDown className="size-3.5 opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-72">
+              <DropdownMenuContent align="end" className="w-64">
                 <DropdownMenuItem
                   onClick={() => handleOpenHallAttendanceDialog()}
-                  className="py-2.5"
+                  className="py-2"
                 >
-                  <ClipboardList className="text-primary" />
-                  <div>
-                    <div className="font-medium text-[13.5px]">
-                      Hall attendance &amp; signature sheet
-                    </div>
-                    <div className="text-[12.5px] text-text-muted">
-                      Roll list by hall, class, subject &amp; sign
-                    </div>
-                  </div>
+                  <ClipboardList className="size-4 text-text-muted" />
+                  <span className="font-medium text-[13.5px]">
+                    Hall attendance &amp; signature sheet
+                  </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={handlePrintDoorNoticeCards}
-                  className="py-2.5"
+                  className="py-2"
                 >
-                  <Printer className="text-primary" />
-                  <div>
-                    <div className="font-medium text-[13.5px]">
-                      Door notice cards
-                    </div>
-                    <div className="text-[12.5px] text-text-muted">
-                      Print room door notices
-                    </div>
-                  </div>
+                  <Printer className="size-4 text-text-muted" />
+                  <span className="font-medium text-[13.5px]">
+                    Door notice cards
+                  </span>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => setIsPrintDeskStickersDialogOpen(true)}
-                  className="py-2.5"
+                  className="py-2"
                 >
-                  <Tag className="text-primary" />
-                  <div>
-                    <div className="font-medium text-[13.5px]">Desk slips</div>
-                    <div className="text-[12.5px] text-text-muted">
-                      Print bench slips by class/section
-                    </div>
-                  </div>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={handlePrintMasterSeatPlan}
-                  className="py-2.5"
-                >
-                  <FileText className="text-primary" />
-                  <div>
-                    <div className="font-medium text-[13.5px]">
-                      Master seat plan sheet
-                    </div>
-                    <div className="text-[12.5px] text-text-muted">
-                      Print notice board summary
-                    </div>
-                  </div>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => setIsVisualPreviewOpen(true)}
-                  className="py-2.5"
-                >
-                  <Eye className="text-primary" />
-                  <div>
-                    <div className="font-medium text-[13.5px]">
-                      Visual 2D/3D floor plan
-                    </div>
-                    <div className="text-[12.5px] text-text-muted">
-                      Inspect 3D isometric or 2D map
-                    </div>
-                  </div>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => handlePrintStudentSeatAuditSheet()}
-                  className="py-2.5"
-                >
-                  <Printer className="text-primary" />
-                  <div>
-                    <div className="font-medium text-[13.5px]">
-                      Student seat audit sheet
-                    </div>
-                    <div className="text-[12.5px] text-text-muted">
-                      Print bench diagram &amp; roster
-                    </div>
-                  </div>
+                  <Tag className="size-4 text-text-muted" />
+                  <span className="font-medium text-[13.5px]">Desk slips</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -2500,11 +2196,6 @@ export function SeatPlanTab({
 
       {selectedShift && (
         <>
-          <ExamKpiStrip
-            items={seatKpiItems}
-            ariaLabel="Seat allocation metrics"
-          />
-
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left Column (4 cols): Student Demands */}
             <section
@@ -2514,11 +2205,8 @@ export function SeatPlanTab({
                 "lg:col-span-4 lg:sticky lg:top-[84px] overflow-hidden"
               )}
             >
-              <div className="px-5 py-4 border-b border-border">
+              <div className="px-5 py-3.5 border-b border-border">
                 <h2 className={DASH_SECTION_TITLE}>Student demands</h2>
-                <p className="text-[13px] text-text-muted mt-0.5">
-                  Adjust candidate counts per class and section for this shift.
-                </p>
               </div>
 
               <div className="divide-y divide-border max-h-[560px] overflow-y-auto thin-scrollbar">
@@ -2531,27 +2219,16 @@ export function SeatPlanTab({
                     const key = `${d.class_id}||${d.section_id}`;
                     const value = customDemands[key] ?? 0;
                     const allocated = allocatedBySection.get(key) ?? 0;
-                    const isScheduled = activeClassIds.has(d.class_id);
 
                     return (
                       <div
                         key={key}
-                        className={cn(
-                          "flex items-center justify-between gap-3 px-5 py-3 transition-colors",
-                          isScheduled && "bg-[var(--accent)]/15"
-                        )}
+                        className="flex items-center justify-between gap-3 px-5 py-3 transition-colors"
                       >
                         <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-[14px] font-semibold text-foreground">
-                              {d.class_name} – {d.section_name}
-                            </span>
-                            {isScheduled && (
-                              <Badge variant="default" className="h-5 px-1.5">
-                                Scheduled
-                              </Badge>
-                            )}
-                          </div>
+                          <span className="text-[14px] font-medium text-foreground">
+                            {d.class_name} – {d.section_name}
+                          </span>
                           <div className="text-[12.5px] text-text-muted tabular-nums mt-0.5">
                             Enrolled: {d.db_count} · Seated: {allocated}
                           </div>

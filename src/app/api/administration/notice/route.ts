@@ -42,9 +42,10 @@ async function logNoticeActivity(
 
 export async function GET(request: NextRequest) {
     try {
-        const auth = await requireRole(["super_admin", "admin"]);
+        const auth = await requireRole(["super_admin", "admin", "class_teacher", "subject_teacher"]);
         if (auth instanceof NextResponse) return auth;
-        const { supabase } = auth;
+        const { supabase, role } = auth;
+        const isTeacherViewer = role === "class_teacher" || role === "subject_teacher";
 
         const { searchParams } = new URL(request.url);
         const audience = searchParams.get("audience");
@@ -63,7 +64,9 @@ export async function GET(request: NextRequest) {
                 }
             }
 
-            if (isPublishedParam !== null) {
+            if (isTeacherViewer) {
+                query = query.eq("is_published", true);
+            } else if (isPublishedParam !== null) {
                 query = query.eq("is_published", isPublishedParam === "true");
             }
 

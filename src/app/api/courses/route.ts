@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import {
+  getAssignedClasses,
+  getAssignedSubjects,
+  requireRole,
+  sanitizeApiError,
+} from "@/lib/api-auth";
 import { getBangladeshLocalDateString } from "@/lib/finance-utils";
 import { isUuid } from "@/lib/validation";
 
@@ -57,7 +62,7 @@ const createExamSchema = z
   });
 
 export async function GET(req: Request) {
-  const auth = await requireRole(["super_admin", "admin", "class_teacher"]);
+  const auth = await requireRole(["super_admin", "admin", "class_teacher", "subject_teacher"]);
   if (auth instanceof NextResponse) return auth;
 
   const url = new URL(req.url);
@@ -69,29 +74,58 @@ export async function GET(req: Request) {
   const db = auth.supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
   if (view === "enrollments") {
-    if (auth.role === "class_teacher") {
-      const { data: assigned, error: assignErr } = await getAssignedClasses(auth.supabase, auth.user.id);
-      if (assignErr) {
-        return NextResponse.json(
-          { error: sanitizeApiError(assignErr, "Failed to verify class teacher permissions") },
-          { status: 500 }
-        );
+    if (auth.role === "class_teacher" || auth.role === "subject_teacher") {
+      let allowedIds: string[] = [];
+      if (auth.role === "class_teacher") {
+        const { data: assigned, error: assignErr } = await getAssignedClasses(auth.supabase, auth.user.id);
+        if (assignErr) {
+          return NextResponse.json(
+            { error: sanitizeApiError(assignErr, "Failed to verify class teacher permissions") },
+            { status: 500 }
+          );
+        }
+        if (assigned.length === 0) {
+          return NextResponse.json({ success: true, enrollments: [] });
+        }
+        const pairSet = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+        const classIds = Array.from(new Set(assigned.map((a) => a.class_id)));
+        const { data: stuRows, error: stuErr } = await auth.supabase
+          .from("students")
+          .select("id, class_id, section_id")
+          .in("class_id", classIds);
+        if (stuErr) {
+          return NextResponse.json({ error: sanitizeApiError(stuErr, "Failed to verify students") }, { status: 500 });
+        }
+        allowedIds = (stuRows ?? [])
+          .filter((s) => pairSet.has(`${s.class_id}:${s.section_id}`))
+          .map((s) => s.id);
+      } else {
+        const { data: assigned, error: assignErr } = await getAssignedSubjects(auth.supabase, auth.user.id);
+        if (assignErr) {
+          return NextResponse.json(
+            { error: sanitizeApiError(assignErr, "Failed to verify subject teacher permissions") },
+            { status: 500 }
+          );
+        }
+        if (assigned.length === 0) {
+          return NextResponse.json({ success: true, enrollments: [] });
+        }
+        const classIds = Array.from(new Set(assigned.map((a) => a.class_id)));
+        const { data: stuRows, error: stuErr } = await auth.supabase
+          .from("students")
+          .select("id, class_id, section_id")
+          .in("class_id", classIds);
+        if (stuErr) {
+          return NextResponse.json({ error: sanitizeApiError(stuErr, "Failed to verify students") }, { status: 500 });
+        }
+        allowedIds = (stuRows ?? [])
+          .filter((s) =>
+            assigned.some(
+              (a) => a.class_id === s.class_id && (a.section_id === null || a.section_id === s.section_id)
+            )
+          )
+          .map((s) => s.id);
       }
-      if (assigned.length === 0) {
-        return NextResponse.json({ success: true, enrollments: [] });
-      }
-      const pairSet = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
-      const classIds = Array.from(new Set(assigned.map((a) => a.class_id)));
-      const { data: stuRows, error: stuErr } = await auth.supabase
-        .from("students")
-        .select("id, class_id, section_id")
-        .in("class_id", classIds);
-      if (stuErr) {
-        return NextResponse.json({ error: sanitizeApiError(stuErr, "Failed to verify students") }, { status: 500 });
-      }
-      const allowedIds = (stuRows ?? [])
-        .filter((s) => pairSet.has(`${s.class_id}:${s.section_id}`))
-        .map((s) => s.id);
       if (allowedIds.length === 0) {
         return NextResponse.json({ success: true, enrollments: [] });
       }

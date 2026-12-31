@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { csvEscape } from "@/lib/csv";
 import { toast } from "sonner";
 import { Download, History, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -100,10 +101,6 @@ export function DeliveryLogTab({ refreshSignal = 0 }: DeliveryLogTabProps) {
 
   const handleExportCsv = () => {
     if (logs.length === 0) return;
-    const escapeCell = (val: string) => {
-      const safe = /^[=+\-@\t\r]/.test(val) ? `'${val}` : val;
-      return `"${safe.replace(/"/g, '""')}"`;
-    };
     const headers = ["Date", "Recipient", "Phone", "Category", "Status", "Gateway", "Message"];
     const rows = logs.map((l) => [
       new Date(l.created_at).toLocaleString("en-GB"),
@@ -114,7 +111,7 @@ export function DeliveryLogTab({ refreshSignal = 0 }: DeliveryLogTabProps) {
       l.gateway || "",
       l.message,
     ]);
-    const csv = [headers.join(","), ...rows.map((r) => r.map(escapeCell).join(","))].join("\n");
+    const csv = [headers.map(csvEscape).join(","), ...rows.map((r) => r.map(csvEscape).join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

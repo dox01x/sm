@@ -5,6 +5,7 @@ import type { Database } from "@/lib/database.types";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { compareStudentRoll } from "@/lib/class-normalization";
 import {
   PORTAL_SESSION_COOKIE,
   isPortalSessionVersionValid,
@@ -200,7 +201,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const fetchedStudents = (studentRows || []) as unknown as AdmitStudentRow[];
+    const fetchedStudents = (
+      (studentRows || []) as unknown as AdmitStudentRow[]
+    ).sort((a, b) => compareStudentRoll(a.roll, b.roll));
     if (fetchedStudents.length === 0) {
       return NextResponse.json(
         { success: false, error: "No matching students found" },

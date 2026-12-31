@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { isDevAuthDisabled, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { isValidRole } from "@/lib/rbac";
 import {
     getPublicSchoolBranding,
     invalidatePublicBrandingCache,
@@ -56,15 +57,42 @@ export async function GET(request: NextRequest) {
 
         let role: string | undefined;
         if (user) {
-            const { data: profile } = await supabase
+            const dbDyn = supabase as unknown as {
+                from: (t: string) => {
+                    select: (c: string) => {
+                        eq: (col: string, val: string) => {
+                            maybeSingle: () => Promise<{
+                                data: { role?: string | null; status?: string | null } | null;
+                                error: { code?: string; message?: string } | null;
+                            }>;
+                        };
+                    };
+                };
+            };
+            const initialProfileRes = await dbDyn
                 .from("profiles")
-                .select("role")
+                .select("role, status")
                 .eq("id", user.id)
                 .maybeSingle();
-            role = profile?.role;
-            if (!role) {
+            let profile = initialProfileRes.data;
+            const profErr = initialProfileRes.error;
+            if (
+                profErr &&
+                (profErr.code === "42703" ||
+                    profErr.code === "PGRST204" ||
+                    (profErr.message ?? "").toLowerCase().includes("status"))
+            ) {
+                const fb = await dbDyn
+                    .from("profiles")
+                    .select("role")
+                    .eq("id", user.id)
+                    .maybeSingle();
+                profile = fb.data;
+            }
+            role = profile?.role ?? undefined;
+            if (!role || profile?.status === "inactive" || !isValidRole(role)) {
                 return NextResponse.json(
-                    { success: false, error: "Forbidden — no role assigned" },
+                    { success: false, error: "Forbidden — no valid active role assigned" },
                     { status: 403 }
                 );
             }

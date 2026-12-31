@@ -51,6 +51,7 @@ export async function GET(request: NextRequest) {
     const roleContext: UserRoleContext = {
       role,
       userId: user.id,
+      email: user.email ?? null,
       assignedClasses: assignments,
     };
 
@@ -123,7 +124,9 @@ export async function GET(request: NextRequest) {
         .limit(8)
     );
     const canViewFinance =
-      roleContext.role !== "class_teacher" && roleContext.role !== "exam_controller";
+      roleContext.role === "super_admin" ||
+      roleContext.role === "admin" ||
+      roleContext.role === "accountant";
     const sharedRecentPaymentsPromise = canViewFinance
       ? Promise.resolve(
           supabase
@@ -135,6 +138,15 @@ export async function GET(request: NextRequest) {
             .limit(classId ? 40 : 10)
         )
       : undefined;
+
+    const attendanceMetricsPromise = getAttendanceMetrics(
+      supabase,
+      bounds,
+      filters,
+      roleContext,
+      classOptionsPromise,
+      rosterPromise
+    );
 
     // Concurrently aggregate domain data
     const [
@@ -154,11 +166,11 @@ export async function GET(request: NextRequest) {
       unfilteredRosterPromise,
       getStudentMetrics(supabase, filters, roleContext, rosterPromise, classOptionsPromise, bounds),
       getStaffMetrics(supabase),
-      getAttendanceMetrics(supabase, bounds, filters, roleContext, classOptionsPromise, rosterPromise),
+      attendanceMetricsPromise,
       getFinanceMetrics(supabase, bounds, filters, roleContext, rosterPromise, sharedRecentPaymentsPromise, classOptionsPromise),
       getAcademicMetrics(supabase, bounds, roleContext, rosterPromise),
       getOperationsMetrics(supabase, roleContext, sharedNoticesPromise),
-      getActivityFeed(supabase, roleContext, 8, sharedNoticesPromise, sharedRecentPaymentsPromise),
+      getActivityFeed(supabase, roleContext, 8, sharedNoticesPromise, sharedRecentPaymentsPromise, attendanceMetricsPromise),
     ]);
 
     const schoolInfoData = {

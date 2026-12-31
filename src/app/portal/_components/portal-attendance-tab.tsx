@@ -79,7 +79,7 @@ export function PortalAttendanceTab({
         is_all_day: !sched.start_time,
         start_time: sched.start_time || null,
         end_time: sched.end_time || null,
-        color: "#3B49DF",
+        color: "var(--primary)",
         description: sched.rooms?.name
           ? `Room: ${sched.rooms.name}`
           : sched.exams?.name || null,

@@ -30,7 +30,6 @@ import {
   DialogTitle,
   DialogFooter,
   DialogClose,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   Select,
@@ -138,7 +137,9 @@ export function GradingTab({
     grade: "",
     grade_point: "5.0",
   });
-  const [formError, setFormError] = useState<string>("");
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<"grade" | "min_marks" | "max_marks" | "grade_point", string>>
+  >({});
   const [submitting, setSubmitting] = useState(false);
   const [confirmLoading, setConfirmLoading] = useState(false);
 
@@ -216,36 +217,23 @@ export function GradingTab({
     return { min, max, gp };
   };
 
-  const validateForm = () => {
-    const trimmedGrade = form.grade.trim().toUpperCase();
-    if (!trimmedGrade) {
-      setFormError("Grade name is required (e.g. A+, A, B).");
-      return false;
-    }
+  const clearFieldError = (
+    ...fields: Array<"grade" | "min_marks" | "max_marks" | "grade_point">
+  ) => {
+    setFieldErrors((prev) => {
+      if (!fields.some((f) => prev[f])) return prev;
+      const next = { ...prev };
+      for (const f of fields) delete next[f];
+      return next;
+    });
+  };
 
+  const validateForm = () => {
+    const nextErrors: Partial<
+      Record<"grade" | "min_marks" | "max_marks" | "grade_point", string>
+    > = {};
+    const trimmedGrade = form.grade.trim().toUpperCase();
     const { min, max, gp } = parseFormNumbers();
-    if (form.min_marks.trim() === "" || !Number.isFinite(min) || min < 0) {
-      setFormError("Minimum marks must be 0 or greater.");
-      return false;
-    }
-    if (form.max_marks.trim() === "" || !Number.isFinite(max) || max <= 0) {
-      setFormError("Maximum marks must be greater than 0.");
-      return false;
-    }
-    if (min > max) {
-      setFormError("Minimum marks cannot exceed maximum marks.");
-      return false;
-    }
-    if (max > form.marks_category) {
-      setFormError(
-        `Maximum marks cannot exceed the ${form.marks_category}-mark scale limit.`
-      );
-      return false;
-    }
-    if (form.grade_point.trim() === "" || !Number.isFinite(gp) || gp < 0 || gp > 5.0) {
-      setFormError("Grade point must be between 0.00 and 5.00.");
-      return false;
-    }
 
     const isSameEditingRow = (r: GradingRule) => {
       if (!editingGrade) return false;
@@ -256,36 +244,56 @@ export function GradingTab({
       );
     };
 
-    const duplicateGrade = dedupedGradingRules.find((r) => {
-      if (isSameEditingRow(r)) return false;
-      return (
-        r.marks_category === form.marks_category &&
-        r.grade.trim().toUpperCase() === trimmedGrade
-      );
-    });
-
-    if (duplicateGrade) {
-      setFormError(
-        `Grade "${trimmedGrade}" already exists in the ${form.marks_category}-mark scale.`
-      );
-      return false;
+    if (!trimmedGrade) {
+      nextErrors.grade = "Grade name is required (e.g. A+, A, B).";
+    } else {
+      const duplicateGrade = dedupedGradingRules.find((r) => {
+        if (isSameEditingRow(r)) return false;
+        return (
+          r.marks_category === form.marks_category &&
+          r.grade.trim().toUpperCase() === trimmedGrade
+        );
+      });
+      if (duplicateGrade) {
+        nextErrors.grade = `Grade "${trimmedGrade}" already exists in the ${form.marks_category}-mark scale.`;
+      }
     }
 
-    const conflictingRule = dedupedGradingRules.find((r) => {
-      if (isSameEditingRow(r)) return false;
-      if (r.marks_category !== form.marks_category) return false;
-      return !(max < r.min_marks || min > r.max_marks);
-    });
-
-    if (conflictingRule) {
-      setFormError(
-        `Range ${min}–${max} overlaps with "${conflictingRule.grade}" (${conflictingRule.min_marks}–${conflictingRule.max_marks}) in the ${form.marks_category}-mark scale.`
-      );
-      return false;
+    if (form.min_marks.trim() === "" || !Number.isFinite(min) || min < 0) {
+      nextErrors.min_marks = "Minimum marks must be 0 or greater.";
+    }
+    if (form.max_marks.trim() === "" || !Number.isFinite(max) || max <= 0) {
+      nextErrors.max_marks = "Maximum marks must be greater than 0.";
+    } else if (max > form.marks_category) {
+      nextErrors.max_marks = `Cannot exceed the ${form.marks_category}-mark scale limit.`;
     }
 
-    setFormError("");
-    return true;
+    if (!nextErrors.min_marks && !nextErrors.max_marks) {
+      if (min > max) {
+        nextErrors.min_marks = "Minimum marks cannot exceed maximum marks.";
+      } else {
+        const conflictingRule = dedupedGradingRules.find((r) => {
+          if (isSameEditingRow(r)) return false;
+          if (r.marks_category !== form.marks_category) return false;
+          return !(max < r.min_marks || min > r.max_marks);
+        });
+        if (conflictingRule) {
+          nextErrors.max_marks = `Range ${min}–${max} overlaps with "${conflictingRule.grade}" (${conflictingRule.min_marks}–${conflictingRule.max_marks}).`;
+        }
+      }
+    }
+
+    if (
+      form.grade_point.trim() === "" ||
+      !Number.isFinite(gp) ||
+      gp < 0 ||
+      gp > 5.0
+    ) {
+      nextErrors.grade_point = "Grade point must be between 0.00 and 5.00.";
+    }
+
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
   };
 
   const handleSave = async () => {
@@ -493,9 +501,9 @@ export function GradingTab({
       const rowsToUpsert = hasPersistedRules
         ? generated
         : [
-            ...ALL_DEFAULT_GRADING.filter((d) => d.marks_category !== full),
-            ...generated,
-          ];
+          ...ALL_DEFAULT_GRADING.filter((d) => d.marks_category !== full),
+          ...generated,
+        ];
 
       const { error: upsertErr } = await supabase
         .from("grading_rules")
@@ -548,7 +556,7 @@ export function GradingTab({
       grade: "",
       grade_point: "5.0",
     });
-    setFormError("");
+    setFieldErrors({});
     setDialogOpen(true);
   };
 
@@ -561,7 +569,7 @@ export function GradingTab({
       grade: rule.grade,
       grade_point: String(rule.grade_point),
     });
-    setFormError("");
+    setFieldErrors({});
     setDialogOpen(true);
   };
 
@@ -616,7 +624,7 @@ export function GradingTab({
               name="grading_search"
               type="search"
               aria-label="Filter letter grades"
-              placeholder="Filter grade..."
+              placeholder="Filter grade"
               className="pl-9 h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -752,7 +760,7 @@ export function GradingTab({
                             grade: "",
                             grade_point: "5.0",
                           });
-                          setFormError("");
+                          setFieldErrors({});
                           setDialogOpen(true);
                         }}
                         className="border-border-strong gap-1.5"
@@ -786,22 +794,22 @@ export function GradingTab({
                             const pctMin =
                               cat > 0
                                 ? Math.max(
-                                    0,
-                                    Math.min(
-                                      100,
-                                      Math.round((rule.min_marks / cat) * 100)
-                                    )
+                                  0,
+                                  Math.min(
+                                    100,
+                                    Math.round((rule.min_marks / cat) * 100)
                                   )
+                                )
                                 : 0;
                             const pctMax =
                               cat > 0
                                 ? Math.max(
-                                    pctMin,
-                                    Math.min(
-                                      100,
-                                      Math.round((rule.max_marks / cat) * 100)
-                                    )
+                                  pctMin,
+                                  Math.min(
+                                    100,
+                                    Math.round((rule.max_marks / cat) * 100)
                                   )
+                                )
                                 : 0;
                             const spanWidth = Math.max(4, pctMax - pctMin);
                             const clampedLeft = Math.min(96, pctMin);
@@ -869,7 +877,7 @@ export function GradingTab({
                                       type="button"
                                       variant="ghost"
                                       size="icon-sm"
-                                      className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                      className="size-9 text-text-muted hover:bg-destructive/10 hover:text-destructive"
                                       onClick={() => handleDelete(rule)}
                                       title="Delete grading rule"
                                       aria-label={`Delete grade ${rule.grade} (${rule.marks_category} marks scale)`}
@@ -896,21 +904,15 @@ export function GradingTab({
 
       {/* Dialog: Add / Edit Rule */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-[17px] font-semibold flex items-center gap-2">
-              <Medal className="size-4 text-primary" strokeWidth={1.75} />
-              <span>
-                {editingGrade ? "Edit grading rule" : "Add grading rule"}
-              </span>
+            <DialogTitle className="text-[17px] font-semibold">
+              {editingGrade ? "Edit grading rule" : "Add grading rule"}
             </DialogTitle>
-            <DialogDescription className="text-[13.5px]">
-              Define mark boundaries, letter grade, and grade points for GPA
-              calculation.
-            </DialogDescription>
           </DialogHeader>
 
           <form
+            noValidate
             onSubmit={(e) => {
               e.preventDefault();
               void handleSave();
@@ -969,16 +971,32 @@ export function GradingTab({
                   step="any"
                   min={0}
                   max={form.marks_category}
+                  aria-invalid={Boolean(fieldErrors.min_marks)}
+                  aria-describedby={
+                    fieldErrors.min_marks ? "grading-min-marks-error" : undefined
+                  }
                   value={form.min_marks}
                   onChange={(e) => {
                     setForm({
                       ...form,
                       min_marks: e.target.value,
                     });
-                    if (formError) setFormError("");
+                    clearFieldError("min_marks", "max_marks");
                   }}
-                  className="h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm"
+                  className={cn(
+                    "h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm",
+                    fieldErrors.min_marks && "border-destructive"
+                  )}
                 />
+                {fieldErrors.min_marks && (
+                  <p
+                    id="grading-min-marks-error"
+                    role="alert"
+                    className="text-[12.5px] font-medium text-[var(--danger-text)]"
+                  >
+                    {fieldErrors.min_marks}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="grading-max-marks" className="font-semibold">
@@ -991,16 +1009,32 @@ export function GradingTab({
                   step="any"
                   min={0}
                   max={form.marks_category}
+                  aria-invalid={Boolean(fieldErrors.max_marks)}
+                  aria-describedby={
+                    fieldErrors.max_marks ? "grading-max-marks-error" : undefined
+                  }
                   value={form.max_marks}
                   onChange={(e) => {
                     setForm({
                       ...form,
                       max_marks: e.target.value,
                     });
-                    if (formError) setFormError("");
+                    clearFieldError("max_marks", "min_marks");
                   }}
-                  className="h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm"
+                  className={cn(
+                    "h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm",
+                    fieldErrors.max_marks && "border-destructive"
+                  )}
                 />
+                {fieldErrors.max_marks && (
+                  <p
+                    id="grading-max-marks-error"
+                    role="alert"
+                    className="text-[12.5px] font-medium text-[var(--danger-text)]"
+                  >
+                    {fieldErrors.max_marks}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -1018,13 +1052,29 @@ export function GradingTab({
                   id="grading-letter-grade"
                   name="grade"
                   placeholder="A+, A, A-, B, C, D, F"
+                  aria-invalid={Boolean(fieldErrors.grade)}
+                  aria-describedby={
+                    fieldErrors.grade ? "grading-letter-grade-error" : undefined
+                  }
                   value={form.grade}
                   onChange={(e) => {
                     setForm({ ...form, grade: e.target.value.toUpperCase() });
-                    if (formError) setFormError("");
+                    clearFieldError("grade");
                   }}
-                  className="h-11 rounded-lg border-border-strong bg-background font-semibold text-base md:text-sm"
+                  className={cn(
+                    "h-11 rounded-lg border-border-strong bg-background font-semibold text-base md:text-sm",
+                    fieldErrors.grade && "border-destructive"
+                  )}
                 />
+                {fieldErrors.grade && (
+                  <p
+                    id="grading-letter-grade-error"
+                    role="alert"
+                    className="text-[12.5px] font-medium text-[var(--danger-text)]"
+                  >
+                    {fieldErrors.grade}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="grading-grade-point" className="font-semibold">
@@ -1037,20 +1087,38 @@ export function GradingTab({
                   step="0.01"
                   min={0}
                   max={5.0}
+                  aria-invalid={Boolean(fieldErrors.grade_point)}
+                  aria-describedby={
+                    fieldErrors.grade_point
+                      ? "grading-grade-point-error"
+                      : undefined
+                  }
                   value={form.grade_point}
                   onChange={(e) => {
                     setForm({
                       ...form,
                       grade_point: e.target.value,
                     });
-                    if (formError) setFormError("");
+                    clearFieldError("grade_point");
                   }}
-                  className="h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm"
+                  className={cn(
+                    "h-11 rounded-lg border-border-strong bg-background font-semibold tabular-nums text-base md:text-sm",
+                    fieldErrors.grade_point && "border-destructive"
+                  )}
                 />
+                {fieldErrors.grade_point && (
+                  <p
+                    id="grading-grade-point-error"
+                    role="alert"
+                    className="text-[12.5px] font-medium text-[var(--danger-text)]"
+                  >
+                    {fieldErrors.grade_point}
+                  </p>
+                )}
               </div>
             </div>
 
-            {formError && (
+            {Object.keys(fieldErrors).length > 1 && (
               <div
                 role="alert"
                 className="p-3 rounded-lg bg-[var(--danger-bg)] border border-[var(--danger-border)] text-[var(--danger-text)] text-[13px] font-medium flex items-start gap-2"
@@ -1059,7 +1127,10 @@ export function GradingTab({
                   className="size-4 shrink-0 mt-0.5"
                   strokeWidth={1.75}
                 />
-                <span>{formError}</span>
+                <span>
+                  Please fix the {Object.keys(fieldErrors).length} highlighted
+                  fields above before saving.
+                </span>
               </div>
             )}
 
@@ -1087,14 +1158,11 @@ export function GradingTab({
 
       {/* Generate Custom Full-Marks Scale Dialog */}
       <Dialog open={scaleDialogOpen} onOpenChange={setScaleDialogOpen}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-[17px] font-semibold">
               Generate custom grading scale
             </DialogTitle>
-            <DialogDescription className="text-[13.5px]">
-              Auto-generate all 7 gap-free NCTB grade bands (A+ down to F) for any full-marks total.
-            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="flex flex-wrap gap-1.5">

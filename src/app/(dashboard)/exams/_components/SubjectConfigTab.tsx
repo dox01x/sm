@@ -24,7 +24,6 @@ import {
   DASH_CARD,
   DASH_SECTION_TITLE,
 } from "@/components/dashboard/dashboard-chrome";
-import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
 import { SaveChangesBar } from "@/components/ui/save-changes-bar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
@@ -822,139 +821,6 @@ export function SubjectConfigTab({
       return matchesSearch && matchesGroup;
     });
   }, [activeSubjects, debouncedSearch, groupFilter]);
-
-  const metrics = useMemo(() => {
-    let totalFullMarks = 0;
-    let weightedContributionSum = 0;
-    let combinedContributionSum = 0;
-    let weightSum = 0;
-    let invalidCount = 0;
-
-    activeSubjects.forEach((s) => {
-      const edit = configEdits[s.id];
-      if (!edit) return;
-      const pairedCfg = pairedConfigBySubjectId.get(s.id) ?? null;
-      const row = evaluateRow(
-        edit,
-        pairedCfg,
-        showPassMarks,
-        showDetailedComponents
-      );
-      if (row.hasError) {
-        invalidCount++;
-      }
-      if (!row.isFmInvalid) {
-        totalFullMarks += row.fm;
-      }
-      if (!row.isWpInvalid) {
-        weightSum += row.wp;
-      }
-      if (!row.isFmInvalid && !row.isWpInvalid) {
-        weightedContributionSum += row.ownWeighted;
-        combinedContributionSum += row.combinedWeighted;
-      }
-    });
-
-    const avgWeight =
-      activeSubjects.length > 0
-        ? roundToTwoDecimals(weightSum / activeSubjects.length)
-        : 0;
-
-    return {
-      totalSubjectsInClass: subjects.length,
-      activeCount: activeSubjects.length,
-      removedCount: removedSubjects.length,
-      totalFullMarks: roundToTwoDecimals(totalFullMarks),
-      effectiveContributionTotal: roundToTwoDecimals(weightedContributionSum),
-      combinedContributionTotal: roundToTwoDecimals(combinedContributionSum),
-      avgWeight,
-      invalidCount,
-      hasInvalidValues: invalidCount > 0,
-    };
-  }, [
-    subjects,
-    activeSubjects,
-    removedSubjects,
-    configEdits,
-    pairedConfigBySubjectId,
-    showPassMarks,
-    showDetailedComponents,
-  ]);
-
-  const hasSavedConfigForExam = useMemo(
-    () =>
-      Boolean(selectedExamId) &&
-      examConfigs.some((c) => c.exam_id === selectedExamId),
-    [examConfigs, selectedExamId]
-  );
-
-  const hasSavedConfigForClass = useMemo(() => {
-    if (!selectedExamId || subjects.length === 0) return false;
-    const subjectIds = new Set(subjects.map((s) => s.id));
-    return examConfigs.some(
-      (c) => c.exam_id === selectedExamId && subjectIds.has(c.subject_id)
-    );
-  }, [examConfigs, selectedExamId, subjects]);
-
-  const kpiItems: ExamKpiItem[] = useMemo(
-    () => [
-      {
-        id: "cfg-subjects",
-        label: "Included subjects",
-        value: `${metrics.activeCount} / ${metrics.totalSubjectsInClass}`,
-        badge:
-          metrics.removedCount > 0
-            ? { text: `${metrics.removedCount} excluded`, tone: "warning" }
-            : { text: "All included", tone: "accent" },
-        primaryFact:
-          metrics.removedCount > 0
-            ? `${metrics.removedCount} subject${metrics.removedCount === 1 ? "" : "s"} excluded`
-            : "All class subjects active",
-      },
-      {
-        id: "cfg-total-marks",
-        label: "Total full marks",
-        value: formatTwoDecimals(metrics.totalFullMarks),
-        primaryFact: "Aggregate exam marks",
-      },
-      {
-        id: "cfg-weight",
-        label: "Average weight",
-        value: formatTwoDecimals(metrics.avgWeight),
-        unit: "%",
-        primaryFact: pairedExam
-          ? `Term total ${formatTwoDecimals(metrics.combinedContributionTotal)}`
-          : `Weighted total ${formatTwoDecimals(metrics.effectiveContributionTotal)}`,
-      },
-      {
-        id: "cfg-status",
-        label: "Status",
-        value: metrics.hasInvalidValues ? "Check marks" : "Valid",
-        badge: metrics.hasInvalidValues
-          ? {
-            text: `${metrics.invalidCount} issue${metrics.invalidCount === 1 ? "" : "s"}`,
-            tone: "danger",
-          }
-          : isDirty
-            ? { text: "Unsaved edits", tone: "warning" }
-            : !hasSavedConfigForExam
-              ? { text: "Unsaved defaults", tone: "warning" }
-              : !hasSavedConfigForClass
-                ? { text: "Not set", tone: "neutral" }
-                : { text: "Synced", tone: "success" },
-        primaryFact: metrics.hasInvalidValues
-          ? "Fix highlighted mark totals"
-          : isDirty
-            ? "Click Save to apply"
-            : !hasSavedConfigForExam
-              ? "Previewing defaults — save to persist"
-              : !hasSavedConfigForClass
-                ? "No saved rules for this class yet"
-                : "Matches saved exam rules",
-      },
-    ],
-    [metrics, isDirty, hasSavedConfigForExam, hasSavedConfigForClass, pairedExam]
-  );
 
   const updateField = (
     subId: string,
@@ -2149,17 +2015,12 @@ export function SubjectConfigTab({
           />
         )}
 
-      {/* Content: Unified KPI Strip + Subject Marks Table */}
+      {/* Content: Subject Marks Table */}
       {selectedExamId &&
         selectedClassId &&
         !loadingSubjects &&
         subjects.length > 0 && (
           <div className="space-y-5">
-            <ExamKpiStrip
-              items={kpiItems}
-              ariaLabel="Subject configuration summary"
-            />
-
             <section
               aria-label="Subject marks, component breakdown, and weight configuration"
               className={cn(DASH_CARD, "overflow-hidden")}
@@ -2641,24 +2502,24 @@ export function SubjectConfigTab({
                                     )}
                                     {showDetailedComponents &&
                                       row.isBreakdownMismatch && (
-                                      <>
-                                        <span aria-hidden="true">·</span>
-                                        <span className="text-destructive font-medium tabular-nums">
-                                          Split{" "}
-                                          {formatTwoDecimals(row.componentSum)} /{" "}
-                                          {formatTwoDecimals(row.fm)}
-                                        </span>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            handleMatchBreakdown(sub.id)
-                                          }
-                                          className="text-[var(--link)] font-medium hover:underline underline-offset-2 cursor-pointer"
-                                        >
-                                          Fix
-                                        </button>
-                                      </>
-                                    )}
+                                        <>
+                                          <span aria-hidden="true">·</span>
+                                          <span className="text-destructive font-medium tabular-nums">
+                                            Split{" "}
+                                            {formatTwoDecimals(row.componentSum)} /{" "}
+                                            {formatTwoDecimals(row.fm)}
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleMatchBreakdown(sub.id)
+                                            }
+                                            className="text-[var(--link)] font-medium hover:underline underline-offset-2 cursor-pointer"
+                                          >
+                                            Fix
+                                          </button>
+                                        </>
+                                      )}
                                   </div>
                                 </div>
                               </TableCell>
@@ -2902,7 +2763,7 @@ export function SubjectConfigTab({
                                   type="button"
                                   variant="ghost"
                                   size="icon-sm"
-                                  className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                  className="size-9 text-text-muted hover:bg-destructive/10 hover:text-destructive"
                                   onClick={() => handleRemoveSubject(sub.id)}
                                   aria-label={`Exclude ${sub.name} from this exam`}
                                   title={`Exclude ${sub.name} from this exam`}

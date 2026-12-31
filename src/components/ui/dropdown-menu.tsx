@@ -171,7 +171,7 @@ function DropdownMenuContent({
           onCloseAutoFocus?.(e);
         }}
         className={cn(
-          "bg-popover text-popover-foreground font-sans data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1.5 data-[side=top]:slide-in-from-bottom-1.5 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[9rem] overflow-x-hidden overflow-y-auto rounded-xl border border-border shadow-[var(--shadow-menu)] p-1.5 duration-150 ease-[var(--ease)]",
+          "bg-popover text-popover-foreground font-sans origin-(--radix-dropdown-menu-content-transform-origin) data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-1.5 data-[side=top]:slide-in-from-bottom-1.5 z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[9rem] overflow-x-hidden overflow-y-auto rounded-xl border border-border shadow-[var(--shadow-menu)] p-1.5 duration-150 ease-[var(--ease)]",
           className
         )}
         {...props}
@@ -203,7 +203,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/item relative flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-foreground font-sans outline-hidden transition-colors duration-150 data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[inset]:pl-8 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-foreground focus:bg-[var(--primary-pale)] dark:focus:bg-[var(--accent)] focus:text-foreground data-[highlighted]:bg-[var(--primary-pale)] dark:data-[highlighted]:bg-[var(--accent)] data-[highlighted]:text-foreground data-[variant=destructive]:text-[var(--danger-text)] data-[variant=destructive]:hover:bg-[var(--danger-bg)] data-[variant=destructive]:focus:bg-[var(--danger-bg)] data-[variant=destructive]:data-[highlighted]:bg-[var(--danger-bg)] data-[variant=destructive]:focus:text-[var(--danger-text)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg]:text-text-muted group-hover/item:[&_svg]:text-foreground group-focus/item:[&_svg]:text-foreground",
+        "ux-pressable group/item relative flex cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 py-2 min-h-[40px] sm:min-h-[36px] text-[13.5px] font-medium text-foreground font-sans outline-hidden data-[disabled]:pointer-events-none data-[disabled]:opacity-45 data-[inset]:pl-8 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-foreground focus:bg-[var(--primary-pale)] dark:focus:bg-[var(--accent)] focus:text-foreground data-[highlighted]:bg-[var(--primary-pale)] dark:data-[highlighted]:bg-[var(--accent)] data-[highlighted]:text-foreground data-[variant=destructive]:text-[var(--danger-text)] data-[variant=destructive]:hover:bg-[var(--danger-bg)] data-[variant=destructive]:focus:bg-[var(--danger-bg)] data-[variant=destructive]:data-[highlighted]:bg-[var(--danger-bg)] data-[variant=destructive]:focus:text-[var(--danger-text)] [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg]:text-text-muted group-hover/item:[&_svg]:text-foreground group-focus/item:[&_svg]:text-foreground",
         className
       )}
       {...props}

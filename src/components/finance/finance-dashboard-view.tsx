@@ -8,14 +8,9 @@ import {
   Receipt,
   Wallet,
   Banknote,
-  Smartphone,
   TrendingUp,
   TrendingDown,
-  AlertTriangle,
-  ArrowUpRight,
-  ArrowRight,
   Printer,
-  CalendarDays,
   Layers,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -154,11 +149,6 @@ export function FinanceDashboardView({ data }: Props) {
 
   const [activeTab, setActiveTab] = useState<"collections" | "expenses">("collections");
 
-  const cashPct = todayStats.total > 0
-    ? Math.round((todayStats.cash / todayStats.total) * 100)
-    : 0;
-  const onlinePct = todayStats.total > 0 ? 100 - cashPct : 0;
-
   const monthTotalMethodAmount = methodDistribution.reduce((sum, item) => sum + item.value, 0);
   const monthCashTotal = methodDistribution
     .filter((item) => item.name === "Cash Desk")
@@ -170,11 +160,9 @@ export function FinanceDashboardView({ data }: Props) {
 
   const totalMonthIncome = summary?.total_income || 0;
   const totalMonthExpense = summary?.total_expense || 0;
-  const nonSalaryMonthExpense = Math.max(0, totalMonthExpense - (summary?.salary_paid || 0));
   const netBalance = summary?.net_balance || 0;
   const totalDue = summary?.tuition_due || 0;
   const collectionRate = summary?.collection_rate || 0;
-  const expectedTuition = summary?.expected_tuition || 0;
 
   return (
     <div className="space-y-6">
@@ -182,16 +170,9 @@ export function FinanceDashboardView({ data }: Props) {
       <PageHeader
         icon={Wallet}
         title={ROUTE_TERMINOLOGY["/finance"].title}
+        meta={<span>{monthName} {year}</span>}
         actions={
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
-            <Badge
-              variant="outline"
-              className="col-span-2 sm:col-span-1 w-full sm:w-auto justify-center px-3 py-1.5 h-9 sm:h-8 font-semibold bg-card border-border text-foreground"
-            >
-              <CalendarDays size={13} className="mr-1 text-text-muted" />
-              {monthName} {year}
-            </Badge>
-
             <Button
               asChild
               variant="outline"
@@ -199,7 +180,7 @@ export function FinanceDashboardView({ data }: Props) {
               className="w-full sm:w-auto min-w-0"
             >
               <Link href="/finance/ledger?type=expense">
-                <TrendingDown className="mr-1.5 h-4 w-4 text-[var(--danger)]" />
+                <TrendingDown className="mr-1.5 h-4 w-4" />
                 Add Expense
               </Link>
             </Button>
@@ -226,273 +207,119 @@ export function FinanceDashboardView({ data }: Props) {
         />
       </WidgetErrorBoundary>
 
-      {/* 2. Cashier Counter Strip (Today's Live Drawer Status) */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-4 border-b border-border">
-          <div className="flex items-center gap-2.5">
-            <span
-              className={`inline-flex rounded-full h-2.5 w-2.5 shrink-0 ${
-                isRegisterClosed
-                  ? "bg-text-muted"
-                  : todayStats.receiptsCount > 0
-                    ? "bg-[var(--success)]"
-                    : "bg-[var(--warning)]"
-              }`}
-              aria-hidden="true"
-            />
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-                  Cashier Counter Status
-                </h2>
-                {isRegisterClosed ? (
-                  <Badge variant="neutral" dot className="text-[13px]">
-                    Register Closed
-                  </Badge>
-                ) : todayStats.receiptsCount > 0 ? (
-                  <Badge variant="success" dot className="text-[13px]">
-                    Active · {todayStats.receiptsCount} {todayStats.receiptsCount === 1 ? "Receipt" : "Receipts"}
-                  </Badge>
-                ) : (
-                  <Badge variant="outline" dot className="text-[13px]">
-                    Open · No Receipts Yet
-                  </Badge>
-                )}
-              </div>
-              <p className="text-xs text-text-muted mt-0.5">
-                {todayFormatted}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              asChild
-              size="sm"
-              variant="outline"
-              className="h-8 font-medium"
-            >
-              <Link href="/finance/daily-closing">
-                <Printer className="mr-1.5 h-3.5 w-3.5 text-text-muted" />
-                Daily Closing
-                <ArrowRight className="ml-1 h-3 w-3" />
-              </Link>
-            </Button>
-          </div>
-        </div>
-
-        {/* 5-Column Live Cashier Metrics */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-          {/* Today Collection */}
-          <div className="p-3.5 rounded-xl bg-surface-sunken/70 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-text-muted mb-1">
-              <span className="text-[13px] font-semibold">Today Collection</span>
-              <Receipt size={15} />
-            </div>
-            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1 tabular-nums">
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(todayStats.total, false)}</span>
-            </div>
-            <div className="flex items-center gap-1.5 text-[13px] text-text-muted whitespace-nowrap">
-              <Badge variant="outline" className="px-1.5 py-0 h-6 text-[13px] font-mono font-medium shrink-0">
-                {todayStats.receiptsCount} {todayStats.receiptsCount === 1 ? "Receipt" : "Receipts"}
+      {/* 2. Today's Counter & Monthly Summary */}
+      <div className="rounded-2xl border border-border bg-card overflow-hidden shadow-[var(--shadow-card)]">
+        <div className="px-5 py-3.5 border-b border-border flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] tabular-nums">
+            <span className="font-semibold text-foreground">
+              Today ({todayFormatted})
+            </span>
+            <span aria-hidden="true" className="text-text-muted">·</span>
+            <span className="text-text-secondary">
+              Collected <strong className="font-semibold text-foreground">{formatCurrency(todayStats.total)}</strong>
+              {" "}({todayStats.receiptsCount} {todayStats.receiptsCount === 1 ? "receipt" : "receipts"})
+            </span>
+            <span aria-hidden="true" className="text-text-muted">·</span>
+            <span className="text-text-secondary">
+              Cash <strong className="font-medium text-foreground">{formatCurrency(todayStats.cash)}</strong>
+            </span>
+            <span aria-hidden="true" className="text-text-muted">·</span>
+            <span className="text-text-secondary">
+              Digital <strong className="font-medium text-foreground">{formatCurrency(todayStats.online)}</strong>
+            </span>
+            {todayStats.expense > 0 && (
+              <>
+                <span aria-hidden="true" className="text-text-muted">·</span>
+                <span className="text-[var(--danger-text)]">
+                  Paid out {formatCurrency(todayStats.expense)}
+                </span>
+              </>
+            )}
+            <span aria-hidden="true" className="text-text-muted">·</span>
+            <span className="text-text-secondary">
+              Drawer <strong className="font-semibold text-primary">{formatCurrency(todayStats.netCash)}</strong>
+            </span>
+            {isRegisterClosed && (
+              <Badge variant="neutral" className="text-[12px]">
+                Closed
               </Badge>
-              <span className="truncate">today</span>
-            </div>
+            )}
           </div>
 
-          {/* Cash at Desk */}
-          <div className="p-3.5 rounded-xl bg-surface-sunken/70 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-text-muted mb-1">
-              <span className="text-[13px] font-semibold">Cash Desk</span>
-              <Banknote size={15} className="text-[var(--success)]" />
-            </div>
-            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1 tabular-nums">
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(todayStats.cash, false)}</span>
-            </div>
-            <p className="text-[13px] text-text-muted">
-              Cash received ({cashPct}%)
-            </p>
-          </div>
-
-          {/* Digital */}
-          <div className="p-3.5 rounded-xl bg-surface-sunken/70 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-text-muted mb-1">
-              <span className="text-[13px] font-semibold">Digital</span>
-              <Smartphone size={15} className="text-primary" />
-            </div>
-            <div className="kpi-value text-xl sm:text-2xl text-foreground my-1 flex items-baseline gap-1 tabular-nums">
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(todayStats.online, false)}</span>
-            </div>
-            <p className="text-[13px] text-text-muted">
-              Mobile Banking / Bank ({onlinePct}%)
-            </p>
-          </div>
-
-          {/* Expenses Today */}
-          <div className="p-3.5 rounded-xl bg-surface-sunken/70 flex flex-col justify-between">
-            <div className="flex items-center justify-between text-text-muted mb-1">
-              <span className="text-[13px] font-semibold">Paid Out Today</span>
-              <TrendingDown size={15} className="text-[var(--danger)]" />
-            </div>
-            <div className="kpi-value text-xl sm:text-2xl text-[var(--danger-text)] my-1 flex items-baseline gap-1 tabular-nums">
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(todayStats.expense, false)}</span>
-            </div>
-            <p className="text-[13px] text-text-muted">
-              Cash vouchers paid today
-            </p>
-          </div>
-
-          {/* Net Cash in Hand */}
-          <div className="p-3.5 rounded-xl bg-[var(--primary-pale)] border border-primary/25 flex flex-col justify-between col-span-2 sm:col-span-1">
-            <div className="flex items-center justify-between text-text-muted mb-1">
-              <span className="text-[13px] font-semibold text-primary font-sans">
-                Net Drawer Cash
-              </span>
-              <Wallet size={15} className="text-primary" />
-            </div>
-            <div className="kpi-value text-xl sm:text-2xl text-primary my-1 flex items-baseline gap-1 tabular-nums">
-              <span className="text-xs sm:text-sm font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(todayStats.netCash, false)}</span>
-            </div>
-            <p className="text-[13px] text-text-muted font-medium">
-              Count against cash box
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* 3. Monthly Financial Overview (Executive Cards) */}
-      <div className="rounded-xl border border-border bg-card overflow-hidden shadow-[var(--shadow-card)]">
-        <div className="p-4 border-b border-border bg-surface-sunken/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-            {monthName} {year} Summary
-          </h2>
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="font-mono flex items-center gap-1 tabular-nums">
-              <span>Tuition Collected: BDT</span>
-              <span>{formatCurrency(summary?.tuition_collected || 0, false)}</span>
-            </Badge>
-          </div>
+          <Button
+            asChild
+            size="sm"
+            variant="outline"
+            className="h-8 font-medium shrink-0"
+          >
+            <Link href="/finance/daily-closing">
+              <Printer className="mr-1.5 h-3.5 w-3.5 text-text-muted" />
+              Daily Closing
+            </Link>
+          </Button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-border">
-          {/* Monthly Income */}
-          <div className="p-4 sm:p-5 flex flex-col justify-between">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-border">
+          <div className="p-4 sm:p-5">
             <span className="text-[13px] font-medium text-text-muted">
-              Total Income
+              {monthName} Income
             </span>
-            <div className="kpi-value text-2xl sm:text-3xl text-foreground my-2 flex items-baseline gap-1 tabular-nums">
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(totalMonthIncome, false)}</span>
+            <div className="kpi-value text-xl sm:text-2xl text-foreground mt-1 tabular-nums">
+              {formatCurrency(totalMonthIncome)}
             </div>
-            <p className="text-xs text-text-muted">
-              Tuition + Other Income
-            </p>
           </div>
 
-          {/* Monthly Expenses */}
-          <div className="p-4 sm:p-5 flex flex-col justify-between">
+          <div className="p-4 sm:p-5">
             <span className="text-[13px] font-medium text-text-muted">
-              Total Expenses
+              {monthName} Expenses
             </span>
-            <div className="kpi-value text-2xl sm:text-3xl text-foreground my-2 flex items-baseline gap-1 tabular-nums">
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(totalMonthExpense, false)}</span>
+            <div className="kpi-value text-xl sm:text-2xl text-foreground mt-1 tabular-nums">
+              {formatCurrency(totalMonthExpense)}
             </div>
-            <p className="text-xs text-text-muted">
-              Bills ({formatCurrency(nonSalaryMonthExpense)}) + Payroll
-            </p>
           </div>
 
-          {/* Net Balance */}
-          <div className="p-4 sm:p-5 flex flex-col justify-between">
+          <div className="p-4 sm:p-5">
             <span className="text-[13px] font-medium text-text-muted">
               Net Balance
             </span>
             <div
-              className={`kpi-value text-2xl sm:text-3xl my-2 flex items-baseline gap-1 tabular-nums ${
-                netBalance >= 0 ? "text-foreground" : "text-[var(--danger-text)]"
-              }`}
+              className={`kpi-value text-xl sm:text-2xl mt-1 tabular-nums ${netBalance >= 0 ? "text-foreground" : "text-[var(--danger-text)]"
+                }`}
             >
-              {netBalance < 0 && <span className="self-baseline mr-0.5">-</span>}
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(Math.abs(netBalance), false)}</span>
+              {netBalance < 0 ? `-${formatCurrency(Math.abs(netBalance))}` : formatCurrency(netBalance)}
             </div>
-            <p className="text-xs text-text-muted">
-              {netBalance > 0
-                ? "Positive balance"
-                : netBalance === 0
-                  ? "Balanced"
-                  : "More spent than received"}
-            </p>
           </div>
 
-          {/* Outstanding Due */}
-          <div className="p-4 sm:p-5 flex flex-col justify-between">
+          <div className="p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[13px] font-medium text-text-muted">
-                {monthName} Tuition Due
+                Tuition Due ({collectionRate}% paid)
               </span>
               {totalDue > 0 && (
                 <Link
                   href="/finance/tuition/overdue"
-                  className="text-[13px] font-semibold text-[var(--warning-text)] hover:underline shrink-0"
+                  className="text-[12.5px] font-medium text-[var(--link)] hover:underline shrink-0"
                 >
                   Unpaid list
                 </Link>
               )}
             </div>
-            <div className="kpi-value text-2xl sm:text-3xl text-[var(--warning-text)] my-2 flex items-baseline gap-1 tabular-nums">
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">BDT</span>
-              <span>{formatCurrency(totalDue, false)}</span>
-            </div>
-            <p className="text-xs text-text-muted">
-              Unpaid {monthName} tuition across all classes
-            </p>
-          </div>
-
-          {/* Collection Rate */}
-          <div className="p-4 sm:p-5 flex flex-col justify-between col-span-2 sm:col-span-1">
-            <span className="text-[13px] font-medium text-text-muted">
-              Collection Rate
-            </span>
-            <div className="kpi-value text-2xl sm:text-3xl text-primary my-2 flex items-baseline gap-1 tabular-nums">
-              <span>{collectionRate}</span>
-              <span className="text-sm sm:text-base font-sans font-medium text-text-muted self-baseline">%</span>
-            </div>
-            <div>
-              <div className="w-full h-1.5 rounded-full bg-surface-sunken overflow-hidden">
-                <div
-                  className="h-full w-full bg-primary origin-left transition-transform duration-200 ease-out"
-                  style={{ transform: `scaleX(${Math.min(100, Math.max(0, collectionRate)) / 100})` }}
-                />
-              </div>
-              <p className="text-[13px] text-text-muted mt-1.5">
-                Target: {formatCurrency(expectedTuition)}
-              </p>
+            <div className="kpi-value text-xl sm:text-2xl text-[var(--warning-text)] mt-1 tabular-nums">
+              {formatCurrency(totalDue)}
             </div>
           </div>
         </div>
       </div>
 
-      {/* 4. Visual Analytics: 14-Day Timeline & Payment Channels */}
+      {/* 3. Visual Analytics: 14-Day Timeline & Payment Channels */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
         {/* Left Column: 14-Day Collection Timeline Chart */}
-        <div className="lg:col-span-8 bg-card rounded-xl border border-border p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
+        <div className="lg:col-span-8 bg-card rounded-2xl border border-border p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
           <div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-border">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 rounded-lg bg-[var(--primary-tint)] text-primary">
-                  <TrendingUp size={16} />
-                </div>
-                <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-                  14-Day Collection Timeline
-                </h2>
-              </div>
+              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-foreground">
+                14-Day Collection Timeline
+              </h2>
 
               <div className="flex items-center gap-3 text-xs font-medium text-text-secondary">
                 <span className="flex items-center gap-1.5">
@@ -507,12 +334,12 @@ export function FinanceDashboardView({ data }: Props) {
             <div className="h-64 sm:h-72 w-full mt-2">
               {trendData.length === 0 ? (
                 <div className="h-full flex items-center justify-center">
-                <EmptyState
-                  compact
-                  icons={[TrendingUp, Receipt]}
-                  title="No payments"
-                  description="No payments in the last 14 days."
-                />
+                  <EmptyState
+                    compact
+                    icons={[TrendingUp, Receipt]}
+                    title="No payments"
+                    description="No payments in the last 14 days."
+                  />
                 </div>
               ) : (
                 <WidgetErrorBoundary
@@ -529,30 +356,27 @@ export function FinanceDashboardView({ data }: Props) {
             </div>
           </div>
 
-          <div className="pt-3 mt-3 border-t border-border flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
-            <span>From paid receipts</span>
-            <div className="flex items-center gap-4">
-              <Link
-                href={`/finance/daily-closing?date=${todayDateStr}`}
-                className="text-primary hover:text-primary-hover font-medium inline-flex items-center gap-1"
-              >
-                Daily Closing <ArrowRight size={12} />
-              </Link>
-              <Link
-                href="/finance/report/monthly"
-                className="text-primary hover:text-primary-hover font-medium inline-flex items-center gap-1"
-              >
-                Monthly Report <ArrowRight size={12} />
-              </Link>
-            </div>
+          <div className="pt-3 mt-3 border-t border-border flex flex-wrap items-center justify-end gap-4 text-xs">
+            <Link
+              href={`/finance/daily-closing?date=${todayDateStr}`}
+              className="text-primary hover:underline font-medium"
+            >
+              Daily Closing
+            </Link>
+            <Link
+              href="/finance/report/monthly"
+              className="text-primary hover:underline font-medium"
+            >
+              Monthly Report
+            </Link>
           </div>
         </div>
 
         {/* Right Column: Payment Channels Breakdown */}
-        <div className="lg:col-span-4 bg-card rounded-xl border border-border p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
+        <div className="lg:col-span-4 bg-card rounded-2xl border border-border p-5 shadow-[var(--shadow-card)] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-3 mb-3 pb-3 border-b border-border">
-              <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
+              <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-foreground">
                 Payment Channels
               </h2>
               <span className="text-xs font-mono font-semibold text-foreground tabular-nums">
@@ -560,11 +384,10 @@ export function FinanceDashboardView({ data }: Props) {
               </span>
             </div>
 
-            {/* Visual Ratio Bar */}
-            <div className="my-3 p-3.5 rounded-xl bg-surface-sunken/70">
-              <div className="flex justify-between items-baseline mb-2 text-xs">
-                <span className="text-text-muted font-medium">Channel Ratio</span>
-                <span className="font-mono text-foreground font-semibold tabular-nums">
+            <div className="my-3 space-y-2">
+              <div className="flex justify-between items-baseline text-xs">
+                <span className="text-text-muted font-medium">Channel ratio</span>
+                <span className="font-mono text-foreground font-medium tabular-nums">
                   {monthCashPct}% Cash · {monthDigitalPct}% Digital
                 </span>
               </div>
@@ -588,7 +411,7 @@ export function FinanceDashboardView({ data }: Props) {
             </div>
 
             {/* Methods Breakdown List */}
-            <div className="space-y-2 mt-3">
+            <div className="divide-y divide-border mt-3">
               {methodDistribution.length === 0 ? (
                 <p className="text-xs text-text-muted text-center py-6">
                   No payment receipts recorded this month.
@@ -597,28 +420,28 @@ export function FinanceDashboardView({ data }: Props) {
                 methodDistribution.map((item, idx) => (
                   <div
                     key={item.name}
-                    className="flex items-center justify-between p-2.5 rounded-lg bg-surface-sunken/50 text-xs hover:border-border-strong transition-colors"
+                    className="flex items-center justify-between py-2.5 text-xs"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div
-                        className="size-2.5 rounded-full shrink-0"
+                        className="size-2 rounded-full shrink-0"
                         style={{
                           backgroundColor:
                             item.color || (idx === 0 ? "var(--chart-1)" : "var(--chart-2)"),
                         }}
                       />
                       <div className="truncate">
-                        <span className="font-semibold text-foreground">{item.name}</span>
-                        <span className="text-[13px] text-text-muted font-mono ml-1.5">
-                          ({item.count} {item.count === 1 ? "receipt" : "receipts"})
+                        <span className="font-medium text-foreground">{item.name}</span>
+                        <span className="text-text-muted font-mono ml-1.5">
+                          ({item.count})
                         </span>
                       </div>
                     </div>
                     <div className="text-right font-mono shrink-0 tabular-nums">
-                      <span className="font-semibold text-foreground">
+                      <span className="font-medium text-foreground">
                         {formatCurrency(item.value)}
                       </span>
-                      <span className="text-[13px] text-text-muted ml-1">
+                      <span className="text-text-muted ml-1">
                         ({item.percentage}%)
                       </span>
                     </div>
@@ -630,17 +453,12 @@ export function FinanceDashboardView({ data }: Props) {
         </div>
       </div>
 
-      {/* 5. Class-wise Tuition Due & Progress Table */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+      {/* 4. Class-wise Tuition Due & Progress Table */}
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-[var(--primary-tint)] text-primary">
-              <Layers size={16} />
-            </div>
-            <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-              Fees by Class
-            </h2>
-          </div>
+          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-foreground">
+            Fees by Class
+          </h2>
 
           <Button
             asChild
@@ -649,7 +467,6 @@ export function FinanceDashboardView({ data }: Props) {
             className="h-8 font-medium"
           >
             <Link href="/finance/tuition/overdue">
-              <AlertTriangle className="mr-1.5 h-3.5 w-3.5 text-[var(--warning)]" />
               Unpaid Fees
             </Link>
           </Button>
@@ -706,13 +523,12 @@ export function FinanceDashboardView({ data }: Props) {
                     <div className="flex items-center gap-2 justify-center">
                       <div className="w-16 h-1.5 rounded-full bg-surface-sunken overflow-hidden">
                         <div
-                          className={`h-full w-full origin-left transition-transform duration-200 ease-out ${
-                            item.progressPct >= 80
-                              ? "bg-[var(--success)]"
-                              : item.progressPct >= 50
+                          className={`h-full w-full origin-left transition-transform duration-200 ease-out ${item.progressPct >= 80
+                            ? "bg-[var(--success)]"
+                            : item.progressPct >= 50
                               ? "bg-primary"
                               : "bg-[var(--warning)]"
-                          }`}
+                            }`}
                           style={{ transform: `scaleX(${Math.min(100, Math.max(0, item.progressPct)) / 100})` }}
                         />
                       </div>
@@ -726,10 +542,9 @@ export function FinanceDashboardView({ data }: Props) {
                       href={`/finance/tuition/overdue?class_name=${encodeURIComponent(
                         item.className
                       )}`}
-                      className="text-xs text-primary hover:text-primary-hover font-medium inline-flex items-center gap-0.5"
+                      className="text-xs text-primary hover:underline font-medium"
                     >
                       Unpaid
-                      <ArrowUpRight size={12} />
                     </Link>
                   </TableCell>
                 </TableRow>
@@ -740,7 +555,7 @@ export function FinanceDashboardView({ data }: Props) {
       </div>
 
       {/* 6. Recent Activity Register (Dual Tabs) */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
         <Tabs
           defaultValue="collections"
           value={activeTab}
@@ -752,19 +567,11 @@ export function FinanceDashboardView({ data }: Props) {
             </h2>
 
             <TabsList className="w-auto border-b-0">
-              <TabsTrigger
-                value="collections"
-                className="gap-2"
-              >
-                <Receipt className="h-4 w-4" strokeWidth={1.6} />
-                Fee Receipts ({recentPayments.length})
+              <TabsTrigger value="collections">
+                Fee Receipts
               </TabsTrigger>
-              <TabsTrigger
-                value="expenses"
-                className="gap-2"
-              >
-                <TrendingDown className="h-4 w-4" strokeWidth={1.6} />
-                Expense Vouchers ({recentExpenses.length})
+              <TabsTrigger value="expenses">
+                Expense Vouchers
               </TabsTrigger>
             </TabsList>
           </div>
@@ -802,12 +609,12 @@ export function FinanceDashboardView({ data }: Props) {
                     const isCash = method === "CASH";
                     const formattedDate = p.payment_date
                       ? formatDhakaDate(p.payment_date, {
-                          day: "2-digit",
-                          month: "short",
-                          year: "numeric",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
                       : "—";
 
                     return (
@@ -851,9 +658,9 @@ export function FinanceDashboardView({ data }: Props) {
                 <span className="text-text-muted">Showing latest {recentPayments.length} fee {recentPayments.length === 1 ? "receipt" : "receipts"}</span>
                 <Link
                   href="/finance/payments"
-                  className="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1"
+                  className="text-primary hover:underline font-medium"
                 >
-                  View All Receipts <ArrowRight size={12} />
+                  View All Receipts
                 </Link>
               </div>
             )}
@@ -910,9 +717,9 @@ export function FinanceDashboardView({ data }: Props) {
                 <span className="text-text-muted">Showing latest {recentExpenses.length} expense {recentExpenses.length === 1 ? "voucher" : "vouchers"}</span>
                 <Link
                   href="/finance/ledger?type=expense"
-                  className="text-primary hover:text-primary-hover font-semibold inline-flex items-center gap-1"
+                  className="text-primary hover:underline font-medium"
                 >
-                  Open Expense Tracker <ArrowRight size={12} />
+                  Open Expense Tracker
                 </Link>
               </div>
             )}

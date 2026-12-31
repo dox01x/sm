@@ -9,6 +9,7 @@ export const APP_ROLES = [
   "super_admin",
   "admin",
   "class_teacher",
+  "subject_teacher",
   "exam_controller",
   "accountant",
 ] as const;
@@ -33,7 +34,7 @@ export function formatZodError(error: z.ZodError): string {
 }
 
 const CONTROL_CHAR_REGEX = /[\x00-\x1f\x7f]/;
-const MAX_CURRENCY_AMOUNT = 99_999_999.99;
+export const MAX_CURRENCY_AMOUNT = 99_999_999.99;
 
 /**
  * Validates that a URL uses an allowed protocol (http/https or relative path for assets)
@@ -232,12 +233,19 @@ const teacherAssignmentSchema = z.object({
   section_id: z.uuid("Invalid section_id"),
 });
 
+const subjectTeacherAssignmentSchema = z.object({
+  class_id: z.uuid("Invalid class_id"),
+  subject_id: z.uuid("Invalid subject_id"),
+  section_id: z.uuid("Invalid section_id").optional().nullable(),
+});
+
 export const createUserSchema = z.object({
   email: z.email("Invalid email format"),
   password: z.string().min(8, "Password must be at least 8 characters").max(128),
   role: z.enum(APP_ROLES, { error: "Invalid user role" }),
   full_name: z.string().trim().max(120).optional().default(""),
   assignments: z.array(teacherAssignmentSchema).max(50).optional(),
+  subject_assignments: z.array(subjectTeacherAssignmentSchema).max(100).optional(),
 });
 
 export const updateUserSchema = z.object({
@@ -245,6 +253,7 @@ export const updateUserSchema = z.object({
   role: z.enum(APP_ROLES, { error: "Invalid user role" }).optional(),
   full_name: z.string().trim().max(120).optional(),
   assignments: z.array(teacherAssignmentSchema).max(50).optional(),
+  subject_assignments: z.array(subjectTeacherAssignmentSchema).max(100).optional(),
 });
 
 export const deleteUserSchema = z.object({
@@ -591,58 +600,6 @@ export const examScheduleConfigSchema = z.object({
   selectedShiftId: z.string().trim().max(100).optional().default(""),
 });
 
-const teacherLeaveCreateSchema = z
-  .object({
-    type: z.literal("leave"),
-    teacher_id: z.uuid("Valid teacher_id is required"),
-    start_date: isoDateSchema,
-    end_date: isoDateSchema,
-    reason: z.string().trim().max(1000).optional().default(""),
-    proxies: z
-      .array(
-        z.object({
-          routine_id: z.uuid("Valid routine_id is required"),
-          date: isoDateSchema,
-          proxy_teacher_id: z.uuid("Valid proxy_teacher_id is required"),
-        })
-      )
-      .max(200)
-      .optional()
-      .default([]),
-  })
-  .refine((data) => data.end_date >= data.start_date, {
-    message: "end_date must be on or after start_date",
-    path: ["end_date"],
-  });
-
-const teacherLeaveStatusSchema = z.object({
-  type: z.literal("leave_update"),
-  id: z.uuid("Valid leave request id is required"),
-  status: z.enum(["pending", "approved", "rejected"]),
-});
-
-const teacherShiftUpsertSchema = z
-  .object({
-    type: z.literal("shift").optional(),
-    id: optionalNullableUuid,
-    teacher_id: z.uuid("Valid teacher_id is required"),
-    shift_date: isoDateSchema,
-    start_time: hhmmTimeSchema,
-    end_time: hhmmTimeSchema,
-    duty_type: z.enum(["regular", "exam_duty", "extra"]).optional().default("regular"),
-    notes: z.string().trim().max(1000).optional().default(""),
-  })
-  .refine((data) => parseTimeMinutes(data.end_time) > parseTimeMinutes(data.start_time), {
-    message: "end_time must be after start_time",
-    path: ["end_time"],
-  });
-
-export const teacherShiftPostSchema = z.union([
-  teacherLeaveCreateSchema,
-  teacherLeaveStatusSchema,
-  teacherShiftUpsertSchema,
-]);
-
 export const promotionUndoSchema = z.object({
   promotion_log_id: z.uuid("Valid promotion_log_id is required"),
 });
@@ -724,8 +681,18 @@ export const feeStructureUpdateSchema = z.object({
 
 export const overdueRemindSchema = z.object({
   studentId: z.uuid("Valid studentId is required"),
-  outstanding: z.coerce.number().finite().min(0),
-  monthName: z.string().trim().min(1, "monthName is required").max(60),
+  outstanding: z.coerce
+    .number()
+    .finite()
+    .positive("Outstanding amount must be greater than zero")
+    .max(MAX_CURRENCY_AMOUNT, "Outstanding amount exceeds maximum allowed limit"),
+  monthName: z
+    .string()
+    .trim()
+    .min(1, "monthName is required")
+    .max(60)
+    .transform((v) => v.replace(/[\r\n\t\x00-\x1f\x7f]+/g, " ").trim())
+    .refine((v) => v.length >= 1, "monthName is required"),
 });
 
 export const overdueBulkRemindSchema = z.object({

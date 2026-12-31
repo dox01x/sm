@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { getBangladeshLocalDateString } from "@/lib/finance-utils";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
     "accountant",
     "exam_controller",
     "class_teacher",
+    "subject_teacher",
   ]);
   if (auth instanceof NextResponse) return auth;
 
@@ -36,11 +37,43 @@ export async function GET(req: NextRequest) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = auth.supabase as unknown as { from: (t: string) => any };
 
+  let assignedStudentIds: Set<string> | null = null;
+  if (auth.role === "class_teacher") {
+    const { data: assigned, error: assignErr } = await getAssignedClasses(
+      auth.supabase,
+      auth.user.id
+    );
+    if (assignErr) {
+      return NextResponse.json(
+        { success: false, error: sanitizeApiError(assignErr, "Failed to verify class teacher scope") },
+        { status: 500 }
+      );
+    }
+    assignedStudentIds = new Set<string>();
+    if (assigned.length > 0) {
+      const pairSet = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+      const classIds = Array.from(new Set(assigned.map((a) => a.class_id)));
+      const { data: stuRows } = await auth.supabase
+        .from("students")
+        .select("id, class_id, section_id")
+        .in("class_id", classIds);
+      for (const s of stuRows ?? []) {
+        if (pairSet.has(`${s.class_id}:${s.section_id}`)) {
+          assignedStudentIds.add(s.id);
+        }
+      }
+    }
+  }
+
   let query = db
     .from("sms_logs")
-    .select("id, student_id, phone, sms_type, message, status, gateway, sent_date, created_at, students(name, roll)")
+    .select("id, student_id, actor_id, phone, sms_type, message, status, gateway, sent_date, created_at, students(name, roll)")
     .order("created_at", { ascending: false })
     .limit(250);
+
+  if (auth.role === "subject_teacher") {
+    query = query.eq("actor_id", auth.user.id);
+  }
 
   if (status === "sent" || status === "failed") {
     query = query.eq("status", status);
@@ -68,6 +101,7 @@ export async function GET(req: NextRequest) {
   type RawLog = {
     id: string;
     student_id: string | null;
+    actor_id?: string | null;
     phone: string;
     sms_type: string;
     message: string;
@@ -78,23 +112,42 @@ export async function GET(req: NextRequest) {
     students?: { name?: string | null; roll?: string | null } | Array<{ name?: string | null; roll?: string | null }> | null;
   };
 
-  const normalized = ((data || []) as RawLog[]).map((row) => {
-    const stu = Array.isArray(row.students) ? row.students[0] : row.students;
-    return {
-      id: row.id,
-      student_id: row.student_id,
-      student_name: stu?.name || null,
-      student_roll: stu?.roll || null,
-      phone: row.phone,
-      sms_type: row.sms_type,
-      category: classifySmsCategory(row.sms_type),
-      message: row.message,
-      status: row.status,
-      gateway: row.gateway,
-      sent_date: row.sent_date,
-      created_at: row.created_at,
-    };
-  });
+  const FINANCE_CATEGORIES = new Set(["overdue", "payment", "salary"]);
+  const EXAM_CATEGORIES = new Set(["exam_duty", "result_publish"]);
+
+  const normalized = ((data || []) as RawLog[])
+    .map((row) => {
+      const stu = Array.isArray(row.students) ? row.students[0] : row.students;
+      return {
+        id: row.id,
+        student_id: row.student_id,
+        actor_id: row.actor_id ?? null,
+        student_name: stu?.name || null,
+        student_roll: stu?.roll || null,
+        phone: row.phone,
+        sms_type: row.sms_type,
+        category: classifySmsCategory(row.sms_type),
+        message: row.message,
+        status: row.status,
+        gateway: row.gateway,
+        sent_date: row.sent_date,
+        created_at: row.created_at,
+      };
+    })
+    .filter((item) => {
+      if (auth.role === "super_admin" || auth.role === "admin") return true;
+      if (item.actor_id && item.actor_id === auth.user.id) return true;
+      if (auth.role === "accountant") return FINANCE_CATEGORIES.has(item.category);
+      if (auth.role === "exam_controller") return EXAM_CATEGORIES.has(item.category);
+      if (auth.role === "class_teacher") {
+        return (
+          Boolean(item.student_id && assignedStudentIds?.has(item.student_id)) &&
+          !FINANCE_CATEGORIES.has(item.category)
+        );
+      }
+      return false;
+    })
+    .map(({ actor_id: _actorId, ...publicItem }) => publicItem);
 
   const filtered = normalized.filter((item) => {
     if (category !== "all" && item.category !== category) return false;

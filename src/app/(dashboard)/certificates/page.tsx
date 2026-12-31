@@ -16,7 +16,6 @@ import {
   X,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { KpiStrip, type KpiStripItem } from "@/components/ui/kpi-strip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +56,7 @@ import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
-import { filterDisplayClasses } from "@/lib/class-normalization";
+import { compareStudentRoll, filterDisplayClasses } from "@/lib/class-normalization";
 import type { Class } from "@/lib/database.types";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { useUserRole } from "@/lib/hooks/use-user-role";
@@ -222,25 +221,27 @@ export default function CertificatesPage() {
 
       if (cancelled) return;
 
-      const mappedStudents: DirectoryStudent[] = (studentsRes.data ?? []).map((s) => {
-        const clsRel = Array.isArray(s.classes) ? s.classes[0] : s.classes;
-        const secRel = Array.isArray(s.sections) ? s.sections[0] : s.sections;
-        return {
-          id: s.id,
-          student_id: s.student_id,
-          name: s.name,
-          roll: s.roll || "",
-          phone: s.phone,
-          father_name: s.father_name,
-          mother_name: s.mother_name,
-          gender: s.gender,
-          class_id: s.class_id,
-          class_name: clsRel?.name || "",
-          section_id: s.section_id,
-          section_name: secRel?.name || "",
-          academic_year: s.academic_year ?? null,
-        };
-      });
+      const mappedStudents: DirectoryStudent[] = (studentsRes.data ?? [])
+        .map((s) => {
+          const clsRel = Array.isArray(s.classes) ? s.classes[0] : s.classes;
+          const secRel = Array.isArray(s.sections) ? s.sections[0] : s.sections;
+          return {
+            id: s.id,
+            student_id: s.student_id,
+            name: s.name,
+            roll: s.roll || "",
+            phone: s.phone,
+            father_name: s.father_name,
+            mother_name: s.mother_name,
+            gender: s.gender,
+            class_id: s.class_id,
+            class_name: clsRel?.name || "",
+            section_id: s.section_id,
+            section_name: secRel?.name || "",
+            academic_year: s.academic_year ?? null,
+          };
+        })
+        .sort((a, b) => compareStudentRoll(a.roll, b.roll));
 
       setStudents(mappedStudents);
 
@@ -313,77 +314,6 @@ export default function CertificatesPage() {
     ],
     [counts]
   );
-
-  const kpiItems: KpiStripItem[] = useMemo(() => {
-    const officialOther =
-      counts.TESTIMONIAL +
-      counts.CHARACTER +
-      counts.TC +
-      counts.MIGRATION +
-      counts.CLEARANCE;
-    return [
-      {
-        id: "kpi-total",
-        label: "Total issued",
-        value: counts.ALL,
-        badge: {
-          text: `${counts.active} active`,
-          tone: counts.active > 0 ? "success" : "neutral",
-        },
-        primaryFact: "All certificate registers",
-        active: activeTab === "ALL" && statusFilter === "all",
-        onClick: () => {
-          setActiveTab("ALL");
-          setStatusFilter("all");
-        },
-      },
-      {
-        id: "kpi-merit",
-        label: "Merit certificates",
-        value: counts.MERIT,
-        badge: {
-          text: "Honour & rank",
-          tone: counts.MERIT > 0 ? "warning" : "neutral",
-        },
-        primaryFact: "Academic & special awards",
-        active: activeTab === "MERIT",
-        onClick: () => {
-          setActiveTab("MERIT");
-          setStatusFilter("all");
-        },
-      },
-      {
-        id: "kpi-official",
-        label: "Academic & transfer",
-        value: officialOther,
-        badge: {
-          text: "5 registers",
-          tone: "accent",
-        },
-        primaryFact: `TC ${counts.TC} · Testimonial ${counts.TESTIMONIAL}`,
-        active: activeTab === "TESTIMONIAL" || activeTab === "TC",
-        onClick: () => {
-          setActiveTab("TESTIMONIAL");
-          setStatusFilter("all");
-        },
-      },
-      {
-        id: "kpi-cancelled",
-        label: "Cancelled",
-        value: counts.cancelled,
-        badge: {
-          text: counts.cancelled > 0 ? "Audit archive" : "None",
-          tone: counts.cancelled > 0 ? "danger" : "neutral",
-        },
-        primaryFact: "Revoked serial records",
-        active: statusFilter === "cancelled",
-        onClick: () => {
-          setActiveTab("ALL");
-          setStatusFilter((prev) => (prev === "cancelled" ? "all" : "cancelled"));
-        },
-      },
-    ];
-  }, [counts, activeTab, statusFilter]);
 
   const openSinglePrintPreview = useCallback(
     (cert: CertRow) => {
@@ -494,7 +424,6 @@ export default function CertificatesPage() {
       <PageHeader
         icon={Award}
         title={ROUTE_TERMINOLOGY["/certificates"].title}
-        subtitle="Issue, search, preview, and verify official institutional certificates."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button
@@ -530,12 +459,6 @@ export default function CertificatesPage() {
             </Button>
           </div>
         }
-      />
-
-      <KpiStrip
-        items={kpiItems}
-        columns={4}
-        ariaLabel="Certificate issuance summary"
       />
 
       {/* Searchable & Filterable Register Card */}

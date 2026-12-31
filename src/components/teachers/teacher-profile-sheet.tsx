@@ -17,7 +17,6 @@ import {
     DrawerTitle,
 } from "@/components/ui/drawer";
 import { EmptyState } from "@/components/ui/empty-state";
-import { StatCardGroup, StatCardItem } from "@/components/ui/stat-card-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -1108,39 +1107,13 @@ export function TeacherProfileSheet({
                                         />
                                     ) : (
                                         <>
-                                            {/* Summary KPI Strip */}
-                                            <StatCardGroup columns={3}>
-                                                <StatCardItem
-                                                    label="Total Students"
-                                                    value={perfSummary.totalStudents}
-                                                    hint="Across assigned sections"
-                                                />
-                                                <StatCardItem
-                                                    label="Pass Rate"
-                                                    value={perfSummary.overallPassRate}
-                                                    unit="%"
-                                                    delta={
-                                                        perfSummary.overallPassRate >= 60
-                                                            ? "Healthy"
-                                                            : perfSummary.overallPassRate >= 40
-                                                                ? "Moderate"
-                                                                : "Needs review"
-                                                    }
-                                                    deltaDirection={
-                                                        perfSummary.overallPassRate >= 60
-                                                            ? "up"
-                                                            : perfSummary.overallPassRate >= 40
-                                                                ? "flat"
-                                                                : "down"
-                                                    }
-                                                    goodDirection="up"
-                                                />
-                                                <StatCardItem
-                                                    label="Average Score"
-                                                    value={perfSummary.avgScore}
-                                                    hint="Weighted mean marks"
-                                                />
-                                            </StatCardGroup>
+                                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-text-secondary tabular-nums px-1">
+                                                <span><strong className="font-semibold text-foreground">{perfSummary.totalStudents}</strong> students</span>
+                                                <span aria-hidden="true" className="text-text-muted">·</span>
+                                                <span>Pass rate: <strong className="font-semibold text-foreground">{perfSummary.overallPassRate}%</strong></span>
+                                                <span aria-hidden="true" className="text-text-muted">·</span>
+                                                <span>Avg score: <strong className="font-semibold text-foreground">{perfSummary.avgScore}</strong></span>
+                                            </div>
 
                                             {/* Per-Subject Breakdown */}
                                             <Card className="min-w-0 overflow-hidden">

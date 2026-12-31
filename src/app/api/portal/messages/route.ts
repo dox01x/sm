@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { sortByEnglishName } from "@/lib/utils";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -161,7 +162,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       threads,
-      teachers: teachersRes.data ?? [],
+      teachers: sortByEnglishName(
+        (teachersRes.data ?? []) as Array<{ id: string; name: string; designation?: string | null }>
+      ),
     });
   } catch (err: unknown) {
     return NextResponse.json(

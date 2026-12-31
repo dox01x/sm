@@ -65,6 +65,11 @@ import {
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -73,6 +78,7 @@ import {
 } from "@/components/ui/select";
 import {
   AlertCircle,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -91,6 +97,7 @@ import {
   RotateCw,
   School,
   Search,
+  SlidersHorizontal,
   Trash2,
   Upload,
   UserCheck,
@@ -103,7 +110,6 @@ import {
   getTodayDhakaIso,
   validateAdmissionFile,
 } from "@/lib/admission";
-import { StudentKpiStrip } from "./student-kpi-strip";
 import {
   createEmptyStudentForm,
   inferGenderFromSectionName,
@@ -223,8 +229,6 @@ export function StudentsView({
   totalCount,
   students,
   schoolInfo,
-  schoolStats,
-  scopeStats,
   initialProfileStudentId,
   loadError,
 }: StudentsViewProps) {
@@ -262,8 +266,6 @@ export function StudentsView({
         : null,
     [sections, selectedSectionId]
   );
-
-  const selectedSectionLabel = selectedSection?.name ?? "All sections";
 
   const sectionNameById = useMemo(() => {
     const map = new Map<string, string>();
@@ -1648,25 +1650,6 @@ export function StudentsView({
     }
   };
 
-  const handleToggleInactiveFilter = useCallback(() => {
-    const nextStatus: StudentStatusFilter =
-      statusFilter === "inactive" ? "active" : "inactive";
-    navigate({
-      classId: nextStatus === "inactive" ? null : selectedClassId || null,
-      sectionId: "all",
-      status: nextStatus,
-      page: null,
-    });
-  }, [navigate, statusFilter, selectedClassId]);
-
-  const handleToggleResidenceFilter = useCallback(
-    (target: "residential" | "transport") => {
-      const nextValue = residenceFilter === target ? "all" : target;
-      navigate({ residence: nextValue, page: null });
-    },
-    [navigate, residenceFilter]
-  );
-
   const handleClearSearch = useCallback(() => {
     suppressSearchSyncRef.current = true;
     setSearchInput("");
@@ -1708,8 +1691,10 @@ export function StudentsView({
   );
 
   const handleClearFilterChip = useCallback(
-    (key: "section" | "search" | "gender" | "residence") => {
-      if (key === "section") {
+    (key: "status" | "section" | "search" | "gender" | "residence") => {
+      if (key === "status") {
+        navigate({ status: "active", page: null });
+      } else if (key === "section") {
         navigate({ sectionId: "all", page: null });
       } else if (key === "search") {
         handleClearSearch();
@@ -1722,11 +1707,25 @@ export function StudentsView({
     [navigate, handleClearSearch]
   );
 
+  const activeSecondaryFilterCount =
+    (statusFilter !== "active" ? 1 : 0) +
+    (genderFilter !== "all" ? 1 : 0) +
+    (residenceFilter !== "all" ? 1 : 0);
+
   const activeFilterChips = useMemo(() => {
     const chips: Array<{
-      key: "section" | "search" | "gender" | "residence";
+      key: "status" | "section" | "search" | "gender" | "residence";
       label: string;
     }> = [];
+    if (statusFilter !== "active") {
+      chips.push({
+        key: "status",
+        label:
+          statusFilter === "all"
+            ? "Status: All statuses"
+            : `Status: ${STUDENT_STATUS_META[statusFilter].label}`,
+      });
+    }
     if (selectedSection) {
       chips.push({
         key: "section",
@@ -1761,7 +1760,7 @@ export function StudentsView({
       });
     }
     return chips;
-  }, [selectedSection, searchQuery, genderFilter, residenceFilter]);
+  }, [statusFilter, selectedSection, searchQuery, genderFilter, residenceFilter]);
 
   useEffect(() => {
     if (
@@ -1977,20 +1976,7 @@ export function StudentsView({
           </div>
         )}
 
-        {/* 3. Unified Hairline KPI Strip */}
-        <StudentKpiStrip
-          schoolStats={schoolStats}
-          scopeStats={scopeStats}
-          selectedClassName={selectedClass?.name ?? "Class roster"}
-          selectedSectionLabel={selectedSectionLabel}
-          sectionsCount={sections.length}
-          statusFilter={statusFilter}
-          residenceFilter={residenceFilter}
-          onToggleInactiveFilter={handleToggleInactiveFilter}
-          onToggleResidenceFilter={handleToggleResidenceFilter}
-        />
-
-        {/* 4. Unified Roster Card with Class & Section Dropdown Filters */}
+        {/* 3. Unified Roster Card with Class & Section Dropdown Filters */}
         {classes.length === 0 ? (
           <EmptyState
             icon={School}
@@ -2059,35 +2045,35 @@ export function StudentsView({
                 </div>
               </div>
 
-              {/* Row 2: Status, Class, Section, Search, Gender, Residence */}
-              <div className="flex flex-col xl:flex-row xl:items-center gap-2.5">
-                {/* Status, Class & Section Dropdowns */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 xl:flex xl:items-center gap-2.5 shrink-0">
-                  <Select
-                    value={statusFilter}
-                    onValueChange={(nextStatus) =>
-                      navigate({
-                        status: nextStatus as StudentStatusFilter,
-                        page: null,
-                      })
-                    }
-                  >
-                    <SelectTrigger
-                      id="students-filter-status"
-                      aria-label="Filter by enrollment status"
-                      className="w-full xl:w-[154px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
+              {/* Row 2: Search, Class, Section & Secondary Filters Popover */}
+              <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
+                <div className="relative flex-1 min-w-0">
+                  <Search
+                    className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
+                    strokeWidth={1.75}
+                  />
+                  <Input
+                    id="students-search-input"
+                    type="search"
+                    aria-label="Search students"
+                    placeholder="Search name, roll, ID, father, or phone"
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    className="pl-9 pr-9 h-11 sm:h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
+                  />
+                  {searchInput && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchInput("")}
+                      aria-label="Clear search"
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 size-8 rounded-md flex items-center justify-center text-text-muted hover:text-foreground hover:bg-surface-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
                     >
-                      <SelectValue placeholder="Active" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {statusOptions.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label} ({opt.count})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                      <X className="size-3.5" />
+                    </button>
+                  )}
+                </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:items-center gap-2.5 shrink-0">
                   <Select
                     value={selectedClassId}
                     onValueChange={(nextClassId) =>
@@ -2101,7 +2087,7 @@ export function StudentsView({
                     <SelectTrigger
                       id="students-filter-class"
                       aria-label="Filter by class"
-                      className="w-full xl:w-[168px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
+                      className="w-full lg:w-[172px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
                     >
                       <SelectValue placeholder="Select class" />
                     </SelectTrigger>
@@ -2124,7 +2110,7 @@ export function StudentsView({
                     <SelectTrigger
                       id="students-filter-section"
                       aria-label="Filter by section"
-                      className="w-full xl:w-[158px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
+                      className="w-full lg:w-[162px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
                     >
                       <SelectValue placeholder="All sections" />
                     </SelectTrigger>
@@ -2137,89 +2123,163 @@ export function StudentsView({
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
 
-                {/* Search & Attribute Filters */}
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
-                  <div className="relative flex-1 min-w-0">
-                    <Search
-                      className="size-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none"
-                      strokeWidth={1.75}
-                    />
-                    <Input
-                      id="students-search-input"
-                      type="search"
-                      aria-label="Search students"
-                      placeholder="Search name, roll, ID, father, or phone"
-                      value={searchInput}
-                      onChange={(e) => setSearchInput(e.target.value)}
-                      className="pl-9 pr-9 h-11 sm:h-10 rounded-lg border-border-strong bg-background text-base md:text-sm"
-                    />
-                    {searchInput && (
-                      <button
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
                         type="button"
-                        onClick={() => setSearchInput("")}
-                        aria-label="Clear search"
-                        className="absolute right-1.5 top-1/2 -translate-y-1/2 size-8 rounded-md flex items-center justify-center text-text-muted hover:text-foreground hover:bg-surface-hover cursor-pointer focus-visible:outline-2 focus-visible:outline-ring"
+                        variant="outline"
+                        aria-label={
+                          activeSecondaryFilterCount > 0
+                            ? `Filters (${activeSecondaryFilterCount} active)`
+                            : "Filters"
+                        }
+                        className={cn(
+                          SURFACE_MASTHEAD_OUTLINE,
+                          "w-full lg:w-auto justify-center tabular-nums",
+                          activeSecondaryFilterCount > 0 &&
+                            "border-primary text-[var(--link)] bg-[var(--primary-pale)]/60 dark:bg-[var(--accent)]/60"
+                        )}
                       >
-                        <X className="size-3.5" />
-                      </button>
-                    )}
-                  </div>
+                        <SlidersHorizontal
+                          className="size-4 shrink-0"
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                        <span>
+                          {activeSecondaryFilterCount > 0
+                            ? `Filters (${activeSecondaryFilterCount})`
+                            : "Filters"}
+                        </span>
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" className="w-72 space-y-3.5">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-border">
+                        <span className="text-[13.5px] font-semibold text-foreground">
+                          Filter students
+                        </span>
+                        {activeSecondaryFilterCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate({
+                                status: "active",
+                                gender: "all",
+                                residence: "all",
+                                page: null,
+                              })
+                            }
+                            className="text-xs font-medium text-[var(--link)] hover:text-primary cursor-pointer focus-visible:outline-2 focus-visible:outline-ring rounded px-1 py-0.5"
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
 
-                  <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 shrink-0">
-                    <Select
-                      value={genderFilter}
-                      onValueChange={(v) =>
-                        navigate({
-                          gender: v as StudentGenderFilter,
-                          page: null,
-                        })
-                      }
-                    >
-                      <SelectTrigger
-                        id="students-filter-gender"
-                        aria-label="Filter by gender"
-                        className="w-full sm:w-[132px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px]"
-                      >
-                        <SelectValue placeholder="All genders" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All genders</SelectItem>
-                        <SelectItem value="male">Male</SelectItem>
-                        <SelectItem value="female">Female</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="students-filter-status"
+                          className="block text-xs font-semibold text-text-secondary"
+                        >
+                          Enrollment status
+                        </label>
+                        <Select
+                          value={statusFilter}
+                          onValueChange={(nextStatus) =>
+                            navigate({
+                              status: nextStatus as StudentStatusFilter,
+                              page: null,
+                            })
+                          }
+                        >
+                          <SelectTrigger
+                            id="students-filter-status"
+                            aria-label="Filter by enrollment status"
+                            className="w-full h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums"
+                          >
+                            <SelectValue placeholder="Active" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {statusOptions.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>
+                                {opt.label} ({opt.count})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                    <Select
-                      value={residenceFilter}
-                      onValueChange={(v) =>
-                        navigate({
-                          residence: v as StudentResidenceFilter,
-                          page: null,
-                        })
-                      }
-                    >
-                      <SelectTrigger
-                        id="students-filter-residence"
-                        aria-label="Filter by residence or transport"
-                        className="w-full sm:w-[158px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px]"
-                      >
-                        <SelectValue placeholder="All residence" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All residence</SelectItem>
-                        <SelectItem value="non_residential">
-                          Non-residential
-                        </SelectItem>
-                        <SelectItem value="residential">Residential</SelectItem>
-                        <SelectItem value="day_care">Day care</SelectItem>
-                        <SelectItem value="transport">
-                          Uses transport
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="students-filter-gender"
+                          className="block text-xs font-semibold text-text-secondary"
+                        >
+                          Gender
+                        </label>
+                        <Select
+                          value={genderFilter}
+                          onValueChange={(v) =>
+                            navigate({
+                              gender: v as StudentGenderFilter,
+                              page: null,
+                            })
+                          }
+                        >
+                          <SelectTrigger
+                            id="students-filter-gender"
+                            aria-label="Filter by gender"
+                            className="w-full h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px]"
+                          >
+                            <SelectValue placeholder="All genders" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All genders</SelectItem>
+                            <SelectItem value="male">Male</SelectItem>
+                            <SelectItem value="female">Female</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="students-filter-residence"
+                          className="block text-xs font-semibold text-text-secondary"
+                        >
+                          Residence &amp; transport
+                        </label>
+                        <Select
+                          value={residenceFilter}
+                          onValueChange={(v) =>
+                            navigate({
+                              residence: v as StudentResidenceFilter,
+                              page: null,
+                            })
+                          }
+                        >
+                          <SelectTrigger
+                            id="students-filter-residence"
+                            aria-label="Filter by residence or transport"
+                            className="w-full h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px]"
+                          >
+                            <SelectValue placeholder="All residence" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="all">All residence</SelectItem>
+                            <SelectItem value="non_residential">
+                              Non-residential
+                            </SelectItem>
+                            <SelectItem value="residential">
+                              Residential
+                            </SelectItem>
+                            <SelectItem value="day_care">Day care</SelectItem>
+                            <SelectItem value="transport">
+                              Uses transport
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </div>
               </div>
 
@@ -2254,40 +2314,10 @@ export function StudentsView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                  {selectedActiveIds.length > 0 && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={statusUpdating}
-                      className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
-                      onClick={() =>
-                        handleBulkStatusChange(selectedActiveIds, "inactive")
-                      }
-                    >
-                      <UserMinus className="size-3.5" strokeWidth={1.75} />
-                      <span>Mark inactive</span>
-                    </Button>
-                  )}
-                  {selectedNonActiveIds.length > 0 && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={statusUpdating}
-                      className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
-                      onClick={() =>
-                        handleBulkStatusChange(selectedNonActiveIds, "active")
-                      }
-                    >
-                      <UserCheck className="size-3.5" strokeWidth={1.75} />
-                      <span>Reactivate</span>
-                    </Button>
-                  )}
                   <Button
                     type="button"
                     size="sm"
-                    className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg font-semibold"
+                    className="flex-auto sm:flex-none min-w-fit min-h-11 sm:min-h-9 gap-1.5 rounded-lg font-semibold"
                     onClick={() =>
                       void handlePrintBulkIdCards(selectedStudentsList)
                     }
@@ -2299,7 +2329,7 @@ export function StudentsView({
                     type="button"
                     size="sm"
                     variant="outline"
-                    className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
+                    className="flex-auto sm:flex-none min-w-fit min-h-11 sm:min-h-9 gap-1.5 rounded-lg border-border-strong bg-card"
                     onClick={() =>
                       void openBulkAdmitDialog(selectedStudentsList)
                     }
@@ -2307,21 +2337,58 @@ export function StudentsView({
                     <GraduationCap className="size-3.5" strokeWidth={1.75} />
                     <span>Print admit cards</span>
                   </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    className="flex-auto sm:flex-none min-w-fit h-9 gap-1.5 rounded-lg border-border-strong bg-card"
-                    onClick={() => handleExportCsv(selectedStudentsList)}
-                  >
-                    <Download className="size-3.5" strokeWidth={1.75} />
-                    <span>Export CSV</span>
-                  </Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="flex-auto sm:flex-none min-w-fit min-h-11 sm:min-h-9 gap-1.5 rounded-lg border-border-strong bg-card"
+                      >
+                        <span>More</span>
+                        <ChevronDown className="size-3.5 opacity-75" strokeWidth={1.75} />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-48">
+                      {selectedActiveIds.length > 0 && (
+                        <DropdownMenuItem
+                          disabled={statusUpdating}
+                          onSelect={() =>
+                            handleBulkStatusChange(selectedActiveIds, "inactive")
+                          }
+                        >
+                          <UserMinus className="size-4" strokeWidth={1.75} />
+                          <span>Mark inactive</span>
+                        </DropdownMenuItem>
+                      )}
+                      {selectedNonActiveIds.length > 0 && (
+                        <DropdownMenuItem
+                          disabled={statusUpdating}
+                          onSelect={() =>
+                            handleBulkStatusChange(selectedNonActiveIds, "active")
+                          }
+                        >
+                          <UserCheck className="size-4" strokeWidth={1.75} />
+                          <span>Reactivate</span>
+                        </DropdownMenuItem>
+                      )}
+                      {(selectedActiveIds.length > 0 ||
+                        selectedNonActiveIds.length > 0) && (
+                        <DropdownMenuSeparator />
+                      )}
+                      <DropdownMenuItem
+                        onSelect={() => handleExportCsv(selectedStudentsList)}
+                      >
+                        <Download className="size-4" strokeWidth={1.75} />
+                        <span>Export CSV</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   <Button
                     type="button"
                     size="sm"
                     variant="ghost"
-                    className="flex-auto sm:flex-none min-w-fit h-9 gap-1 rounded-lg text-[var(--accent-foreground)]"
+                    className="flex-auto sm:flex-none min-w-fit min-h-11 sm:min-h-9 gap-1 rounded-lg text-[var(--accent-foreground)]"
                     onClick={() => setSelectedIds(new Set())}
                   >
                     <X className="size-3.5" />

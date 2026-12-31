@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import type { PostgrestError } from '@supabase/supabase-js';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { fetchAllPages } from '@/lib/supabase/fetch-all';
-import { matchesClassName } from '@/lib/class-normalization';
+import { compareStudentRoll, matchesClassName } from '@/lib/class-normalization';
 import { getBangladeshLocalDateString } from '@/lib/finance-utils';
 import { ApiResponse } from '@/types/finance';
 import {
@@ -92,8 +92,8 @@ export async function GET(request: Request) {
     const fees =
       className && className !== 'all'
         ? allFees.filter(
-            (f) => f.class_name === className || matchesClassName(f.class_name, className)
-          )
+          (f) => f.class_name === className || matchesClassName(f.class_name, className)
+        )
         : allFees;
 
     if (fees.length === 0) {
@@ -182,31 +182,31 @@ export async function GET(request: Request) {
       const stdPayments = paymentsByStudent.get(std.id) || [];
       const item = isAllMonths
         ? calculateStudentCumulativeOverdue({
-            student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
-            className: std.class_name,
-            startMonth,
-            maxMonth: cumulativeMaxMonth,
-            year: y,
-            scheduledFee,
-            payments: stdPayments,
-            today,
-          })
+          student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
+          className: std.class_name,
+          startMonth,
+          maxMonth: cumulativeMaxMonth,
+          year: y,
+          scheduledFee,
+          payments: stdPayments,
+          today,
+        })
         : calculateStudentOverdue({
-            student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
-            className: std.class_name,
-            month: m,
-            year: y,
-            scheduledFee,
-            payments: stdPayments,
-            today,
-          });
+          student: { id: std.id, name: std.name, roll: std.roll, phone: std.phone },
+          className: std.class_name,
+          month: m,
+          year: y,
+          scheduledFee,
+          payments: stdPayments,
+          today,
+        });
 
       if (item) {
         overdueList.push(item);
       }
     });
 
-    overdueList.sort((a, b) => b.outstanding - a.outstanding);
+    overdueList.sort((a, b) => compareStudentRoll(a.student_info.roll, b.student_info.roll));
 
     return NextResponse.json({ success: true, data: overdueList } as ApiResponse<OverdueItem[]>);
   } catch (error: unknown) {

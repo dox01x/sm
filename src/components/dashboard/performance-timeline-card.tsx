@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import {
@@ -13,7 +13,8 @@ import {
   ReferenceLine,
   Tooltip as RechartsTooltip,
 } from "recharts";
-import { BarChart3, Table2 } from "lucide-react";
+import { BarChart3, ChevronRight, LayoutGrid, Table2 } from "lucide-react";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Select,
   SelectContent,
@@ -31,6 +32,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { VercelTabs, type Tab as VercelTab } from "@/components/ui/vercel-tabs";
+import { formatTaka } from "@/lib/finance-utils";
 import { cn } from "@/lib/utils";
 import { CHART_AXIS_TICK, DashboardChartTooltip } from "./chart-tooltip";
 import { DASH_CARD, DASH_LINK, DASH_SECTION_TITLE } from "./dashboard-chrome";
@@ -59,11 +62,22 @@ interface PerformanceTimelineCardProps {
   cashCollection: number;
   onlineCollection: number;
   periodAverageRate?: number;
-  onDateClick?: (date: string) => void;
+  onDateClick?: (date: string, mode?: "finance" | "attendance") => void;
   className?: string;
 }
 
 const emptySubscribe = () => () => {};
+
+function getGridIntensityTone(ratio: number): string {
+  if (ratio <= 0) return "bg-surface-sunken border-border text-text-muted";
+  if (ratio < 0.35)
+    return "bg-primary/15 border-primary/20 text-foreground dark:bg-primary/20";
+  if (ratio < 0.65)
+    return "bg-primary/35 border-primary/30 text-foreground dark:bg-primary/40";
+  if (ratio < 0.85)
+    return "bg-primary/65 border-primary/50 text-white dark:bg-primary/70 dark:text-slate-950";
+  return "bg-primary border-primary text-primary-foreground";
+}
 
 interface FinanceTooltipPayloadEntry {
   payload?: CollectionTrendItem;
@@ -164,11 +178,84 @@ export function PerformanceTimelineCard({
   const [metricMode, setMetricMode] = useState<"finance" | "attendance">(
     canViewFinance ? "finance" : "attendance"
   );
-  const [viewMode, setViewMode] = useState<"chart" | "table">("chart");
+  const [viewMode, setViewMode] = useState<"chart" | "grid" | "table">("chart");
+  const [selectedGridDate, setSelectedGridDate] = useState<string | null>(null);
   const [showCash, setShowCash] = useState(true);
   const [showOnline, setShowOnline] = useState(true);
 
-  const effectiveMode = canViewFinance ? metricMode : "attendance";
+  const canToggleMetrics = canViewFinance && canViewAttendance;
+  const effectiveMode: "finance" | "attendance" = canViewFinance
+    ? canViewAttendance
+      ? metricMode
+      : "finance"
+    : "attendance";
+
+  const metricTabs: VercelTab[] = [
+    { id: "timeline-finance", label: "Fee collection" },
+    { id: "timeline-attendance", label: "Attendance rate" },
+  ];
+
+  const viewOptions = useMemo(
+    () =>
+      [
+        {
+          value: "chart" as const,
+          label: "Chart",
+          icon: <BarChart3 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />,
+        },
+        {
+          value: "grid" as const,
+          label: "Daily grid",
+          icon: <LayoutGrid className="size-3.5" strokeWidth={1.75} aria-hidden="true" />,
+        },
+        {
+          value: "table" as const,
+          label: "Table",
+          icon: <Table2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />,
+        },
+      ] as const,
+    []
+  );
+
+  const gridCells = useMemo(() => {
+    if (effectiveMode === "finance") {
+      const slice = collectionTrend.slice(-28);
+      const maxTotal = Math.max(...slice.map((d) => d.total), 1);
+      return slice.map((d) => ({
+        date: d.date,
+        label: d.formattedDate,
+        shortDay: d.formattedDate.split(" ")[0] ?? d.formattedDate,
+        primaryValue: formatTaka(d.total),
+        detail: `Cash ${formatTaka(d.cash)} · Digital ${formatTaka(d.online)}`,
+        ratio: d.total > 0 ? d.total / maxTotal : 0,
+        numericValue: d.total,
+      }));
+    }
+
+    const slice = attendanceTrend.slice(-28);
+    return slice.map((d) => ({
+      date: d.date,
+      label: d.formattedDate,
+      shortDay: d.formattedDate.split(" ")[0] ?? d.formattedDate,
+      primaryValue: `${d.rate}%`,
+      detail: `${d.present} present · ${d.absent} absent`,
+      ratio: d.rate / 100,
+      numericValue: d.rate,
+    }));
+  }, [effectiveMode, attendanceTrend, collectionTrend]);
+
+  const activeGridCell =
+    gridCells.find((c) => c.date === selectedGridDate) ??
+    gridCells[gridCells.length - 1] ??
+    null;
+
+  const peakGridCell = useMemo(() => {
+    if (gridCells.length === 0) return null;
+    return gridCells.reduce((best, cur) =>
+      cur.numericValue > best.numericValue ? cur : best
+    );
+  }, [gridCells]);
+
   const activeCollectionDays = collectionTrend.filter((d) => d.total > 0);
   const avgDailyCollection =
     activeCollectionDays.length > 0
@@ -193,48 +280,39 @@ export function PerformanceTimelineCard({
       )}
     >
       <div>
-        {/* Minimalist header with underlined tabs & quiet controls */}
-        <div className="pb-3.5 mb-5 border-b border-border flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          {canViewFinance ? (
-            <div
-              role="tablist"
-              aria-label="Timeline dataset"
-              className="flex items-center gap-5 -mb-3.5 sm:-mb-3.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={effectiveMode === "finance"}
-                onClick={() => setMetricMode("finance")}
-                className={cn(
-                  "relative pb-3.5 pt-0.5 text-[15px] transition-colors cursor-pointer whitespace-nowrap min-h-11 sm:min-h-0 flex items-center",
-                  effectiveMode === "finance"
-                    ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary after:rounded-full"
-                    : "font-medium text-text-muted hover:text-foreground"
-                )}
-              >
-                Fee collection
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={effectiveMode === "attendance"}
-                onClick={() => setMetricMode("attendance")}
-                className={cn(
-                  "relative pb-3.5 pt-0.5 text-[15px] transition-colors cursor-pointer whitespace-nowrap min-h-11 sm:min-h-0 flex items-center",
-                  effectiveMode === "attendance"
-                    ? "font-semibold text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-primary after:rounded-full"
-                    : "font-medium text-text-muted hover:text-foreground"
-                )}
-              >
-                Attendance rate
-              </button>
-            </div>
+        {/* Minimalist header with canonical VercelTabs & SegmentedControl */}
+        <div
+          className={cn(
+            "mb-5 border-b border-border flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
+            canToggleMetrics ? "pb-3 sm:pb-0" : "pb-3.5"
+          )}
+        >
+          {canToggleMetrics ? (
+            <VercelTabs
+              variant="underline"
+              tabs={metricTabs}
+              activeTab={`timeline-${effectiveMode}`}
+              onTabChange={(id) => {
+                setMetricMode(
+                  id === "timeline-finance" ? "finance" : "attendance"
+                );
+                setSelectedGridDate(null);
+              }}
+              panelIdPrefix="panel"
+              className="w-full sm:w-auto sm:flex-1 min-w-0 sm:-mb-px"
+            />
           ) : (
-            <h2 className={DASH_SECTION_TITLE}>Attendance trend</h2>
+            <h2 className={DASH_SECTION_TITLE}>
+              {effectiveMode === "finance" ? "Fee collection" : "Attendance trend"}
+            </h2>
           )}
 
-          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2">
+          <div
+            className={cn(
+              "flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0",
+              canToggleMetrics && "sm:pb-2"
+            )}
+          >
             {effectiveMode === "finance" && viewMode === "chart" && (
               <Select
                 value={
@@ -272,44 +350,25 @@ export function PerformanceTimelineCard({
               </Select>
             )}
 
-            <div
-              role="group"
-              aria-label="Chart or table view"
-              className="inline-flex rounded-lg border border-border bg-background p-0.5 shrink-0 ml-auto sm:ml-0"
-            >
-              <button
-                type="button"
-                onClick={() => setViewMode("chart")}
-                aria-pressed={viewMode === "chart"}
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 min-h-9 sm:min-h-7.5 rounded-md text-[12.5px] transition-colors cursor-pointer whitespace-nowrap",
-                  viewMode === "chart"
-                    ? "bg-card text-foreground font-semibold shadow-xs"
-                    : "text-text-muted hover:text-foreground font-medium"
-                )}
-              >
-                <BarChart3 className="size-3.5" strokeWidth={1.75} />
-                <span>Chart</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                aria-pressed={viewMode === "table"}
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 min-h-9 sm:min-h-7.5 rounded-md text-[12.5px] transition-colors cursor-pointer whitespace-nowrap",
-                  viewMode === "table"
-                    ? "bg-card text-foreground font-semibold shadow-xs"
-                    : "text-text-muted hover:text-foreground font-medium"
-                )}
-              >
-                <Table2 className="size-3.5" strokeWidth={1.75} />
-                <span>Table</span>
-              </button>
-            </div>
+            <SegmentedControl
+              size="sm"
+              ariaLabel="Timeline display mode"
+              options={viewOptions}
+              value={viewMode}
+              onValueChange={setViewMode}
+              className="ml-auto sm:ml-0"
+            />
           </div>
         </div>
 
-        {/* Chart / Table Body */}
+        {/* Chart / Daily Grid / Table Body */}
+        <div
+          role={canToggleMetrics ? "tabpanel" : undefined}
+          id={canToggleMetrics ? `panel-timeline-${effectiveMode}` : undefined}
+          aria-labelledby={
+            canToggleMetrics ? `tab-timeline-${effectiveMode}` : undefined
+          }
+        >
         {!mounted ? (
           <Skeleton className="h-[276px] w-full rounded-xl" />
         ) : viewMode === "chart" ? (
@@ -339,7 +398,9 @@ export function PerformanceTimelineCard({
                         const match = collectionTrend.find(
                           (t) => t.formattedDate === state.activeLabel
                         );
-                        if (match && onDateClick) onDateClick(match.date);
+                        if (match && onDateClick) {
+                          onDateClick(match.date, "finance");
+                        }
                       }
                     }}
                   >
@@ -451,6 +512,21 @@ export function PerformanceTimelineCard({
                 <AreaChart
                   data={attendanceTrend}
                   margin={{ top: 12, right: 8, left: 0, bottom: 0 }}
+                  onClick={(state) => {
+                    if (
+                      state &&
+                      typeof state === "object" &&
+                      "activeLabel" in state &&
+                      typeof state.activeLabel === "string"
+                    ) {
+                      const match = attendanceTrend.find(
+                        (t) => t.formattedDate === state.activeLabel
+                      );
+                      if (match && onDateClick) {
+                        onDateClick(match.date, "attendance");
+                      }
+                    }
+                  }}
                 >
                   <defs>
                     <linearGradient id="dashAttGrad" x1="0" y1="0" x2="0" y2="1">
@@ -515,6 +591,100 @@ export function PerformanceTimelineCard({
               </ResponsiveContainer>
             </div>
           )
+        ) : viewMode === "grid" ? (
+          gridCells.length === 0 ? (
+            <div className="h-[276px] flex flex-col items-center justify-center gap-1 text-center">
+              <p className="text-[14px] font-medium text-foreground">
+                No daily records in this period
+              </p>
+              <p className="text-[13px] text-text-muted">
+                Daily intensity cells appear once attendance or payments are recorded.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 min-h-[276px] flex flex-col justify-between">
+              <div className="space-y-3">
+                {activeGridCell && (
+                  <div className="rounded-xl border border-border bg-background px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-text-muted tabular-nums">
+                        {activeGridCell.label}
+                      </p>
+                      <p className="text-[13px] text-text-secondary tabular-nums truncate">
+                        {activeGridCell.detail}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[16px] font-semibold text-foreground tabular-nums">
+                        {activeGridCell.primaryValue}
+                      </span>
+                      {onDateClick && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onDateClick(activeGridCell.date, effectiveMode)
+                          }
+                          className="text-xs font-medium text-[var(--link)] hover:underline cursor-pointer min-h-11 sm:min-h-8 px-1.5 inline-flex items-center gap-0.5 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <span>Open day</span>
+                          <ChevronRight className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                <div
+                  role="group"
+                  aria-label={
+                    effectiveMode === "finance"
+                      ? "Recorded fee collection days"
+                      : "Recorded attendance days"
+                  }
+                  className="grid grid-cols-7 gap-1.5 sm:gap-2"
+                >
+                  {gridCells.map((cell) => {
+                    const isSelected = activeGridCell?.date === cell.date;
+                    return (
+                      <button
+                        key={cell.date}
+                        type="button"
+                        onClick={() => setSelectedGridDate(cell.date)}
+                        onMouseEnter={() => setSelectedGridDate(cell.date)}
+                        onFocus={() => setSelectedGridDate(cell.date)}
+                        aria-label={`${cell.label}: ${cell.primaryValue}, ${cell.detail}`}
+                        aria-pressed={isSelected}
+                        className={cn(
+                          "min-h-11 rounded-lg border text-xs font-medium tabular-nums flex flex-col items-center justify-center transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
+                          getGridIntensityTone(cell.ratio),
+                          isSelected &&
+                            "ring-2 ring-ring ring-offset-1 ring-offset-card"
+                        )}
+                      >
+                        <span>{cell.shortDay}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted pt-1">
+                <span className="tabular-nums">
+                  {peakGridCell
+                    ? `Peak ${peakGridCell.label}: ${peakGridCell.primaryValue}`
+                    : `${gridCells.length} recorded days`}
+                </span>
+                <div className="inline-flex items-center gap-1.5" aria-hidden="true">
+                  <span>Lower</span>
+                  <span className="size-3 rounded-[3px] bg-surface-sunken border border-border" />
+                  <span className="size-3 rounded-[3px] bg-primary/20" />
+                  <span className="size-3 rounded-[3px] bg-primary/50" />
+                  <span className="size-3 rounded-[3px] bg-primary" />
+                  <span>Higher</span>
+                </div>
+              </div>
+            </div>
+          )
         ) : effectiveMode === "finance" ? (
           <>
             <div className="sm:hidden max-h-[276px] overflow-y-auto divide-y divide-border">
@@ -529,9 +699,20 @@ export function PerformanceTimelineCard({
                     className="py-3 flex items-center justify-between gap-3"
                   >
                     <div>
-                      <p className="text-[14px] font-medium text-foreground">
-                        {row.formattedDate}
-                      </p>
+                      {onDateClick ? (
+                        <button
+                          type="button"
+                          onClick={() => onDateClick(row.date, "finance")}
+                          className="inline-flex items-center gap-1 min-h-11 text-[14px] font-medium text-[var(--link)] hover:underline cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <span>{row.formattedDate}</span>
+                          <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <p className="text-[14px] font-medium text-foreground">
+                          {row.formattedDate}
+                        </p>
+                      )}
                       <p className="text-[13px] text-text-muted tabular-nums">
                         Cash {row.cash.toLocaleString()} · Digital{" "}
                         {row.online.toLocaleString()}
@@ -573,7 +754,18 @@ export function PerformanceTimelineCard({
                     collectionTrend.map((row) => (
                       <TableRow key={row.date}>
                         <TableCell className="font-medium">
-                          {row.formattedDate}
+                          {onDateClick ? (
+                            <button
+                              type="button"
+                              onClick={() => onDateClick(row.date, "finance")}
+                              className="inline-flex items-center gap-1 min-h-8 font-medium text-[var(--link)] hover:underline cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <span>{row.formattedDate}</span>
+                              <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                            </button>
+                          ) : (
+                            row.formattedDate
+                          )}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {row.cash.toLocaleString()}
@@ -605,9 +797,20 @@ export function PerformanceTimelineCard({
                     className="py-3 flex items-center justify-between gap-3"
                   >
                     <div>
-                      <p className="text-[14px] font-medium text-foreground">
-                        {row.formattedDate}
-                      </p>
+                      {onDateClick ? (
+                        <button
+                          type="button"
+                          onClick={() => onDateClick(row.date, "attendance")}
+                          className="inline-flex items-center gap-1 min-h-11 text-[14px] font-medium text-[var(--link)] hover:underline cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                          <span>{row.formattedDate}</span>
+                          <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        <p className="text-[14px] font-medium text-foreground">
+                          {row.formattedDate}
+                        </p>
+                      )}
                       <p className="text-[13px] text-text-muted tabular-nums">
                         {row.present} present · {row.absent} absent
                       </p>
@@ -648,7 +851,18 @@ export function PerformanceTimelineCard({
                     attendanceTrend.map((row) => (
                       <TableRow key={row.date}>
                         <TableCell className="font-medium">
-                          {row.formattedDate}
+                          {onDateClick ? (
+                            <button
+                              type="button"
+                              onClick={() => onDateClick(row.date, "attendance")}
+                              className="inline-flex items-center gap-1 min-h-8 font-medium text-[var(--link)] hover:underline cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                              <span>{row.formattedDate}</span>
+                              <ChevronRight className="size-3.5 shrink-0" aria-hidden="true" />
+                            </button>
+                          ) : (
+                            row.formattedDate
+                          )}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {row.present}
@@ -667,13 +881,14 @@ export function PerformanceTimelineCard({
             </div>
           </>
         )}
+        </div>
       </div>
 
       {/* Concise footer */}
       <div className="pt-4 mt-5 border-t border-border space-y-3">
         {effectiveMode === "finance" && totalMethod > 0 && (
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="text-text-muted">Payment channel share</span>
               <span className="font-medium text-foreground tabular-nums">
                 {cashPct}% cash · {onlinePct}% digital

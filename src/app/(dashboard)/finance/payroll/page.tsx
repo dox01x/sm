@@ -79,7 +79,6 @@ export default function UnifiedPayrollPage() {
       <PageHeader
         icon={Coins}
         title={ROUTE_TERMINOLOGY["/finance/payroll"].title}
-        subtitle="Manage monthly salary structures and disburse salaries for teachers and office staff"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">

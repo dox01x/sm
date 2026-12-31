@@ -24,7 +24,6 @@ const broadcastSchema = z.object({
   staff_ids: z.array(z.string().uuid()).max(200).optional(),
   phones: z.array(z.string().trim().min(7).max(25)).max(50).optional(),
   message: z.string().trim().min(2, "Message text is required").max(900).optional(),
-  sms_type: z.string().trim().max(60).optional(),
 });
 
 function interpolateTemplate(
@@ -44,6 +43,7 @@ export async function GET() {
     "accountant",
     "exam_controller",
     "class_teacher",
+    "subject_teacher",
   ]);
   if (auth instanceof NextResponse) return auth;
 
@@ -170,7 +170,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { audience, class_id, student_ids, teacher_ids, staff_ids, phones, message, sms_type } =
+  const { audience, class_id, student_ids, teacher_ids, staff_ids, phones, message } =
     parsed.data;
 
   // Enforce role permissions per audience
@@ -228,7 +228,7 @@ export async function POST(req: NextRequest) {
   };
 
   let targets: RecipientTarget[] = [];
-  let resolvedSmsType = sms_type || "broadcast";
+  let resolvedSmsType = "broadcast";
 
   if (audience === "absence_today") {
     resolvedSmsType = "absence";
@@ -340,7 +340,7 @@ export async function POST(req: NextRequest) {
   }
 
   if (audience === "class_guardians") {
-    resolvedSmsType = sms_type || "broadcast_class";
+    resolvedSmsType = "broadcast_class";
     let query = auth.supabase
       .from("students")
       .select("id, name, phone, status, class_id, section_id, classes(name)")
@@ -393,7 +393,7 @@ export async function POST(req: NextRequest) {
       };
     });
   } else if (audience === "selected_students") {
-    resolvedSmsType = sms_type || "broadcast_student";
+    resolvedSmsType = "broadcast_student";
     const ids = Array.from(new Set(student_ids || []));
     if (ids.length === 0) {
       return NextResponse.json(
@@ -431,7 +431,7 @@ export async function POST(req: NextRequest) {
       };
     });
   } else if (audience === "teachers") {
-    resolvedSmsType = sms_type || "broadcast_teacher";
+    resolvedSmsType = "broadcast_teacher";
     let q = auth.supabase.from("teachers").select("id, name, phone").order("name").limit(200);
     if (teacher_ids && teacher_ids.length > 0) {
       q = q.in("id", teacher_ids);
@@ -449,7 +449,7 @@ export async function POST(req: NextRequest) {
       phone: (t.phone || "").trim(),
     }));
   } else if (audience === "staff") {
-    resolvedSmsType = sms_type || "broadcast_staff";
+    resolvedSmsType = "broadcast_staff";
     let q = auth.supabase.from("staffs").select("id, name, phone").order("name").limit(200);
     if (staff_ids && staff_ids.length > 0) {
       q = q.in("id", staff_ids);
@@ -467,7 +467,7 @@ export async function POST(req: NextRequest) {
       phone: (st.phone || "").trim(),
     }));
   } else if (audience === "direct_phones") {
-    resolvedSmsType = sms_type || "direct_sms";
+    resolvedSmsType = "direct_sms";
     const list = Array.from(new Set((phones || []).map((p) => p.trim()).filter(Boolean)));
     if (list.length === 0) {
       return NextResponse.json(

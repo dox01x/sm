@@ -294,12 +294,6 @@ function readSrc(relPath: string): string {
     "ClassOverviewTable must distinguish unconfigured fees / empty classes from Settled",
   );
 
-  const kpiGrid = readSrc("src/components/dashboard/kpi-grid.tsx");
-  assert.ok(
-    kpiGrid.includes("hasConfiguredFees") && kpiGrid.includes("No fees set"),
-    "KpiGrid must not show Settled when totalExpected is 0",
-  );
-
   console.log("  ✔ [PASS] All Live Audit 2026-12 & Deep Hardening source invariants verified");
 }
 

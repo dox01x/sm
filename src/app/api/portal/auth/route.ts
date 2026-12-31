@@ -9,6 +9,7 @@ import {
   PORTAL_SESSION_COOKIE,
   PORTAL_SESSION_MAX_AGE,
   createPortalSessionToken,
+  isPortalSessionVersionValid,
   resolveStudentPortalTokenVersion,
   verifyPortalSessionPayload,
 } from "@/lib/portal-session";
@@ -328,25 +329,47 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  // Server-side revocation: bump student's portal_token_version so a previously stolen
-  // portal_session cookie is immediately invalidated after logout.
+  // Server-side revocation: bump student's portal_token_version ONLY if the presented
+  // cookie matches the currently active token version so an already-revoked cookie
+  // cannot be replayed to repeatedly force-logout active guardian sessions.
   try {
+    const ip = request?.headers ? extractClientIp(request.headers) : "unknown";
+    const limit = await checkDistributedRateLimit({
+      key: `portal_logout:ip:${ip}`,
+      maxAttempts: 20,
+      windowSeconds: 60,
+    });
+    if (!limit.allowed) {
+      return NextResponse.json(
+        { error: "Too many logout requests. Please wait a minute and try again." },
+        { status: 429, headers: { "Retry-After": String(limit.retryAfter || 60) } }
+      );
+    }
+
     const token = request?.cookies?.get(PORTAL_SESSION_COOKIE)?.value;
     const payload = verifyPortalSessionPayload(token);
     if (payload?.studentId) {
       const admin = createAdminClient();
-      const currentVersion = await resolveStudentPortalTokenVersion(admin, payload.studentId);
-      const nextVersion = (currentVersion ?? payload.tokenVersion) + 1;
-      await (admin as unknown as {
-        from: (t: string) => {
-          update: (vals: Record<string, unknown>) => {
-            eq: (col: string, val: string) => Promise<unknown>;
-          };
-        };
-      })
-        .from("students")
-        .update({ portal_token_version: nextVersion })
-        .eq("id", payload.studentId);
+      const versionStillValid = await isPortalSessionVersionValid(admin, payload);
+      if (versionStillValid) {
+        const currentVersion = await resolveStudentPortalTokenVersion(admin, payload.studentId);
+        if (currentVersion !== null && currentVersion === payload.tokenVersion) {
+          const nextVersion = currentVersion + 1;
+          await (admin as unknown as {
+            from: (t: string) => {
+              update: (vals: Record<string, unknown>) => {
+                eq: (col: string, val: string | number) => {
+                  eq: (col2: string, val2: string | number) => Promise<unknown>;
+                };
+              };
+            };
+          })
+            .from("students")
+            .update({ portal_token_version: nextVersion })
+            .eq("id", payload.studentId)
+            .eq("portal_token_version", currentVersion);
+        }
+      }
     }
   } catch (err) {
     console.warn("[PortalAuth] Logout token revocation warning:", err);

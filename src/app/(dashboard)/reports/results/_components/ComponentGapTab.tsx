@@ -2,7 +2,6 @@
 
 import {
   Layers,
-  BookOpen,
   AlertCircle,
   CheckCircle2,
 } from "lucide-react";
@@ -40,28 +39,11 @@ export function ComponentGapTab({ componentGap }: ComponentGapTabProps) {
 
   return (
     <div className="space-y-6">
-      {/* Informative Guidance Card */}
-      <div className="p-4 rounded-lg bg-surface-sunken flex items-start gap-3.5">
-        <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
-          <Layers className="w-5 h-5" />
-        </div>
-        <div className="space-y-1 text-xs">
-          <h2 className="font-semibold text-foreground text-[15px]">
-            Compare Written, MCQ, and Practical scores
-          </h2>
-          <p className="text-muted-foreground leading-relaxed">
-            Checks how students do in <strong className="text-foreground">Written (CQ)</strong>, <strong className="text-foreground">MCQ</strong>, and <strong className="text-foreground">Practical</strong>.
-            A gap over 20% shows where students need more practice.
-          </p>
-        </div>
-      </div>
-
       {/* Component Matrix Table */}
       <Card className="border-border overflow-hidden">
         <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-surface-sunken">
-          <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-primary" />
-            Scores by Mark Part
+          <CardTitle className="text-base font-semibold text-foreground">
+            Scores by mark part
           </CardTitle>
         </CardHeader>
 

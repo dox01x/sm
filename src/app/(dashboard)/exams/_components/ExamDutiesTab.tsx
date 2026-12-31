@@ -22,7 +22,6 @@ import {
   DASH_CARD,
   DASH_SECTION_TITLE,
 } from "@/components/dashboard/dashboard-chrome";
-import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -388,7 +387,7 @@ export function ExamDutiesTab({
                     typeof g.default_duties === "number"
                       ? g.default_duties
                       : Number.parseInt(String(g.default_duties ?? "1"), 10) ||
-                        1,
+                      1,
                 }))
             );
             setDefaultGuestTeachers(parsedGuests);
@@ -1008,8 +1007,8 @@ export function ExamDutiesTab({
       }
       toast.success(
         `Auto-assigned ${added} invigilator${added === 1 ? "" : "s"} fairly across ${activeRooms.length} room(s).` +
-          (notes.length > 0 ? ` (${notes.join(", ")})` : "") +
-          " Click Save duties to store."
+        (notes.length > 0 ? ` (${notes.join(", ")})` : "") +
+        " Click Save duties to store."
       );
     },
     [
@@ -1319,8 +1318,8 @@ export function ExamDutiesTab({
 
         toast.success(
           `Auto-assigned & saved ${insertsToCreate.length} duty slot(s) fairly across ${slots.length} exam shift(s)` +
-            (totalConflicts > 0 ? ` (${totalConflicts} subject-conflict fallbacks)` : "") +
-            "."
+          (totalConflicts > 0 ? ` (${totalConflicts} subject-conflict fallbacks)` : "") +
+          "."
         );
         await fetchDuties();
       } catch (err: unknown) {
@@ -2187,68 +2186,6 @@ export function ExamDutiesTab({
     [roomDutyDetails, rooms, duties]
   );
 
-  const unstaffedRoomsCount = useMemo(
-    () =>
-      displayRoomDetails.filter((rd) => rd.assignedTeachers.length === 0)
-        .length,
-    [displayRoomDetails]
-  );
-
-  const dutyKpiItems: ExamKpiItem[] = useMemo(() => {
-    const items: ExamKpiItem[] = [
-      {
-        id: "duty-rooms",
-        label: "Active halls",
-        value: displayRoomDetails.length.toLocaleString(),
-        primaryFact: "Rooms in this shift",
-      },
-      {
-        id: "duty-assigned",
-        label: "Shift teachers",
-        value: duties.length.toLocaleString(),
-        primaryFact: `${teachers.length} faculty members available`,
-      },
-      {
-        id: "duty-coverage",
-        label: "Unstaffed rooms",
-        value: unstaffedRoomsCount.toLocaleString(),
-        badge:
-          unstaffedRoomsCount === 0 && displayRoomDetails.length > 0
-            ? { text: "All covered", tone: "success" }
-            : unstaffedRoomsCount > 0
-              ? { text: "Needs staff", tone: "warning" }
-              : { text: "No rooms", tone: "neutral" },
-        primaryFact:
-          unstaffedRoomsCount > 0
-            ? `${unstaffedRoomsCount} room${unstaffedRoomsCount === 1 ? "" : "s"
-            } without invigilator`
-            : "Every active room has coverage",
-      },
-    ];
-
-    if (hasDutyRate) {
-      items.push({
-        id: "duty-bill",
-        label: "Total duty bill",
-        prefix: "BDT",
-        value: grandTotalRemuneration.toLocaleString(),
-        badge: { text: `${grandTotalDutyCount} duties`, tone: "accent" },
-        primaryFact: `Rate BDT ${examDutyRate.toLocaleString()} per duty`,
-      });
-    }
-
-    return items;
-  }, [
-    displayRoomDetails.length,
-    duties.length,
-    teachers.length,
-    unstaffedRoomsCount,
-    hasDutyRate,
-    grandTotalRemuneration,
-    grandTotalDutyCount,
-    examDutyRate,
-  ]);
-
   const filteredTeachers = useMemo(() => {
     const q = teacherSearch.trim().toLowerCase();
     if (!q) return teachers;
@@ -2445,9 +2382,8 @@ export function ExamDutiesTab({
                 className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
               >
                 <Link
-                  href={`/administration/messages?tab=alerts&section=exam_duties${
-                    selectedExam ? `&exam_id=${encodeURIComponent(selectedExam)}` : ""
-                  }`}
+                  href={`/administration/messages?tab=alerts&section=exam_duties${selectedExam ? `&exam_id=${encodeURIComponent(selectedExam)}` : ""
+                    }`}
                 >
                   <MessageSquare className="size-4" strokeWidth={1.75} />
                   <span>Notify in Messages</span>
@@ -2455,35 +2391,35 @@ export function ExamDutiesTab({
               </Button>
             )}
 
-            {selectedShift && duties.length > 0 && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handlePrint}
-                className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
-              >
-                <Printer className="size-4" strokeWidth={1.75} />
-                <span>Print duty list</span>
-              </Button>
-            )}
-
             {selectedExam && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handlePrintTotalDutyCounts}
-                className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
-                title={
-                  hasDutyRate
-                    ? "Print duty pay bill"
-                    : "Print total duty counts report"
-                }
-              >
-                <Printer className="size-4" strokeWidth={1.75} />
-                <span>
-                  {hasDutyRate ? "Print duty bill" : "Print total duties"}
-                </span>
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full sm:w-auto min-w-0 h-11 sm:h-10 px-2.5 sm:px-3.5 text-[13px] sm:text-[13.5px] rounded-lg border-border-strong bg-card gap-1.5"
+                  >
+                    <Printer className="size-4" strokeWidth={1.75} />
+                    <span>Print</span>
+                    <ChevronDown className="size-3.5 opacity-60" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuItem
+                    disabled={!selectedShift || duties.length === 0}
+                    onClick={handlePrint}
+                  >
+                    <Printer className="text-text-secondary" />
+                    <span>Print duty list</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handlePrintTotalDutyCounts}>
+                    <Printer className="text-text-secondary" />
+                    <span>
+                      {hasDutyRate ? "Print duty bill" : "Print total duties"}
+                    </span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
 
             <Button
@@ -2552,8 +2488,6 @@ export function ExamDutiesTab({
 
       {selectedShift && (
         <>
-          <ExamKpiStrip items={dutyKpiItems} ariaLabel="Exam duty summary" />
-
           {/* Shift Subjects Reference */}
           {shiftSubjectsSummary.length > 0 && (
             <div className={cn(DASH_CARD, "px-5 py-3.5 flex flex-col sm:flex-row sm:items-center gap-2")}>
@@ -2633,9 +2567,8 @@ export function ExamDutiesTab({
                             )}
                           >
                             {detail.seatedClasses.map((sc, idx) => {
-                              const label = `${sc.class_name}${
-                                sc.section_name ? ` (${sc.section_name})` : ""
-                              }`;
+                              const label = `${sc.class_name}${sc.section_name ? ` (${sc.section_name})` : ""
+                                }`;
                               const isLastOdd =
                                 detail.seatedClasses.length > 1 &&
                                 detail.seatedClasses.length % 2 === 1 &&
@@ -2744,14 +2677,14 @@ export function ExamDutiesTab({
                                 >
                                   {teacher?.name || "Unknown"}
                                 </button>
-                                <div className="flex items-center gap-1.5 shrink-0">
+                                <div className="flex items-center gap-2.5 shrink-0">
                                   <button
                                     type="button"
                                     onClick={() =>
                                       teacher &&
                                       setSelectedTeacherForModal(teacher)
                                     }
-                                    className="inline-flex items-center justify-center min-w-[36px] sm:min-w-[24px] h-9 sm:h-6 px-2 sm:px-1.5 text-xs font-semibold rounded bg-[var(--primary-tint)] text-[var(--accent-foreground)] tabular-nums cursor-pointer"
+                                    className="inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 px-2.5 sm:px-2 text-xs font-semibold rounded-md bg-[var(--primary-tint)] text-[var(--accent-foreground)] tabular-nums cursor-pointer"
                                     title={`${count} total ${count === 1 ? "duty" : "duties"
                                       }`}
                                   >
@@ -2765,12 +2698,12 @@ export function ExamDutiesTab({
                                         d.teacher_id
                                       )
                                     }
-                                    className="inline-flex items-center justify-center size-9 sm:size-6 rounded text-text-muted hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
+                                    className="inline-flex items-center justify-center min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 rounded-md text-text-muted hover:bg-destructive/10 hover:text-destructive transition-colors cursor-pointer"
                                     aria-label={`Remove ${teacher?.name || "teacher"
                                       } from ${detail.room.name}`}
                                     title="Remove from room"
                                   >
-                                    <X className="size-3.5" />
+                                    <X className="size-4 sm:size-3.5" />
                                   </button>
                                 </div>
                               </div>
@@ -2864,16 +2797,16 @@ export function ExamDutiesTab({
                   </div>
                 </div>
 
-                <div className="max-h-[540px] overflow-y-auto thin-scrollbar">
-                  <Table variant="plain">
+                <div className="overflow-x-auto">
+                  <Table variant="plain" className="w-full table-fixed">
                     <TableHeader>
                       <TableRow className="border-b border-border-strong hover:bg-transparent">
-                        <TableHead>Teacher</TableHead>
-                        <TableHead className="text-center w-16">
+                        <TableHead className="px-3">Teacher</TableHead>
+                        <TableHead className="px-2 text-center w-14">
                           Duties
                         </TableHead>
                         {hasDutyRate && (
-                          <TableHead className="text-right w-24">
+                          <TableHead className="px-3 text-right w-28">
                             Amount
                           </TableHead>
                         )}
@@ -2888,21 +2821,21 @@ export function ExamDutiesTab({
                             key={t.id}
                             className="hover:bg-surface-hover transition-colors group"
                           >
-                            <TableCell className="text-[13.5px] font-medium">
+                            <TableCell className="px-3 text-[13.5px] font-medium max-w-0">
                               <button
                                 type="button"
                                 onClick={() => setSelectedTeacherForModal(t)}
-                                className="w-full text-left font-medium text-foreground group-hover:text-[var(--link)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:underline"
-                                title="View detailed duty schedule"
+                                className="block w-full truncate text-left font-medium text-foreground group-hover:text-[var(--link)] hover:underline cursor-pointer focus-visible:outline-none focus-visible:underline"
+                                title={t.name}
                               >
                                 {t.name}
                               </button>
                             </TableCell>
-                            <TableCell className="text-center tabular-nums text-[13.5px] font-semibold">
+                            <TableCell className="px-2 text-center tabular-nums text-[13.5px] font-semibold">
                               {count}
                             </TableCell>
                             {hasDutyRate && (
-                              <TableCell className="text-right tabular-nums text-[13px] font-semibold text-foreground">
+                              <TableCell className="px-3 text-right tabular-nums text-[13px] font-semibold text-foreground whitespace-nowrap">
                                 {amount > 0
                                   ? `BDT ${amount.toLocaleString()}`
                                   : "—"}
@@ -3187,9 +3120,8 @@ export function ExamDutiesTab({
                         className="w-full sm:w-auto min-w-0 h-11 sm:h-9.5 px-3 sm:px-4 gap-1.5 border-border-strong"
                       >
                         <Link
-                          href={`/administration/messages?tab=alerts&section=exam_duties${
-                            selectedExam ? `&exam_id=${encodeURIComponent(selectedExam)}` : ""
-                          }`}
+                          href={`/administration/messages?tab=alerts&section=exam_duties${selectedExam ? `&exam_id=${encodeURIComponent(selectedExam)}` : ""
+                            }`}
                         >
                           <MessageSquare className="size-4" />
                           <span>Notify in Messages</span>

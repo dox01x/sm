@@ -217,7 +217,7 @@ export function CredenzaTitle({
     return (
       <h2
         className={cn(
-          "text-base font-bold leading-snug text-foreground tracking-[-0.015em]",
+          "text-base font-semibold leading-snug text-foreground tracking-[-0.015em]",
           className
         )}
         {...props}

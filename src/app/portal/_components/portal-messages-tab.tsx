@@ -11,7 +11,6 @@ import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -207,12 +206,7 @@ export function PortalMessagesTab() {
   return (
     <div className="space-y-4">
       <div className={cn(SURFACE_CARD, "p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3")}>
-        <div>
-          <h2 className="text-base font-semibold text-foreground">School &amp; teacher messages</h2>
-          <p className="text-[13px] text-text-secondary mt-0.5">
-            Contact teachers or the school office and read replies here.
-          </p>
-        </div>
+        <h2 className="text-base font-semibold text-foreground">School &amp; teacher messages</h2>
         <Button type="button" size="sm" onClick={() => setNewOpen(true)} className="gap-1.5 h-10 sm:h-9">
           <Plus className="size-4" />
           New message
@@ -344,12 +338,9 @@ export function PortalMessagesTab() {
       )}
 
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Message teacher or school office</DialogTitle>
-            <DialogDescription>
-              Your message will appear in the school Messages inbox and replies will show here.
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { CheckCircle2, Loader2, Printer, Trophy } from "lucide-react";
+import { CheckCircle2, Loader2, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -261,15 +260,11 @@ export function MeritBatchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[96vw] max-w-2xl sm:max-w-2xl max-h-[90dvh] flex flex-col p-0 gap-0 overflow-hidden">
+      <DialogContent aria-describedby={undefined} className="w-[96vw] max-w-2xl sm:max-w-2xl max-h-[90dvh] flex flex-col p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-5 sm:px-6 py-4 border-b border-border bg-card shrink-0">
-          <DialogTitle className="text-lg font-semibold flex items-center gap-2">
-            <Trophy className="size-5 text-primary" strokeWidth={1.75} />
-            <span>Auto-issue Merit Certificates from results</span>
+          <DialogTitle className="text-lg font-semibold">
+            Auto-issue merit certificates
           </DialogTitle>
-          <DialogDescription className="text-[13.5px]">
-            Pull top-ranked students from Final (Annual) or term examination results and issue QR-verified Merit Certificates in one batch.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">

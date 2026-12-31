@@ -469,9 +469,9 @@ export default function FeeStructurePage() {
                 />
               </div>
 
-              <Button type="submit" disabled={submitting || !isAcademicYearValid} className="w-full min-h-[44px] sm:min-h-0 bg-primary text-primary-foreground">
-                {submitting ? <Loader2 size={14} className="animate-spin mr-2" /> : null}
-                Save Fee Rates
+              <Button type="submit" disabled={submitting || !isAcademicYearValid} className="w-full min-h-[44px] sm:min-h-0">
+                {submitting ? <Loader2 size={14} className="animate-spin" /> : null}
+                <span>Save fee item</span>
               </Button>
             </form>
           </CardContent>
@@ -487,7 +487,7 @@ export default function FeeStructurePage() {
                   {form.academic_year}
                 </Badge>
                 <Badge variant="outline" className="bg-background font-semibold text-foreground">
-                  {Object.keys(grouped).length} {Object.keys(grouped).length === 1 ? 'Grade' : 'Grades'}
+                  {Object.keys(grouped).length} {Object.keys(grouped).length === 1 ? 'Class' : 'Classes'}
                 </Badge>
               </div>
             </CardHeader>

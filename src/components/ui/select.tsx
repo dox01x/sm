@@ -64,7 +64,7 @@ function SelectContent({
       <SelectPrimitive.Content
         data-slot="select-content"
         className={cn(
-          "bg-popover text-popover-foreground font-sans relative z-50 max-h-96 min-w-[8.5rem] overflow-hidden rounded-2xl border border-border shadow-[var(--shadow-menu)] p-1.5 transition-[opacity,transform] duration-150 ease-[var(--ease)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
+          "bg-popover text-popover-foreground font-sans origin-(--radix-select-content-transform-origin) relative z-50 max-h-96 min-w-[8.5rem] overflow-hidden rounded-2xl border border-border shadow-[var(--shadow-menu)] p-1.5 transition-[opacity,transform] duration-150 ease-[var(--ease)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=top]:slide-in-from-bottom-2",
           position === "popper" &&
           "data-[side=bottom]:translate-y-1.5 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1.5",
           className
@@ -113,7 +113,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "group/item relative flex w-full cursor-pointer select-none items-center rounded-md h-8.5 pl-3 pr-8 text-sm font-medium text-foreground tabular-nums outline-none transition-colors duration-150 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-foreground data-[highlighted]:bg-[var(--primary-pale)] dark:data-[highlighted]:bg-[var(--accent)] data-[highlighted]:text-foreground data-[state=checked]:bg-[var(--primary-tint)] data-[state=checked]:text-[var(--link)] data-[state=checked]:font-semibold *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2 font-sans",
+        "ux-pressable group/item relative flex w-full cursor-pointer select-none items-center rounded-md min-h-[40px] sm:min-h-[34px] pl-3 pr-8 text-sm font-medium text-foreground tabular-nums outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-foreground data-[highlighted]:bg-[var(--primary-pale)] dark:data-[highlighted]:bg-[var(--accent)] data-[highlighted]:text-foreground data-[state=checked]:bg-[var(--primary-tint)] data-[state=checked]:text-[var(--link)] data-[state=checked]:font-semibold *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2 font-sans",
         className
       )}
       {...props}

@@ -404,11 +404,17 @@ function readSrc(relPath: string): string {
   assert.ok(PRINT_DOCS_CSS.includes("background: var(--p-paper);"), "PRINT_DOCS_CSS must use var(--p-paper)");
   assert.ok(PRINT_DOCS_CSS.includes("color: var(--p-danger);"), "PRINT_DOCS_CSS must use var(--p-danger)");
 
-  // 4.2 /results preview dark mode lock
+  // 4.2 /results preview dark mode lock (isolated sandboxed iframe or locked light tokens)
   const resultsPage = readSrc("src/app/(dashboard)/results/page.tsx");
-  assert.ok(
+  const usesSandboxedPreviewIframe =
+    resultsPage.includes('srcDoc={reportPrintHtml}') &&
+    resultsPage.includes('sandbox=""') &&
+    resultsPage.includes("bg-white");
+  const usesLockedLightTokens =
     resultsPage.includes("[--p-paper:#ffffff]") &&
-      (resultsPage.includes("[--p-ink:#090D16]") || resultsPage.includes("[--p-ink:#111827]")) &&
+    (resultsPage.includes("[--p-ink:#090D16]") || resultsPage.includes("[--p-ink:#111827]"));
+  assert.ok(
+    (usesSandboxedPreviewIframe || usesLockedLightTokens) &&
       !resultsPage.includes("[--p-ink:var(--foreground)]"),
     "results/page.tsx marksheet preview must lock light paper and dark ink tokens in dark mode"
   );

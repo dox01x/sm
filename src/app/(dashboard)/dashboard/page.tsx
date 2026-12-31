@@ -98,6 +98,7 @@ async function DashboardDataSection({
   const roleContext: UserRoleContext = {
     role: userCtx.role,
     userId: userCtx.userId,
+    email: userCtx.user?.email ?? null,
     assignedClasses: userCtx.teacherAssignments,
   };
 
@@ -120,8 +121,9 @@ async function DashboardDataSection({
     : sharedStudentRosterPromise;
 
   const canViewFinance =
-    roleContext.role !== "class_teacher" &&
-    roleContext.role !== "exam_controller";
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "accountant";
   const sharedRecentPaymentsPromise = canViewFinance
     ? Promise.resolve(
         supabase
@@ -133,6 +135,15 @@ async function DashboardDataSection({
           .limit(classId ? 40 : 10)
       )
     : undefined;
+
+  const attendanceMetricsPromise = getAttendanceMetrics(
+    supabase,
+    bounds,
+    filters,
+    roleContext,
+    classesPromise,
+    sharedStudentRosterPromise
+  );
 
   const [
     schoolBranding,
@@ -158,14 +169,7 @@ async function DashboardDataSection({
       bounds
     ),
     getStaffMetrics(supabase),
-    getAttendanceMetrics(
-      supabase,
-      bounds,
-      filters,
-      roleContext,
-      classesPromise,
-      sharedStudentRosterPromise
-    ),
+    attendanceMetricsPromise,
     getFinanceMetrics(
       supabase,
       bounds,
@@ -182,7 +186,8 @@ async function DashboardDataSection({
       roleContext,
       8,
       sharedNoticesPromise,
-      sharedRecentPaymentsPromise
+      sharedRecentPaymentsPromise,
+      attendanceMetricsPromise
     ),
   ]);
 
@@ -241,7 +246,7 @@ async function DashboardDataSection({
   };
 
   return (
-    <>
+    <div className="space-y-5">
       {isNavItemVisible(userCtx.role, "/promotion") && (
         <PromotionBanner
           academicYear={schoolSummary.current_academic_year ?? undefined}
@@ -252,7 +257,7 @@ async function DashboardDataSection({
         role={userCtx.role}
         userName={userCtx.userName}
       />
-    </>
+    </div>
   );
 }
 
@@ -260,7 +265,7 @@ export default function DashboardPage(props: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   return (
-    <div className="space-y-6">
+    <div>
       <Suspense fallback={null}>
         <AccessDeniedToast />
       </Suspense>

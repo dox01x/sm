@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useUserRole } from "@/lib/hooks/use-user-role";
+import { useNavFrequency } from "@/lib/hooks/use-nav-frequency";
 import { isNavItemVisible } from "@/lib/rbac";
-import { NAV_GROUPS, isActive } from "@/config/navigation";
+import { NAV_GROUPS, isActive, type NavItem } from "@/config/navigation";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import { formatInstitutionName } from "@/lib/utils";
 import { InstitutionCrest } from "@/components/layout/public-shell";
@@ -27,6 +28,14 @@ export interface SidebarSchoolInfo {
   logo_url: string | null;
   current_academic_year: string | null;
 }
+
+const ADMIN_CAMPUS_SERVICES_HREFS = new Set([
+  "/hostel",
+  "/transport",
+  "/library",
+  "/inventory",
+  "/administration/discipline-health",
+]);
 
 export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
   const pathname = usePathname();
@@ -67,6 +76,31 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
       items: group.items.filter((item) => isNavItemVisible(role, item.href)),
     })).filter((group) => group.items.length > 0);
   }, [role, loading]);
+
+  const navItemByHref = useMemo(() => {
+    const map = new Map<string, NavItem>();
+    for (const group of filteredNavGroups) {
+      for (const item of group.items) {
+        map.set(item.href, item);
+      }
+    }
+    return map;
+  }, [filteredNavGroups]);
+
+  const allAuthorizedHrefs = useMemo(
+    () => Array.from(navItemByHref.keys()),
+    [navItemByHref]
+  );
+
+  // Frequency of Use: top 3 most-used daily workflows pinned directly below Dashboard
+  const frequentHrefs = useNavFrequency(role, allAuthorizedHrefs, 3);
+  const frequentItems = useMemo(
+    () =>
+      frequentHrefs
+        .map((href) => navItemByHref.get(href))
+        .filter((item): item is NavItem => Boolean(item)),
+    [frequentHrefs, navItemByHref]
+  );
 
   const activeGroupId = useMemo(() => {
     const found = filteredNavGroups.find(
@@ -145,6 +179,34 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
   );
   const settingsGroup = filteredNavGroups.find((g) => g.id === "settings");
 
+  const renderNavItem = (item: NavItem, isMobileView: boolean) => {
+    const active = isActive(
+      item.href,
+      pathname,
+      item.exact,
+      item.activePrefixes
+    );
+    const ItemIcon = item.icon;
+    return (
+      <SidebarItem
+        key={item.href}
+        href={item.href}
+        icon={<ItemIcon className="size-4" strokeWidth={1.75} />}
+        active={active}
+        className={
+          isMobileView
+            ? "h-11 px-2.5 text-[14px]"
+            : active
+              ? "h-8 px-2.5 text-[13px] font-medium"
+              : "h-8 px-2.5 text-[13px] font-normal"
+        }
+        onClick={closeMobile}
+      >
+        {item.title}
+      </SidebarItem>
+    );
+  };
+
   const renderGroupAccordion = (
     group: (typeof filteredNavGroups)[number],
     isMobileView: boolean
@@ -154,6 +216,16 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
     );
     const isGroupOpen = !!openGroups[group.id];
     const GroupIcon = group.icon;
+
+    const splitAdministration = group.id === "administration";
+    const peopleItems = splitAdministration
+      ? group.items.filter((item) => !ADMIN_CAMPUS_SERVICES_HREFS.has(item.href))
+      : [];
+    const campusItems = splitAdministration
+      ? group.items.filter((item) => ADMIN_CAMPUS_SERVICES_HREFS.has(item.href))
+      : [];
+    const showAdminSubgroups =
+      splitAdministration && peopleItems.length > 0 && campusItems.length > 0;
 
     return (
       <SidebarNested
@@ -167,33 +239,24 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
         onOpenChange={(next) => handleGroupOpenChange(group.id, next)}
         triggerClassName={isMobileView ? "h-11" : "h-9"}
       >
-        {group.items.map((item) => {
-          const active = isActive(
-            item.href,
-            pathname,
-            item.exact,
-            item.activePrefixes
-          );
-          const ItemIcon = item.icon;
-          return (
-            <SidebarItem
-              key={item.href}
-              href={item.href}
-              icon={<ItemIcon className="size-4" strokeWidth={1.75} />}
-              active={active}
-              className={
-                isMobileView
-                  ? "h-11 px-2.5 text-[14px]"
-                  : active
-                    ? "h-8 px-2.5 text-[13px] font-medium"
-                    : "h-8 px-2.5 text-[13px] font-normal"
-              }
-              onClick={closeMobile}
-            >
-              {item.title}
-            </SidebarItem>
-          );
-        })}
+        {showAdminSubgroups ? (
+          <>
+            <div className="pt-1 pb-0.5 px-2.5">
+              <span className="text-xs font-medium text-text-muted">
+                People &amp; records
+              </span>
+            </div>
+            {peopleItems.map((item) => renderNavItem(item, isMobileView))}
+            <div className="mt-2 pt-2 pb-0.5 px-2.5 border-t border-[var(--sidebar-border)]/70">
+              <span className="text-xs font-medium text-text-muted">
+                Campus services
+              </span>
+            </div>
+            {campusItems.map((item) => renderNavItem(item, isMobileView))}
+          </>
+        ) : (
+          group.items.map((item) => renderNavItem(item, isMobileView))
+        )}
       </SidebarNested>
     );
   };
@@ -283,7 +346,42 @@ export function Sidebar({ schoolInfo }: { schoolInfo?: SidebarSchoolInfo }) {
             </SidebarSection>
           )}
 
-          {mainGroup && domainGroups.length > 0 && <SidebarDivider />}
+          {frequentItems.length > 0 && (
+            <>
+              {mainGroup && <SidebarDivider />}
+              <SidebarSection label="Frequent" aria-label="Frequent">
+                {frequentItems.map((item) => {
+                  const active = isActive(
+                    item.href,
+                    pathname,
+                    item.exact,
+                    item.activePrefixes
+                  );
+                  const ItemIcon = item.icon;
+                  return (
+                    <SidebarItem
+                      key={`freq-${item.href}`}
+                      href={item.href}
+                      icon={<ItemIcon className="size-4" strokeWidth={1.75} />}
+                      active={active}
+                      className={
+                        isMobileView
+                          ? "h-11 text-[14px] font-medium"
+                          : "h-8.5 text-[13.5px] font-medium"
+                      }
+                      onClick={closeMobile}
+                    >
+                      {item.title}
+                    </SidebarItem>
+                  );
+                })}
+              </SidebarSection>
+            </>
+          )}
+
+          {(mainGroup || frequentItems.length > 0) && domainGroups.length > 0 && (
+            <SidebarDivider />
+          )}
 
           {domainGroups.length > 0 && (
             <SidebarSection aria-label="Modules">

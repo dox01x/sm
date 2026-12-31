@@ -213,8 +213,8 @@ export default function YearlyReportPage() {
               <p className="kpi-value text-xl font-sans font-semibold text-foreground tabular-nums">{formatTaka(report.total_income)}</p>
             </div>
             <div className="p-5 text-center flex flex-col justify-center items-center">
-              <p className="text-[13px] text-[var(--danger-text)] font-semibold mb-1">Total Expense</p>
-              <p className="kpi-value text-xl font-sans font-semibold text-[var(--danger-text)] tabular-nums">{formatTaka(report.total_expense)}</p>
+              <p className="text-[13px] text-muted-foreground font-semibold mb-1">Total Expense</p>
+              <p className={`kpi-value text-xl font-sans font-semibold tabular-nums ${report.total_expense > 0 ? 'text-[var(--danger-text)]' : 'text-foreground'}`}>{formatTaka(report.total_expense)}</p>
             </div>
             <div className="p-5 text-center flex flex-col justify-center items-center">
               <p className="text-[13px] text-muted-foreground font-semibold mb-1">Net Balance</p>
@@ -232,7 +232,7 @@ export default function YearlyReportPage() {
                 <TableRow className="border-border hover:bg-transparent">
                   <TableHead className="py-3">Month</TableHead>
                   <TableHead className="py-3 text-right">Income</TableHead>
-                  <TableHead className="text-[var(--danger-text)] py-3 text-right">Expense</TableHead>
+                  <TableHead className="py-3 text-right">Expense</TableHead>
                   <TableHead className="py-3 text-right">Net Balance</TableHead>
                 </TableRow>
               </TableHeader>
@@ -240,18 +240,18 @@ export default function YearlyReportPage() {
                 {report.monthly_summary.map((m, i) => (
                   <TableRow key={i} className="border-border">
                     <TableCell className="font-semibold text-[13px] text-muted-foreground">{getMonthName(m.month)}</TableCell>
-                    <TableCell className="text-right text-foreground font-mono font-semibold">{m.income > 0 ? `+${formatTaka(m.income)}` : formatTaka(m.income)}</TableCell>
-                    <TableCell className="text-right text-[var(--danger-text)] font-mono font-semibold">{m.expense > 0 ? `-${formatTaka(m.expense)}` : formatTaka(m.expense)}</TableCell>
-                    <TableCell className={`text-right font-mono font-semibold ${m.balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
+                    <TableCell className={`text-right font-mono font-semibold tabular-nums ${m.income > 0 ? 'text-foreground' : 'text-text-muted'}`}>{m.income > 0 ? `+${formatTaka(m.income)}` : formatTaka(m.income)}</TableCell>
+                    <TableCell className={`text-right font-mono font-semibold tabular-nums ${m.expense > 0 ? 'text-[var(--danger-text)]' : 'text-text-muted'}`}>{m.expense > 0 ? formatTaka(-m.expense) : formatTaka(0)}</TableCell>
+                    <TableCell className={`text-right font-mono font-semibold tabular-nums ${m.balance > 0 ? 'text-foreground' : m.balance < 0 ? 'text-[var(--danger-text)]' : 'text-text-muted'}`}>
                       {m.balance > 0 ? '+' : ''}{formatTaka(m.balance)}
                     </TableCell>
                   </TableRow>
                 ))}
                 <TableRow className="bg-surface-sunken hover:bg-surface-hover border-border">
                   <TableCell className="font-semibold text-[13px] text-foreground">Total</TableCell>
-                  <TableCell className="text-right font-semibold font-mono text-foreground">{formatTaka(report.total_income)}</TableCell>
-                  <TableCell className="text-right font-semibold font-mono text-[var(--danger-text)]">{formatTaka(report.total_expense)}</TableCell>
-                  <TableCell className={`text-right font-semibold font-mono text-base tracking-tight ${report.net_balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
+                  <TableCell className="text-right font-semibold font-mono tabular-nums text-foreground">{formatTaka(report.total_income)}</TableCell>
+                  <TableCell className={`text-right font-semibold font-mono tabular-nums ${report.total_expense > 0 ? 'text-[var(--danger-text)]' : 'text-foreground'}`}>{report.total_expense > 0 ? formatTaka(-report.total_expense) : formatTaka(0)}</TableCell>
+                  <TableCell className={`text-right font-semibold font-mono tabular-nums text-base tracking-tight ${report.net_balance >= 0 ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>
                     {formatTaka(report.net_balance)}
                   </TableCell>
                 </TableRow>

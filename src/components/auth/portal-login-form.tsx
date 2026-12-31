@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/select";
 import { SURFACE_ALERT_DANGER } from "@/components/ui/surface";
 import type { PortalClassOption } from "@/lib/portal/classes";
-import { cn } from "@/lib/utils";
+import { cn, sanitizeInstitutionalPhone } from "@/lib/utils";
 
 const portalOtpRequestFormSchema = z.object({
   classId: z.string(),
@@ -86,6 +86,8 @@ export function PortalLoginForm({
 }: PortalLoginFormProps) {
   const router = useRouter();
   const turnstileEnabled = isTurnstileClientEnabled();
+  const safePhone = sanitizeInstitutionalPhone(branding?.phone);
+  const otpInputRef = useRef<HTMLInputElement>(null);
 
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileReset, setTurnstileReset] = useState(0);
@@ -303,6 +305,7 @@ export function PortalLoginForm({
     const cleanedOtp = otpCode.replace(/\D/g, "").slice(0, 6);
     if (cleanedOtp.length !== 6) {
       setOtpError("Enter the 6-digit verification code from your email.");
+      otpInputRef.current?.focus();
       return;
     }
 
@@ -409,6 +412,7 @@ export function PortalLoginForm({
                   6-digit code
                 </label>
                 <input
+                  ref={otpInputRef}
                   id="portal-otp"
                   type="text"
                   inputMode="numeric"
@@ -427,7 +431,7 @@ export function PortalLoginForm({
                   aria-describedby={otpError ? "portal-otp-error" : undefined}
                   className={cn(
                     AUTH_FIELD,
-                    "text-center font-mono text-[20px] font-semibold tracking-[0.35em] tabular-nums"
+                    "text-center font-mono text-xl font-semibold tracking-[0.35em] tabular-nums"
                   )}
                 />
               </div>
@@ -435,7 +439,7 @@ export function PortalLoginForm({
               <div className="pt-1">
                 <button
                   type="submit"
-                  disabled={verifyingOtp || otpCode.length !== 6}
+                  disabled={verifyingOtp}
                   className={cn(
                     GW_BTN_PRIMARY,
                     "w-full cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
@@ -671,7 +675,20 @@ export function PortalLoginForm({
                   })}
                 />
                 <p id="portal-guardian-email-hint" className={AUTH_HINT}>
-                  Leave blank to use your email on file. No email? Call the office.
+                  Leave blank to use your email on file. No email? Call the office
+                  {safePhone ? (
+                    <>
+                      {" "}
+                      at{" "}
+                      <a
+                        href={`tel:${safePhone}`}
+                        className="font-semibold text-[var(--gw-link)] tabular-nums underline-offset-4 hover:underline"
+                      >
+                        {safePhone}
+                      </a>
+                    </>
+                  ) : null}
+                  .
                 </p>
                 {form.formState.errors.guardianEmail && (
                   <p

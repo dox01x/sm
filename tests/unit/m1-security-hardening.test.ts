@@ -11,7 +11,6 @@ import {
   promotionUndoSchema,
   routineUpsertSchema,
   sheetsFetchSchema,
-  teacherShiftPostSchema,
 } from "../../src/lib/schemas/api";
 import { canAccessRoute, type UserRole } from "../../src/lib/rbac";
 import { CANONICAL_PERMISSION_MATRIX } from "../../src/lib/rbac/permissions-map";
@@ -226,32 +225,6 @@ async function runM1SecurityHardeningTests() {
     }).success,
     true,
     "examScheduleUpsertSchema accepts null room_id/invigilator_id and empty id"
-  );
-
-  assert.strictEqual(
-    teacherShiftPostSchema.safeParse({
-      type: "leave",
-      teacher_id: UUID_1,
-      start_date: "2026-12-01",
-      end_date: "2026-12-03",
-      reason: "Medical",
-      proxies: [{ routine_id: UUID_2, date: "2026-12-01", proxy_teacher_id: "unassigned" }],
-    }).success,
-    false,
-    "teacherShiftPostSchema rejects 'unassigned' proxy_teacher_id"
-  );
-
-  assert.strictEqual(
-    teacherShiftPostSchema.safeParse({
-      id: "",
-      teacher_id: UUID_1,
-      shift_date: "2026-12-01",
-      start_time: "08:00",
-      end_time: "13:00",
-      duty_type: "regular",
-    }).success,
-    true,
-    "teacherShiftPostSchema accepts id: '' on shift create"
   );
 
   assert.strictEqual(
@@ -510,7 +483,6 @@ async function runM1SecurityHardeningTests() {
     "src/app/(dashboard)/administration/staff/layout.tsx",
     "src/app/(dashboard)/administration/routine/layout.tsx",
     "src/app/(dashboard)/administration/notice/layout.tsx",
-    "src/app/(dashboard)/administration/teacher-shift/layout.tsx",
     "src/app/(dashboard)/administration/exam-schedule/layout.tsx",
   ];
   for (const relPath of expectedLayouts) {

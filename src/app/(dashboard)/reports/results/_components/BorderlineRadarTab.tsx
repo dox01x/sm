@@ -213,22 +213,12 @@ export function BorderlineRadarTab({ radar, onPrintRemedial }: BorderlineRadarTa
         </button>
       </div>
 
-      {/* Remedial Cohort Action Banner */}
+      {/* Remedial Cohort Filter Bar */}
       <div className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] p-4 sm:p-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start sm:items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-              <Target className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
-                Remedial Intervention &amp; Coaching Batch Generator
-              </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Isolate students within &plusmn;5 marks of the passing mark to prepare targeted revision batches before next semester.
-              </p>
-            </div>
-          </div>
+          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
+            Borderline students (&plusmn;5 marks)
+          </h2>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
             <Select value={subjectFilter} onValueChange={setSubjectFilter}>

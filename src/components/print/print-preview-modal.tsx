@@ -5,7 +5,6 @@ import { Printer, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -16,6 +15,7 @@ import {
   getPrintTableDensityCss,
   type PrintTableDensity,
 } from "@/lib/utils";
+import { sanitizePrintHtml } from "@/lib/sanitize-print-html";
 
 export interface PrintPreviewModalProps {
   open: boolean;
@@ -52,13 +52,7 @@ export function PrintPreviewModal({
 
   const sanitizedHtml = useMemo(() => {
     if (!html) return "";
-    let cleaned = html
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
-      .replace(/<script\b[^>]*\/?>/gi, "")
-      .replace(/<(iframe|object|embed)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "")
-      .replace(/<(iframe|object|embed)\b[^>]*\/?>/gi, "")
-      .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?refresh["']?[^>]*>/gi, "")
-      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+    let cleaned = sanitizePrintHtml(html);
     if (
       typeof window !== "undefined" &&
       window.location?.origin &&
@@ -108,6 +102,7 @@ export function PrintPreviewModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        aria-describedby={undefined}
         showCloseButton={false}
         className={`z-[60] w-[96vw] ${
           landscape
@@ -116,14 +111,9 @@ export function PrintPreviewModal({
         } h-[92dvh] max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden border-border bg-card`}
       >
         <DialogHeader className="flex flex-row items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-border bg-card shrink-0 pr-4 sm:pr-6">
-          <div className="min-w-0">
-            <DialogTitle className="text-base sm:text-lg font-semibold truncate">
-              {title}
-            </DialogTitle>
-            <DialogDescription className="text-xs text-muted-foreground">
-              Review layout before printing or saving as PDF.
-            </DialogDescription>
-          </div>
+          <DialogTitle className="text-base sm:text-lg font-semibold truncate min-w-0">
+            {title}
+          </DialogTitle>
           <div className="flex items-center gap-2 shrink-0">
             <Button
               type="button"
@@ -150,7 +140,7 @@ export function PrintPreviewModal({
 
         <div className="flex-1 min-h-0 overflow-auto bg-surface-sunken p-3 sm:p-5">
           <div
-            className={`mx-auto bg-white border border-border rounded-sm overflow-hidden h-full min-h-[65vh] ${
+            className={`mx-auto bg-white border border-border rounded-lg shadow-[var(--shadow-card)] overflow-hidden h-full min-h-[65dvh] ${
               landscape ? "max-w-[297mm]" : "max-w-[216mm]"
             }`}
           >
@@ -159,7 +149,7 @@ export function PrintPreviewModal({
                 title={title}
                 srcDoc={sanitizedHtml}
                 sandbox=""
-                className="w-full h-full min-h-[70vh] border-0 bg-white block"
+                className="w-full h-full min-h-[70dvh] border-0 bg-white block"
               />
             ) : null}
           </div>

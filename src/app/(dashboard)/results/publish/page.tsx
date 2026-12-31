@@ -224,12 +224,14 @@ export default function PublishResultsPage() {
             <Card key={exam.id} className="border-border hover:border-border-strong transition-colors">
               <CardHeader className="pb-3 flex flex-row items-center justify-between">
                 <div>
-                  <CardTitle className="text-base font-semibold">{exam.name}</CardTitle>
-                  <span className="text-xs text-muted-foreground mt-0.5 block">
+                  <CardTitle className="text-base font-semibold">
+                    {exam.name.replace(/\bSEMESTER\b/g, "Semester")}
+                  </CardTitle>
+                  <span className="text-xs text-muted-foreground mt-0.5 block capitalize">
                     {exam.term
                       ? `Term ${String(exam.term).replace("_", " ")}`
                       : exam.exam_type
-                        ? String(exam.exam_type).replace("_", " ").toUpperCase()
+                        ? String(exam.exam_type).replace("_", " ").toLowerCase()
                         : "Exam"}
                   </span>
                 </div>

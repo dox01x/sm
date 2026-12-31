@@ -6,7 +6,7 @@ import {
   getBangladeshDayBoundsUtc,
   getBangladeshLocalDateString,
 } from "@/lib/finance-utils";
-import { getDhakaDateString } from "@/lib/date-utils";
+import { getDhakaDateString, getDhakaDayIndex } from "@/lib/date-utils";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import {
   filterDisplayClasses,
@@ -190,8 +190,9 @@ export interface DashboardFilters {
 }
 
 export interface UserRoleContext {
-  role: "super_admin" | "admin" | "accountant" | "class_teacher" | "exam_controller";
+  role: "super_admin" | "admin" | "accountant" | "class_teacher" | "subject_teacher" | "exam_controller";
   userId: string;
+  email?: string | null;
   assignedClasses?: { class_id: string; section_id: string; class_name?: string; section_name?: string }[];
 }
 
@@ -862,8 +863,12 @@ export async function getFinanceMetrics(
   preloadedRecentPayments?: PromiseLike<{ data: TuitionPeriodRow[] | null; error: unknown }>,
   preloadedClasses?: ClassOptionRow[] | PromiseLike<ClassOptionRow[]>
 ) {
-  // If role is class teacher or exam controller with no finance authorization, return empty redacted
-  if (roleContext.role === "class_teacher" || roleContext.role === "exam_controller") {
+  // Explicit finance allowlist: only super_admin, admin, and accountant may receive finance metrics
+  if (
+    roleContext.role !== "super_admin" &&
+    roleContext.role !== "admin" &&
+    roleContext.role !== "accountant"
+  ) {
     return null;
   }
 
@@ -1612,6 +1617,16 @@ export async function getActivityFeed(
       void_reason: string | null;
     }> | null;
     error: unknown;
+  }>,
+  preloadedAttendance?: PromiseLike<{
+    today: { dateLabel: string; total: number };
+    classAttendanceScope?: "today" | "period";
+    classAttendance: Array<{
+      className: string;
+      present: number;
+      total: number;
+      rate: number;
+    }>;
   }>
 ) {
   const assignedSet = buildAssignedSectionSet(roleContext);
@@ -1619,9 +1634,28 @@ export async function getActivityFeed(
     ? Array.from(new Set((roleContext.assignedClasses ?? []).map((a) => a.class_id)))
     : [];
 
-  const [paymentsRes, noticesRes, studentsRes] = await Promise.all([
+  const canViewFinanceFeed =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "accountant";
+  const canViewExamFeed =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "exam_controller" ||
+    roleContext.role === "subject_teacher";
+  const canViewUnpublishedExamFeed =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "exam_controller";
+  const canViewAttendanceFeed =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    (roleContext.role === "class_teacher" && Boolean(assignedSet && assignedSet.size > 0));
+  const todayStr = getDhakaDateString();
+
+  const [paymentsRes, noticesRes, studentsRes, recentExamsRes, preloadedAtt, fallbackTodayAttRes] = await Promise.all([
     // 1. Recent payments (if authorized for finance; shared with getFinanceMetrics when provided)
-    roleContext.role !== "class_teacher" && roleContext.role !== "exam_controller"
+    canViewFinanceFeed
       ? preloadedPayments ??
       supabase
         .from("tuition_payments")
@@ -1656,15 +1690,69 @@ export async function getActivityFeed(
         }
         return q;
       })(),
+
+    // 4. Recent exam updates (subject_teacher restricted to published exams only)
+    canViewExamFeed
+      ? (() => {
+        let q = supabase
+          .from("exams")
+          .select("id, name, is_published, created_at")
+          .order("created_at", { ascending: false })
+          .limit(4);
+        if (!canViewUnpublishedExamFeed) {
+          q = q.eq("is_published", true);
+        }
+        return q;
+      })()
+      : Promise.resolve({ data: [], error: null }),
+
+    // 5a. Reuse full attendance aggregation when provided (zero extra scan & full class totals)
+    canViewAttendanceFeed && preloadedAttendance
+      ? Promise.resolve(preloadedAttendance)
+      : Promise.resolve(null),
+
+    // 5b. Fallback full-day fetch when called standalone without preloadedAttendance
+    canViewAttendanceFeed && !preloadedAttendance
+      ? fetchAllPages<{
+          id: string;
+          class_id: string | null;
+          section_id: string | null;
+          status: string;
+          created_at: string;
+          classes: NameRelation;
+        }>((from, to) => {
+          let q = supabase
+            .from("attendance_records")
+            .select("id, class_id, section_id, status, created_at, classes(name)")
+            .eq("att_date", todayStr)
+            .order("id", { ascending: true });
+          if (assignedSet && assignedClassIds.length > 0) {
+            q = q.in("class_id", assignedClassIds);
+          }
+          return q.range(from, to) as unknown as PromiseLike<{
+            data: Array<{
+              id: string;
+              class_id: string | null;
+              section_id: string | null;
+              status: string;
+              created_at: string;
+              classes: NameRelation;
+            }> | null;
+            error: PostgrestError | null;
+          }>;
+        })
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (paymentsRes.error) console.error("[dashboard-service] getActivityFeed payments error:", paymentsRes.error);
   if (noticesRes.error) console.error("[dashboard-service] getActivityFeed notices error:", noticesRes.error);
   if (studentsRes.error) console.error("[dashboard-service] getActivityFeed students error:", studentsRes.error);
+  if (recentExamsRes.error) console.error("[dashboard-service] getActivityFeed exams error:", recentExamsRes.error);
+  if (fallbackTodayAttRes.error) console.error("[dashboard-service] getActivityFeed attendance error:", fallbackTodayAttRes.error);
 
   type FeedItem = {
     id: string;
-    type: "payment" | "notice" | "admission";
+    type: "payment" | "notice" | "admission" | "attendance" | "exam" | "approval";
     title: string;
     description: string;
     timestamp: string;
@@ -1682,11 +1770,84 @@ export async function getActivityFeed(
     otherItems.push({
       id: `pay-${p.id}`,
       type: "payment",
-      title: "Fee Payment Received",
-      description: `${p.student_name || "Student"} paid BDT ${Number(p.amount_paid).toLocaleString()} via ${(p.payment_method || "cash").toUpperCase()} (Receipt: ${p.receipt_number})`,
+      title: `${p.student_name || "Student"} · BDT ${Number(p.amount_paid).toLocaleString()}`,
+      description: `Receipt ${p.receipt_number} via ${(p.payment_method || "cash").toUpperCase()}`,
       timestamp: paymentDate,
       formattedTime: paymentDate ? formatActivityTime(paymentDate) : "-",
+      href: "/finance/payments",
       badgeVariant: "success",
+    });
+  }
+
+  // Build accurate full-class today attendance feed entries (never truncated by a student row limit)
+  if (
+    preloadedAtt &&
+    preloadedAtt.today.dateLabel === "Today" &&
+    preloadedAtt.today.total > 0 &&
+    preloadedAtt.classAttendanceScope === "today"
+  ) {
+    const todayIso = `${todayStr}T12:00:00+06:00`;
+    for (const cls of preloadedAtt.classAttendance.slice(0, 2)) {
+      const pct = Math.round(cls.rate);
+      otherItems.push({
+        id: `att-${cls.className}-${todayStr}`,
+        type: "attendance",
+        title: `Attendance · ${cls.className}`,
+        description: `${cls.present}/${cls.total} present (${pct}%) recorded today`,
+        timestamp: todayIso,
+        formattedTime: "Today",
+        href: "/attendance",
+        badgeVariant: pct < 75 ? "warning" : "success",
+      });
+    }
+  } else if (!preloadedAtt && fallbackTodayAttRes.data && fallbackTodayAttRes.data.length > 0) {
+    const attByClass = new Map<string, { className: string; present: number; total: number; latestAt: string }>();
+    for (const row of fallbackTodayAttRes.data) {
+      if (assignedSet && !isRowInAssignedScope(assignedSet, row.class_id, row.section_id)) {
+        continue;
+      }
+      const key = row.class_id || "class";
+      const existing = attByClass.get(key) || {
+        className: extractRelationName(row.classes) || "Class",
+        present: 0,
+        total: 0,
+        latestAt: row.created_at,
+      };
+      existing.total += 1;
+      if ((row.status || "").toUpperCase() === "P") existing.present += 1;
+      if (row.created_at > existing.latestAt) existing.latestAt = row.created_at;
+      attByClass.set(key, existing);
+    }
+    for (const [cid, entry] of Array.from(attByClass.entries()).slice(0, 2)) {
+      const pct = entry.total > 0 ? Math.round((entry.present / entry.total) * 100) : 0;
+      otherItems.push({
+        id: `att-${cid}-${todayStr}`,
+        type: "attendance",
+        title: `Attendance · ${entry.className}`,
+        description: `${entry.present}/${entry.total} present (${pct}%) recorded today`,
+        timestamp: entry.latestAt,
+        formattedTime: formatActivityTime(entry.latestAt),
+        href: "/attendance",
+        badgeVariant: pct < 75 ? "warning" : "success",
+      });
+    }
+  }
+
+  for (const ex of (recentExamsRes.data || []) as Array<{
+    id: string;
+    name: string;
+    is_published: boolean | null;
+    created_at: string;
+  }>) {
+    otherItems.push({
+      id: `exam-${ex.id}`,
+      type: "exam",
+      title: ex.name,
+      description: ex.is_published ? "Exam results published" : "Exam term scheduled",
+      timestamp: ex.created_at,
+      formattedTime: formatActivityTime(ex.created_at),
+      href: roleContext.role === "subject_teacher" ? "/marks" : "/results",
+      badgeVariant: ex.is_published ? "success" : "default",
     });
   }
 
@@ -1694,10 +1855,14 @@ export async function getActivityFeed(
     noticeItems.push({
       id: `not-${n.id}`,
       type: "notice",
-      title: "Notice published",
-      description: n.title,
+      title: n.title,
+      description: "School notice published",
       timestamp: n.created_at,
       formattedTime: formatActivityTime(n.created_at),
+      href:
+        roleContext.role === "accountant" || roleContext.role === "exam_controller"
+          ? undefined
+          : "/administration/notice",
       badgeVariant: n.priority === "urgent" || n.priority === "high" ? "destructive" : "default",
     });
   }
@@ -1718,8 +1883,8 @@ export async function getActivityFeed(
     otherItems.push({
       id: `stu-${s.id}`,
       type: "admission",
-      title: "New Student Admitted",
-      description: `${s.name} enrolled in ${className}${s.roll ? ` (Roll: ${s.roll})` : ""}`,
+      title: `${s.name} enrolled`,
+      description: `${className}${s.roll ? ` · Roll ${s.roll}` : ""}`,
       timestamp: s.created_at,
       formattedTime: formatActivityTime(s.created_at),
       href: `/students?studentId=${s.id}`,
@@ -1727,7 +1892,8 @@ export async function getActivityFeed(
     });
   }
 
-  const reservedNotices = noticeItems.slice(0, Math.max(3, Math.ceil(limit / 2)));
+  const maxNotices = otherItems.length > 0 ? Math.min(2, Math.ceil(limit / 3)) : limit;
+  const reservedNotices = noticeItems.slice(0, maxNotices);
   const remainingSlots = Math.max(0, limit - reservedNotices.length);
   const sortedOthers = otherItems
     .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
@@ -1765,8 +1931,129 @@ export async function getOperationsMetrics(
   }>
 ) {
   const canReviewLeaves = roleContext.role === "super_admin" || roleContext.role === "admin";
+  const canCheckAdmitOverrides =
+    roleContext.role === "super_admin" ||
+    roleContext.role === "admin" ||
+    roleContext.role === "accountant";
+  const isTeacherRole =
+    roleContext.role === "class_teacher" || roleContext.role === "subject_teacher";
 
-  const [noticesRes, leavesRes] = await Promise.all([
+  // Resolve Dhaka school day index (0=Sat..5=Thu; Friday=5 in JS Date -> weekly holiday)
+  const jsDay = getDhakaDayIndex();
+  const schoolDayIndex = jsDay === 5 ? -1 : jsDay === 6 ? 0 : jsDay + 1;
+
+  const fetchTeacherTodayClasses = async (): Promise<{
+    count: number;
+    preview: Array<{
+      id: string;
+      subjectName: string;
+      className: string;
+      startTime: string;
+      endTime: string;
+    }>;
+  }> => {
+    if (!isTeacherRole || schoolDayIndex < 0) {
+      return { count: 0, preview: [] };
+    }
+    try {
+      let teacherId: string | null = null;
+      if (roleContext.email) {
+        const normalizedEmail = roleContext.email.trim().toLowerCase();
+        const escapedEmail = normalizedEmail.replace(/[\\%_]/g, "\\$&");
+        const { data: teacherRows } = await supabase
+          .from("teachers")
+          .select("id, email")
+          .ilike("email", escapedEmail)
+          .limit(5);
+        const matched = (teacherRows || []).find(
+          (row) => (row.email || "").trim().toLowerCase() === normalizedEmail
+        );
+        teacherId = matched?.id ?? null;
+      }
+
+      type RoutineRow = {
+        id: string;
+        class_id: string;
+        section_id: string;
+        start_time: string;
+        end_time: string;
+        classes: NameRelation;
+        subjects: NameRelation;
+      };
+
+      let rows: RoutineRow[] = [];
+      if (teacherId) {
+        const { data } = await supabase
+          .from("class_routines")
+          .select("id, class_id, section_id, start_time, end_time, classes(name), subjects(name)")
+          .eq("teacher_id", teacherId)
+          .eq("day_of_week", schoolDayIndex)
+          .order("start_time", { ascending: true });
+        rows = (data || []) as RoutineRow[];
+      } else if (roleContext.role === "class_teacher" && (roleContext.assignedClasses?.length ?? 0) > 0) {
+        const assignedClassIds = Array.from(
+          new Set((roleContext.assignedClasses ?? []).map((a) => a.class_id))
+        );
+        const assignedSet = buildAssignedSectionSet(roleContext);
+        const { data } = await supabase
+          .from("class_routines")
+          .select("id, class_id, section_id, start_time, end_time, classes(name), subjects(name)")
+          .in("class_id", assignedClassIds)
+          .eq("day_of_week", schoolDayIndex)
+          .order("start_time", { ascending: true });
+        rows = ((data || []) as RoutineRow[]).filter((r) =>
+          isRowInAssignedScope(assignedSet, r.class_id, r.section_id)
+        );
+      }
+
+      return {
+        count: rows.length,
+        preview: rows.slice(0, 4).map((r) => ({
+          id: r.id,
+          subjectName: extractRelationName(r.subjects) || "Class",
+          className: extractRelationName(r.classes) || "Class",
+          startTime: r.start_time,
+          endTime: r.end_time,
+        })),
+      };
+    } catch {
+      return { count: 0, preview: [] };
+    }
+  };
+
+  const fetchPendingAdmitOverrides = async (): Promise<number> => {
+    if (!canCheckAdmitOverrides) return 0;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const untyped = supabase as unknown as { from: (t: string) => any };
+      const res = await untyped
+        .from("admit_card_override_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending");
+      return res.error ? 0 : (res.count ?? 0);
+    } catch {
+      return 0;
+    }
+  };
+
+  const fetchPendingOnlinePayments = async (): Promise<number> => {
+    if (!canCheckAdmitOverrides) return 0;
+    try {
+      const thirtyDaysAgoIso = new Date(
+        Date.now() - 30 * 24 * 60 * 60 * 1000
+      ).toISOString();
+      const res = await supabase
+        .from("payment_orders")
+        .select("id", { count: "exact", head: true })
+        .in("status", ["PENDING", "INITIATED", "PROCESSING", "VERIFICATION_REQUIRED"])
+        .gte("created_at", thirtyDaysAgoIso);
+      return res.error ? 0 : (res.count ?? 0);
+    } catch {
+      return 0;
+    }
+  };
+
+  const [noticesRes, leavesRes, pendingAdmitOverrideCount, pendingOnlinePaymentCount, teacherToday] = await Promise.all([
     preloadedNotices ??
     supabase
       .from("notices")
@@ -1781,6 +2068,9 @@ export async function getOperationsMetrics(
         .eq("status", "pending")
         .order("created_at", { ascending: false })
       : Promise.resolve({ data: [], error: null }),
+    fetchPendingAdmitOverrides(),
+    fetchPendingOnlinePayments(),
+    fetchTeacherTodayClasses(),
   ]);
 
   if (noticesRes.error) {
@@ -1791,7 +2081,7 @@ export async function getOperationsMetrics(
   }
 
   const publishedNotices = (noticesRes.data || [])
-    .slice(0, 5)
+    .slice(0, 6)
     .map((n) => ({
       id: n.id,
       title: n.title,
@@ -1820,6 +2110,10 @@ export async function getOperationsMetrics(
   return {
     pendingLeaveCount: leaveRows.length,
     pendingLeaves,
+    pendingAdmitOverrideCount,
+    pendingOnlinePaymentCount,
+    todayClassesCount: teacherToday.count,
+    todayClassPreview: teacherToday.preview,
     publishedNotices,
   };
 }
@@ -1891,7 +2185,7 @@ export async function getAttentionAlerts(
       title: `${operationsMetrics.pendingLeaveCount} pending teacher leave request${operationsMetrics.pendingLeaveCount === 1 ? "" : "s"}`,
       description: "Staff leave applications are awaiting approval.",
       actionLabel: "Review leave requests",
-      actionHref: "/administration/teacher-shift",
+      actionHref: "/administration/leaves",
     });
   }
 
@@ -2111,7 +2405,7 @@ export async function getLightweightNotificationAlertsResult(
       title: `${pendingLeaveCount} pending teacher leave request${pendingLeaveCount === 1 ? "" : "s"}`,
       description: "Staff leave applications are awaiting approval.",
       actionLabel: "Review leave requests",
-      actionHref: "/administration/teacher-shift",
+      actionHref: "/administration/leaves",
     });
   }
 

@@ -2,7 +2,7 @@ import type { DateRangePreset } from "@/lib/dashboard/dashboard-service";
 
 export interface ActivityItem {
   id: string;
-  type: "payment" | "notice" | "admission";
+  type: "payment" | "notice" | "admission" | "attendance" | "exam" | "approval";
   title: string;
   description: string;
   timestamp: string;
@@ -83,6 +83,14 @@ export interface PendingLeaveItem {
   startDate: string;
   endDate: string;
   reason: string;
+}
+
+export interface TodayClassPreviewItem {
+  id: string;
+  subjectName: string;
+  className: string;
+  startTime: string;
+  endTime: string;
 }
 
 export interface DashboardData {
@@ -215,6 +223,10 @@ export interface DashboardData {
   operations?: {
     pendingLeaveCount: number;
     pendingLeaves: PendingLeaveItem[];
+    pendingAdmitOverrideCount?: number;
+    pendingOnlinePaymentCount?: number;
+    todayClassesCount?: number;
+    todayClassPreview?: TodayClassPreviewItem[];
     publishedNotices: PublishedNoticeItem[];
   };
   activity: ActivityItem[];

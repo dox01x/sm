@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   AlertTriangle,
-  Award,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -22,7 +21,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -474,15 +472,11 @@ export function IssueCertificateStudio({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="w-[96vw] max-w-6xl sm:max-w-6xl max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden">
+      <DialogContent aria-describedby={undefined} className="w-[96vw] max-w-6xl sm:max-w-6xl max-h-[92dvh] flex flex-col p-0 gap-0 overflow-hidden">
         <DialogHeader className="px-5 sm:px-6 py-4 border-b border-border bg-card shrink-0">
-          <DialogTitle className="text-lg font-semibold flex items-center gap-2">
-            <Award className="size-5 text-primary" strokeWidth={1.75} />
-            <span>Issue official certificate</span>
+          <DialogTitle className="text-lg font-semibold">
+            Issue official certificate
           </DialogTitle>
-          <DialogDescription className="text-[13.5px]">
-            Select a certificate type and student. Academic details, QR verification, and serial numbers populate automatically.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">

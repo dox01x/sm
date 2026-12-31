@@ -29,9 +29,10 @@ import { SURFACE_CARD } from "@/components/ui/surface";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { isStudentActive } from "@/lib/students/status";
+import { compareStudentRoll } from "@/lib/class-normalization";
 import { buildSimSmsUri, buildWhatsAppUrl } from "@/lib/teacher-notify";
 import type { PostgrestError } from "@supabase/supabase-js";
-import { cn } from "@/lib/utils";
+import { cn, sortByEnglishName } from "@/lib/utils";
 
 type AudienceType =
   | "class_guardians"
@@ -150,6 +151,7 @@ export function ComposeBroadcastTab({
         setStudents(
           (stuRes.data || [])
             .filter((s) => isStudentActive(s.status))
+            .sort((a, b) => compareStudentRoll(a.roll, b.roll))
             .map((s) => {
               const cls = Array.isArray(s.classes) ? s.classes[0] : s.classes;
               return {
@@ -163,13 +165,15 @@ export function ComposeBroadcastTab({
         );
 
         setTeachers(
-          ((tRes.data || []) as Array<{ id: string; name: string; phone: string | null; designation?: string | null }>).map(
-            (t) => ({
-              id: t.id,
-              name: t.name,
-              phone: (t.phone || "").trim(),
-              subtitle: t.designation || "Teacher",
-            })
+          sortByEnglishName(
+            ((tRes.data || []) as Array<{ id: string; name: string; phone: string | null; designation?: string | null }>).map(
+              (t) => ({
+                id: t.id,
+                name: t.name,
+                phone: (t.phone || "").trim(),
+                subtitle: t.designation || "Teacher",
+              })
+            )
           )
         );
 

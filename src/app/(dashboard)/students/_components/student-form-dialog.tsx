@@ -36,7 +36,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -371,6 +370,7 @@ export function StudentFormDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        aria-describedby={undefined}
         onOpenAutoFocus={(e) => {
           if (!editingStudent && rollInputRef.current) {
             e.preventDefault();
@@ -383,11 +383,6 @@ export function StudentFormDialog({
           <DialogTitle className="text-[18px] font-semibold text-foreground">
             {editingStudent ? "Edit student profile" : "Register new student"}
           </DialogTitle>
-          <DialogDescription className="text-[13.5px] text-text-muted">
-            {editingStudent
-              ? "Update placement, personal, guardian, residence, quota, and document records."
-              : "Complete all admission details, placement, guardian contacts, and attachments."}
-          </DialogDescription>
         </DialogHeader>
 
         <form

@@ -1159,7 +1159,7 @@ export function PayrollPaymentWorkspace({
       )}
 
       {!loadingInitial && !loadError && staffList.length === 0 && (
-        <div className="rounded-xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-sm text-text-secondary">
             No {entityPlural} found yet. Add {entityPlural} before configuring or disbursing salaries.
           </div>

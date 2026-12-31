@@ -96,7 +96,7 @@ export async function GET(request: NextRequest) {
     }
 
     if (type === "transactions") {
-      if (role === "class_teacher" || role === "exam_controller") {
+      if (role !== "super_admin" && role !== "admin" && role !== "accountant") {
         return NextResponse.json({ error: "Unauthorized to export financial transactions" }, { status: 403 });
       }
 
@@ -148,7 +148,7 @@ export async function GET(request: NextRequest) {
         },
       });
     } else if (type === "due" || type === "finance") {
-      if (role === "class_teacher" || role === "exam_controller") {
+      if (role !== "super_admin" && role !== "admin" && role !== "accountant") {
         return NextResponse.json({ error: "Unauthorized to export financial dues" }, { status: 403 });
       }
 
@@ -171,7 +171,7 @@ export async function GET(request: NextRequest) {
       });
     } else {
       // General summary export: gate attendance & finance strictly by role permissions
-      const canViewFinance = role !== "class_teacher" && role !== "exam_controller";
+      const canViewFinance = role === "super_admin" || role === "admin" || role === "accountant";
       const canViewAttendance = role === "super_admin" || role === "admin" || role === "class_teacher";
       const [students, finance, attendance] = await Promise.all([
         getStudentMetrics(supabase, filters, roleContext),

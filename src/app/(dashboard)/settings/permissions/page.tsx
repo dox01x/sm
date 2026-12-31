@@ -325,19 +325,18 @@ export default function PermissionsMatrixPage() {
       <PageHeader
         icon={SlidersHorizontal}
         title={ROUTE_TERMINOLOGY["/settings/permissions"].title}
-        subtitle="Create custom roles and configure module-level View, Add, Edit, and Delete access."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {isSuperAdmin && (
-              <Button type="button" onClick={() => setCreateOpen(true)} className="gap-1.5 min-h-11 sm:min-h-0">
-                <Plus className="size-4" /> Create role
-              </Button>
-            )}
             <Button asChild variant="outline" size="sm" className="min-h-11 sm:min-h-0 gap-1.5">
               <Link href="/settings">
                 <ArrowLeft className="size-4" /> All settings
               </Link>
             </Button>
+            {isSuperAdmin && (
+              <Button type="button" onClick={() => setCreateOpen(true)} className="gap-1.5 min-h-11 sm:min-h-0">
+                <Plus className="size-4" /> Create role
+              </Button>
+            )}
           </div>
         }
       />

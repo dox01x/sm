@@ -1,9 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  useRubberBand,
+  useSlidingIndicator,
+} from "@/components/motion/ux-primitives";
 
 export interface Tab {
   id: string;
@@ -64,38 +68,23 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
       : safeUncontrolledIndex;
 
     const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
-    const scrollRef = useRef<HTMLDivElement | null>(null);
-    const [canScrollLeft, setCanScrollLeft] = useState(false);
-    const [canScrollRight, setCanScrollRight] = useState(false);
+    const tablistRef = useRef<HTMLDivElement | null>(null);
 
-    const updateScrollState = useCallback(() => {
-      const el = scrollRef.current;
-      if (!el) return;
-      setCanScrollLeft(el.scrollLeft > 4);
-      setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 4);
-    }, []);
+    // Rubber-band overscroll physics + dynamic edge fade masks
+    const {
+      scrollRef,
+      contentRef,
+      canScrollStart: canScrollLeft,
+      canScrollEnd: canScrollRight,
+    } = useRubberBand<HTMLDivElement>({ axis: "x" });
 
-    useEffect(() => {
-      updateScrollState();
-      const el = scrollRef.current;
-      if (!el) return;
-      let rafId = 0;
-      const scheduleUpdate = () => {
-        if (rafId) return;
-        rafId = window.requestAnimationFrame(() => {
-          rafId = 0;
-          updateScrollState();
-        });
-      };
-      const observer = new ResizeObserver(scheduleUpdate);
-      observer.observe(el);
-      window.addEventListener("resize", scheduleUpdate, { passive: true });
-      return () => {
-        if (rafId) window.cancelAnimationFrame(rafId);
-        observer.disconnect();
-        window.removeEventListener("resize", scheduleUpdate);
-      };
-    }, [tabs, updateScrollState]);
+    // Morph/glide the same indicator element smoothly to the active tab
+    const activeTabId = tabs[activeIndex]?.id;
+    const indicator = useSlidingIndicator(
+      tablistRef,
+      '[role="tab"][aria-selected="true"]',
+      [activeTabId, tabs.length, variant]
+    );
 
     const scrollTabsBy = (delta: number) => {
       scrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });
@@ -107,6 +96,12 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
         setUncontrolledIndex(index);
       }
       onTabChange?.(tabId);
+      // Keep newly chosen tab comfortably visible inside the scroll container
+      tabRefs.current[index]?.scrollIntoView({
+        behavior: "smooth",
+        block: "nearest",
+        inline: "nearest",
+      });
     };
 
     const findNextEnabledIndex = (start: number, step: 1 | -1): number => {
@@ -172,10 +167,10 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
             aria-label="Scroll tabs left"
             onClick={() => scrollTabsBy(-180)}
             className={cn(
-              "shrink-0 flex items-center justify-center px-1.5 text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer",
+              "ux-pressable shrink-0 flex items-center justify-center px-1.5 text-text-secondary hover:text-foreground hover:bg-surface-hover cursor-pointer",
               variant === "underline"
-                ? "h-[42px] border-b border-border"
-                : "h-8 rounded-md"
+                ? "h-[44px] sm:h-[42px] border-b border-border"
+                : "h-9 sm:h-8 rounded-md"
             )}
           >
             <ChevronLeft className="size-4" />
@@ -183,111 +178,144 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
         )}
         <div
           ref={scrollRef}
-          onScroll={updateScrollState}
+          data-mask-start={canScrollLeft ? "true" : undefined}
+          data-mask-end={canScrollRight ? "true" : undefined}
           className={cn(
-            "relative flex-1 min-w-0 overflow-x-auto no-scrollbar",
+            "relative flex-1 min-w-0 overflow-x-auto no-scrollbar ux-mask-scroll-x",
             variant === "underline" && "border-b border-border"
           )}
         >
-          <div
-            role="tablist"
-            aria-orientation="horizontal"
-            onKeyDown={handleKeyDown}
-            onMouseLeave={() => setHoveredIndex(null)}
-            className={cn(
-              "relative flex items-stretch min-w-max",
-              variant === "underline" ? "space-x-0.5 h-[42px]" : "gap-1 h-8"
-            )}
-          >
-            {tabs.map((tab, index) => {
-              const isActive = index === activeIndex;
-              const isHovered = index === hoveredIndex;
+          <div ref={contentRef} className="w-max min-w-full">
+            <div
+              ref={tablistRef}
+              role="tablist"
+              aria-orientation="horizontal"
+              onKeyDown={handleKeyDown}
+              onMouseLeave={() => setHoveredIndex(null)}
+              className={cn(
+                "relative flex items-stretch min-w-max",
+                variant === "underline"
+                  ? "space-x-0.5 h-[44px] sm:h-[42px]"
+                  : "gap-1 h-9 sm:h-8"
+              )}
+            >
+              {/* Single persistent sliding indicator — morphs/glides smoothly across tabs */}
+              {indicator.ready &&
+                (variant === "pill" ? (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: indicator.width,
+                      transform: `translate3d(${indicator.left}px, 0, 0)`,
+                    }}
+                    className="pointer-events-none absolute inset-y-0 left-0 rounded-md bg-primary shadow-xs transition-[transform,width] duration-200 ease-[var(--ease)] motion-reduce:transition-none z-0"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: indicator.width,
+                      transform: `translate3d(${indicator.left}px, 0, 0)`,
+                    }}
+                    className="pointer-events-none absolute bottom-0 left-0 h-[2px] rounded-full bg-primary transition-[transform,width] duration-200 ease-[var(--ease)] motion-reduce:transition-none z-10"
+                  />
+                ))}
 
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  id={`tab-${tab.id}`}
-                  aria-controls={panelIdPrefix ? `${panelIdPrefix}-${tab.id}` : undefined}
-                  aria-selected={isActive}
-                  aria-disabled={tab.disabled}
-                  disabled={tab.disabled}
-                  tabIndex={isActive ? 0 : -1}
-                  ref={(el) => {
-                    tabRefs.current[index] = el;
-                  }}
-                  className={cn(
-                    "group relative flex shrink-0 whitespace-nowrap items-center gap-1.5 h-full px-2.5 text-[13px] font-medium transition-colors duration-150 cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
-                    isActive
-                      ? variant === "pill"
-                        ? "text-primary-foreground font-semibold"
-                        : "text-foreground font-semibold"
-                      : "text-text-secondary hover:text-[var(--link)]",
-                    tab.disabled &&
-                      "opacity-40 cursor-not-allowed hover:text-text-muted"
-                  )}
-                  onMouseEnter={() => {
-                    if (!tab.disabled) setHoveredIndex(index);
-                  }}
-                  onFocus={() => {
-                    if (!tab.disabled) setHoveredIndex(index);
-                  }}
-                  onBlur={() => setHoveredIndex(null)}
-                  onClick={() => handleSelectTab(index, tab.id)}
-                >
-                  {variant === "underline" && isHovered && !tab.disabled && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 top-[5px] bottom-[5px] rounded-md bg-[var(--primary-pale)] dark:bg-[var(--accent)] pointer-events-none"
-                    />
-                  )}
+              {tabs.map((tab, index) => {
+                const isActive = index === activeIndex;
+                const isHovered = index === hoveredIndex;
 
-                  {isActive &&
-                    (variant === "pill" ? (
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    id={`tab-${tab.id}`}
+                    aria-controls={
+                      panelIdPrefix ? `${panelIdPrefix}-${tab.id}` : undefined
+                    }
+                    aria-selected={isActive}
+                    aria-disabled={tab.disabled}
+                    disabled={tab.disabled}
+                    tabIndex={isActive ? 0 : -1}
+                    ref={(el) => {
+                      tabRefs.current[index] = el;
+                    }}
+                    className={cn(
+                      "ux-pressable group relative flex shrink-0 whitespace-nowrap items-center gap-1.5 h-full px-3 sm:px-2.5 text-[13px] font-medium cursor-pointer select-none outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [&_svg]:size-4",
+                      isActive
+                        ? variant === "pill"
+                          ? "text-primary-foreground font-semibold"
+                          : "text-foreground font-semibold"
+                        : "text-text-secondary hover:text-[var(--link)]",
+                      tab.disabled &&
+                        "opacity-40 cursor-not-allowed hover:text-text-muted"
+                    )}
+                    onMouseEnter={() => {
+                      if (!tab.disabled) setHoveredIndex(index);
+                    }}
+                    onFocus={() => {
+                      if (!tab.disabled) setHoveredIndex(index);
+                    }}
+                    onBlur={() => setHoveredIndex(null)}
+                    onClick={() => handleSelectTab(index, tab.id)}
+                  >
+                    {variant === "underline" && isHovered && !tab.disabled && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-md bg-primary shadow-xs pointer-events-none"
+                        className="absolute inset-x-0 top-[5px] bottom-[5px] rounded-md bg-[var(--primary-pale)] dark:bg-[var(--accent)] pointer-events-none"
                       />
-                    ) : (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-x-0 bottom-0 h-[2px] bg-primary rounded-full pointer-events-none z-10"
-                      />
-                    ))}
+                    )}
 
-                  {tab.icon && (
-                    <span
-                      className={cn(
-                        "relative z-10 shrink-0 size-4 flex items-center justify-center transition-colors",
-                        isActive
-                          ? variant === "pill"
-                            ? "text-primary-foreground"
-                            : "text-primary"
-                          : "text-text-muted group-hover:text-[var(--link)]"
-                      )}
-                    >
-                      {tab.icon}
+                    {/* Fallback indicator before layout measurement */}
+                    {isActive && !indicator.ready &&
+                      (variant === "pill" ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-0 rounded-md bg-primary shadow-xs pointer-events-none"
+                        />
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-0 bottom-0 h-[2px] bg-primary rounded-full pointer-events-none z-10"
+                        />
+                      ))}
+
+                    {tab.icon && (
+                      <span
+                        className={cn(
+                          "relative z-10 shrink-0 size-4 flex items-center justify-center transition-colors",
+                          isActive
+                            ? variant === "pill"
+                              ? "text-primary-foreground"
+                              : "text-primary"
+                            : "text-text-muted group-hover:text-[var(--link)]"
+                        )}
+                      >
+                        {tab.icon}
+                      </span>
+                    )}
+                    <span className="relative z-10 whitespace-nowrap">
+                      {tab.label}
                     </span>
-                  )}
-                  <span className="relative z-10 whitespace-nowrap">{tab.label}</span>
-                  {tab.badge !== undefined && (
-                    <span
-                      className={cn(
-                        "relative z-10 ml-0.5 text-[13px] px-1.5 py-0.5 rounded-md font-medium leading-none tabular-nums",
-                        isActive
-                          ? variant === "pill"
-                            ? "bg-primary-foreground/20 text-primary-foreground"
-                            : "bg-[var(--primary-tint)] text-[var(--accent-foreground)]"
-                          : "bg-surface-sunken text-text-secondary"
-                      )}
-                    >
-                      {tab.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
+                    {tab.badge !== undefined && (
+                      <span
+                        className={cn(
+                          "relative z-10 ml-0.5 text-[13px] px-1.5 py-0.5 rounded-md font-medium leading-none tabular-nums transition-colors duration-150",
+                          isActive
+                            ? variant === "pill"
+                              ? "bg-primary-foreground/20 text-primary-foreground"
+                              : "bg-[var(--primary-tint)] text-[var(--accent-foreground)]"
+                            : "bg-surface-sunken text-text-secondary"
+                        )}
+                      >
+                        {tab.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
         {canScrollRight && (
@@ -296,10 +324,10 @@ const Tabs = React.forwardRef<HTMLDivElement, TabsProps>(
             aria-label="Scroll tabs right"
             onClick={() => scrollTabsBy(180)}
             className={cn(
-              "shrink-0 flex items-center justify-center px-1.5 text-text-secondary hover:text-foreground hover:bg-surface-hover transition-colors cursor-pointer",
+              "ux-pressable shrink-0 flex items-center justify-center px-1.5 text-text-secondary hover:text-foreground hover:bg-surface-hover cursor-pointer",
               variant === "underline"
-                ? "h-[42px] border-b border-border"
-                : "h-8 rounded-md"
+                ? "h-[44px] sm:h-[42px] border-b border-border"
+                : "h-9 sm:h-8 rounded-md"
             )}
           >
             <ChevronRight className="size-4" />

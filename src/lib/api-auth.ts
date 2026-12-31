@@ -13,6 +13,12 @@ export interface AssignedClassSection {
   section_id: string;
 }
 
+export interface AssignedSubjectScope {
+  class_id: string;
+  subject_id: string;
+  section_id: string | null;
+}
+
 /**
  * Logs full error details on the server and returns a safe static message
  * for API responses so internal DB/stack details are never exposed to clients.
@@ -50,6 +56,40 @@ export async function getAssignedClasses(
       class_id: row.class_id,
       section_id: row.section_id,
     })),
+    error: null,
+  };
+}
+
+/**
+ * Fetches subject_teacher_assignments for a subject_teacher user.
+ * Fails closed: returns empty array + error if query fails.
+ */
+export async function getAssignedSubjects(
+  supabase: SupabaseClient<Database>,
+  userId: string
+): Promise<{ data: AssignedSubjectScope[]; error: PostgrestError | null }> {
+  if (!userId) {
+    return { data: [], error: null };
+  }
+
+  const db = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const { data, error } = await db
+    .from("subject_teacher_assignments")
+    .select("class_id, subject_id, section_id")
+    .eq("user_id", userId);
+
+  if (error || !data) {
+    return { data: [], error: (error as PostgrestError) ?? null };
+  }
+
+  return {
+    data: (data as Array<{ class_id: string; subject_id: string; section_id?: string | null }>).map(
+      (row) => ({
+        class_id: row.class_id,
+        subject_id: row.subject_id,
+        section_id: row.section_id ?? null,
+      })
+    ),
     error: null,
   };
 }
@@ -128,18 +168,55 @@ export async function requireRole(
   const { user, supabase } = auth;
 
   let role: string | undefined;
+  let isInactive = false;
 
-  // Authoritative source: the profiles table.
+  // Authoritative source: the profiles table (must be active).
   try {
-    const { data: profile } = await (supabase as SupabaseClient<Database>)
+    const dbDyn = supabase as unknown as {
+      from: (t: string) => {
+        select: (c: string) => {
+          eq: (col: string, val: string) => {
+            maybeSingle: () => Promise<{
+              data: { role?: string | null; status?: string | null } | null;
+              error: { code?: string; message?: string } | null;
+            }>;
+          };
+        };
+      };
+    };
+    const initialProfileRes = await dbDyn
       .from("profiles")
-      .select("role")
+      .select("role, status")
       .eq("id", user.id)
       .maybeSingle();
+    let profile = initialProfileRes.data;
+    const profileErr = initialProfileRes.error;
 
-    role = profile?.role;
+    if (
+      profileErr &&
+      (profileErr.code === "42703" ||
+        profileErr.code === "PGRST204" ||
+        (profileErr.message ?? "").toLowerCase().includes("status"))
+    ) {
+      const fallback = await dbDyn
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .maybeSingle();
+      profile = fallback.data;
+    }
+
+    if (profile?.status === "inactive") {
+      isInactive = true;
+    } else {
+      role = profile?.role ?? undefined;
+    }
   } catch {
     // profile table query error
+  }
+
+  if (isInactive) {
+    return NextResponse.json({ error: "Forbidden — account deactivated" }, { status: 403 });
   }
 
   // Dev-only convenience: when auth is fully disabled, match SSR super_admin context.

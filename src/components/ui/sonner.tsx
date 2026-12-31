@@ -18,7 +18,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4 text-[var(--success-text)]" />,
+        success: (
+          <span className="inline-flex size-5 items-center justify-center rounded-full bg-success-soft ux-pulse-confirm-success">
+            <CircleCheckIcon className="size-4 text-[var(--success-text)]" />
+          </span>
+        ),
         info: <InfoIcon className="size-4 text-[var(--info-text)]" />,
         warning: <TriangleAlertIcon className="size-4 text-[var(--warning-text)]" />,
         error: <OctagonXIcon className="size-4 text-[var(--danger-text)]" />,

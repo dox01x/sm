@@ -3,7 +3,6 @@
 import {
   Award,
   BookOpen,
-  Users,
   Printer,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -27,95 +26,38 @@ interface MeritExcellenceTabProps {
 export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) {
   return (
     <div className="space-y-6">
-      {/* Quartile Segmentation Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-border">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[var(--success-text)]">
-                Top Quartile (Q4)
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
-                <Award className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-medium font-mono text-[var(--success-text)]">
-                {merit.quartiles.q4Top25Count}
-              </span>
-              <span className="text-xs text-muted-foreground">Students</span>
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              Top 25% (GPA &ge; {merit.quartiles.q4MinGpa.toFixed(2)})
-            </p>
-          </CardContent>
-        </Card>
+      {/* Compact Hairline Quartile Summary */}
+      <div className="rounded-2xl border border-border bg-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-border">
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Top 25% (Q4)</p>
+          <p className="kpi-value text-2xl font-mono text-[var(--success-text)] tabular-nums mt-1">
+            {merit.quartiles.q4Top25Count}
+          </p>
+          <p className="text-xs text-text-muted mt-1 tabular-nums">
+            GPA &ge; {merit.quartiles.q4MinGpa.toFixed(2)}
+          </p>
+        </div>
 
-        <Card className="border-border">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[var(--info-text)]">
-                Upper-Mid (Q3)
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-[var(--info-bg)] text-[var(--info-text)] flex items-center justify-center">
-                <Users className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-medium font-mono text-[var(--info-text)]">
-                {merit.quartiles.q3MidHighCount}
-              </span>
-              <span className="text-xs text-muted-foreground">Students</span>
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              Middle-high 25%
-            </p>
-          </CardContent>
-        </Card>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Upper-Mid (Q3)</p>
+          <p className="kpi-value text-2xl font-mono text-foreground tabular-nums mt-1">
+            {merit.quartiles.q3MidHighCount}
+          </p>
+        </div>
 
-        <Card className="border-border">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[var(--warning-text)]">
-                Lower-Mid (Q2)
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
-                <Users className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-medium font-mono text-[var(--warning-text)]">
-                {merit.quartiles.q2MidLowCount}
-              </span>
-              <span className="text-xs text-muted-foreground">Students</span>
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              Middle-low 25%
-            </p>
-          </CardContent>
-        </Card>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Lower-Mid (Q2)</p>
+          <p className="kpi-value text-2xl font-mono text-foreground tabular-nums mt-1">
+            {merit.quartiles.q2MidLowCount}
+          </p>
+        </div>
 
-        <Card className="border-border">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[var(--danger-text)]">
-                Bottom Quartile (Q1)
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-[var(--danger-bg)] text-[var(--danger-text)] flex items-center justify-center">
-                <Users className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-medium font-mono text-[var(--danger-text)]">
-                {merit.quartiles.q1Bottom25Count}
-              </span>
-              <span className="text-xs text-muted-foreground">Students</span>
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              Lowest 25% (needs extra help)
-            </p>
-          </CardContent>
-        </Card>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Bottom 25% (Q1)</p>
+          <p className="kpi-value text-2xl font-mono text-[var(--danger-text)] tabular-nums mt-1">
+            {merit.quartiles.q1Bottom25Count}
+          </p>
+        </div>
       </div>
 
       {/* Official Merit Top Rankers Table */}
@@ -159,18 +101,18 @@ export function MeritExcellenceTab({ merit, onPrint }: MeritExcellenceTabProps) 
                     <TableRow
                       key={st.id}
                       className={`hover:bg-surface-hover ${st.rank === 1
-                        ?"bg-[var(--warning-bg)] font-semibold"
+                        ? "bg-[var(--warning-bg)] font-semibold"
                         : ""
                         }`}
                     >
                       <TableCell className="text-center font-mono font-semibold text-xs">
                         <span
                           className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-semibold ${st.rank === 1
-                            ?"bg-[var(--warning)] text-primary-foreground"
+                            ? "bg-[var(--warning)] text-primary-foreground"
                             : st.rank === 2
-                              ?"bg-secondary text-primary-foreground dark:text-primary-foreground"
+                              ? "bg-secondary text-primary-foreground dark:text-primary-foreground"
                               : st.rank === 3
-                                ?"bg-[var(--warning)] text-primary-foreground"
+                                ? "bg-[var(--warning)] text-primary-foreground"
                                 : "text-muted-foreground"
                             }`}
                         >

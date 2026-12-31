@@ -4,7 +4,13 @@ import type { Database } from '@/lib/database.types';
 import { ApiResponse } from '@/types/finance';
 import { requireRole, sanitizeApiError } from '@/lib/api-auth';
 import { fetchAllPages } from '@/lib/supabase/fetch-all';
-import { roundCurrency, isPaymentVoid, getBangladeshDayBoundsUtc } from '@/lib/finance-utils';
+import {
+  roundCurrency,
+  isPaymentVoid,
+  getBangladeshDayBoundsUtc,
+  getBangladeshLocalDateString,
+} from '@/lib/finance-utils';
+import { MAX_CURRENCY_AMOUNT } from '@/lib/schemas/api';
 import { writeFinanceAuditLog } from '@/lib/finance-audit';
 
 interface TuitionPaymentRow {
@@ -96,7 +102,7 @@ async function computeDailyClosingSummary(
     fetchAllPages<TuitionPaymentRow>((from, to) =>
       supabase
         .from('tuition_payments')
-        .select('*')
+        .select('receipt_number, student_name, class_name, amount_paid, payment_method, payment_date, status, note, void_reason')
         .gte('payment_date', dateStart)
         .lt('payment_date', dateEnd)
         .order('payment_date', { ascending: true })
@@ -108,7 +114,7 @@ async function computeDailyClosingSummary(
     fetchAllPages<IncomeEntryRow>((from, to) =>
       supabase
         .from('income_entries')
-        .select('*')
+        .select('category, amount, description, payment_method, income_date, reference_type, reference_id')
         .eq('income_date', dateStr)
         .order('id', { ascending: true })
         .range(from, to) as unknown as PromiseLike<{
@@ -119,7 +125,7 @@ async function computeDailyClosingSummary(
     fetchAllPages<ExpenseEntryRow>((from, to) =>
       supabase
         .from('expense_entries')
-        .select('*')
+        .select('category, amount, description, payment_method, expense_date, reference_type')
         .eq('expense_date', dateStr)
         .order('id', { ascending: true })
         .range(from, to) as unknown as PromiseLike<{
@@ -394,8 +400,17 @@ export async function POST(request: Request) {
     if (!isValidIsoCalendarDate(date)) {
       return NextResponse.json({ success: false, error: 'Valid YYYY-MM-DD calendar date is required' }, { status: 400 });
     }
-    if (!Number.isFinite(physicalCash) || physicalCash < 0) {
-      return NextResponse.json({ success: false, error: 'Valid non-negative physical cash amount is required' }, { status: 400 });
+    if (date > getBangladeshLocalDateString()) {
+      return NextResponse.json(
+        { success: false, error: 'Cannot sign off or lock a future business date' },
+        { status: 400 }
+      );
+    }
+    if (!Number.isFinite(physicalCash) || physicalCash < 0 || physicalCash > MAX_CURRENCY_AMOUNT) {
+      return NextResponse.json(
+        { success: false, error: 'Valid physical cash amount within allowed bounds is required' },
+        { status: 400 }
+      );
     }
 
     // Sanitize denominations strictly to finite non-negative integer note counts
@@ -456,28 +471,44 @@ export async function POST(request: Request) {
       .maybeSingle();
     const actorName = profile?.full_name || user.email || 'Accounts Officer';
 
-    const { data: saved, error } = await supabase
-      .from('daily_cash_closings')
-      .upsert(
-        {
-          closing_date: date,
-          system_net_cash: authoritativeSystemNetCash,
-          physical_cash: roundCurrency(physicalCash),
-          variance,
-          denominations,
-          status: 'locked',
-          signed_by: user.id,
-          signed_by_name: actorName,
-          signed_at: signedAt,
-          unlocked_by: null,
-          unlocked_reason: null,
-          unlocked_at: null,
-          updated_at: signedAt,
-        },
-        { onConflict: 'closing_date' }
-      )
-      .select('closing_date, status, signed_at, signed_by_name, physical_cash, system_net_cash, variance, denominations')
-      .single();
+    const saveRes = existingClosing
+      ? await supabase
+          .from('daily_cash_closings')
+          .update({
+            system_net_cash: authoritativeSystemNetCash,
+            physical_cash: roundCurrency(physicalCash),
+            variance,
+            denominations,
+            status: 'locked',
+            signed_by: user.id,
+            signed_by_name: actorName,
+            signed_at: signedAt,
+            updated_at: signedAt,
+          })
+          .eq('closing_date', date)
+          .select('closing_date, status, signed_at, signed_by_name, physical_cash, system_net_cash, variance, denominations')
+          .single()
+      : await supabase
+          .from('daily_cash_closings')
+          .insert({
+            closing_date: date,
+            system_net_cash: authoritativeSystemNetCash,
+            physical_cash: roundCurrency(physicalCash),
+            variance,
+            denominations,
+            status: 'locked',
+            signed_by: user.id,
+            signed_by_name: actorName,
+            signed_at: signedAt,
+            unlocked_by: null,
+            unlocked_reason: null,
+            unlocked_at: null,
+            updated_at: signedAt,
+          })
+          .select('closing_date, status, signed_at, signed_by_name, physical_cash, system_net_cash, variance, denominations')
+          .single();
+
+    const { data: saved, error } = saveRes;
 
     if (error) {
       const status = error.code === '42P01' || error.code === 'PGRST205' ? 503 : 500;

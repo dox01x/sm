@@ -91,12 +91,7 @@ export function OptionalSubjectsPanel({ classes, academicYear }: { classes: Clas
   return (
     <div className={cn(SURFACE_CARD, "p-5 space-y-4")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-foreground">Optional / 4th subjects manager</h3>
-          <p className="text-xs text-text-muted">
-            Each student may have at most one 4th subject. Subjects with existing marks or exam attendance are locked.
-          </p>
-        </div>
+        <h3 className="text-base font-semibold text-foreground">Optional / 4th subjects</h3>
         <Select value={classId} onValueChange={setClassId}>
           <SelectTrigger className="w-48"><SelectValue placeholder="Select class" /></SelectTrigger>
           <SelectContent>
@@ -218,10 +213,7 @@ export function RollArrangementPanel({
   return (
     <div className={cn(SURFACE_CARD, "p-5 space-y-4")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-foreground">Roll arrangement</h3>
-          <p className="text-xs text-text-muted">Reorder students inline or alphabetically, then save atomically.</p>
-        </div>
+        <h3 className="text-base font-semibold text-foreground">Roll arrangement</h3>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={classId} onValueChange={(v) => { setClassId(v); setSectionId("all"); }}>
             <SelectTrigger className="w-40"><SelectValue placeholder="Class" /></SelectTrigger>
@@ -367,10 +359,7 @@ export function BulkCsvImportPanel({
   return (
     <div className={cn(SURFACE_CARD, "p-5 space-y-4")}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="text-base font-semibold text-foreground">Bulk CSV import</h3>
-          <p className="text-xs text-text-muted">Download the template, fill exact class names, preview validation, then commit.</p>
-        </div>
+        <h3 className="text-base font-semibold text-foreground">Bulk CSV import</h3>
         <div className="flex items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={downloadTemplate}>Download template</Button>
           <label className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong px-3 h-9 text-sm font-medium cursor-pointer hover:bg-[var(--primary-pale)]">

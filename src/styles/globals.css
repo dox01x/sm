@@ -2080,3 +2080,312 @@ html:has(.gw) {
   font-variation-settings: normal !important;
   line-height: 1.72;
 }
+
+/* ═════════════════════════════════════════════════════════════════
+   SITE-WIDE UX INTERACTION LAYER
+   1. Pulse to Confirm       2. Expand the Same Element
+   3. Crossfade Icons w/Blur 4. Rubber Band Past the Edge
+   5. Reveal with Masks      6. Stage the Focus
+   7. Doherty Threshold (<400ms tactile response)
+   ═════════════════════════════════════════════════════════════════ */
+
+/* 1. Pulse to Confirm — single-shot tactile confirmation pulse (never loops) */
+@keyframes uxPulseConfirm {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 34%, transparent);
+  }
+  38% {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--primary) 12%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+@keyframes uxPulseConfirmSuccess {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 38%, transparent);
+  }
+  38% {
+    transform: scale(1.035);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--success) 14%, transparent);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 8px transparent;
+  }
+}
+
+.ux-pulse-confirm {
+  animation: uxPulseConfirm 360ms var(--ease) 1 both;
+}
+
+.ux-pulse-confirm-success {
+  animation: uxPulseConfirmSuccess 380ms var(--ease) 1 both;
+}
+
+/* Checkbox & Switch tactile pulse when checked */
+[data-slot="checkbox"][data-state="checked"],
+[data-slot="switch"][data-state="checked"] {
+  animation: uxPulseConfirm 300ms var(--ease) 1;
+}
+
+/* 2. Expand the Same Element — GPU-friendly CSS Grid 0fr -> 1fr expander */
+.ux-expand-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 220ms var(--ease),
+    opacity 180ms var(--ease);
+}
+
+.ux-expand-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.ux-expand-inner {
+  overflow: hidden;
+  min-height: 0;
+  visibility: hidden;
+  transition: visibility 0s linear 220ms;
+}
+
+.ux-expand-grid[data-open="true"] > .ux-expand-inner {
+  visibility: visible;
+  transition: visibility 0s linear 0s;
+}
+
+/* 3. Crossfade Icons with Blur — stacked icons with smooth optical blur crossfade */
+.ux-icon-crossfade {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ux-icon-slot {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease),
+    filter 180ms var(--ease);
+  will-change: opacity, transform, filter;
+}
+
+.ux-icon-slot[data-visible="true"] {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0px);
+}
+
+.ux-icon-slot[data-visible="false"] {
+  opacity: 0;
+  transform: scale(0.78) rotate(-12deg);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+/* SSR-safe theme toggle icon crossfade with blur (driven by .dark on <html>) */
+.ux-theme-icon {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.ux-theme-icon-sun,
+.ux-theme-icon-moon {
+  grid-area: 1 / 1;
+  transition:
+    opacity 200ms var(--ease),
+    transform 200ms var(--ease),
+    filter 200ms var(--ease);
+}
+
+.ux-theme-icon-sun {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0px);
+}
+
+.ux-theme-icon-moon {
+  opacity: 0;
+  transform: scale(0.76) rotate(20deg);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+.dark .ux-theme-icon-sun {
+  opacity: 0;
+  transform: scale(0.76) rotate(-20deg);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+.dark .ux-theme-icon-moon {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+  filter: blur(0px);
+  pointer-events: auto;
+}
+
+/* 5. Reveal with Masks — dynamic edge fade masks + clipped content reveal */
+.ux-mask-scroll-x[data-mask-start="true"]:not([data-mask-end="true"]) {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 22px, #000 100%);
+}
+
+.ux-mask-scroll-x[data-mask-end="true"]:not([data-mask-start="true"]) {
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 22px), transparent 100%);
+}
+
+.ux-mask-scroll-x[data-mask-start="true"][data-mask-end="true"] {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 22px,
+    #000 calc(100% - 22px),
+    transparent 100%
+  );
+}
+
+.ux-mask-scroll-y[data-mask-start="true"]:not([data-mask-end="true"]) {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 100%);
+}
+
+.ux-mask-scroll-y[data-mask-end="true"]:not([data-mask-start="true"]) {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 18px), transparent 100%);
+}
+
+.ux-mask-scroll-y[data-mask-start="true"][data-mask-end="true"] {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 18px,
+    #000 calc(100% - 18px),
+    transparent 100%
+  );
+}
+
+@keyframes uxMaskRevealUp {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 18% 0);
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0% 0);
+    transform: translateY(0);
+  }
+}
+
+.ux-mask-reveal {
+  animation: uxMaskRevealUp 240ms var(--ease) both;
+}
+
+/* 6. Stage the Focus — choreographed overlay + focus-within surface framing */
+.ux-focus-stage {
+  transition:
+    border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+
+.ux-focus-stage:focus-within {
+  border-color: color-mix(in srgb, var(--primary) 42%, var(--border));
+}
+
+@keyframes uxStageSurfaceIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ux-stage-surface {
+  animation: uxStageSurfaceIn 210ms var(--ease) 25ms both;
+}
+
+/* 7. Doherty Threshold (<400ms) — instant press acknowledgement & route bar */
+.ux-pressable {
+  transition-property: color, background-color, border-color, transform, opacity;
+  transition-duration: 130ms;
+  transition-timing-function: var(--ease);
+}
+
+.ux-pressable:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+@keyframes uxRouteProgress {
+  0% {
+    transform: scaleX(0.08);
+  }
+  45% {
+    transform: scaleX(0.62);
+  }
+  100% {
+    transform: scaleX(0.88);
+  }
+}
+
+.ux-route-progress-bar {
+  animation: uxRouteProgress 1.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ux-pulse-confirm,
+  .ux-pulse-confirm-success,
+  .ux-mask-reveal,
+  .ux-stage-surface,
+  .ux-route-progress-bar,
+  [data-slot="checkbox"][data-state="checked"],
+  [data-slot="switch"][data-state="checked"] {
+    animation: none !important;
+    clip-path: none !important;
+  }
+
+  .ux-icon-slot,
+  .ux-theme-icon-sun,
+  .ux-theme-icon-moon {
+    filter: none !important;
+    transform: none !important;
+    transition: opacity 90ms linear !important;
+  }
+
+  .ux-pressable:active:not(:disabled) {
+    transform: none !important;
+  }
+}

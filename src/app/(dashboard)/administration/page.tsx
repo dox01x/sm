@@ -12,12 +12,17 @@ const primaryOperationRoutes = [
 const directoryModuleRoutes = [
   "/teachers",
   "/administration/staff",
-  "/administration/teacher-shift",
+  "/administration/leaves",
   "/certificates",
   "/promotion",
   "/administration/calendar",
   "/administration/notice",
   "/administration/messages",
+  "/hostel",
+  "/transport",
+  "/library",
+  "/inventory",
+  "/administration/discipline-health",
 ] as const;
 
 export default async function AdministrationPage() {
@@ -62,7 +67,7 @@ export default async function AdministrationPage() {
               <Link
                 key={href}
                 href={href}
-                className="group flex items-center justify-between gap-4 p-4 sm:px-5 min-h-[56px] hover:bg-surface-sunken/60 transition-colors duration-150"
+                className="group flex items-center justify-between gap-4 p-4 sm:px-5 min-h-[56px] hover:bg-[var(--primary-pale)]/55 dark:hover:bg-[var(--accent)]/40 transition-colors duration-150"
               >
                 <div className="min-w-0">
                   <h3 className="text-sm font-medium text-foreground group-hover:text-primary transition-colors duration-150">

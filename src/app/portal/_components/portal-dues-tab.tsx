@@ -118,9 +118,24 @@ export function PortalDuesTab({
       }
 
       const redirectUrl = json.data?.redirect_url ?? json.redirect_url;
-      if (redirectUrl) {
-        window.location.assign(redirectUrl);
-        return;
+      if (redirectUrl && typeof redirectUrl === "string") {
+        try {
+          const parsedRedirect = new URL(redirectUrl, window.location.origin);
+          const isAllowedProtocol =
+            parsedRedirect.protocol === "https:" ||
+            (parsedRedirect.protocol === "http:" &&
+              parsedRedirect.origin === window.location.origin &&
+              (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
+          if (!isAllowedProtocol) {
+            toast.error("Blocked an unsafe payment gateway redirect URL.");
+            return;
+          }
+          window.location.assign(parsedRedirect.toString());
+          return;
+        } catch {
+          toast.error("Payment gateway returned an invalid checkout URL.");
+          return;
+        }
       }
 
       toast.error(
@@ -330,9 +345,6 @@ export function PortalDuesTab({
             <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground">
               Other fees
             </h2>
-            <p className="text-xs text-text-secondary mt-0.5">
-              Admission, exam, and other fees.
-            </p>
           </div>
           <div className="divide-y divide-border">
             {dues.nonMonthlyFees.map((fee) => {

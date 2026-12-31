@@ -232,16 +232,16 @@ export default function MonthlyReportPage() {
                   </div>
                   <div className="p-5">
                     <p className="text-xs font-medium text-muted-foreground">Total Expenses</p>
-                    <p className="kpi-value text-2xl font-semibold text-[var(--danger-text)] tabular-nums mt-1.5">
+                    <p className={`kpi-value text-2xl font-semibold tabular-nums mt-1.5 ${totalExp > 0 ? 'text-[var(--danger-text)]' : 'text-foreground'}`}>
                       {formatTaka(totalExp)}
                     </p>
                     <p className="text-xs text-text-muted mt-1">
-                      Payroll: {formatTaka(report.salary_summary.total_paid)}
+                      Payroll: {formatTaka(report.salary_summary.total_paid)} · {report.salary_summary.total_teachers} {report.salary_summary.total_teachers === 1 ? "Teacher" : "Teachers"}, {report.salary_summary.total_staff} Staff
                     </p>
                   </div>
                   <div className="p-5">
                     <p className="text-xs font-medium text-muted-foreground">Tuition Overdue</p>
-                    <p className="kpi-value text-2xl font-semibold text-[var(--warning-text)] tabular-nums mt-1.5">
+                    <p className={`kpi-value text-2xl font-semibold tabular-nums mt-1.5 ${report.tuition_summary.total_overdue > 0 ? 'text-[var(--warning-text)]' : 'text-foreground'}`}>
                       {formatTaka(report.tuition_summary.total_overdue)}
                     </p>
                     <p className="text-xs text-text-muted mt-1">
@@ -252,14 +252,18 @@ export default function MonthlyReportPage() {
                     <p className="text-xs font-medium text-muted-foreground">Net Balance</p>
                     <p
                       className={`kpi-value text-2xl font-semibold tabular-nums mt-1.5 ${
-                        report.net_balance >= 0 ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
+                        report.net_balance > 0
+                          ? 'text-[var(--success-text)]'
+                          : report.net_balance < 0
+                            ? 'text-[var(--danger-text)]'
+                            : 'text-foreground'
                       }`}
                     >
                       {report.net_balance > 0 ? '+' : ''}
                       {formatTaka(report.net_balance)}
                     </p>
                     <p className="text-xs text-text-muted mt-1">
-                      {report.salary_summary.total_teachers} {report.salary_summary.total_teachers === 1 ? "Teacher" : "Teachers"} • {report.salary_summary.total_staff} Staff
+                      Income minus expenses
                     </p>
                   </div>
                 </div>

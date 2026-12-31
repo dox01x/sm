@@ -181,12 +181,12 @@ const MarksTableRow = React.memo(function MarksTableRow({
                                       : "Mark student Absent (AB)"
                             }
                             aria-label={`${student.name} exam status: ${attendanceStatus}. Click to cycle status.`}
-                            className={`shrink-0 inline-flex items-center justify-center rounded-md px-2 min-h-8 min-w-8 sm:min-h-6 sm:min-w-6 sm:px-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                            className={`shrink-0 inline-flex items-center justify-center rounded-md px-2 min-h-11 min-w-11 sm:min-h-7 sm:min-w-7 sm:px-1.5 text-xs font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
                                 attendanceStatus === "absent"
                                     ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border border-[var(--warning-border)]"
                                     : attendanceStatus === "expelled"
                                       ? "bg-destructive/15 text-destructive border border-destructive/30"
-                                      : "text-text-muted opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 focus-visible:opacity-100 hover:bg-surface-hover hover:text-foreground border border-border/60 sm:border-transparent hover:border-border"
+                                      : "text-text-muted hover:text-foreground hover:bg-surface-hover border border-border/70"
                             }`}
                         >
                             {attendanceStatus === "absent"
@@ -656,7 +656,7 @@ const MarksTable = React.memo(function MarksTable({
                     </Button>
                 </div>
             ) : (
-                <div className="relative w-full max-w-full overflow-auto max-h-[70dvh] sm:max-h-[calc(100vh-17rem)] thin-scrollbar overscroll-x-contain">
+                <div className="relative w-full max-w-full overflow-auto max-h-[70dvh] sm:max-h-[calc(100dvh-17rem)] thin-scrollbar overscroll-x-contain">
                     <table className="w-full text-sm border-collapse">
                         {/* ── Sticky Header ── */}
                         <thead className="sticky top-0 z-20 bg-surface-sunken">

@@ -5,8 +5,6 @@ import { useDebounce } from "@/lib/hooks/use-debounce";
 import {
   Split,
   BarChart2,
-  CheckCircle2,
-  XCircle,
   Printer,
   Search,
   AlertTriangle,
@@ -63,12 +61,11 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
       {/* Side-by-Side Section KPI Cards */}
       <div>
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-[17px] font-semibold tracking-[-0.015em] text-foreground flex items-center gap-2">
-            <Split className="w-4 h-4 text-[var(--link)]" />
-            Results by Section ({benchmark.sections.length})
+          <h2 className="text-[16px] font-semibold tracking-[-0.015em] text-foreground">
+            Results by Section
           </h2>
           <Button variant="outline" size="sm" onClick={onPrint} className="h-8 gap-1.5 px-3 border-border hover:bg-surface-hover shrink-0" >
-            <Printer className="w-3.5 h-3.5 text-primary" />
+            <Printer className="w-3.5 h-3.5" />
             Print Report
           </Button>
         </div>
@@ -78,60 +75,53 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
             const isHighPass = sec.passRate >= 80;
             const isLowPass = sec.passRate < 60;
             return (
-              <Card key={sec.sectionId} className="border-border hover:border-primary/40 transition-colors">
-                <CardHeader className="p-4 pb-2 border-b border-border bg-surface-sunken">
+              <Card key={sec.sectionId} className="border-border">
+                <CardHeader className="p-4 pb-2.5 border-b border-border">
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-sm font-semibold text-foreground">
                       Section {sec.sectionName}
                     </CardTitle>
-                    <Badge variant="outline" className="text-[13px] font-mono">
-                      {sec.totalAssessed} Candidates
-                    </Badge>
+                    <span className="text-xs font-mono text-text-muted tabular-nums">
+                      {sec.totalAssessed} assessed
+                    </span>
                   </div>
                 </CardHeader>
                 <CardContent className="p-4 space-y-3">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="p-2.5 rounded-lg bg-surface-sunken">
-                      <span className="text-[13px] font-semibold text-muted-foreground">Average GPA</span>
-                      <div className="kpi-value text-lg font-medium font-mono text-foreground mt-0.5">
+                  <div className="grid grid-cols-2 gap-3 pb-2.5 border-b border-border">
+                    <div>
+                      <span className="text-xs font-medium text-muted-foreground">Average GPA</span>
+                      <div className="kpi-value text-lg font-medium font-mono text-foreground mt-0.5 tabular-nums">
                         {sec.averageGpa.toFixed(2)}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-surface-sunken">
-                      <span className="text-[13px] font-semibold text-muted-foreground">Average Total</span>
-                      <div className="kpi-value text-lg font-medium font-mono text-foreground mt-0.5">
+                    <div>
+                      <span className="text-xs font-medium text-muted-foreground">Average Total</span>
+                      <div className="kpi-value text-lg font-medium font-mono text-foreground mt-0.5 tabular-nums">
                         {sec.averageTotalMarks}
                       </div>
                     </div>
                   </div>
 
-                  <div className="space-y-1.5 pt-1">
+                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="text-muted-foreground flex items-center gap-1.5">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--success-text)] shrink-0" />
-                        Pass Rate:
-                      </span>
+                      <span className="text-muted-foreground">Pass Rate</span>
                       <span
-                        className={`font-mono font-semibold shrink-0 text-right tabular-nums ${
-                          isHighPass ?"text-[var(--success-text)]" : isLowPass ?"text-[var(--danger-text)]" :"text-foreground"
-                        }`}
+                        className={`font-mono font-semibold shrink-0 text-right tabular-nums ${isHighPass ? "text-[var(--success-text)]" : isLowPass ? "text-[var(--danger-text)]" : "text-foreground"
+                          }`}
                       >
                         {sec.passRate}% ({sec.passCount})
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-3 text-xs">
-                      <span className="text-muted-foreground flex items-center gap-1.5">
-                        <XCircle className="w-3.5 h-3.5 text-[var(--danger-text)] shrink-0" />
-                        Failure Rate:
-                      </span>
+                      <span className="text-muted-foreground">Failure Rate</span>
                       <span className="font-mono font-semibold text-[var(--danger-text)] shrink-0 text-right tabular-nums">
                         {sec.failRate}% ({sec.failCount})
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-3 text-xs pt-1 border-t border-border">
-                      <span className="text-muted-foreground">Golden A+ Achievers:</span>
+                      <span className="text-muted-foreground">Golden A+</span>
                       <span className="font-mono font-semibold text-[var(--warning-text)] shrink-0 text-right tabular-nums">
                         {sec.goldenAplusCount}
                       </span>
@@ -158,8 +148,8 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
             <div className="relative w-full sm:w-64">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
               <Input placeholder="Search subject..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
- className="pl-8 h-8"
- />
+                className="pl-8 h-8"
+              />
             </div>
           </div>
         </CardHeader>
@@ -214,9 +204,8 @@ export function SectionBenchmarkTab({ benchmark, onPrint }: SectionBenchmarkTabP
                         ))}
                         <TableCell className="text-center font-mono font-semibold text-xs">
                           <span
-                            className={`flex items-center justify-center gap-1 ${
-                              hasHighVariance ?"text-[var(--warning-text)]" :"text-muted-foreground"
-                            }`}
+                            className={`flex items-center justify-center gap-1 ${hasHighVariance ? "text-[var(--warning-text)]" : "text-muted-foreground"
+                              }`}
                           >
                             {hasHighVariance && <AlertTriangle className="w-3.5 h-3.5" />}
                             &plusmn;{sub.variancePercentage}%

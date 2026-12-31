@@ -4,24 +4,19 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import {
-  AlertTriangle,
-  Bell,
-  History,
   MessageSquare,
   Plus,
   RefreshCw,
-  Send,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { KpiStrip, type KpiStripItem } from "@/components/ui/kpi-strip";
 import { VercelTabs } from "@/components/ui/vercel-tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
+import { sortByEnglishName } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { useUrlTab } from "@/lib/hooks/use-url-tab";
-import { formatTaka } from "@/lib/finance-utils";
 import type { AlertSectionId } from "./_components/AttendanceExamAlertsTab";
 
 const TabPanelSkeleton = () => (
@@ -54,13 +49,6 @@ const DeliveryLogTab = dynamic(
 
 const MESSAGE_TAB_IDS = ["dues", "compose", "alerts", "threads", "logs"] as const;
 type MessageTabId = (typeof MESSAGE_TAB_IDS)[number];
-
-interface GatewaySummary {
-  provider: string;
-  configured: boolean;
-  mockMode: boolean;
-  senderId: string;
-}
 
 interface SummaryStats {
   sentToday: number;
@@ -99,40 +87,19 @@ function MessagesCenterContent() {
     const list: Array<{
       id: MessageTabId;
       label: string;
-      icon: React.ReactNode;
       badge?: number | string;
     }> = [];
     if (canSeeDues) {
-      list.push({
-        id: "dues",
-        label: "Due reminders",
-        icon: <AlertTriangle className="size-4" />,
-      });
+      list.push({ id: "dues", label: "Due reminders" });
     }
-    list.push({
-      id: "compose",
-      label: "Compose & broadcast",
-      icon: <Send className="size-4" />,
-    });
+    list.push({ id: "compose", label: "Compose & broadcast" });
     if (canSeeAlerts) {
-      list.push({
-        id: "alerts",
-        label: "Attendance & exam alerts",
-        icon: <Bell className="size-4" />,
-      });
+      list.push({ id: "alerts", label: "Attendance & exam alerts" });
     }
     if (canSeeThreads) {
-      list.push({
-        id: "threads",
-        label: "Conversations",
-        icon: <MessageSquare className="size-4" />,
-      });
+      list.push({ id: "threads", label: "Conversations" });
     }
-    list.push({
-      id: "logs",
-      label: "Delivery log",
-      icon: <History className="size-4" />,
-    });
+    list.push({ id: "logs", label: "Delivery log" });
     return list;
   }, [canSeeDues, canSeeAlerts, canSeeThreads]);
 
@@ -157,7 +124,6 @@ function MessagesCenterContent() {
   const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
   const [teachers, setTeachers] = useState<Array<{ id: string; name: string }>>([]);
   const [schoolName, setSchoolName] = useState("Basurhat Model Madrasah");
-  const [gateway, setGateway] = useState<GatewaySummary | null>(null);
   const [stats, setStats] = useState<SummaryStats>({
     sentToday: 0,
     sentLast30Days: 0,
@@ -178,12 +144,10 @@ function MessagesCenterContent() {
       const res = await fetch("/api/administration/messages/send", { cache: "no-store" });
       const json = (await res.json().catch(() => ({}))) as {
         success?: boolean;
-        gateway?: GatewaySummary;
         schoolName?: string;
         stats?: SummaryStats;
       };
       if (res.ok && json.success) {
-        if (json.gateway) setGateway(json.gateway);
         if (json.schoolName) setSchoolName(json.schoolName);
         if (json.stats) setStats(json.stats);
       }
@@ -199,7 +163,7 @@ function MessagesCenterContent() {
         supabase.from("teachers").select("id, name").order("name"),
       ]);
       setClasses((cRes.data as Array<{ id: string; name: string }>) ?? []);
-      setTeachers((tRes.data as Array<{ id: string; name: string }>) ?? []);
+      setTeachers(sortByEnglishName((tRes.data as Array<{ id: string; name: string }>) ?? []));
     })();
     void loadSummary();
   }, [supabase, loadSummary]);
@@ -236,77 +200,10 @@ function MessagesCenterContent() {
     [visibleTabs, stats.unreadMessages, dueSummary]
   );
 
-  const kpiItems: KpiStripItem[] = useMemo(() => {
-    const items: KpiStripItem[] = [];
-
-    if (canSeeDues) {
-      items.push({
-        id: "overdue",
-        label: "Overdue fee accounts",
-        value: dueSummary ? dueSummary.count : "—",
-        badge:
-          dueSummary && dueSummary.count > 0
-            ? { text: "Action needed", tone: "warning" }
-            : { text: "Checked", tone: "neutral" },
-        primaryFact: dueSummary
-          ? `${formatTaka(dueSummary.totalOutstanding)} total outstanding`
-          : "Open Due reminders to load accounts",
-        onClick: () => setUrlTab("dues"),
-        active: activeTab === "dues",
-      });
-    }
-
-    if (canSeeThreads) {
-      items.push({
-        id: "threads",
-        label: "Open conversations",
-        value: stats.openThreads,
-        badge:
-          stats.unreadMessages > 0
-            ? { text: `${stats.unreadMessages} unread`, tone: "accent" }
-            : { text: "All read", tone: "success" },
-        primaryFact:
-          stats.unreadThreads > 0
-            ? `${stats.unreadThreads} threads awaiting staff reply`
-            : "Two-way teacher and guardian inbox",
-        onClick: () => setUrlTab("threads"),
-        active: activeTab === "threads",
-      });
-    }
-
-    items.push({
-      id: "sent-today",
-      label: "SMS sent today",
-      value: stats.sentToday,
-      primaryFact: `${stats.sentLast30Days} sent in last 30 days`,
-      onClick: () => setUrlTab("logs"),
-      active: activeTab === "logs",
-    });
-
-    items.push({
-      id: "gateway",
-      label: "SMS gateway",
-      value: gateway?.configured
-        ? gateway.provider.toUpperCase()
-        : gateway?.mockMode
-          ? "Mock"
-          : "Manual",
-      badge: gateway?.configured
-        ? { text: "Active", tone: "success" }
-        : { text: "SIM & WhatsApp", tone: "neutral" },
-      primaryFact: gateway?.configured
-        ? `Sender ID: ${gateway.senderId}`
-        : "Direct Mobile SIM SMS & WhatsApp ready",
-    });
-
-    return items;
-  }, [canSeeDues, canSeeThreads, dueSummary, stats, gateway, activeTab, setUrlTab]);
-
   if (roleLoading) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-28 w-full rounded-2xl" />
         <Skeleton className="h-96 w-full rounded-2xl" />
       </div>
     );
@@ -317,11 +214,6 @@ function MessagesCenterContent() {
       <PageHeader
         icon={MessageSquare}
         title={ROUTE_TERMINOLOGY["/administration/messages"].title}
-        subtitle={
-          canSeeDues
-            ? "Send due fee reminders, attendance and exam alerts, broadcasts, and reply to guardian conversations."
-            : "Send attendance and exam alerts, class broadcasts, and reply to guardian conversations."
-        }
         actions={
           <div className="flex items-center gap-2">
             <Button
@@ -353,12 +245,6 @@ function MessagesCenterContent() {
             )}
           </div>
         }
-      />
-
-      <KpiStrip
-        items={kpiItems}
-        columns={kpiItems.length >= 4 ? 4 : kpiItems.length === 3 ? 3 : 2}
-        ariaLabel="Messaging overview"
       />
 
       <VercelTabs

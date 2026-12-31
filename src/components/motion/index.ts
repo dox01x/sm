@@ -1,6 +1,9 @@
 export {
   EASE_SOFT,
+  EASE_EXIT,
+  EASE_SPRING_CSS,
   SPRING_GENTLE,
+  SPRING_RUBBER,
   DURATIONS,
   STAGGER_DELAY,
 } from "./tokens";
@@ -16,29 +19,24 @@ export {
 } from "./page-transition";
 
 export {
-  StaggerContainer,
-  StaggerItem,
-  ScrollReveal,
-  type StaggerContainerProps,
-  type StaggerItemProps,
-  type ScrollRevealProps,
-} from "./stagger-list";
-
-export {
-  FadeInView,
-  type FadeInViewProps,
-} from "./fade-in-view";
-
-export {
-  AnimatedCounter,
-  CountUp,
-  type AnimatedCounterProps,
-  type CountUpProps,
-  type DigitEffect,
-} from "./animated-counter";
-
-export {
   SlideDrawer,
   type SlideDrawerProps,
   type SlideDrawerSide,
 } from "./slide-drawer";
+
+export {
+  useConfirmPulse,
+  CrossfadeIcon,
+  type CrossfadeIconProps,
+  ExpandableSurface,
+  type ExpandableSurfaceProps,
+  useRubberBand,
+  type UseRubberBandOptions,
+  type RubberBandState,
+  RubberBandScroll,
+  type RubberBandScrollProps,
+  useSlidingIndicator,
+  type SlidingIndicatorStyle,
+} from "./ux-primitives";
+
+export { RouteProgressBar } from "./route-progress-bar";

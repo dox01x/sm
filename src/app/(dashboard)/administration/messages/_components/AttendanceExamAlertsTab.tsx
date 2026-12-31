@@ -835,9 +835,6 @@ export function AttendanceExamAlertsTab({
             <h3 className="text-sm font-semibold text-foreground">
               Published examination result alerts
             </h3>
-            <p className="text-[13px] text-text-secondary mt-0.5">
-              Send GPA and grade notifications to guardians. Students already notified with the same grade are skipped automatically.
-            </p>
           </div>
 
           {loading ? (

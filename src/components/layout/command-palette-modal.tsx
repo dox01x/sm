@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { GlobalSearchHit } from "@/lib/global-search-types";
 import { useUserRole } from "@/lib/hooks/use-user-role";
+import { useNavFrequency } from "@/lib/hooks/use-nav-frequency";
 import { isNavItemVisible } from "@/lib/rbac";
 import { NAV_GROUPS } from "@/config/navigation";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
@@ -258,7 +259,7 @@ export function CommandPaletteModal({
           setLoading(false);
         }
       }
-    }, 150);
+    }, 110);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -351,10 +352,57 @@ export function CommandPaletteModal({
     [hits, router, handleOpenChange]
   );
 
+  const allAuthorizedHrefs = useMemo(() => {
+    if (!role) return [];
+    const hrefs: string[] = [];
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (isNavItemVisible(role, item.href)) hrefs.push(item.href);
+      }
+    }
+    return hrefs;
+  }, [role]);
+
+  const frequentHrefs = useNavFrequency(role, allAuthorizedHrefs, 3);
+
+  const frequentActions = useMemo<Action[]>(() => {
+    if (!role || frequentHrefs.length === 0) return [];
+    const byHref = new Map<string, Action>();
+    for (const group of NAV_GROUPS) {
+      for (const item of group.items) {
+        if (!isNavItemVisible(role, item.href)) continue;
+        const Icon = item.icon;
+        byHref.set(item.href, {
+          id: `freq-${item.href}`,
+          label: item.title,
+          icon: <Icon className="h-4 w-4" strokeWidth={1.75} />,
+          description: `Frequently used · ${group.label}`,
+          group: "Frequent",
+          onClick: () => {
+            handleOpenChange(false);
+            router.push(item.href);
+          },
+        });
+      }
+    }
+    return frequentHrefs
+      .map((href) => byHref.get(href))
+      .filter((a): a is Action => Boolean(a));
+  }, [role, frequentHrefs, router, handleOpenChange]);
+
   const combinedActions = useMemo<Action[]>(() => {
     const trimmed = query.trim().toLowerCase();
     if (!trimmed) {
-      return [...quickActions, ...navActions];
+      // Hick's Law + Frequency of Use: present a calm, high-signal shortlist initially
+      // (Frequent + top Quick Actions); all 40+ modules remain instantly searchable.
+      const freqIds = new Set(frequentHrefs);
+      const curatedQuick = quickActions
+        .filter((action) => {
+          const def = QUICK_ACTION_DEFS.find((d) => d.id === action.id);
+          return !def || !freqIds.has(def.href);
+        })
+        .slice(0, 5);
+      return [...frequentActions, ...curatedQuick];
     }
 
     const matchingQuick = quickActions.filter((action) => {
@@ -369,7 +417,7 @@ export function CommandPaletteModal({
     });
 
     return [...hitActions, ...matchingQuick, ...matchingNav];
-  }, [query, quickActions, hitActions, navActions]);
+  }, [query, frequentActions, frequentHrefs, quickActions, hitActions, navActions]);
 
   return (
     <>

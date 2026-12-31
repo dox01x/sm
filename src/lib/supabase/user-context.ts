@@ -208,11 +208,44 @@ export const getAuthenticatedUserContext = cache(
       user.email?.split("@")[0] ||
       "User";
 
-    const { data: profileRow } = await supabase
+    const dbDyn = supabase as unknown as {
+      from: (t: string) => {
+        select: (c: string) => {
+          eq: (col: string, val: string) => {
+            maybeSingle: () => Promise<{
+              data: {
+                id: string;
+                role: string;
+                full_name: string;
+                updated_at: string;
+                status?: string | null;
+              } | null;
+              error: { code?: string; message?: string } | null;
+            }>;
+          };
+        };
+      };
+    };
+    const initialProfileRes = await dbDyn
       .from("profiles")
-      .select("id, role, full_name, updated_at")
+      .select("id, role, full_name, updated_at, status")
       .eq("id", user.id)
       .maybeSingle();
+    let profileRow = initialProfileRes.data;
+    const profileErr = initialProfileRes.error;
+    if (
+      profileErr &&
+      (profileErr.code === "42703" ||
+        profileErr.code === "PGRST204" ||
+        (profileErr.message ?? "").toLowerCase().includes("status"))
+    ) {
+      const fallback = await dbDyn
+        .from("profiles")
+        .select("id, role, full_name, updated_at")
+        .eq("id", user.id)
+        .maybeSingle();
+      profileRow = fallback.data;
+    }
 
     let profile: UserProfileRecord | null = null;
     if (profileRow) {
@@ -220,8 +253,8 @@ export const getAuthenticatedUserContext = cache(
         userName = profileRow.full_name;
       }
       // Only return a populated profile when the DB role is an active valid role;
-      // unapproved 'pending' accounts stay profile = null so requirePageRole rejects them.
-      if (isValidRole(profileRow.role)) {
+      // unapproved 'pending' or deactivated 'inactive' accounts stay profile = null.
+      if (profileRow.status !== "inactive" && isValidRole(profileRow.role)) {
         role = profileRow.role;
         profile = {
           id: profileRow.id,

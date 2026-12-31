@@ -297,6 +297,16 @@ function OverdueTuitionContent() {
           overdueList.length > 0 ? (
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
               <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handlePrintReport()}
+                className="w-full sm:w-auto gap-1.5 min-h-[44px] sm:min-h-0"
+              >
+                <Printer className="h-4 w-4" />
+                Print report
+              </Button>
+              <Button
                 asChild
                 variant="default"
                 size="sm"
@@ -306,16 +316,6 @@ function OverdueTuitionContent() {
                   <MessageSquare className="h-4 w-4" />
                   Send due messages
                 </Link>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void handlePrintReport()}
-                className="w-full sm:w-auto gap-1.5 min-h-[44px] sm:min-h-0"
-              >
-                <Printer className="h-4 w-4" />
-                Print report
               </Button>
             </div>
           ) : undefined
@@ -495,7 +495,7 @@ function OverdueTuitionContent() {
                       <TableHead className="text-right">Paid</TableHead>
                       <TableHead className="text-right">Outstanding</TableHead>
                       <TableHead className="text-right">Days</TableHead>
-                      <TableHead className="w-40"></TableHead>
+                      <TableHead className="w-40 text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>

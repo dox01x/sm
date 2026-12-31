@@ -97,6 +97,26 @@ const CATEGORY_COLOR_MAP: Record<string, string> = {
   Other: "#475569",
 };
 
+const CATEGORY_CSS_VAR_MAP: Record<string, string> = {
+  Holiday: "var(--danger)",
+  Exam: "var(--primary)",
+  Event: "var(--success)",
+  Program: "var(--warning)",
+  Meeting: "var(--info)",
+  Result: "var(--chart-2)",
+  Other: "var(--chart-6)",
+};
+
+const LEGACY_HEX_TO_CSS_VAR: Record<string, string> = {
+  "#dc2626": "var(--danger)",
+  "#3b49df": "var(--primary)",
+  "#157a4a": "var(--success)",
+  "#b45309": "var(--warning)",
+  "#2563eb": "var(--info)",
+  "#4f46e5": "var(--chart-2)",
+  "#475569": "var(--chart-6)",
+};
+
 const ATTENDANCE_STATUS_META: Record<
   AttendanceDayStatus,
   {
@@ -158,6 +178,17 @@ export function getEventDotColor(event: Pick<AcademicCalendarEventItem, "categor
     return candidate;
   }
   return CATEGORY_COLOR_MAP[event.category] ?? CATEGORY_COLOR_MAP.Other;
+}
+
+function getEventDotCssColor(event: Pick<AcademicCalendarEventItem, "category" | "color">): string {
+  const candidate = (event.color ?? "").trim();
+  if (/^var\(--[a-z0-9-]+\)$/i.test(candidate)) {
+    return candidate;
+  }
+  if (/^#[0-9a-fA-F]{3,8}$/.test(candidate)) {
+    return LEGACY_HEX_TO_CSS_VAR[candidate.toLowerCase()] ?? candidate;
+  }
+  return CATEGORY_CSS_VAR_MAP[event.category] ?? CATEGORY_CSS_VAR_MAP.Other;
 }
 
 export interface CalendarGridCell {
@@ -634,7 +665,7 @@ export function AttendanceCalendar({
                           <span
                             key={ev.id}
                             className="size-1.5 rounded-full shrink-0"
-                            style={{ backgroundColor: getEventDotColor(ev) }}
+                            style={{ backgroundColor: getEventDotCssColor(ev) }}
                           />
                         ))}
                         {dayEvents.length > 3 && (
@@ -655,7 +686,7 @@ export function AttendanceCalendar({
                             <span
                               aria-hidden="true"
                               className="size-1.5 rounded-full shrink-0"
-                              style={{ backgroundColor: getEventDotColor(ev) }}
+                              style={{ backgroundColor: getEventDotCssColor(ev) }}
                             />
                             <span className="truncate">{ev.title}</span>
                           </span>
@@ -731,7 +762,7 @@ export function AttendanceCalendar({
                         <span
                           aria-hidden="true"
                           className="size-2 rounded-full shrink-0"
-                          style={{ backgroundColor: getEventDotColor(ev) }}
+                          style={{ backgroundColor: getEventDotCssColor(ev) }}
                         />
                         <span className="text-[13.5px] font-semibold text-foreground truncate">
                           {ev.title}
@@ -821,7 +852,7 @@ export function AttendanceCalendar({
                       <span
                         aria-hidden="true"
                         className="size-2 rounded-full shrink-0"
-                        style={{ backgroundColor: getEventDotColor(ev) }}
+                        style={{ backgroundColor: getEventDotCssColor(ev) }}
                       />
                       <span className="text-[13px] font-medium text-foreground truncate">
                         {ev.title}

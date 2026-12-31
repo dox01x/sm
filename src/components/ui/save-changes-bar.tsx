@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Check, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CrossfadeIcon } from "@/components/motion/ux-primitives";
 import { cn } from "@/lib/utils";
 
 export interface SaveChangesBarProps {
@@ -19,8 +20,9 @@ export interface SaveChangesBarProps {
 }
 
 /**
- * Floating unsaved-changes action pill using lightweight CSS entrance animation.
- * Anchors cleanly above MobileBottomNav on phones and bottom-center on desktop.
+ * Floating unsaved-changes action pill.
+ * Anchors near the user's thumb/cursor (Fitts's Law), crossfades status icons
+ * with blur, and pulses once to confirm when changes are saved.
  */
 export function SaveChangesBar({
   show,
@@ -36,29 +38,52 @@ export function SaveChangesBar({
 }: SaveChangesBarProps) {
   if (!show && !saved) return null;
 
+  const isConfirmed = saved && !show;
+
   return (
     <div
       role="status"
       aria-live="polite"
       className={cn(
-        "fixed left-1/2 -translate-x-1/2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 z-40 w-[calc(100%-2rem)] sm:w-auto max-w-md animate-in fade-in slide-in-from-bottom-2 duration-150",
+        "fixed left-1/2 -translate-x-1/2 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 z-40 w-[calc(100%-2rem)] sm:w-auto max-w-md ux-stage-surface",
         className
       )}
     >
-      <div className="flex items-center justify-between gap-3 rounded-full border border-border-strong bg-card px-4 py-2 shadow-[var(--shadow-modal)]">
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3 rounded-full border bg-card px-4 py-2 shadow-[var(--shadow-modal)] transition-[border-color,background-color] duration-200 ease-[var(--ease)]",
+          isConfirmed
+            ? "border-[var(--success-border)] ux-pulse-confirm-success"
+            : "border-border-strong"
+        )}
+      >
         <div className="flex items-center gap-2 min-w-0">
-          {saved && !show ? (
-            <span className="inline-flex size-5 items-center justify-center rounded-full bg-success-soft text-success-text shrink-0">
-              <Check className="size-3.5" strokeWidth={2.25} />
-            </span>
-          ) : (
-            <span
-              aria-hidden="true"
-              className="size-2.5 rounded-full bg-warning shrink-0"
+          <span
+            className={cn(
+              "inline-flex size-5 items-center justify-center rounded-full shrink-0 transition-colors duration-200",
+              isConfirmed
+                ? "bg-success-soft text-success-text"
+                : "bg-transparent"
+            )}
+          >
+            <CrossfadeIcon
+              active={isConfirmed}
+              first={
+                saving ? (
+                  <Loader2
+                    className="size-3.5 animate-spin text-primary"
+                    strokeWidth={2.25}
+                  />
+                ) : (
+                  <span className="size-2.5 rounded-full bg-warning" />
+                )
+              }
+              second={<Check className="size-3.5" strokeWidth={2.25} />}
+              className="text-[14px]"
             />
-          )}
+          </span>
           <span className="text-xs sm:text-[13px] font-medium text-foreground truncate">
-            {saved && !show ? "Changes saved" : label}
+            {isConfirmed ? "Changes saved" : label}
           </span>
           {typeof count === "number" && count > 0 && show && (
             <span className="rounded-full bg-[var(--primary-tint)] px-2 py-0.5 text-[13px] font-semibold text-primary tabular-nums shrink-0">
@@ -76,7 +101,7 @@ export function SaveChangesBar({
                 size="xs"
                 disabled={saving}
                 onClick={onReset}
-                className="h-8 rounded-full px-2.5 text-xs text-text-secondary hover:text-foreground"
+                className="h-9 sm:h-8 rounded-full px-3 text-xs text-text-secondary hover:text-foreground"
               >
                 <RotateCcw className="size-3.5 mr-1" />
                 {resetLabel}
@@ -87,16 +112,15 @@ export function SaveChangesBar({
               size="xs"
               disabled={saving}
               onClick={onSave}
-              className="h-8 rounded-full px-3.5 text-xs font-semibold"
+              className="h-9 sm:h-8 rounded-full px-4 text-xs font-semibold"
             >
-              {saving ? (
-                <>
-                  <Loader2 className="size-3.5 mr-1.5 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                saveLabel
-              )}
+              <CrossfadeIcon
+                active={saving}
+                first={<Check className="size-3.5" strokeWidth={2.2} />}
+                second={<Loader2 className="size-3.5 animate-spin" />}
+                className="text-[14px]"
+              />
+              <span>{saving ? "Saving..." : saveLabel}</span>
             </Button>
           </div>
         )}

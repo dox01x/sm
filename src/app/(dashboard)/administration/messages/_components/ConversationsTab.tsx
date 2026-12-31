@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { compareStudentRoll } from "@/lib/class-normalization";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -22,7 +23,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -189,6 +189,7 @@ export function ConversationsTab({
         setStudents(
           (data || [])
             .filter((s) => isStudentActive(s.status))
+            .sort((a, b) => compareStudentRoll(a.roll, b.roll))
             .map((s) => {
               const cls = Array.isArray(s.classes) ? s.classes[0] : s.classes;
               return {
@@ -443,16 +444,6 @@ export function ConversationsTab({
               setActiveThread(null);
             }}
           />
-
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setNewOpen(true)}
-            className="gap-1.5 shrink-0 h-9"
-          >
-            <Plus className="size-4" />
-            Start conversation
-          </Button>
         </div>
       </div>
 
@@ -658,12 +649,9 @@ export function ConversationsTab({
 
       {/* Start New Conversation Dialog */}
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Start conversation</DialogTitle>
-            <DialogDescription>
-              Start a two-way message thread with a student&apos;s guardian. They can read and reply from the Guardian Portal.
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">

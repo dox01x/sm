@@ -12,6 +12,11 @@ import {
   resolveEffectiveExamSubjectMarks,
   calculateStudentSemesterSummary,
   calculateStudentFinalSummary,
+  extractSemesterTerms,
+  getDefaultSemesterWeightPercents,
+  resolveSemesterWeightPercents,
+  resolveSemesterWeights,
+  formatSemesterWeightsSummary,
   sortAndRankStudentResults,
   type StudentSubjectCalculation,
   type StudentRankedResult,
@@ -407,6 +412,160 @@ export function runComprehensiveTests() {
   assert(
     finalBelowPass.grade === "F" && finalBelowPass.displayGpa === 0.0,
     `Expected weighted GPA 0.75 (< 1.00) to be F / 0.00, got ${finalBelowPass.grade} / ${finalBelowPass.displayGpa}`
+  );
+
+  // Configurable semester weights resolution & validation
+  const defaultPcts = resolveSemesterWeightPercents(null);
+  assert(
+    defaultPcts[1] === 25 && defaultPcts[2] === 25 && defaultPcts[3] === 50,
+    `Expected default percents 25/25/50 for null, got ${JSON.stringify(defaultPcts)}`
+  );
+  const invalidSumPcts = resolveSemesterWeightPercents({ 1: 40, 2: 40, 3: 40 });
+  assert(
+    invalidSumPcts[1] === 25 && invalidSumPcts[2] === 25 && invalidSumPcts[3] === 50,
+    `Expected fallback 25/25/50 for sum=120, got ${JSON.stringify(invalidSumPcts)}`
+  );
+  const negativePcts = resolveSemesterWeightPercents({ 1: -10, 2: 60, 3: 50 });
+  assert(
+    negativePcts[1] === 25 && negativePcts[2] === 25 && negativePcts[3] === 50,
+    `Expected fallback 25/25/50 for negative weight, got ${JSON.stringify(negativePcts)}`
+  );
+  const customWeights = resolveSemesterWeights({ "1": 20, "2": 30, "3": 50 });
+  assert(
+    customWeights[1] === 0.2 && customWeights[2] === 0.3 && customWeights[3] === 0.5,
+    `Expected decimal weights 0.2/0.3/0.5, got ${JSON.stringify(customWeights)}`
+  );
+  assert(
+    formatSemesterWeightsSummary({ 1: 50, 2: 50, 3: 0 }) === "1st Semester (50%) + 2nd Semester (50%)",
+    `Expected 0% term omitted from summary, got ${formatSemesterWeightsSummary({ 1: 50, 2: 50, 3: 0 })}`
+  );
+
+  // Custom 20/30/50 calculation: 4.0*0.2 + 3.0*0.3 + 5.0*0.5 = 0.8 + 0.9 + 2.5 = 4.20 (A)
+  const finalCustom = calculateStudentFinalSummary(
+    mockStudent("std-custom", "Custom Weights Student", "45"),
+    [s1, s2, s3],
+    {
+      1: { ...summary1, gpa: 4.0, baseGpa: 4.0, displayGpa: 4.0, grade: "A", totalMarks: 240, totalFullMarks: 300 },
+      2: { ...summary1, gpa: 3.0, baseGpa: 3.0, displayGpa: 3.0, grade: "B", totalMarks: 180, totalFullMarks: 300 },
+      3: { ...summary1, gpa: 5.0, baseGpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 300, totalFullMarks: 300 },
+    },
+    customWeights
+  );
+  assert(
+    finalCustom.displayGpa === 4.2 &&
+      finalCustom.grade === "A" &&
+      finalCustom.totalMarks === 252 &&
+      finalCustom.semesterBreakdown?.map((b) => b.weight).join(",") === "20,30,50",
+    `Expected custom 20/30/50 GPA=4.20 marks=252 breakdown=20,30,50, got GPA=${finalCustom.displayGpa} marks=${finalCustom.totalMarks} breakdown=${finalCustom.semesterBreakdown?.map((b) => b.weight).join(",")}`
+  );
+
+  // Zero-weight term (2-semester 50/50/0) excludes Term 3 even if marks exist
+  const twoSemWeights = resolveSemesterWeights({ 1: 50, 2: 50, 3: 0 });
+  const finalTwoSem = calculateStudentFinalSummary(
+    mockStudent("std-two-sem", "Two Semester Student", "46"),
+    [s1, s2, s3],
+    {
+      1: { ...summary1, gpa: 4.0, baseGpa: 4.0, displayGpa: 4.0, grade: "A", totalMarks: 200, totalFullMarks: 300 },
+      2: { ...summary1, gpa: 5.0, baseGpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 260, totalFullMarks: 300 },
+      3: { ...summaryFail, gpa: 0.0, baseGpa: 0.0, displayGpa: 0.0, grade: "F", totalMarks: 0, totalFullMarks: 300 },
+    },
+    twoSemWeights
+  );
+  assert(
+    finalTwoSem.displayGpa === 4.5 &&
+      finalTwoSem.totalMarks === 230 &&
+      finalTwoSem.semesterBreakdown?.length === 2 &&
+      finalTwoSem.semesterBreakdown?.every((b) => b.term !== 3),
+    `Expected 50/50/0 to ignore Term 3 and give GPA=4.50 marks=230 with 2 breakdown rows, got GPA=${finalTwoSem.displayGpa} marks=${finalTwoSem.totalMarks} rows=${finalTwoSem.semesterBreakdown?.length}`
+  );
+
+  // All held terms have 0% weight (only Term 1 exists when weights are 0/0/100) -> no NaN
+  const finalOnlyWeights = resolveSemesterWeights({ 1: 0, 2: 0, 3: 100 });
+  const finalAllHeldZero = calculateStudentFinalSummary(
+    mockStudent("std-zero-held", "Zero Held Student", "47"),
+    [s1, s2, s3],
+    {
+      1: { ...summary1, gpa: 5.0, baseGpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 290, totalFullMarks: 300 },
+    },
+    finalOnlyWeights
+  );
+  assert(
+    !Number.isNaN(finalAllHeldZero.gpa) &&
+      !Number.isNaN(finalAllHeldZero.totalMarks) &&
+      finalAllHeldZero.displayGpa === 0 &&
+      finalAllHeldZero.totalMarks === 0 &&
+      (finalAllHeldZero.semesterBreakdown?.length ?? 0) === 0,
+    `Expected 0/0/100 with only Term 1 held to return 0 marks/GPA cleanly without NaN, got ${JSON.stringify({ gpa: finalAllHeldZero.gpa, marks: finalAllHeldZero.totalMarks })}`
+  );
+
+  // Dynamic semester term extraction and N-term weight resolution (2-semester & 4-semester)
+  const twoSemTerms = extractSemesterTerms([
+    { name: "Half-Yearly MCT", exam_type: "mct", term: 1 },
+    { name: "Annual Exam", exam_type: "semester", term: 2 },
+    { name: "Half-Yearly Exam", exam_type: "semester", term: 1 },
+    { name: "Model Test", exam_type: "standalone", term: null },
+  ]);
+  assert(
+    twoSemTerms.length === 2 &&
+      twoSemTerms[0].term === 1 &&
+      twoSemTerms[0].name === "Half-Yearly Exam" &&
+      twoSemTerms[1].term === 2 &&
+      twoSemTerms[1].name === "Annual Exam",
+    `Expected 2 sorted semester terms, got ${JSON.stringify(twoSemTerms)}`
+  );
+
+  // Legacy 25/25/50 DB default proportionally normalizes to 50/50 when only 2 semesters exist
+  const twoSemFromLegacyDefault = resolveSemesterWeightPercents({ 1: 25, 2: 25, 3: 50 }, twoSemTerms);
+  assert(
+    twoSemFromLegacyDefault[1] === 50 && twoSemFromLegacyDefault[2] === 50 && twoSemFromLegacyDefault[3] === undefined,
+    `Expected legacy 25/25/50 to normalize to 50/50 for 2 semesters, got ${JSON.stringify(twoSemFromLegacyDefault)}`
+  );
+
+  // Legacy 20/30/50 proportionally normalizes to 40/60 when Term 3 is removed
+  const twoSemFromCustomThree = resolveSemesterWeightPercents({ 1: 20, 2: 30, 3: 50 }, twoSemTerms);
+  assert(
+    twoSemFromCustomThree[1] === 40 && twoSemFromCustomThree[2] === 60,
+    `Expected 20/30/50 to normalize to 40/60 for 2 semesters, got ${JSON.stringify(twoSemFromCustomThree)}`
+  );
+
+  // Custom 2-semester weights (40/60) render with actual exam names
+  const twoSemSummary = formatSemesterWeightsSummary({ 1: 40, 2: 60 }, twoSemTerms);
+  assert(
+    twoSemSummary === "Half-Yearly Exam (40%) + Annual Exam (60%)",
+    `Expected 'Half-Yearly Exam (40%) + Annual Exam (60%)', got '${twoSemSummary}'`
+  );
+
+  // Adding a 3rd semester when DB only had 2-term weights (40/60) falls back to 25/25/50 so Term 3 isn't silently 0%
+  const threeAfterTwo = resolveSemesterWeightPercents({ 1: 40, 2: 60 }, [1, 2, 3]);
+  assert(
+    threeAfterTwo[1] === 25 && threeAfterTwo[2] === 25 && threeAfterTwo[3] === 50,
+    `Expected fallback 25/25/50 when a 3rd term is added, got ${JSON.stringify(threeAfterTwo)}`
+  );
+
+  // 1-term and 4-term defaults & 4-term calculation
+  const oneTermDef = getDefaultSemesterWeightPercents([1]);
+  const fourTermDef = getDefaultSemesterWeightPercents([1, 2, 3, 4]);
+  assert(oneTermDef[1] === 100, `Expected 1-term default 100, got ${JSON.stringify(oneTermDef)}`);
+  assert(
+    fourTermDef[1] === 25 && fourTermDef[2] === 25 && fourTermDef[3] === 25 && fourTermDef[4] === 25,
+    `Expected 4-term default 25 each, got ${JSON.stringify(fourTermDef)}`
+  );
+  const fourTermFinal = calculateStudentFinalSummary(
+    mockStudent("std-four", "Four Term Student", "48"),
+    [s1, s2, s3],
+    {
+      1: { ...summary1, gpa: 4.0, baseGpa: 4.0, displayGpa: 4.0, grade: "A", totalMarks: 200, totalFullMarks: 300 },
+      2: { ...summary1, gpa: 4.0, baseGpa: 4.0, displayGpa: 4.0, grade: "A", totalMarks: 220, totalFullMarks: 300 },
+      3: { ...summary1, gpa: 5.0, baseGpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 260, totalFullMarks: 300 },
+      4: { ...summary1, gpa: 5.0, baseGpa: 5.0, displayGpa: 5.0, grade: "A+", totalMarks: 280, totalFullMarks: 300 },
+    },
+    resolveSemesterWeights(null, [1, 2, 3, 4])
+  );
+  assert(
+    fourTermFinal.displayGpa === 4.5 &&
+      fourTermFinal.totalMarks === 240 &&
+      fourTermFinal.semesterBreakdown?.length === 4,
+    `Expected 4-term final GPA=4.50 marks=240 rows=4, got GPA=${fourTermFinal.displayGpa} marks=${fourTermFinal.totalMarks} rows=${fourTermFinal.semesterBreakdown?.length}`
   );
   console.log("✓ calculateStudentFinalSummary tests passed.");
 

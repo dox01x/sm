@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 const transferSchema = z.object({
   from_wallet: z.enum(["cash", "bkash", "nagad", "bank", "other"]),
   to_wallet: z.enum(["cash", "bkash", "nagad", "bank", "other"]),
-  amount: z.number().positive(),
+  amount: z.number().finite().positive().max(99_999_999.99),
   transfer_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   reference: z.string().trim().max(120).optional().nullable(),
   note: z.string().trim().max(400).optional().nullable(),

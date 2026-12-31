@@ -14,6 +14,7 @@ import {
 } from "@/components/landing/gateway-chrome";
 import { landingDisplay } from "@/components/landing/landing-fonts";
 import { InstitutionCrest, PublicHeader } from "@/components/layout/public-shell";
+import { Skeleton } from "@/components/ui/skeleton";
 import { INSTITUTION_DEFAULTS } from "@/config/terminology";
 import type { PublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { cn, formatInstitutionName, sanitizeLogoUrl } from "@/lib/utils";
@@ -243,12 +244,12 @@ export function AuthPageFallback() {
           )}
         >
           <div className="flex items-center gap-3">
-            <div className="size-9.5 rounded-lg bg-skeleton animate-pulse" />
-            <div className="h-5 w-44 rounded-md bg-skeleton animate-pulse" />
+            <Skeleton className="size-9.5" />
+            <Skeleton className="h-5 w-44 rounded-md" />
           </div>
           <div className="flex items-center gap-2">
-            <div className="size-11 rounded-lg bg-skeleton animate-pulse" />
-            <div className="h-5 w-24 rounded-md bg-skeleton animate-pulse" />
+            <Skeleton className="size-11" />
+            <Skeleton className="h-5 w-24 rounded-md" />
           </div>
         </div>
       </header>
@@ -261,13 +262,13 @@ export function AuthPageFallback() {
         <div className={cn(GW_WRAP, "w-full py-8 sm:py-12 lg:py-14")}>
           <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-14">
             <div className="space-y-4 lg:col-span-6">
-              <div className="h-4 w-40 rounded-md bg-skeleton animate-pulse" />
-              <div className="h-12 w-72 rounded-md bg-skeleton animate-pulse" />
-              <div className="h-5 w-full max-w-md rounded-md bg-skeleton animate-pulse" />
+              <Skeleton className="h-4 w-40 rounded-md" />
+              <Skeleton className="h-12 w-72 rounded-md" />
+              <Skeleton className="h-5 w-full max-w-md rounded-md" />
               <div className="hidden lg:block pt-4 space-y-3 max-w-md">
-                <div className="h-14 w-full rounded-lg bg-skeleton animate-pulse" />
-                <div className="h-14 w-full rounded-lg bg-skeleton animate-pulse" />
-                <div className="h-14 w-full rounded-lg bg-skeleton animate-pulse" />
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-14 w-full" />
+                <Skeleton className="h-14 w-full" />
               </div>
             </div>
 
@@ -278,11 +279,11 @@ export function AuthPageFallback() {
                   "w-full max-w-[480px] space-y-5 p-6 sm:p-8 lg:ml-auto lg:p-9"
                 )}
               >
-                <div className="h-6 w-48 rounded-md bg-skeleton animate-pulse" />
-                <div className="h-4 w-64 rounded-md bg-skeleton animate-pulse" />
-                <div className="h-12 w-full rounded-lg bg-skeleton animate-pulse" />
-                <div className="h-12 w-full rounded-lg bg-skeleton animate-pulse" />
-                <div className="h-12 w-full rounded-lg bg-primary/20 animate-pulse" />
+                <Skeleton className="h-6 w-48 rounded-md" />
+                <Skeleton className="h-4 w-64 rounded-md" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full bg-primary/20" />
               </div>
             </div>
           </div>

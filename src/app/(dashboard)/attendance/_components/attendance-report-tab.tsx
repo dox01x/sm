@@ -17,7 +17,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { KpiStrip } from "@/components/ui/kpi-strip";
 import {
     Select,
     SelectContent,
@@ -594,69 +593,6 @@ export function AttendanceReportTab({ filters, onYearMonthChange }: Props) {
                     </Button>
                 </div>
             )}
-
-            {/* 4-Column Hairline KPI Strip */}
-            <KpiStrip
-                columns={4}
-                ariaLabel="Monthly attendance overview"
-                items={[
-                    {
-                        id: "school-days",
-                        label:
-                            stats.totalDays === 1
-                                ? "School day"
-                                : "School days",
-                        value: stats.totalDays,
-                        primaryFact: "Days with recorded roll call",
-                        active: reportFilter === "all",
-                        onClick: () => setReportFilter("all"),
-                    },
-                    {
-                        id: "average-rate",
-                        label: "Average attendance",
-                        value:
-                            stats.totalDays > 0 ? `${stats.avgRate}%` : "—",
-                        progressPct:
-                            stats.totalDays > 0 ? stats.avgRate : 0,
-                        primaryFact:
-                            stats.totalStudents > 0
-                                ? `Across ${stats.totalStudents} students`
-                                : "No recorded sessions",
-                    },
-                    {
-                        id: "perfect",
-                        label: "Perfect attendance",
-                        value: stats.perfect,
-                        badge: {
-                            text: "100%",
-                            tone: stats.perfect > 0 ? "success" : "neutral",
-                        },
-                        primaryFact: "100% on-time attendance",
-                        secondaryFact: "Click to filter",
-                        active: reportFilter === "perfect",
-                        onClick: () =>
-                            setReportFilter((prev) =>
-                                prev === "perfect" ? "all" : "perfect"
-                            ),
-                    },
-                    {
-                        id: "below-75",
-                        label: "Below 75%",
-                        value: stats.below75,
-                        badge: {
-                            text: stats.below75 > 0 ? "Attention" : "Clear",
-                            tone: stats.below75 > 0 ? "danger" : "success",
-                        },
-                        primaryFact: "Students needing follow-up",
-                        secondaryFact: "Click to filter",
-                        active: reportFilter === "low",
-                        onClick: () =>
-                            setReportFilter((prev) =>
-                                prev === "low" ? "all" : "low"
-                            ),
-                    },
-                ]}
-            />
 
             {/* Main Register Card */}
             {studentSummaries.length === 0 ? (

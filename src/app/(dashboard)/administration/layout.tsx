@@ -6,7 +6,7 @@ import { requirePageRole } from "@/lib/api-auth";
 // Each child segment enforces its own stricter layout/page role guard.
 export default async function AdministrationLayout({ children }: { children: ReactNode }) {
   await requirePageRole(
-    ["super_admin", "admin", "exam_controller", "class_teacher", "accountant"],
+    ["super_admin", "admin", "exam_controller", "class_teacher", "subject_teacher", "accountant"],
     "/administration"
   );
   return <>{children}</>;

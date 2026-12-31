@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { getBangladeshLocalDateString } from "@/lib/finance-utils";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -72,6 +73,18 @@ export async function GET() {
 export async function POST(req: Request) {
   const auth = await requireRole(["super_admin", "admin"]);
   if (auth instanceof NextResponse) return auth;
+
+  const rl = await checkDistributedRateLimit({
+    key: `biometric_upload:user:${auth.user.id}`,
+    maxAttempts: 15,
+    windowSeconds: 300,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many biometric upload requests. Please wait before retrying." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+    );
+  }
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });

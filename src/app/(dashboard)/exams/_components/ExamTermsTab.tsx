@@ -746,7 +746,7 @@ export function ExamTermsTab({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="size-11 sm:size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              className="size-11 sm:size-9 text-text-muted hover:bg-destructive/10 hover:text-destructive"
               onClick={() => void initiateDelete(exam)}
               title="Delete exam"
               aria-label={`Delete ${exam.name}`}
@@ -1019,14 +1019,11 @@ export function ExamTermsTab({
           }
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-[17px] font-semibold">
               {editingExam ? "Edit examination" : "Create new examination"}
             </DialogTitle>
-            <DialogDescription className="text-[13.5px]">
-              Define the examination title, assessment type, and academic term.
-            </DialogDescription>
           </DialogHeader>
 
           <form
@@ -1291,14 +1288,11 @@ export function ExamTermsTab({
 
       {/* Dialog: Generate Full Academic Session Exam Series */}
       <Dialog open={seriesDialogOpen} onOpenChange={setSeriesDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-[17px] font-semibold">
               Generate academic year exam series
             </DialogTitle>
-            <DialogDescription className="text-[13.5px]">
-              Create standard term examinations in one click. Any existing term exams are skipped automatically.
-            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">

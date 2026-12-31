@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { generateDocumentCode } from "@/lib/document-codes";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 
@@ -63,7 +64,7 @@ const singleIssueSchema = z.object({
   student_id: z.string().uuid(),
   academic_year: z.string().trim().min(4).max(16).optional(),
   remarks: z.string().trim().max(1200).optional(),
-  clearance_checklist: z.array(checklistItemSchema).optional(),
+  clearance_checklist: z.array(checklistItemSchema).max(50).optional(),
   details: certificateDetailsSchema,
 });
 
@@ -220,6 +221,18 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireRole(["super_admin", "admin", "exam_controller"]);
   if (auth instanceof NextResponse) return auth;
+
+  const rl = await checkDistributedRateLimit({
+    key: `cert_register:user:${auth.user.id}`,
+    maxAttempts: 30,
+    windowSeconds: 60,
+  });
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many certificate issuance requests. Please wait a moment and try again." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfter || 60) } }
+    );
+  }
 
   const raw = await req.json().catch(() => null);
   if (!raw || typeof raw !== "object") {

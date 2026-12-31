@@ -13,7 +13,6 @@ import {
     AttendanceCalendar,
     type AcademicCalendarEventItem,
 } from "@/components/attendance/attendance-calendar";
-import { StatCardGroup, StatCardItem } from "@/components/ui/stat-card-group";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
@@ -1332,34 +1331,6 @@ export function StudentProfileSheet({
                                             </div>
                                         </div>
                                     </div>
-
-                                    {/* 2-Segment KPI Strip */}
-                                    <StatCardGroup columns={2}>
-                                        <StatCardItem
-                                            label="Attendance rate"
-                                            value={attendanceSummary.total === 0 ? "—" : attendanceSummary.percentage}
-                                            unit={attendanceSummary.total === 0 ? undefined : "%"}
-                                            delta={
-                                                attendanceSummary.total > 0
-                                                    ? `${attendanceSummary.present + attendanceSummary.late}/${attendanceSummary.total} days`
-                                                    : "No records"
-                                            }
-                                            deltaDirection={
-                                                attendanceSummary.total === 0
-                                                    ? "flat"
-                                                    : attendanceSummary.percentage >= 75
-                                                        ? "up"
-                                                        : "down"
-                                            }
-                                            goodDirection="up"
-                                        />
-                                        <StatCardItem
-                                            label="Current cumulative GPA"
-                                            value={currentGpa}
-                                            delta={results.length > 0 ? `${results.length} exam${results.length === 1 ? "" : "s"}` : "No exams"}
-                                            goodDirection="neutral"
-                                        />
-                                    </StatCardGroup>
                                 </TabsContent>
 
                                 <TabsContent value="academic" className="space-y-4">
@@ -1589,64 +1560,21 @@ export function StudentProfileSheet({
                                 </TabsContent>
 
                                 <TabsContent value="attendance" className="space-y-4">
-                                    <StatCardGroup columns={3}>
-                                        <StatCardItem
-                                            label="Present"
-                                            value={attendanceSummary.present}
-                                            goodDirection="up"
-                                            deltaDirection={attendanceSummary.present > 0 ? "up" : "flat"}
-                                            delta="Days attended"
-                                        />
-                                        <StatCardItem
-                                            label="Absent"
-                                            value={attendanceSummary.absent}
-                                            goodDirection="down"
-                                            deltaDirection={
-                                                attendanceSummary.total === 0
-                                                    ? "flat"
-                                                    : attendanceSummary.absent > 0
-                                                        ? "up"
-                                                        : "down"
-                                            }
-                                            delta={
-                                                attendanceSummary.total === 0
-                                                    ? "No records yet"
-                                                    : attendanceSummary.late > 0
-                                                        ? `${attendanceSummary.late} late arrival${attendanceSummary.late === 1 ? "" : "s"}`
-                                                        : attendanceSummary.absent > 0
-                                                            ? "Missed days"
-                                                            : "Zero absences"
-                                            }
-                                        />
-                                        <StatCardItem
-                                            label="Attendance rate"
-                                            value={
-                                                attendanceSummary.total === 0
-                                                    ? "—"
-                                                    : attendanceSummary.percentage
-                                            }
-                                            unit={
-                                                attendanceSummary.total === 0
-                                                    ? undefined
-                                                    : "%"
-                                            }
-                                            goodDirection="up"
-                                            deltaDirection={
-                                                attendanceSummary.total === 0
-                                                    ? "flat"
-                                                    : attendanceSummary.percentage >= 75
-                                                        ? "up"
-                                                        : "down"
-                                            }
-                                            delta={
-                                                attendanceSummary.total === 0
-                                                    ? "No records yet"
-                                                    : attendanceSummary.percentage >= 75
-                                                        ? "On track"
-                                                        : "Low"
-                                            }
-                                        />
-                                    </StatCardGroup>
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-text-secondary tabular-nums px-1">
+                                        <span>Present: <strong className="font-semibold text-foreground">{attendanceSummary.present}</strong></span>
+                                        <span aria-hidden="true" className="text-text-muted">·</span>
+                                        <span>Absent: <strong className="font-semibold text-foreground">{attendanceSummary.absent}</strong></span>
+                                        {attendanceSummary.late > 0 && (
+                                            <>
+                                                <span aria-hidden="true" className="text-text-muted">·</span>
+                                                <span>Late: <strong className="font-semibold text-foreground">{attendanceSummary.late}</strong></span>
+                                            </>
+                                        )}
+                                        <span aria-hidden="true" className="text-text-muted">·</span>
+                                        <span>
+                                            Rate: <strong className="font-semibold text-foreground">{attendanceSummary.total === 0 ? "—" : `${attendanceSummary.percentage}%`}</strong>
+                                        </span>
+                                    </div>
                                     <Card>
                                         <CardContent className="p-5">
                                             <AttendanceCalendar

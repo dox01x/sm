@@ -24,7 +24,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PageHeader } from "@/components/layout/page-header";
 import { toast } from "sonner";
-import { ArrowUpCircle, CheckCircle2, AlertTriangle, Users, Archive, GraduationCap, ArrowLeft, ArrowRight, RotateCcw, Download, Shield, Loader2, ChevronDown, ChevronRight, Info, Clock, Search, PauseCircle } from "lucide-react";
+import { ArrowUpCircle, CheckCircle2, AlertTriangle, Users, Archive, GraduationCap, ArrowLeft, ArrowRight, RotateCcw, Download, Shield, Loader2, ChevronDown, ChevronRight, Clock, Search, PauseCircle } from "lucide-react";
 
 /* ────── Types ────── */
 type PreviewData = PromotionPreviewPayload;
@@ -126,9 +126,9 @@ export default function PromotionPage() {
                         .eq("academic_year", year)
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
-                        data: { student_id: string; grade: string | null }[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: { student_id: string; grade: string | null }[] | null;
+                            error: PostgrestError | null;
+                        }>
                 ),
                 fetchAllPages<{ student_id: string; exam_id: string; grade: string | null }>((from, to) =>
                     supabase
@@ -137,9 +137,9 @@ export default function PromotionPage() {
                         .eq("academic_year", year)
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
-                        data: { student_id: string; exam_id: string; grade: string | null }[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: { student_id: string; exam_id: string; grade: string | null }[] | null;
+                            error: PostgrestError | null;
+                        }>
                 ),
                 fetchAllPages<EligibilityMarkRow>((from, to) =>
                     supabase
@@ -148,9 +148,9 @@ export default function PromotionPage() {
                         .eq("academic_year", year)
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
-                        data: EligibilityMarkRow[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: EligibilityMarkRow[] | null;
+                            error: PostgrestError | null;
+                        }>
                 ),
                 supabase.from("exams").select(EXAM_COLUMNS),
                 (async () => {
@@ -160,9 +160,9 @@ export default function PromotionPage() {
                             .select(EXAM_SUBJECT_CONFIG_COLUMNS)
                             .order("id", { ascending: true })
                             .range(from, to) as unknown as PromiseLike<{
-                            data: ExamSubjectConfig[] | null;
-                            error: PostgrestError | null;
-                        }>
+                                data: ExamSubjectConfig[] | null;
+                                error: PostgrestError | null;
+                            }>
                     );
                     if (!primary.error) return primary;
                     return fetchAllPages<ExamSubjectConfig>((from, to) =>
@@ -171,9 +171,9 @@ export default function PromotionPage() {
                             .select(EXAM_SUBJECT_CONFIG_LEGACY_COLUMNS)
                             .order("id", { ascending: true })
                             .range(from, to) as unknown as PromiseLike<{
-                            data: ExamSubjectConfig[] | null;
-                            error: PostgrestError | null;
-                        }>
+                                data: ExamSubjectConfig[] | null;
+                                error: PostgrestError | null;
+                            }>
                     );
                 })(),
             ]);
@@ -287,9 +287,9 @@ export default function PromotionPage() {
                                 .in("id", chunk)
                                 .order("id", { ascending: true })
                                 .range(from, to) as unknown as PromiseLike<{
-                                data: EligibilityStudentRow[] | null;
-                                error: PostgrestError | null;
-                            }>
+                                    data: EligibilityStudentRow[] | null;
+                                    error: PostgrestError | null;
+                                }>
                         );
                         if (stdErr) throw stdErr;
                         if (chunkStudents) studentsData.push(...chunkStudents);
@@ -640,24 +640,23 @@ export default function PromotionPage() {
                         </div>
                     )}
 
-                    <Card className="border border-border bg-card">
-                        <CardHeader><CardTitle className="text-base flex items-center gap-2 font-semibold tracking-tight text-foreground"><Info size={18} strokeWidth={2} className="text-muted-foreground" />Current Status</CardTitle></CardHeader>
-                        <CardContent>
-                            <div className="grid gap-3 md:grid-cols-3">
-                                <div className="rounded-lg p-4 bg-surface-sunken">
-                                    <p className="text-[13px] text-muted-foreground font-semibold mb-1">Calendar Year</p>
-                                    <p className="text-xl font-semibold text-foreground">{currentYear}</p>
-                                    <p className="text-xs text-muted-foreground mt-0.5">Calendar year</p>
+                    <Card className="border border-border bg-card overflow-hidden">
+                        <CardHeader className="border-b border-border pb-3.5">
+                            <CardTitle className="text-base font-semibold tracking-tight text-foreground">Academic session overview</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-border">
+                                <div className="p-5">
+                                    <p className="text-[13px] text-text-muted font-semibold">Calendar year</p>
+                                    <p className="kpi-value text-2xl font-medium text-foreground tabular-nums mt-1">{currentYear}</p>
                                 </div>
-                                <div className={`rounded-lg border p-4 ${currentYear.toString() === schoolInfo.current_academic_year ? 'bg-surface-sunken border-border' : 'bg-[var(--danger-bg)] border-[var(--danger-border)]'}`}>
-                                    <p className={`text-[13px] font-semibold mb-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]'}`}>Active Academic Year</p>
-                                    <p className={`text-xl font-semibold ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
-                                    <p className={`text-xs mt-0.5 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-muted-foreground' : 'text-[var(--danger-text)]/80'}`}>Active academic year in system</p>
+                                <div className={`p-5 ${currentYear.toString() === schoolInfo.current_academic_year ? '' : 'bg-[var(--danger-bg)]'}`}>
+                                    <p className={`text-[13px] font-semibold ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-text-muted' : 'text-[var(--danger-text)]'}`}>Active academic year</p>
+                                    <p className={`kpi-value text-2xl font-medium tabular-nums mt-1 ${currentYear.toString() === schoolInfo.current_academic_year ? 'text-foreground' : 'text-[var(--danger-text)]'}`}>{schoolInfo.current_academic_year || "Not set"}</p>
                                 </div>
-                                <div className="rounded-lg p-4 bg-surface-sunken">
-                                    <p className="text-[13px] text-muted-foreground font-semibold mb-1">Next Year</p>
-                                    <p className="text-xl font-semibold text-foreground">{targetYear}</p>
-                                    <p className="text-xs text-muted-foreground mt-0.5">Year after promotion</p>
+                                <div className="p-5">
+                                    <p className="text-[13px] text-text-muted font-semibold">Next session</p>
+                                    <p className="kpi-value text-2xl font-medium text-foreground tabular-nums mt-1">{targetYear}</p>
                                 </div>
                             </div>
                         </CardContent>
@@ -782,7 +781,7 @@ export default function PromotionPage() {
                                     {recentLogs.map((log) => (
                                         <div key={log.id} className="flex items-center justify-between rounded-lg bg-surface-sunken p-3 text-sm">
                                             <div className="flex items-center gap-3">
-                                                <Badge variant={log.is_undone ?"secondary" :"success"} className="px-2 py-0.5">
+                                                <Badge variant={log.is_undone ? "secondary" : "success"} className="px-2 py-0.5">
                                                     {log.is_undone ? "Undone" : "Active"}
                                                 </Badge>
                                                 <span className="font-semibold text-foreground">{log.academic_year_from} → {log.academic_year_to}</span>
@@ -842,7 +841,7 @@ export default function PromotionPage() {
                                 color: adjustedPreview.heldBack > 0 ? "text-[var(--warning-text)]" : "text-muted-foreground",
                             },
                         ].map((s) => (
-                            <Card key={s.label} className={`border ${s.label ==="Held Back" && adjustedPreview.heldBack > 0 ?"border-[var(--warning-border)] bg-[var(--warning-bg)]" :"border-border bg-card"}`}>
+                            <Card key={s.label} className={`border ${s.label === "Held Back" && adjustedPreview.heldBack > 0 ? "border-[var(--warning-border)] bg-[var(--warning-bg)]" : "border-border bg-card"}`}>
                                 <CardContent className="py-4 flex items-center gap-3">
                                     <s.icon size={20} strokeWidth={1.5} className={`${s.color} shrink-0`} />
                                     <div>

@@ -30,6 +30,7 @@ export type Database = {
                     board_evaluation_exam_scope?: "all" | "specific" | null;
                     board_evaluation_exam_ids?: string[] | null;
                     board_subject_pairs?: unknown[] | null;
+                    semester_weights?: Record<string, number> | null;
                     site_theme?: string | null;
                     site_font?: string | null;
                     site_display_font?: string | null;
@@ -65,6 +66,7 @@ export type Database = {
                     board_evaluation_exam_scope?: "all" | "specific" | null;
                     board_evaluation_exam_ids?: string[] | null;
                     board_subject_pairs?: unknown[] | null;
+                    semester_weights?: Record<string, number> | null;
                     site_theme?: string | null;
                     site_font?: string | null;
                     site_display_font?: string | null;
@@ -100,6 +102,7 @@ export type Database = {
                     board_evaluation_exam_scope?: "all" | "specific" | null;
                     board_evaluation_exam_ids?: string[] | null;
                     board_subject_pairs?: unknown[] | null;
+                    semester_weights?: Record<string, number> | null;
                     site_theme?: string | null;
                     site_font?: string | null;
                     site_display_font?: string | null;

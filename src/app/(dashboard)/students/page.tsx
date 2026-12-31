@@ -5,6 +5,7 @@ import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { getAssignedClasses } from "@/lib/api-auth";
+import { getAuthenticatedUserRoleContext } from "@/lib/supabase/user-context";
 import {
   CLASS_COLUMNS,
   SECTION_COLUMNS,
@@ -136,21 +137,26 @@ export default async function StudentsPage({
   searchParams,
 }: StudentsPageProps) {
   const sp = await searchParams;
-  const supabase = await createServerSupabaseClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const [supabase, ctx] = await Promise.all([
+    createServerSupabaseClient(),
+    getAuthenticatedUserRoleContext(),
+  ]);
+  const role = ctx.profile ? ctx.role : null;
+  const isAdmin = role === "super_admin" || role === "admin";
   let assignedClassIds: Set<string> | null = null;
   let assignedSectionKeys: Set<string> | null = null;
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .maybeSingle();
-    if (profile?.role === "class_teacher") {
-      const { data: assigned } = await getAssignedClasses(supabase, user.id);
+  if (role === "class_teacher") {
+    const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, ctx.userId);
+    if (assignErr) {
+      assignedClassIds = new Set();
+      assignedSectionKeys = new Set();
+    } else {
       assignedClassIds = new Set(assigned.map((a) => a.class_id));
       assignedSectionKeys = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
     }
+  } else if (!isAdmin) {
+    assignedClassIds = new Set();
+    assignedSectionKeys = new Set();
   }
 
   const searchTerm = sanitizeSearchTerm(sp.q ?? sp.search ?? "");
@@ -206,10 +212,20 @@ export default async function StudentsPage({
       }>;
     });
 
-  const prefetchedClassId = sp.classId && isUuid(sp.classId) ? sp.classId : null;
-  const prefetchedSectionId =
+  const rawPrefetchedClassId = sp.classId && isUuid(sp.classId) ? sp.classId : null;
+  const prefetchedClassId =
+    rawPrefetchedClassId && (!assignedClassIds || assignedClassIds.has(rawPrefetchedClassId))
+      ? rawPrefetchedClassId
+      : null;
+  const rawPrefetchedSectionId =
     sp.sectionId && sp.sectionId !== "all" && isUuid(sp.sectionId)
       ? sp.sectionId
+      : "all";
+  const prefetchedSectionId =
+    rawPrefetchedSectionId !== "all" &&
+    prefetchedClassId &&
+    (!assignedSectionKeys || assignedSectionKeys.has(`${prefetchedClassId}:${rawPrefetchedSectionId}`))
+      ? rawPrefetchedSectionId
       : "all";
 
   const [
@@ -338,7 +354,7 @@ export default async function StudentsPage({
 
   const selectedClass = sp.classId
     ? classes.find((c) => c.id === sp.classId) ??
-      rawClasses.find((c) => c.id === sp.classId) ??
+      (assignedClassIds ? null : rawClasses.find((c) => c.id === sp.classId)) ??
       defaultClass
     : defaultClass;
 

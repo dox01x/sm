@@ -4,7 +4,7 @@
  */
 
 export const SCHOOL_INFO_COLUMNS =
-    "id,name,address,phone,email,logo_url,principal_name,established_year,eiin,school_code,website,admission_url,government_text,current_academic_year,last_promotion_year,detailed_marks,gender_split_class_id,paper_checking_rate,exam_duty_rate,guest_invigilators,include_oral_in_bill,oral_subject_names,board_evaluation_mode,board_evaluation_classes,board_evaluation_exam_scope,board_evaluation_exam_ids,board_subject_pairs,created_at,updated_at";
+    "id,name,address,phone,email,logo_url,principal_name,established_year,eiin,school_code,website,admission_url,government_text,current_academic_year,last_promotion_year,detailed_marks,gender_split_class_id,paper_checking_rate,exam_duty_rate,guest_invigilators,include_oral_in_bill,oral_subject_names,board_evaluation_mode,board_evaluation_classes,board_evaluation_exam_scope,board_evaluation_exam_ids,board_subject_pairs,semester_weights,created_at,updated_at";
 
 export const SCHOOL_INFO_APPEARANCE_COLUMNS =
     "id,site_theme,site_font,site_display_font";
@@ -60,7 +60,5 @@ export const SALARY_PAYMENT_COLUMNS =
 export const STAFF_SALARY_CONFIG_COLUMNS =
     "id,staff_id,basic_salary,allowances,deductions,effective_from,is_active,created_at";
 
-export const TEACHER_SHIFT_COLUMNS =
-    "id,teacher_id,shift_date,start_time,end_time,duty_type,notes,created_at";
 export const LEAVE_REQUEST_COLUMNS =
     "id,teacher_id,start_date,end_date,reason,status,created_at";

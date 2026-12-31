@@ -55,16 +55,22 @@ export async function POST(request: Request) {
       }
 
       if (rpcError && !isMissingRpcError(rpcError)) {
+        const isLockedDate =
+          rpcError.code === '22023' &&
+          String(rpcError.message || '').toLowerCase().includes('locked');
         const status =
           rpcError.code === 'P0002'
             ? 404
-            : rpcError.code === '23505'
+            : rpcError.code === '23505' || isLockedDate
               ? 409
               : rpcError.code === '22023'
                 ? 400
                 : 500;
+        const msg = isLockedDate
+          ? 'Daily cash register for this payment date is locked. Unlock it from Daily Cash Closing before voiding.'
+          : sanitizeApiError(rpcError, 'Failed to void tuition payment');
         return NextResponse.json(
-          { success: false, error: sanitizeApiError(rpcError, 'Failed to void tuition payment') },
+          { success: false, error: msg },
           { status }
         );
       }

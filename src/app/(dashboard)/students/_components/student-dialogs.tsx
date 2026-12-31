@@ -57,15 +57,11 @@ export function TransferStudentDialog({
 }: TransferStudentDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-[17px] font-semibold">
             Transfer student
           </DialogTitle>
-          <DialogDescription className="text-[13.5px]">
-            Move this student to another class or section with a new roll
-            number.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-1">
@@ -412,15 +408,11 @@ export function BulkAdmitCardDialog({
 }: BulkAdmitCardDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-[17px] font-semibold">
             Print bulk admit cards
           </DialogTitle>
-          <DialogDescription className="text-[13.5px]">
-            Select an examination term to populate exam dates, subjects, and
-            rooms.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-2 py-1">

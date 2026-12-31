@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
-import { KpiStrip } from "@/components/ui/kpi-strip";
+import { compareStudentRoll } from "@/lib/class-normalization";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -390,9 +390,11 @@ export function AttendanceQrScanTab({
             if (attRes.error) throw new Error(attRes.error.message);
 
             const recordedIds = new Set((attRes.data ?? []).map((r) => r.student_id));
-            const eligible = (studentsRes.data ?? []).filter(
-                (stu) => isStudentActive(stu.status) || recordedIds.has(stu.id)
-            );
+            const eligible = (studentsRes.data ?? [])
+                .filter(
+                    (stu) => isStudentActive(stu.status) || recordedIds.has(stu.id)
+                )
+                .sort((a, b) => compareStudentRoll(a.roll, b.roll));
             return { students: eligible, records: attRes.data ?? [] };
         },
     });
@@ -1077,7 +1079,7 @@ export function AttendanceQrScanTab({
                                 if (iso) onDateSelect(iso);
                             }}
                             aria-label="Scan attendance date"
-                            className="h-11 sm:h-10 w-[165px] sm:w-[175px] border-border-strong font-medium"
+                            className="h-11 sm:h-10 w-40 sm:w-44 border-border-strong font-medium"
                         />
 
                         <Button
@@ -1106,7 +1108,7 @@ export function AttendanceQrScanTab({
                     )}
 
                     {scanMode === "auto" && (
-                        <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-background px-2.5 h-11 sm:h-10">
+                        <div className="flex items-center gap-2 rounded-lg border border-border-strong bg-background px-2.5 h-11 sm:h-10 focus-within:ring-2 focus-within:ring-ring focus-within:border-primary">
                             <Clock className="size-3.5 text-text-muted shrink-0" />
                             <label
                                 htmlFor="qr-late-cutoff"
@@ -1119,7 +1121,7 @@ export function AttendanceQrScanTab({
                                 type="time"
                                 value={lateCutoff}
                                 onChange={(e) => handleCutoffChange(e.target.value)}
-                                className="bg-transparent text-[13.5px] font-semibold text-foreground tabular-nums outline-none w-[96px] [color-scheme:light] dark:[color-scheme:dark]"
+                                className="bg-transparent text-[13.5px] font-semibold text-foreground tabular-nums outline-none w-24 [color-scheme:light] dark:[color-scheme:dark]"
                             />
                         </div>
                     )}
@@ -1183,58 +1185,15 @@ export function AttendanceQrScanTab({
                         </Button>
                     </div>
                 ) : (
-                    <KpiStrip
-                        columns={4}
-                        ariaLabel="Section attendance progress"
-                        items={[
-                            {
-                                id: "qr-enrolled",
-                                label: "Enrolled",
-                                value: sectionStats.enrolled,
-                                progressPct: sectionStats.markedPct,
-                                primaryFact: `${sectionStats.marked} of ${sectionStats.enrolled} marked`,
-                                secondaryFact:
-                                    sectionStats.enrolled === 0
-                                        ? "No active students"
-                                        : sectionStats.unmarked === 0
-                                          ? "Roll call complete"
-                                          : `${sectionStats.unmarked} remaining`,
-                            },
-                            {
-                                id: "qr-present",
-                                label: "Present",
-                                value: sectionStats.present,
-                                badge: {
-                                    text: "On time",
-                                    tone: sectionStats.present > 0 ? "success" : "neutral",
-                                },
-                                primaryFact: scopeLabel || "Selected section",
-                            },
-                            {
-                                id: "qr-late",
-                                label: "Late",
-                                value: sectionStats.late,
-                                badge: {
-                                    text: sectionStats.late > 0 ? "After cutoff" : "None",
-                                    tone: sectionStats.late > 0 ? "warning" : "neutral",
-                                },
-                                primaryFact: `Cutoff ${formatTime12(lateCutoff)} Dhaka time`,
-                            },
-                            {
-                                id: "qr-absent",
-                                label: "Absent",
-                                value: sectionStats.absent,
-                                badge: {
-                                    text: sectionStats.absent > 0 ? "Marked" : "None",
-                                    tone: sectionStats.absent > 0 ? "danger" : "neutral",
-                                },
-                                primaryFact:
-                                    sectionStats.unmarked > 0
-                                        ? `${sectionStats.unmarked} not yet scanned`
-                                        : "No unmarked students",
-                            },
-                        ]}
-                    />
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-text-secondary tabular-nums px-1">
+                        <span>Marked: <strong className="font-semibold text-foreground">{sectionStats.marked}/{sectionStats.enrolled}</strong></span>
+                        <span aria-hidden="true" className="text-text-muted">·</span>
+                        <span>Present: <strong className="font-semibold text-foreground">{sectionStats.present}</strong></span>
+                        <span aria-hidden="true" className="text-text-muted">·</span>
+                        <span>Late: <strong className="font-semibold text-foreground">{sectionStats.late}</strong></span>
+                        <span aria-hidden="true" className="text-text-muted">·</span>
+                        <span>Absent: <strong className="font-semibold text-foreground">{sectionStats.absent}</strong></span>
+                    </div>
                 )
             )}
 

@@ -3,6 +3,7 @@ import { twMerge } from "tailwind-merge"
 import type { z } from "zod"
 import { dispatchPrintPreview } from "@/lib/print-preview-bus"
 import { formatDhakaDate } from "@/lib/date-utils"
+import { sanitizePrintHtml } from "@/lib/sanitize-print-html"
 
 const DUMMY_PHONE_DIGITS = new Set([
   "0123456789",
@@ -283,7 +284,7 @@ html[data-density="dense"] .pd-page:not(.pd-ornate--certificate):not(.pd-door-ca
 export function printHtmlDirectly(html: string) {
   if (typeof window === "undefined") return;
   if (typeof document !== "undefined") document.body.style.pointerEvents = "";
-  const sanitizedHtml = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, "");
+  const sanitizedHtml = sanitizePrintHtml(html);
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
   iframe.setAttribute("sandbox", "allow-modals allow-same-origin");

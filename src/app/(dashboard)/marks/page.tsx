@@ -227,6 +227,7 @@ export default function MarksPage() {
         userRole === "exam_controller";
     const [unlockedExamIds, setUnlockedExamIds] = useState<Record<string, boolean>>({});
     const teacherAssignmentsRef = useRef<Array<{ class_id: string; section_id: string }> | null>(null);
+    const subjectAssignmentsRef = useRef<Array<{ class_id: string; subject_id: string; section_id: string | null }> | null>(null);
 
     // ── Mark data & undo/redo ──
     const [students, setStudents] = useState<Student[]>([]);
@@ -259,6 +260,8 @@ export default function MarksPage() {
     const [autoSaving, setAutoSaving] = useState(false);
     const [hasUnsaved, setHasUnsaved] = useState(false);
     const [hasSavedOnce, setHasSavedOnce] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
+    const [manualSaveNeeded, setManualSaveNeeded] = useState(false);
     const [isFetchingMarks, setIsFetchingMarks] = useState(false);
     const [loadError, setLoadError] = useState<LoadErrorState | null>(null);
     const [otherSessionYears, setOtherSessionYears] = useState<string[]>([]);
@@ -676,8 +679,9 @@ export default function MarksPage() {
             const rawClasses = (classesRes.data ?? []) as Class[];
             let displayClasses = filterDisplayClasses(rawClasses, classCountMap);
 
-            // Scope classes & sections for class_teacher based on class_teacher_assignments
+            // Scope classes & sections for class_teacher or subject_teacher
             if (userRole === "class_teacher") {
+                subjectAssignmentsRef.current = null;
                 const { data: userRes } = await supabase.auth.getUser();
                 if (userRes.user?.id) {
                     const { data: assignRows } = await supabase
@@ -692,8 +696,27 @@ export default function MarksPage() {
                     const assignedClassIds = new Set(assigned.map((a) => a.class_id));
                     displayClasses = displayClasses.filter((c) => assignedClassIds.has(c.id));
                 }
+            } else if (userRole === "subject_teacher") {
+                teacherAssignmentsRef.current = null;
+                const { data: userRes } = await supabase.auth.getUser();
+                if (userRes.user?.id) {
+                    const dbDyn = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+                    const { data: subAssignRows } = await dbDyn
+                        .from("subject_teacher_assignments")
+                        .select("class_id, subject_id, section_id")
+                        .eq("user_id", userRes.user.id);
+                    const assignedSubs = (subAssignRows ?? []) as Array<{
+                        class_id: string;
+                        subject_id: string;
+                        section_id: string | null;
+                    }>;
+                    subjectAssignmentsRef.current = assignedSubs;
+                    const assignedClassIds = new Set(assignedSubs.map((a) => a.class_id));
+                    displayClasses = displayClasses.filter((c) => assignedClassIds.has(c.id));
+                }
             } else {
                 teacherAssignmentsRef.current = null;
+                subjectAssignmentsRef.current = null;
             }
             const examList = (examsRes.data ?? []) as Exam[];
             const configList = (configsRes.data ?? []) as ExamSubjectConfig[];
@@ -820,6 +843,7 @@ export default function MarksPage() {
                 if (subRes.error) throw new Error(`Subjects: ${subRes.error.message}`);
 
                 let sData = (secRes.data ?? []) as Section[];
+                let subData = (subRes.data ?? []) as Subject[];
                 if (userRole === "class_teacher" && teacherAssignmentsRef.current) {
                     const allowedSecIds = new Set(
                         teacherAssignmentsRef.current
@@ -827,8 +851,23 @@ export default function MarksPage() {
                             .map((a) => a.section_id)
                     );
                     sData = sData.filter((s) => allowedSecIds.has(s.id));
+                } else if (userRole === "subject_teacher" && subjectAssignmentsRef.current) {
+                    const classSubAssignments = subjectAssignmentsRef.current.filter(
+                        (a) => a.class_id === classId
+                    );
+                    const allowedSubjectIds = new Set(classSubAssignments.map((a) => a.subject_id));
+                    subData = subData.filter((sub) => allowedSubjectIds.has(sub.id));
+
+                    const hasAllSections = classSubAssignments.some((a) => !a.section_id);
+                    if (!hasAllSections) {
+                        const allowedSecIds = new Set(
+                            classSubAssignments
+                                .filter((a) => Boolean(a.section_id))
+                                .map((a) => a.section_id as string)
+                        );
+                        sData = sData.filter((s) => allowedSecIds.has(s.id));
+                    }
                 }
-                const subData = (subRes.data ?? []) as Subject[];
                 setSections(sData);
                 setSubjects(subData);
 
@@ -1755,8 +1794,20 @@ export default function MarksPage() {
                     }
 
                     if (errorMessages.length > 0) {
-                        toast.error(errorMessages.join(" · "));
+                        const errText = errorMessages.join(" · ");
+                        if (selectionKeyRef.current === capturedSelectionKey) {
+                            setSaveError(errText);
+                            setManualSaveNeeded(true);
+                        }
+                        toast.error(errText);
                         return false;
+                    }
+
+                    if (selectionKeyRef.current === capturedSelectionKey) {
+                        setSaveError(null);
+                        if (dirtyExamsRef.current.size === 0) {
+                            setManualSaveNeeded(false);
+                        }
                     }
 
                     if (!silent) {
@@ -1771,7 +1822,12 @@ export default function MarksPage() {
                     return true;
                 } catch (err: unknown) {
                     console.error("[MarksPage] Save failed:", err);
-                    toast.error(err instanceof Error ? err.message : "Failed to save marks");
+                    const msg = err instanceof Error ? err.message : "Failed to save marks";
+                    if (selectionKeyRef.current === capturedSelectionKey) {
+                        setSaveError(msg);
+                        setManualSaveNeeded(true);
+                    }
+                    toast.error(msg);
                     return false;
                 } finally {
                     savingRef.current = false;
@@ -1830,6 +1886,7 @@ export default function MarksPage() {
     }, [handleSave]);
 
     const scheduleAutoSave = useCallback(() => {
+        setSaveError(null);
         if (autoSaveTimerRef.current) {
             clearTimeout(autoSaveTimerRef.current);
         }
@@ -2342,6 +2399,7 @@ export default function MarksPage() {
         try {
             const count = await fetchSheetData(sheetsForm.sheetId, sheetsForm.range);
             if (count > 0) {
+                setManualSaveNeeded(true);
                 toast.success("Marks imported from Google Sheets");
 
                 const configExamId = activePrimaryExam?.id || selectedExam;
@@ -2453,10 +2511,12 @@ export default function MarksPage() {
         return () => window.removeEventListener("beforeunload", handleBeforeUnload);
     }, [hasUnsaved]);
 
-    // Reset sync on selection change
+    // Reset sync & save error state on selection change
     useEffect(() => {
         setAutoSyncEnabled(false);
         setSheetsForm({ sheetId: "", range: "" });
+        setSaveError(null);
+        setManualSaveNeeded(false);
     }, [selectedClass, selectedSection, selectedSubject, selectedExam]);
 
     // Auto-fill sheets form from saved config
@@ -2575,6 +2635,7 @@ export default function MarksPage() {
             if (touchedPrimary) dirtyExamsRef.current.add("primary");
             setMarkEntries(newEntries);
             setHasUnsaved(true);
+            setManualSaveNeeded(true);
             if (clampedCount > 0) {
                 toast.warning(
                     `${clampedCount} imported mark(s) were clamped to the configured maximum/minimum.`
@@ -2767,6 +2828,14 @@ export default function MarksPage() {
     const handleNextSubjectClick = useCallback(() => {
         void handleNextSubject();
     }, [handleNextSubject]);
+
+    const showManualSaveBar =
+        loaded &&
+        students.length > 0 &&
+        !isPublishedLocked &&
+        !saving &&
+        !autoSaving &&
+        (Boolean(saveError) || (hasUnsaved && manualSaveNeeded));
 
     // ── Render ──
     return (
@@ -3010,6 +3079,10 @@ export default function MarksPage() {
                             onSheetModeChange={handleSheetModeChangeSync}
                             mctExamName={activeMctExam?.name}
                             semesterExamName={activePrimaryExam?.name}
+                            mctWeightPercent={calcConfig.mctWeightPercent}
+                            primaryWeightPercent={calcConfig.primaryWeightPercent}
+                            evaluatedFullMarks={calcConfig.evaluatedFullMarks}
+                            evaluatedPassMarks={calcConfig.evaluatedPassMarks}
                             studentCount={students.length}
                             enteredCount={enteredCount}
                             saving={saving}
@@ -3017,6 +3090,8 @@ export default function MarksPage() {
                             hasErrors={calcConfig.evaluatedFullMarks <= 0}
                             hasUnsaved={hasUnsaved}
                             hasSaved={hasSavedOnce}
+                            saveError={Boolean(saveError)}
+                            hideSaveButton={showManualSaveBar}
                             hasNextSubject={Boolean(nextSubject)}
                             nextSubjectName={nextSubject?.name}
                             readOnly={isPublishedLocked}
@@ -3060,10 +3135,10 @@ export default function MarksPage() {
             )}
 
             <SaveChangesBar
-                show={loaded && students.length > 0 && hasUnsaved && !isPublishedLocked}
+                show={showManualSaveBar}
                 saving={saving || autoSaving}
-                label="Unsaved marks"
-                saveLabel="Save marks"
+                label={saveError ? "Marks could not be saved" : "Imported marks ready to save"}
+                saveLabel={saveError ? "Retry save" : "Save marks"}
                 onSave={handleSaveClick}
             />
         </div>

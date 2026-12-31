@@ -134,27 +134,6 @@ export function StaffLoginForm({
     }
 
     try {
-      const guardRes = await fetch("/api/auth/login-guard", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "staff_login",
-          email: values.email,
-          turnstile_token: turnstileToken,
-        }),
-      });
-      if (!guardRes.ok) {
-        const guardJson = (await guardRes.json().catch(() => ({}))) as {
-          error?: string;
-        };
-        const msg =
-          guardJson.error || "Too many login attempts. Please try again later.";
-        setLoginError(msg);
-        toast.error(msg);
-        setTurnstileReset((n) => n + 1);
-        return;
-      }
-
       try {
         if (values.rememberMe) {
           window.localStorage.setItem(REMEMBER_EMAIL_STORAGE_KEY, values.email);
@@ -165,14 +144,20 @@ export function StaffLoginForm({
         // Storage is optional
       }
 
-      const { error } = await supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
-        ...(turnstileToken ? { options: { captchaToken: turnstileToken } } : {}),
+      const loginRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: values.email,
+          password: values.password,
+          turnstile_token: turnstileToken,
+        }),
       });
-
-      if (error) {
-        const msg = error.message || "Invalid email or password.";
+      if (!loginRes.ok) {
+        const loginJson = (await loginRes.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        const msg = loginJson.error || "Invalid email or password.";
         setLoginError(msg);
         toast.error(msg);
         setTurnstileReset((n) => n + 1);

@@ -5,7 +5,6 @@ export const SETTINGS_TAB_IDS = [
   "exam_rates",
   "integrations",
   "appearance",
-  "security",
 ] as const;
 
 export type SettingsTabId = (typeof SETTINGS_TAB_IDS)[number];

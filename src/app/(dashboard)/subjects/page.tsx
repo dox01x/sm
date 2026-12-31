@@ -25,7 +25,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import {
     Dialog,
     DialogContent,
-    DialogDescription,
     DialogHeader,
     DialogTitle,
     DialogFooter,
@@ -51,7 +50,6 @@ import {
     Pencil,
     Trash2,
     BookOpen,
-    Layers,
     SlidersHorizontal,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -78,7 +76,7 @@ export default function SubjectsPage() {
         title: string;
         description: string;
         onConfirm: () => Promise<void> | void;
-    }>({ open: false, title: "", description: "", onConfirm: () => {} });
+    }>({ open: false, title: "", description: "", onConfirm: () => { } });
     const fetchSeqRef = useRef(0);
     const supabase = useMemo(() => createClient(), []);
 
@@ -271,26 +269,9 @@ export default function SubjectsPage() {
                     )}
                 >
                     <div className="flex items-center gap-2.5 min-w-0">
-                        <Layers
-                            className="size-4 text-text-muted shrink-0"
-                            strokeWidth={1.75}
-                        />
-                        <div className="min-w-0">
-                            <span className="text-[13.5px] font-semibold text-foreground">
-                                Class syllabus
-                            </span>
-                            <p className="text-[13px] text-text-muted">
-                                Register subjects per class. Set full marks,
-                                pass marks, and exam weights in{" "}
-                                <Link
-                                    href="/exams?tab=subjectConfig"
-                                    className="font-medium text-[var(--link)] hover:underline underline-offset-4"
-                                >
-                                    Examinations → Subjects &amp; marks
-                                </Link>
-                                .
-                            </p>
-                        </div>
+                        <span className="text-[13.5px] font-semibold text-foreground">
+                            Class syllabus
+                        </span>
                     </div>
 
                     <div className="w-full sm:w-60 shrink-0">
@@ -336,19 +317,13 @@ export default function SubjectsPage() {
                         }
                     }}
                 >
-                    <DialogContent className="sm:max-w-md">
+                    <DialogContent aria-describedby={undefined} className="sm:max-w-md">
                         <DialogHeader>
                             <DialogTitle className="text-[17px] font-semibold">
                                 {editingSubject
                                     ? "Edit subject"
                                     : "Add subject"}
                             </DialogTitle>
-                            <DialogDescription className="text-[13.5px]">
-                                Set the subject name, stream group, and whether
-                                it is optional. Exam marks and weights are
-                                configured under Examinations → Subjects &amp;
-                                marks.
-                            </DialogDescription>
                         </DialogHeader>
                         <form
                             onSubmit={(e) => {
@@ -493,8 +468,8 @@ export default function SubjectsPage() {
                                     {saving
                                         ? "Saving..."
                                         : editingSubject
-                                          ? "Save changes"
-                                          : "Add subject"}
+                                            ? "Save changes"
+                                            : "Add subject"}
                                 </Button>
                             </DialogFooter>
                         </form>
@@ -589,7 +564,7 @@ export default function SubjectsPage() {
                                             type="button"
                                             variant="ghost"
                                             size="icon-sm"
-                                            className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                            className="size-9 text-text-muted hover:bg-destructive/10 hover:text-destructive"
                                             onClick={() =>
                                                 handleDelete(subject)
                                             }
@@ -639,7 +614,7 @@ export default function SubjectsPage() {
                                             </TableCell>
                                             <TableCell className="text-center text-[13.5px]">
                                                 {subject.group_name &&
-                                                subject.group_name !==
+                                                    subject.group_name !==
                                                     "Common" ? (
                                                     <span className="font-medium text-foreground">
                                                         {subject.group_name}
@@ -684,7 +659,7 @@ export default function SubjectsPage() {
                                                         type="button"
                                                         variant="ghost"
                                                         size="icon-sm"
-                                                        className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                                        className="size-9 text-text-muted hover:bg-destructive/10 hover:text-destructive"
                                                         onClick={() =>
                                                             handleDelete(
                                                                 subject

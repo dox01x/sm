@@ -12,7 +12,7 @@ const reorderSchema = z.object({
       student_id: z.string().uuid(),
       roll: z.string().trim().min(1).max(20),
     })
-  ).min(1),
+  ).min(1).max(500),
 });
 
 export async function POST(req: Request) {

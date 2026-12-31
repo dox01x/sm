@@ -142,7 +142,7 @@ const MarksSelectors = React.memo(function MarksSelectors({
                                                       : "text-muted-foreground"
                                             }`}
                                         >
-                                            {isComplete ? `✓ ${comp.entered}/${comp.total}` : `${comp.entered}/${comp.total}`}
+                                            {isComplete ? `${comp.entered}/${comp.total} · Done` : `${comp.entered}/${comp.total}`}
                                         </span>
                                     )}
                                 </SelectItem>

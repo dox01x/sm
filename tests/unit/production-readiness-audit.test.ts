@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { ALL_ROLES, canAccessRoute } from "../../src/lib/rbac";
+import { canAccessRoute } from "../../src/lib/rbac";
 import { INSTITUTION_DEFAULTS } from "../../src/config/terminology";
-import { getDashboardPrimaryAction } from "../../src/components/dashboard/dashboard-header";
-import { QuickActionsWidget } from "../../src/components/dashboard/quick-actions-widget";
 
 console.log("\n==============================================================================");
 console.log("🧪 PRODUCTION READINESS AUDIT REGRESSION TEST SUITE (M5)");
@@ -141,17 +139,6 @@ function collectFiles(dirPath: string): string[] {
 
 // 3. Deduplication & Popup/Export Fixes
 {
-  const quickActions = readSrc("src/components/dashboard/quick-actions-widget.tsx");
-  const actionObjectMatches = quickActions.match(/\{[^{}]*href:\s*["']\/results["'][^{}]*\}/gs) ?? [];
-  const examControllerResultsLinks = actionObjectMatches.filter((block) =>
-    block.includes('"exam_controller"') || block.includes("'exam_controller'")
-  );
-  assert.equal(
-    examControllerResultsLinks.length,
-    1,
-    "QuickActionsWidget must assign exactly one /results link to exam_controller"
-  );
-
   const dashboardView = readSrc("src/components/dashboard/dashboard-view.tsx");
   const exportSliceStart = dashboardView.indexOf("const handleExport");
   const exportSliceEnd = dashboardView.indexOf("if (loading && !data)");
@@ -317,69 +304,8 @@ function collectFiles(dirPath: string): string[] {
   console.log("  ✔ [PASS] Public branding, notices, verify, a11y, checkbox & vercel-tabs parity verified");
 }
 
-// 5. Gate 2 Regression Contracts (DashboardHeader/QuickActions overlap, Settings checkboxes, Full-Marks/Weight fallbacks, Payroll retry)
+// 5. Gate 2 Regression Contracts (Settings checkboxes, Full-Marks/Weight fallbacks, Payroll retry)
 {
-  // 5a. DashboardHeader & QuickActionsWidget Zero Role Route Overlap
-  const quickActionsSrc = readSrc("src/components/dashboard/quick-actions-widget.tsx");
-  const dashboardHeaderSrc = readSrc("src/components/dashboard/dashboard-header.tsx");
-  assert.ok(
-    quickActionsSrc.includes("getDashboardPrimaryAction") &&
-      quickActionsSrc.includes("getDashboardPrimaryAction(role)") &&
-      quickActionsSrc.includes("normalizeHrefBase("),
-    "quick-actions-widget.tsx must filter actions against getDashboardPrimaryAction(role)"
-  );
-  assert.ok(
-    dashboardHeaderSrc.includes("getDashboardPrimaryAction(role)"),
-    "dashboard-header.tsx must derive primaryAction from getDashboardPrimaryAction(role)"
-  );
-
-  const collectElementHrefs = (node: unknown, out: string[] = []): string[] => {
-    if (!node || typeof node !== "object") return out;
-    if (Array.isArray(node)) {
-      for (const item of node) collectElementHrefs(item, out);
-      return out;
-    }
-    const el = node as { props?: { href?: unknown; children?: unknown } };
-    if (typeof el.props?.href === "string") {
-      out.push(el.props.href);
-    }
-    if (el.props?.children !== undefined) {
-      collectElementHrefs(el.props.children, out);
-    }
-    return out;
-  };
-
-  const normalizeHrefBase = (href: string): string => {
-    const idx = href.indexOf("?");
-    return idx === -1 ? href : href.slice(0, idx);
-  };
-
-  for (const role of ALL_ROLES) {
-    const primary = getDashboardPrimaryAction(role);
-    const renderedHrefs = collectElementHrefs(QuickActionsWidget({ role }));
-    if (primary) {
-      const primaryBase = normalizeHrefBase(primary.href);
-      for (const href of renderedHrefs) {
-        const overlapsExact = href === primary.href;
-        const overlapsBase = !primary.href.includes("?") && normalizeHrefBase(href) === primaryBase;
-        assert.ok(
-          !overlapsExact && !overlapsBase,
-          `Role '${role}' must not duplicate header primary CTA '${primary.href}' in QuickActionsWidget (found '${href}')`
-        );
-      }
-    }
-  }
-
-  const examControllerWithExamsHeader = collectElementHrefs(
-    QuickActionsWidget({ role: "exam_controller", excludeHref: "/exams" })
-  );
-  assert.ok(
-    !examControllerWithExamsHeader.some((href) => normalizeHrefBase(href) === "/exams"),
-    "QuickActionsWidget must exclude '/exams' for exam_controller when '/exams' is the header primary action"
-  );
-
-  console.log("  ✔ [PASS] DashboardHeader & QuickActionsWidget zero role route overlap verified");
-
   // 5b. Zero Raw Checkboxes in settings/page.tsx
   const settingsPage = readSrc("src/app/(dashboard)/settings/page.tsx");
   assert.ok(

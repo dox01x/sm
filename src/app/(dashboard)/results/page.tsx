@@ -37,9 +37,10 @@ import {
     SUBJECT_COLUMNS,
 } from "@/lib/supabase/select-columns";
 import type { Class, Section, Exam, Student, Subject, Mark, GradingRule, SchoolInfo, ExamSubjectConfig } from "@/lib/database.types";
-import { getCachedClasses, getCachedExams, getCachedGradingRules, getCachedSchoolInfo, getCachedExamConfigs, getCachedSections } from "@/lib/cache/master-data-cache";
+import { getCachedClasses, getCachedExams, getCachedGradingRules, getCachedSchoolInfo, getCachedExamConfigs, getCachedSections, invalidateMasterCache } from "@/lib/cache/master-data-cache";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -66,12 +67,16 @@ import {
     DEFAULT_BOARD_SUBJECT_PAIRS,
     type SubjectPairConfig,
     calculateStudentFinalSummary,
+    extractSemesterTerms,
+    getDefaultSemesterTermLabel,
+    resolveSemesterWeights,
+    formatSemesterWeightsSummary,
     sortAndRankStudentResults,
     getPositionSuffix,
     type StudentRankedResult,
     type StudentSubjectCalculation,
 } from "@/lib/academic-calculator";
-import { SEMESTER_WEIGHTS, ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
+import { ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
 
 function getGradeBadgeVariant(grade: string): "success" | "default" | "warning" | "destructive" | "secondary" {
     if (grade === "A+") return "success";
@@ -101,6 +106,8 @@ export default function ResultsPage() {
     const [classes, setClasses] = useState<Class[]>([]);
     const [sections, setSections] = useState<Section[]>([]);
     const [exams, setExams] = useState<Exam[]>([]);
+    const [publishConfirmOpen, setPublishConfirmOpen] = useState(false);
+    const [togglingPublish, setTogglingPublish] = useState(false);
     const [selectedClass, setSelectedClass] = useState("");
     const [selectedSection, setSelectedSection] = useState("");
     const [selectedExam, setSelectedExam] = useState("");
@@ -255,6 +262,7 @@ export default function ResultsPage() {
     }, [selectedClass]);
 
     const isFinal = selectedExam === FINAL_RESULT_ID;
+    const semesterTerms = useMemo(() => extractSemesterTerms(exams), [exams]);
     const selectedExamObj = exams.find((e) => e.id === selectedExam);
     const isMCT = selectedExamObj?.exam_type === "mct";
     const isSemester = selectedExamObj?.exam_type === "semester";
@@ -632,9 +640,11 @@ export default function ResultsPage() {
                 }
             }
 
-            // Exclude unheld future semester terms that have 0 direct Semester marks
-            // (do not count a future Semester as active just because paired MCT marks were entered early)
+            // Exclude unheld future semester terms (0 direct Semester marks) and 0%-weight excluded semesters
+            const resolvedWeights = resolveSemesterWeights(schoolInfo?.semester_weights, semesterTerms);
             const activeSemExams = semExams.filter((sem) => {
+                const termNum = sem.term ?? 0;
+                if ((resolvedWeights[termNum] ?? 0) <= 0) return false;
                 const directCount = (marksMap!.get(sem.id) || []).length;
                 return directCount > 0;
             });
@@ -702,15 +712,21 @@ export default function ResultsPage() {
                     }
                     return true;
                 });
-                const studentSemMap: Record<number, StudentRankedResult | undefined> = {
-                    1: semResultsByTerm[1]?.[student.id],
-                    2: semResultsByTerm[2]?.[student.id],
-                    3: semResultsByTerm[3]?.[student.id],
-                };
-                return calculateStudentFinalSummary(student, applicableSubjects, studentSemMap, SEMESTER_WEIGHTS);
+                const studentSemMap: Record<number, StudentRankedResult | undefined> = {};
+                for (const sem of activeSemExams) {
+                    if (sem.term != null && sem.term > 0) {
+                        studentSemMap[sem.term] = semResultsByTerm[sem.term]?.[student.id];
+                    }
+                }
+                return calculateStudentFinalSummary(
+                    student,
+                    applicableSubjects,
+                    studentSemMap,
+                    resolvedWeights
+                );
             });
         },
-        [exams, fetchMarksForExams, fetchOptionalSubjectMap, generateSemesterResult, selectedAcademicYear, schoolInfo, supabase]
+        [exams, fetchMarksForExams, fetchOptionalSubjectMap, generateSemesterResult, selectedAcademicYear, schoolInfo, semesterTerms, supabase]
     );
 
     const computeSeqRef = useRef(0);
@@ -1068,6 +1084,20 @@ export default function ResultsPage() {
                                     { onConflict: "final_result_id,term" }
                                 );
                             if (frDetailsErr) throw frDetailsErr;
+
+                            // Remove stale term rows left over from previously saved weight configurations
+                            const keptTerms = Array.from(new Set(allDetails.map((d) => d.term)));
+                            const frIds = frRows.map((fr) => fr.id);
+                            const keptFilter = `(${keptTerms.join(",")})`;
+                            for (let i = 0; i < frIds.length; i += STUDENT_CHUNK_SIZE) {
+                                const idChunk = frIds.slice(i, i + STUDENT_CHUNK_SIZE);
+                                const { error: pruneErr } = await supabase
+                                    .from("final_result_details")
+                                    .delete()
+                                    .in("final_result_id", idChunk)
+                                    .not("term", "in", keptFilter);
+                                if (pruneErr) throw pruneErr;
+                            }
                         }
                     }
                 }
@@ -1385,6 +1415,19 @@ export default function ResultsPage() {
                                     .from("final_result_details")
                                     .upsert(batchDetails, { onConflict: "final_result_id,term" });
                                 if (batchDetailsErr) throw batchDetailsErr;
+
+                                const keptTerms = Array.from(new Set(batchDetails.map((d) => d.term)));
+                                const batchFrIds = batchFrRows.map((fr) => fr.id);
+                                const keptFilter = `(${keptTerms.join(",")})`;
+                                for (let i = 0; i < batchFrIds.length; i += STUDENT_CHUNK_SIZE) {
+                                    const idChunk = batchFrIds.slice(i, i + STUDENT_CHUNK_SIZE);
+                                    const { error: pruneErr } = await supabase
+                                        .from("final_result_details")
+                                        .delete()
+                                        .in("final_result_id", idChunk)
+                                        .not("term", "in", keptFilter);
+                                    if (pruneErr) throw pruneErr;
+                                }
                             }
                         }
 
@@ -1577,14 +1620,14 @@ export default function ResultsPage() {
             });
         }
 
-        const semLabels: Record<number, string> = { 1: "1st Semester", 2: "2nd Semester", 3: "3rd Semester" };
+        const semNameByTerm = new Map(semesterTerms.map((s) => [s.term, s.name]));
         const totalBreakdownWeight =
             isFinal && r.semesterBreakdown
                 ? r.semesterBreakdown.reduce((sum, b) => sum + b.weight, 0)
                 : 0;
         const semesterBreakdown = isFinal && r.semesterBreakdown
             ? r.semesterBreakdown.map((b) => ({
-                examName: semLabels[b.term] || `Term ${b.term}`,
+                examName: semNameByTerm.get(b.term) || getDefaultSemesterTermLabel(b.term),
                 weightPercentage: b.weight,
                 obtainedMarks: b.totalMarks,
                 fullMarks: b.totalFullMarks,
@@ -1872,24 +1915,53 @@ export default function ResultsPage() {
         URL.revokeObjectURL(url);
     };
 
+    const handleToggleExamPublish = async () => {
+        if (!selectedExamObj) return;
+        const nextStatus = !selectedExamObj.is_published;
+        setTogglingPublish(true);
+        try {
+            const res = await fetch("/api/results/publish", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    exam_id: selectedExamObj.id,
+                    academic_year: schoolInfo?.current_academic_year || undefined,
+                    is_published: nextStatus,
+                    autoPostNotice: nextStatus,
+                    sendResultSms: false,
+                }),
+            });
+            const json = (await res.json().catch(() => ({}))) as {
+                success?: boolean;
+                error?: string;
+            };
+            if (!res.ok || !json.success) {
+                throw new Error(json.error || `Failed to update publication status (${res.status}).`);
+            }
+            setExams((prev) =>
+                prev.map((e) =>
+                    e.id === selectedExamObj.id ? { ...e, is_published: nextStatus } : e
+                )
+            );
+            invalidateMasterCache("exams");
+            toast.success(
+                nextStatus
+                    ? `"${selectedExamObj.name}" results published.`
+                    : `"${selectedExamObj.name}" results unpublished.`
+            );
+        } catch (err: unknown) {
+            toast.error(err instanceof Error ? err.message : "Failed to update publication status.");
+        } finally {
+            setTogglingPublish(false);
+            setPublishConfirmOpen(false);
+        }
+    };
+
     return (
         <div className="space-y-6">
             <PageHeader
                 icon={ChartBar}
                 title={ROUTE_TERMINOLOGY["/results"].title}
-                actions={
-                    <Button asChild variant="outline" size="sm" className="min-h-[44px] sm:min-h-0 gap-1.5 rounded-[var(--r-md)]">
-                        <Link
-                            href={
-                                selectedExam && selectedExam !== FINAL_RESULT_ID
-                                    ? `/results/publish?examId=${encodeURIComponent(selectedExam)}`
-                                    : "/results/publish"
-                            }
-                        >
-                            <Megaphone size={14} className="text-primary" /> Publish results
-                        </Link>
-                    </Button>
-                }
             />
 
             {loadError && (
@@ -1992,11 +2064,15 @@ export default function ResultsPage() {
 
                 <div className="mt-4 pt-4 border-t border-border flex items-center justify-between flex-wrap gap-3">
                     <div className="flex items-center gap-2 flex-wrap">
-                        <p className="text-xs text-muted-foreground">
-                            {batchProgress
-                                ? `Computing class ${batchProgress.current} of ${batchProgress.total}...`
-                                : "Pick a class and exam to see results and GPA."}
-                        </p>
+                        {batchProgress ? (
+                            <p className="text-xs text-muted-foreground">
+                                Computing class {batchProgress.current} of {batchProgress.total}...
+                            </p>
+                        ) : !generated ? (
+                            <p className="text-xs text-muted-foreground">
+                                Pick a class and exam to generate results.
+                            </p>
+                        ) : null}
                         {selectedExamObj && (
                             <Badge
                                 variant="outline"
@@ -2026,6 +2102,22 @@ export default function ResultsPage() {
                             <Calculator size={16} strokeWidth={1.75} />
                             {savingToDb && !batchProgress ? "Saving results..." : "Save & finalize results"}
                         </Button>
+                        {selectedExamObj && !isFinal && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setPublishConfirmOpen(true)}
+                                disabled={processing || togglingPublish}
+                                className="gap-1.5 w-full sm:w-auto"
+                            >
+                                <Megaphone size={14} strokeWidth={1.75} />
+                                {togglingPublish
+                                    ? "Updating..."
+                                    : selectedExamObj.is_published
+                                        ? "Unpublish"
+                                        : "Publish"}
+                            </Button>
+                        )}
                     </div>
                 </div>
             </div>
@@ -2058,10 +2150,17 @@ export default function ResultsPage() {
 
             {isFinal && (
                 <Card className="bg-surface-sunken">
-                    <CardContent className="py-3 px-4">
-                        <p className="text-xs text-muted-foreground font-medium">
-                            <strong className="text-foreground">Annual Combined Result Weighting:</strong> 1st Semester (25%) + 2nd Semester (25%) + 3rd Semester (50%)
+                    <CardContent className="py-3 px-4 flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-muted-foreground font-medium tabular-nums">
+                            <strong className="text-foreground">Annual Combined Result Weighting:</strong>{" "}
+                            {formatSemesterWeightsSummary(schoolInfo?.semester_weights, semesterTerms)}
                         </p>
+                        <Link
+                            href="/settings?tab=academic"
+                            className="text-xs font-medium text-[var(--link)] hover:text-primary underline-offset-2 hover:underline"
+                        >
+                            Edit in Settings
+                        </Link>
                     </CardContent>
                 </Card>
             )}
@@ -2346,13 +2445,13 @@ export default function ResultsPage() {
                     </div>
                     {reportStudent && (
                         <div className="w-full overflow-x-auto p-3 sm:p-5 bg-surface-sunken">
-                            {reportPreviewHtml ? (
-                                <div
-                                    className="pd-page pd-ms-preview-host min-w-[680px] w-full bg-white text-[#090D16] border border-border rounded-xl shadow-[var(--shadow-card)] mx-auto p-3 sm:p-5 [--p-paper:#ffffff] [--p-ink:#090D16] [--p-ink-2:#111827] [--p-ink-3:#1E293B] [--p-fill:#E2E8F0] [--p-fill-2:#CBD5E1] [--p-hair:#1E293B] [--p-border:#1E293B] [--p-table-border:#1E293B] [--p-rule:#0F172A] [--p-accent:#3B49DF] [--p-danger:#B91C1C]"
-                                    style={{ maxWidth: "740px" }}
-                                    dangerouslySetInnerHTML={{
-                                        __html: reportPreviewHtml,
-                                    }}
+                            {reportPrintHtml ? (
+                                <iframe
+                                    title="Marksheet preview"
+                                    srcDoc={reportPrintHtml}
+                                    sandbox=""
+                                    className="block w-full min-w-[680px] h-[78vh] min-h-[760px] bg-white border border-border rounded-xl shadow-[var(--shadow-card)] mx-auto"
+                                    style={{ maxWidth: "780px" }}
                                 />
                             ) : (
                                 <div className="py-12 text-center text-sm text-text-muted">
@@ -2371,6 +2470,27 @@ export default function ResultsPage() {
                     title={printPreview.title}
                     html={printPreview.html}
                     landscape={printPreview.landscape}
+                />
+            )}
+
+            {selectedExamObj && (
+                <ConfirmDialog
+                    open={publishConfirmOpen}
+                    onOpenChange={setPublishConfirmOpen}
+                    title={
+                        selectedExamObj.is_published
+                            ? `Unpublish "${selectedExamObj.name}"?`
+                            : `Publish "${selectedExamObj.name}"?`
+                    }
+                    description={
+                        selectedExamObj.is_published
+                            ? "Guardians and students will no longer see these results in the portal until published again."
+                            : "Finalized results for this exam will become visible on the Guardian Portal and a notice will be posted."
+                    }
+                    confirmLabel={selectedExamObj.is_published ? "Unpublish" : "Publish"}
+                    variant={selectedExamObj.is_published ? "destructive" : "default"}
+                    loading={togglingPublish}
+                    onConfirm={() => void handleToggleExamPublish()}
                 />
             )}
         </div>

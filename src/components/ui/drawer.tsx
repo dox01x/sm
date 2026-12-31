@@ -43,7 +43,7 @@ function DrawerOverlay({
     <DialogPrimitive.Overlay
       data-slot="drawer-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/60 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 duration-150",
+        "fixed inset-0 z-50 bg-black/60 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 duration-120",
         className
       )}
       {...props}
@@ -119,7 +119,7 @@ function DrawerBody({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="drawer-body"
-      className={cn("flex-1 overflow-y-auto thin-scrollbar px-6 py-5", className)}
+      className={cn("flex-1 overflow-y-auto overscroll-y-contain thin-scrollbar px-6 py-5", className)}
       {...props}
     />
   );

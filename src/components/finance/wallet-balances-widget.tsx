@@ -12,7 +12,6 @@ import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -239,12 +238,9 @@ export function WalletBalancesWidget({
       )}
 
       <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
-        <DialogContent>
+        <DialogContent aria-describedby={undefined}>
           <DialogHeader>
             <DialogTitle>Move money between wallets</DialogTitle>
-            <DialogDescription>
-              Record an internal transfer such as depositing cash into the bank account.
-            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <div className="grid grid-cols-2 gap-3">

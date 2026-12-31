@@ -24,6 +24,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Users, Plus, Search, Pencil, Trash2, Printer, AlertCircle, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 import dynamic from "next/dynamic";
@@ -244,7 +245,7 @@ export default function TeachersPage() {
     <div className="space-y-6 min-w-0">
       <PageHeader
         icon={Users}
-        title="Faculty & Teachers"
+        title={ROUTE_TERMINOLOGY["/teachers"].title}
         actions={
           <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
             <Button

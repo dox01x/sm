@@ -130,15 +130,17 @@ export async function reconcileSinglePayment(
   if (queryRes.status === "SUCCESS" && queryRes.verified) {
     // Defense-in-depth: authoritative gateway responses must explicitly bind order_id and amount_paid.
     if (!queryRes.order_id || queryRes.order_id.trim() !== order.order_id) {
-      await supabase
-        .from("payment_orders")
-        .update({
-          status: "VERIFICATION_REQUIRED",
-          failure_reason: "Gateway order ID missing or mismatch — manual review required",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("order_id", orderId)
-        .eq("status", order.status);
+      if (!options?.fromUntrustedCallback) {
+        await supabase
+          .from("payment_orders")
+          .update({
+            status: "VERIFICATION_REQUIRED",
+            failure_reason: "Gateway order ID missing or mismatch — manual review required",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("order_id", orderId)
+          .eq("status", order.status);
+      }
       throw new PaymentError(
         "INVALID_SIGNATURE",
         `Gateway order ID ${queryRes.order_id || "missing"} does not match expected order ${order.order_id}`
@@ -157,15 +159,17 @@ export async function reconcileSinglePayment(
       !gatewayCurrency ||
       gatewayCurrency !== expectedCurrency
     ) {
-      await supabase
-        .from("payment_orders")
-        .update({
-          status: "VERIFICATION_REQUIRED",
-          failure_reason: "Gateway amount or currency mismatch — manual review required",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("order_id", orderId)
-        .eq("status", order.status);
+      if (!options?.fromUntrustedCallback) {
+        await supabase
+          .from("payment_orders")
+          .update({
+            status: "VERIFICATION_REQUIRED",
+            failure_reason: "Gateway amount or currency mismatch — manual review required",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("order_id", orderId)
+          .eq("status", order.status);
+      }
       throw new PaymentError(
         "AMOUNT_MISMATCH",
         `Gateway amount/currency mismatch for order ${order.order_id}`

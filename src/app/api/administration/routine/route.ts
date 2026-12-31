@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
     try {
-        const auth = await requireRole(["super_admin", "admin"]);
+        const auth = await requireRole(["super_admin", "admin", "class_teacher", "subject_teacher"]);
         if (auth instanceof NextResponse) return auth;
         const { supabase } = auth;
 

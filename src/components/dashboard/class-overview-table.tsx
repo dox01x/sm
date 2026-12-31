@@ -19,6 +19,7 @@ import type { DashboardData } from "./types";
 interface ClassOverviewTableProps {
   role: string;
   canViewFinance: boolean;
+  canViewAttendance?: boolean;
   selectedClassId?: string;
   students: DashboardData["students"];
   attendance: DashboardData["attendance"];
@@ -46,6 +47,7 @@ type SortDir = "asc" | "desc";
 export function ClassOverviewTable({
   role,
   canViewFinance,
+  canViewAttendance = true,
   selectedClassId,
   students,
   attendance,
@@ -91,10 +93,12 @@ export function ClassOverviewTable({
     () =>
       baseRows.filter(
         (r) =>
-          (r.attendanceRate !== null && r.attendanceRate < 75) ||
+          (canViewAttendance &&
+            r.attendanceRate !== null &&
+            r.attendanceRate < 75) ||
           (canViewFinance && r.due > 0)
       ).length,
-    [baseRows, canViewFinance]
+    [baseRows, canViewAttendance, canViewFinance]
   );
 
   const rows = useMemo(() => {
@@ -102,7 +106,9 @@ export function ClassOverviewTable({
       focusOnly && attentionCount > 0
         ? baseRows.filter(
             (r) =>
-              (r.attendanceRate !== null && r.attendanceRate < 75) ||
+              (canViewAttendance &&
+                r.attendanceRate !== null &&
+                r.attendanceRate < 75) ||
               (canViewFinance && r.due > 0)
           )
         : baseRows;
@@ -130,7 +136,7 @@ export function ClassOverviewTable({
     });
 
     return sorted;
-  }, [baseRows, focusOnly, attentionCount, canViewFinance, sortKey, sortDir]);
+  }, [baseRows, focusOnly, attentionCount, canViewAttendance, canViewFinance, sortKey, sortDir]);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -280,39 +286,43 @@ export function ClassOverviewTable({
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] tabular-nums">
-                      <span
-                        className={
-                          isLowAtt
-                            ? "font-medium text-[var(--warning-text)]"
-                            : "text-text-secondary"
-                        }
-                      >
-                        {attLabel}:{" "}
-                        {row.attendanceRate !== null
-                          ? `${row.attendanceRate}% (${row.attendancePresent}/${row.attendanceTotal})`
-                          : "Not marked"}
-                      </span>
-                      {canViewFinance && (
-                        <span
-                          className={
-                            row.due > 0
-                              ? "font-medium text-[var(--warning-text)]"
-                              : row.studentCount === 0 || row.expected === 0
-                                ? "text-text-muted"
-                                : "font-medium text-[var(--success-text)]"
-                          }
-                        >
-                          {row.due > 0
-                            ? `Due BDT ${row.due.toLocaleString()}`
-                            : row.studentCount === 0
-                              ? "Due —"
-                              : row.expected > 0
-                                ? "Settled"
-                                : "No fee set"}
-                        </span>
-                      )}
-                    </div>
+                    {(canViewAttendance || canViewFinance) && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] tabular-nums">
+                        {canViewAttendance && (
+                          <span
+                            className={
+                              isLowAtt
+                                ? "font-medium text-[var(--warning-text)]"
+                                : "text-text-secondary"
+                            }
+                          >
+                            {attLabel}:{" "}
+                            {row.attendanceRate !== null
+                              ? `${row.attendanceRate}% (${row.attendancePresent}/${row.attendanceTotal})`
+                              : "Not marked"}
+                          </span>
+                        )}
+                        {canViewFinance && (
+                          <span
+                            className={
+                              row.due > 0
+                                ? "font-medium text-[var(--warning-text)]"
+                                : row.studentCount === 0 || row.expected === 0
+                                  ? "text-text-muted"
+                                  : "font-medium text-[var(--success-text)]"
+                            }
+                          >
+                            {row.due > 0
+                              ? `Due BDT ${row.due.toLocaleString()}`
+                              : row.studentCount === 0
+                                ? "Due —"
+                                : row.expected > 0
+                                  ? "Settled"
+                                  : "No fee set"}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -361,25 +371,27 @@ export function ClassOverviewTable({
                         {renderSortIcon("students")}
                       </button>
                     </th>
-                    <th
-                      className="px-4 text-[12.5px] font-semibold text-text-muted text-right"
-                      aria-sort={
-                        sortKey === "attendance"
-                          ? sortDir === "asc"
-                            ? "ascending"
-                            : "descending"
-                          : "none"
-                      }
-                    >
-                      <button
-                        type="button"
-                        onClick={() => handleSort("attendance")}
-                        className="inline-flex items-center justify-end gap-1 ml-auto hover:text-foreground transition-colors cursor-pointer"
+                    {canViewAttendance && (
+                      <th
+                        className="px-4 text-[12.5px] font-semibold text-text-muted text-right"
+                        aria-sort={
+                          sortKey === "attendance"
+                            ? sortDir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none"
+                        }
                       >
-                        <span>{attLabel}</span>
-                        {renderSortIcon("attendance")}
-                      </button>
-                    </th>
+                        <button
+                          type="button"
+                          onClick={() => handleSort("attendance")}
+                          className="inline-flex items-center justify-end gap-1 ml-auto hover:text-foreground transition-colors cursor-pointer"
+                        >
+                          <span>{attLabel}</span>
+                          {renderSortIcon("attendance")}
+                        </button>
+                      </th>
+                    )}
                     {canViewFinance && (
                       <th
                         className="px-6 text-[12.5px] font-semibold text-text-muted text-right"
@@ -470,23 +482,25 @@ export function ClassOverviewTable({
                           </div>
                         </td>
 
-                        <td className="px-4 text-[13.5px] text-right tabular-nums whitespace-nowrap">
-                          {row.attendanceRate !== null ? (
-                            <span
-                              title={`${row.attendancePresent}/${row.attendanceTotal} present`}
-                              className={cn(
-                                "font-semibold",
-                                isLowAtt
-                                  ? "text-[var(--warning-text)]"
-                                  : "text-foreground"
-                              )}
-                            >
-                              {row.attendanceRate}%
-                            </span>
-                          ) : (
-                            <span className="text-text-muted">—</span>
-                          )}
-                        </td>
+                        {canViewAttendance && (
+                          <td className="px-4 text-[13.5px] text-right tabular-nums whitespace-nowrap">
+                            {row.attendanceRate !== null ? (
+                              <span
+                                title={`${row.attendancePresent}/${row.attendanceTotal} present`}
+                                className={cn(
+                                  "font-semibold",
+                                  isLowAtt
+                                    ? "text-[var(--warning-text)]"
+                                    : "text-foreground"
+                                )}
+                              >
+                                {row.attendanceRate}%
+                              </span>
+                            ) : (
+                              <span className="text-text-muted">—</span>
+                            )}
+                          </td>
+                        )}
 
                         {canViewFinance && (
                           <td className="px-6 text-[13.5px] text-right tabular-nums whitespace-nowrap">

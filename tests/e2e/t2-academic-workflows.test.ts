@@ -46,7 +46,6 @@ const TEACHER_1_ID = "77777777-0000-4000-8000-000000000001";
 const TEACHER_2_ID = "77777777-0000-4000-8000-000000000002";
 const ROOM_1_ID = "88888888-0000-4000-8000-000000000001";
 const ROOM_2_ID = "88888888-0000-4000-8000-000000000002";
-const ROUTINE_1_ID = "99999999-0000-4000-8000-000000000001";
 
 function installPromotionRpcs(state: MockHarnessState): void {
   state.rpcHandlers.preview_yearly_promotion = (_args, st) => {
@@ -806,48 +805,6 @@ registerE2ETest({
   },
 });
 
-// T1-F5-04
-registerE2ETest({
-  id: "T1-F5-04",
-  name: "POST /api/administration/teacher-shift creates leave request, proxy assignments, and increments proxy_count",
-  tier: 1,
-  feature: "F5",
-  suite: SUITE,
-  kind: "baseline",
-  async run() {
-    await seedAcademicWorld();
-    setActiveActor({ id: ADMIN_ID, email: "admin@school.test" }, "admin");
-    const { POST } = await loadAppModule<{ POST: (r: Request) => Promise<Response> }>(
-      "src/app/api/administration/teacher-shift/route.ts"
-    );
-
-    const res = await POST(
-      makeNextRequest("/api/administration/teacher-shift", {
-        method: "POST",
-        body: {
-          type: "leave",
-          teacher_id: TEACHER_1_ID,
-          start_date: "2026-11-24",
-          end_date: "2026-11-25",
-          reason: "Medical leave",
-          proxies: [
-            {
-              routine_id: ROUTINE_1_ID,
-              date: "2026-11-24",
-              proxy_teacher_id: TEACHER_2_ID,
-            },
-          ],
-        },
-      })
-    );
-    assert.equal(res.status, 201);
-    assert.equal(getHarnessState().tables.leave_requests.length, 1);
-    assert.equal(getHarnessState().tables.proxy_assignments.length, 1);
-    const t2 = getHarnessState().tables.teachers.find((t) => t.id === TEACHER_2_ID);
-    assert.equal(t2?.proxy_count, 2);
-  },
-});
-
 // T1-F5-05
 registerE2ETest({
   id: "T1-F5-05",
@@ -1274,55 +1231,6 @@ registerE2ETest({
       })
     );
     assert.equal(res.status, 400, "Invalid UUID promotion_log_id must return 400 before hitting RPC");
-  },
-});
-
-// T2-F5-05 (REMEDIATION M1)
-registerE2ETest({
-  id: "T2-F5-05",
-  name: "POST /api/administration/teacher-shift (type=leave) rolls back atomically on proxy_assignments failure",
-  tier: 2,
-  feature: "F5",
-  suite: SUITE,
-  kind: "remediation",
-  milestone: "M1",
-  async run() {
-    const state = await seedAcademicWorld();
-    setActiveActor({ id: ADMIN_ID, email: "admin@school.test" }, "admin");
-    state.faults.push({
-      table: "proxy_assignments",
-      op: "insert",
-      message: "Simulated constraint failure on proxy_assignments",
-    });
-
-    const { POST } = await loadAppModule<{ POST: (r: Request) => Promise<Response> }>(
-      "src/app/api/administration/teacher-shift/route.ts"
-    );
-    const res = await POST(
-      makeNextRequest("/api/administration/teacher-shift", {
-        method: "POST",
-        body: {
-          type: "leave",
-          teacher_id: TEACHER_1_ID,
-          start_date: "2026-11-24",
-          end_date: "2026-11-25",
-          reason: "Emergency",
-          proxies: [
-            {
-              routine_id: ROUTINE_1_ID,
-              date: "2026-11-24",
-              proxy_teacher_id: TEACHER_2_ID,
-            },
-          ],
-        },
-      })
-    );
-    assert.equal(res.status, 500, "Leave creation must fail with 500 when proxy insert fails");
-    assert.equal(
-      getHarnessState().tables.leave_requests.length,
-      0,
-      "No orphan leave_requests row may remain after proxy failure"
-    );
   },
 });
 

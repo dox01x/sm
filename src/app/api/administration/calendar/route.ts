@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { invalidatePublicNoticesCache } from "@/lib/supabase/public-notices";
+import { isUuid } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +17,7 @@ const eventSchema = z.object({
   is_all_day: z.boolean().default(true),
   start_time: z.string().optional().nullable(),
   end_time: z.string().optional().nullable(),
-  color: z.string().trim().max(24).default("#3B49DF"),
+  color: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, "Color must be a 6-digit hex code").default("#3B49DF"),
   description: z.string().trim().max(1000).optional().nullable(),
   auto_publish_notice: z.boolean().default(false),
 });
@@ -54,12 +55,19 @@ async function logCalendarActivity(
 }
 
 export async function GET(req: Request) {
-  const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher", "accountant"]);
+  const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher", "subject_teacher", "accountant"]);
   if (auth instanceof NextResponse) return auth;
 
   const url = new URL(req.url);
   const year = Number.parseInt(url.searchParams.get("year") || String(new Date().getFullYear()), 10);
   const month = Number.parseInt(url.searchParams.get("month") || String(new Date().getMonth() + 1), 10);
+
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) {
+    return NextResponse.json({ error: "Invalid year parameter (must be 2000-2100)" }, { status: 400 });
+  }
+  if (!Number.isInteger(month) || month < 1 || month > 12) {
+    return NextResponse.json({ error: "Invalid month parameter (must be 1-12)" }, { status: 400 });
+  }
 
   const monthStart = `${year}-${String(month).padStart(2, "0")}-01`;
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -164,6 +172,9 @@ export async function PUT(req: Request) {
     return NextResponse.json({ error: "Valid event ID and fields are required" }, { status: 400 });
   }
   const ev = parsed.data;
+  if (ev.end_date < ev.start_date) {
+    return NextResponse.json({ error: "End date cannot be earlier than start date" }, { status: 400 });
+  }
   const db = auth.supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
   const { data, error } = await db
@@ -205,8 +216,8 @@ export async function DELETE(req: Request) {
   if (auth instanceof NextResponse) return auth;
 
   const body = (await req.json().catch(() => null)) as { id?: string } | null;
-  if (!body?.id) {
-    return NextResponse.json({ error: "Event ID is required" }, { status: 400 });
+  if (!body?.id || !isUuid(body.id)) {
+    return NextResponse.json({ error: "Valid event ID is required" }, { status: 400 });
   }
   const db = auth.supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const { error } = await db.from("academic_calendar_events").delete().eq("id", body.id);

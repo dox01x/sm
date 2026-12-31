@@ -31,7 +31,6 @@ import {
   SURFACE_ALERT_DANGER,
   SURFACE_MASTHEAD_OUTLINE,
 } from "@/components/ui/surface";
-import { KpiStrip, type KpiStripItem } from "@/components/ui/kpi-strip";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -805,63 +804,6 @@ export default function StudentDetailPage({
     }
   };
 
-  const attendanceKpiItems: KpiStripItem[] = [
-    {
-      id: "att-present",
-      label: "Present",
-      value: attendanceSummary.present,
-      badge: {
-        text: "Days attended",
-        tone: attendanceSummary.present > 0 ? "success" : "neutral",
-      },
-      primaryFact: `${attendanceSummary.total} recorded days`,
-    },
-    {
-      id: "att-absent",
-      label: "Absent",
-      value: attendanceSummary.absent,
-      badge: {
-        text:
-          attendanceSummary.total === 0
-            ? "No records yet"
-            : attendanceSummary.absent > 0
-              ? "Missed days"
-              : "Zero absences",
-        tone:
-          attendanceSummary.total === 0
-            ? "neutral"
-            : attendanceSummary.absent > 0
-              ? "danger"
-              : "success",
-      },
-      primaryFact:
-        attendanceSummary.late > 0
-          ? `${attendanceSummary.late} late arrival${attendanceSummary.late === 1 ? "" : "s"}`
-          : "Daily roll call status",
-    },
-    {
-      id: "att-rate",
-      label: "Attendance rate",
-      value: attendanceSummary.total === 0 ? "—" : attendanceSummary.percentage,
-      unit: attendanceSummary.total === 0 ? undefined : "%",
-      badge: {
-        text:
-          attendanceSummary.total === 0
-            ? "No records yet"
-            : attendanceSummary.percentage >= 75
-              ? "On track"
-              : "Low",
-        tone:
-          attendanceSummary.total === 0
-            ? "neutral"
-            : attendanceSummary.percentage >= 75
-              ? "success"
-              : "warning",
-      },
-      primaryFact: "Minimum target 75%",
-    },
-  ];
-
   const normalizedStatus = normalizeStudentStatus(student.status);
   const statusMeta = getStudentStatusMeta(normalizedStatus);
   const canManageStatus =
@@ -1306,7 +1248,21 @@ export default function StudentDetailPage({
         </TabsContent>
 
         <TabsContent value="attendance" className="space-y-4">
-          <KpiStrip items={attendanceKpiItems} columns={3} ariaLabel="Student attendance summary" />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-text-secondary tabular-nums px-1">
+            <span>Present: <strong className="font-semibold text-foreground">{attendanceSummary.present}</strong></span>
+            <span aria-hidden="true" className="text-text-muted">·</span>
+            <span>Absent: <strong className="font-semibold text-foreground">{attendanceSummary.absent}</strong></span>
+            {attendanceSummary.late > 0 && (
+              <>
+                <span aria-hidden="true" className="text-text-muted">·</span>
+                <span>Late: <strong className="font-semibold text-foreground">{attendanceSummary.late}</strong></span>
+              </>
+            )}
+            <span aria-hidden="true" className="text-text-muted">·</span>
+            <span>
+              Rate: <strong className="font-semibold text-foreground">{attendanceSummary.total === 0 ? "—" : `${attendanceSummary.percentage}%`}</strong>
+            </span>
+          </div>
 
           <Card>
             <CardContent className="p-5 sm:p-6">

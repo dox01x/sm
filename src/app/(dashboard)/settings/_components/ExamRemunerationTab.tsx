@@ -152,14 +152,9 @@ export function ExamRemunerationTab({
       {/* Section 1: Invigilation duty and guest roster */}
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className={SURFACE_SECTION_TITLE}>
-              Invigilation duty and guest roster
-            </h2>
-            <p className="text-[13.5px] text-text-secondary mt-1">
-              Pay per duty and outside teachers shown on duty lists and pay slips.
-            </p>
-          </div>
+          <h2 className={SURFACE_SECTION_TITLE}>
+            Invigilation duty and guest roster
+          </h2>
           <Badge variant="neutral" className="tabular-nums">
             {guestInvigilators.length}{" "}
             {guestInvigilators.length === 1 ? "guest" : "guests"}
@@ -167,18 +162,13 @@ export function ExamRemunerationTab({
         </div>
 
         {/* Standard rate row */}
-        <div className="px-5 sm:px-6 py-5 border-b border-border grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] gap-4 items-start">
-          <div className="space-y-1">
-            <Label
-              htmlFor="exam-duty-rate"
-              className="text-[14px] font-semibold text-foreground"
-            >
-              Standard rate per duty
-            </Label>
-            <p className="text-[13px] text-text-secondary leading-relaxed">
-              Multiplies by teacher duty counts on the Total Duty List and payment vouchers.
-            </p>
-          </div>
+        <div className="px-5 sm:px-6 py-5 border-b border-border grid grid-cols-1 md:grid-cols-[260px_minmax(0,1fr)] gap-4 items-center">
+          <Label
+            htmlFor="exam-duty-rate"
+            className="text-[14px] font-semibold text-foreground"
+          >
+            Standard rate per duty
+          </Label>
           <div className="relative w-full md:max-w-xs">
             <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[13px] font-semibold text-text-muted">
               BDT
@@ -198,14 +188,9 @@ export function ExamRemunerationTab({
 
         {/* Guest invigilators form & table */}
         <div className="px-5 sm:px-6 py-5 space-y-4">
-          <div className="space-y-1">
-            <h3 className="text-[14px] font-semibold text-foreground">
-              Guest and external invigilators
-            </h3>
-            <p className="text-[13px] text-text-secondary">
-              Add external teachers here; additions and removals save immediately.
-            </p>
-          </div>
+          <h3 className="text-[14px] font-semibold text-foreground">
+            Guest and external invigilators
+          </h3>
 
           <form
             onSubmit={(e) => {
@@ -762,32 +747,22 @@ export function ExamRemunerationTab({
       {/* Section 3: Oral subjects billing policy */}
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className={SURFACE_SECTION_TITLE}>
-              Oral subjects billing policy
-            </h2>
-            <p className="text-[13.5px] text-text-secondary mt-1">
-              Control whether oral and viva subjects count toward paper checking and recheck bills.
-            </p>
-          </div>
+          <h2 className={SURFACE_SECTION_TITLE}>
+            Oral subjects billing policy
+          </h2>
           <Badge variant={includeOralInBill ? "success" : "neutral"}>
             {includeOralInBill ? "Included in bills" : "Excluded from bills"}
           </Badge>
         </div>
 
         {/* Toggle row */}
-        <div className="px-5 sm:px-6 py-5 border-b border-border flex items-start justify-between gap-4">
-          <div className="space-y-1 max-w-2xl">
-            <Label
-              htmlFor="oral-in-bill-switch"
-              className="text-[14px] font-semibold text-foreground cursor-pointer"
-            >
-              Include oral subjects in checking and recheck bills
-            </Label>
-            <p className="text-[13.5px] text-text-secondary leading-relaxed">
-              When on, oral subjects are included in paper checking pay. When off, they are left out.
-            </p>
-          </div>
+        <div className="px-5 sm:px-6 py-5 border-b border-border flex items-center justify-between gap-4">
+          <Label
+            htmlFor="oral-in-bill-switch"
+            className="text-[14px] font-semibold text-foreground cursor-pointer"
+          >
+            Include oral subjects in checking and recheck bills
+          </Label>
           <Switch
             id="oral-in-bill-switch"
             aria-label="Include oral subjects in checking and recheck bills"

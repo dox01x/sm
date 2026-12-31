@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const auth = await requireRole(["super_admin", "admin", "exam_controller", "accountant"]);
+    const auth = await requireRole(["super_admin", "admin", "exam_controller", "accountant", "class_teacher"]);
     if (auth instanceof NextResponse) return auth;
 
     const includeFinance = ["super_admin", "admin", "accountant"].includes(auth.role);

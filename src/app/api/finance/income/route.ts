@@ -46,13 +46,18 @@ export async function GET(request: Request) {
     }
 
     const { data: rawData, error } = await fetchAllPages<IncomeEntry>((rangeFrom, rangeTo) => {
-      let query = supabase.from('income_entries').select('*');
+      let query = supabase
+        .from('income_entries')
+        .select('id, category, amount, description, received_from, payment_method, received_by, income_date, academic_year, month, year, reference_type, reference_id, created_at');
 
       if (category) query = query.eq('category', category);
       if (parsedMonth !== null) query = query.eq('month', parsedMonth);
       if (parsedYear !== null) query = query.eq('year', parsedYear);
       if (from) query = query.gte('income_date', from);
       if (to) query = query.lte('income_date', to);
+      if (type === 'manual') {
+        query = query.or('reference_type.is.null,reference_type.eq.,reference_type.eq.manual');
+      }
 
       return query
         .order('income_date', { ascending: false })
@@ -64,10 +69,7 @@ export async function GET(request: Request) {
     });
     if (error) throw error;
 
-    let data = rawData || [];
-    if (type === 'manual') {
-      data = data.filter((i) => !i.reference_type || i.reference_type === 'manual');
-    }
+    const data = rawData || [];
 
     return NextResponse.json({ success: true, data } as ApiResponse<IncomeEntry[]>);
   } catch (error: unknown) {
@@ -131,11 +133,29 @@ export async function POST(request: Request) {
       .single();
 
     if (res1.error || !res1.data) {
+      if (res1.error?.code === '22023') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Daily cash register for this date is locked. Unlock it before adding entries.',
+          },
+          { status: 409 }
+        );
+      }
       const res2 = await supabase
         .from('income_entries')
         .insert(insertPayload)
         .select('*')
         .single();
+      if (res2.error?.code === '22023') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Daily cash register for this date is locked. Unlock it before adding entries.',
+          },
+          { status: 409 }
+        );
+      }
       if (res2.error || !res2.data) throw res2.error || new Error('Failed to create income entry');
       data = res2.data as unknown as IncomeEntry;
     } else {
@@ -167,7 +187,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const auth = await requireRole(['super_admin', 'admin', 'accountant']);
+    const auth = await requireRole(['super_admin', 'admin']);
     if (auth instanceof NextResponse) return auth;
     const { user, supabase } = auth;
 
@@ -211,8 +231,30 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const { error: delErr } = await supabase.from('income_entries').delete().eq('id', id);
-    if (delErr) throw delErr;
+    const { data: deletedRow, error: delErr } = await supabase
+      .from('income_entries')
+      .delete()
+      .eq('id', id)
+      .select('id')
+      .maybeSingle();
+    if (delErr) {
+      if (delErr.code === '22023') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'Daily cash register for this date is locked. Unlock it before deleting entries.',
+          },
+          { status: 409 }
+        );
+      }
+      throw delErr;
+    }
+    if (!deletedRow) {
+      return NextResponse.json(
+        { success: false, error: 'Income entry could not be deleted or was not found' },
+        { status: 404 }
+      );
+    }
 
     // Audit Log
     await writeFinanceAuditLog(

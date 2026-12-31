@@ -130,11 +130,14 @@ export async function generateSlipNumber(
  */
 export function formatCurrency(amount: number | string | null | undefined, includeSymbol: boolean = true): string {
   const num = roundCurrency(amount);
-  const formatted = num.toLocaleString('en-US', {
+  const absFormatted = Math.abs(num).toLocaleString('en-US', {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
-  return includeSymbol ? `BDT ${formatted}` : formatted;
+  if (num < 0) {
+    return includeSymbol ? `-BDT ${absFormatted}` : `-${absFormatted}`;
+  }
+  return includeSymbol ? `BDT ${absFormatted}` : absFormatted;
 }
 
 export function formatTaka(amount: number | string | null | undefined): string {

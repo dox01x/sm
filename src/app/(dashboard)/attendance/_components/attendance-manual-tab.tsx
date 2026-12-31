@@ -1,5 +1,6 @@
 "use client";
 
+import type { MutableRefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -32,7 +33,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
-import { KpiStrip } from "@/components/ui/kpi-strip";
 import { SaveChangesBar } from "@/components/ui/save-changes-bar";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
@@ -48,6 +48,7 @@ import {
     SURFACE_CARD,
     SURFACE_MASTHEAD_OUTLINE,
 } from "@/components/ui/surface";
+import { RubberBandScroll } from "@/components/motion/ux-primitives";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
@@ -96,11 +97,13 @@ interface EditState {
 type Props = {
     filters: AttendanceFilterState;
     selectedDay: number;
+    workingDays?: string[] | null;
     onYearMonthChange: (year: number, month: number) => void;
     onDateSelect: (isoDate: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
     onSaveComplete?: () => void;
     onOpenQrScanner?: () => void;
+    saveHandlerRef?: MutableRefObject<(() => Promise<boolean>) | null>;
 };
 
 const WEEKDAY_SHORT = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"] as const;
@@ -113,6 +116,30 @@ const WEEKDAY_LONG = [
     "Friday",
     "Saturday",
 ] as const;
+
+const DEFAULT_WEEKLY_OFF_DAYS = new Set<number>([5]);
+
+function resolveWeeklyOffDays(workingDays?: readonly string[] | null): Set<number> {
+    if (!workingDays || workingDays.length === 0) return DEFAULT_WEEKLY_OFF_DAYS;
+    const normalized = new Set(
+        workingDays.map((d) => d.trim().toLowerCase()).filter(Boolean)
+    );
+    const workingIndices = new Set<number>();
+    WEEKDAY_LONG.forEach((dayName, idx) => {
+        if (
+            normalized.has(dayName.toLowerCase()) ||
+            normalized.has(dayName.slice(0, 3).toLowerCase())
+        ) {
+            workingIndices.add(idx);
+        }
+    });
+    if (workingIndices.size === 0) return DEFAULT_WEEKLY_OFF_DAYS;
+    const offDays = new Set<number>();
+    for (let i = 0; i < 7; i++) {
+        if (!workingIndices.has(i)) offDays.add(i);
+    }
+    return offDays;
+}
 
 function getDaysInMonth(year: number, month: number): number {
     return new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -160,11 +187,13 @@ function buildAttendanceGrid(
 export function AttendanceManualTab({
     filters,
     selectedDay,
+    workingDays: workingDaysProp,
     onYearMonthChange,
     onDateSelect,
     onDirtyChange,
     onSaveComplete,
     onOpenQrScanner,
+    saveHandlerRef,
 }: Props) {
     const supabase = useMemo(() => createClient(), []);
     const queryClient = useQueryClient();
@@ -206,6 +235,31 @@ export function AttendanceManualTab({
         setEditState({ scopeKey, overrides: new Map() });
     }, [scopeKey]);
 
+    const workingDaysQuery = useQuery<string[] | null>({
+        queryKey: ["routine-working-days"],
+        enabled: workingDaysProp === undefined,
+        staleTime: 5 * 60 * 1000,
+        queryFn: async () => {
+            const { data, error } = await supabase
+                .from("routine_settings")
+                .select("working_days")
+                .limit(1)
+                .maybeSingle();
+            if (error || !data?.working_days) return null;
+            return Array.isArray(data.working_days) ? data.working_days : null;
+        },
+    });
+
+    const weeklyOffDays = useMemo(
+        () =>
+            resolveWeeklyOffDays(
+                workingDaysProp !== undefined
+                    ? workingDaysProp
+                    : workingDaysQuery.data
+            ),
+        [workingDaysProp, workingDaysQuery.data]
+    );
+
     const rosterQueryKey = useMemo(
         () =>
             queryKeys.attendanceRoster(
@@ -233,9 +287,9 @@ export function AttendanceManualTab({
                         .eq("section_id", selectedSection)
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
-                        data: Student[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: Student[] | null;
+                            error: PostgrestError | null;
+                        }>
                 );
 
             const [initialStudentsRes, attRes] = await Promise.all([
@@ -251,9 +305,9 @@ export function AttendanceManualTab({
                         .order("att_date", { ascending: true })
                         .order("id", { ascending: true })
                         .range(from, to) as unknown as PromiseLike<{
-                        data: AttRecordRow[] | null;
-                        error: PostgrestError | null;
-                    }>
+                            data: AttRecordRow[] | null;
+                            error: PostgrestError | null;
+                        }>
                 ),
             ]);
 
@@ -416,12 +470,40 @@ export function AttendanceManualTab({
         [grid, applyEdits, isFutureDay]
     );
 
+    const [lastMarkedKey, setLastMarkedKey] = useState<string | null>(null);
+    const markPulseTimerRef = useRef<number | null>(null);
+
+    const flashMarkedPill = useCallback((key: string) => {
+        if (markPulseTimerRef.current !== null) {
+            window.clearTimeout(markPulseTimerRef.current);
+        }
+        setLastMarkedKey(null);
+        window.requestAnimationFrame(() => {
+            setLastMarkedKey(key);
+            markPulseTimerRef.current = window.setTimeout(() => {
+                setLastMarkedKey(null);
+                markPulseTimerRef.current = null;
+            }, 380);
+        });
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            if (markPulseTimerRef.current !== null) {
+                window.clearTimeout(markPulseTimerRef.current);
+            }
+        };
+    }, []);
+
     const setCellStatus = useCallback(
         (studentId: string, day: number, status: CellStatus) => {
             if (status !== null && isFutureDay(day)) return;
+            if (status !== null) {
+                flashMarkedPill(`${studentId}:${day}:${status}`);
+            }
             applyEdits([{ studentId, day, status }]);
         },
-        [applyEdits, isFutureDay]
+        [applyEdits, isFutureDay, flashMarkedPill]
     );
 
     const markAllForDay = useCallback(
@@ -459,8 +541,7 @@ export function AttendanceManualTab({
             }
             applyEdits(updates);
             toast.success(
-                `Marked ${updates.length} remaining ${
-                    updates.length === 1 ? "student" : "students"
+                `Marked ${updates.length} remaining ${updates.length === 1 ? "student" : "students"
                 } ${status === "P" ? "present" : "absent"}.`
             );
         },
@@ -481,8 +562,8 @@ export function AttendanceManualTab({
         void rosterQuery.refetch();
     }, [scopeKey, rosterQuery]);
 
-    const saveChanges = useCallback(async () => {
-        if (!selectedClass || !selectedSection) return;
+    const saveChanges = useCallback(async (): Promise<boolean> => {
+        if (!selectedClass || !selectedSection) return false;
         setSaving(true);
         try {
             const records: {
@@ -524,7 +605,7 @@ export function AttendanceManualTab({
             if (records.length === 0 && deleted.length === 0) {
                 toast.info("No attendance changes to save");
                 setEditState({ scopeKey, overrides: new Map() });
-                return;
+                return true;
             }
 
             const res = await fetch("/api/attendance/batch", {
@@ -539,7 +620,7 @@ export function AttendanceManualTab({
             };
             if (!res.ok || !json.success) {
                 toast.error(json.error || "Failed to save attendance");
-                return;
+                return false;
             }
 
             const nextRecords: AttRecordRow[] = [];
@@ -563,11 +644,13 @@ export function AttendanceManualTab({
             await queryClient.invalidateQueries({ queryKey: rosterQueryKey });
             toast.success("Attendance saved");
             onSaveComplete?.();
+            return true;
         } catch (err: unknown) {
             console.error("[AttendanceManualTab] Save failed:", err);
             toast.error(
                 err instanceof Error ? err.message : "Failed to save attendance"
             );
+            return false;
         } finally {
             setSaving(false);
         }
@@ -585,6 +668,16 @@ export function AttendanceManualTab({
         students,
         onSaveComplete,
     ]);
+
+    useEffect(() => {
+        if (!saveHandlerRef) return;
+        saveHandlerRef.current = saveChanges;
+        return () => {
+            if (saveHandlerRef.current === saveChanges) {
+                saveHandlerRef.current = null;
+            }
+        };
+    }, [saveHandlerRef, saveChanges]);
 
     // Per-student monthly counts (for subtle context in Daily Roll Call & Rate column in Monthly Grid)
     const studentMonthlyStats = useMemo(() => {
@@ -653,31 +746,6 @@ export function AttendanceManualTab({
             presentPct,
         };
     }, [students, grid, effectiveActionDay]);
-
-    // Monthly stats across the current month grid
-    const monthlyStats = useMemo(() => {
-        const recordedDaysSet = new Set<number>();
-        let totalPresent = 0;
-        let totalMarked = 0;
-        for (const s of students) {
-            const dayMap = grid.get(s.id);
-            if (!dayMap) continue;
-            for (const [day, st] of dayMap) {
-                if (st === "P" || st === "L" || st === "A") {
-                    recordedDaysSet.add(day);
-                    totalMarked++;
-                    if (st === "P") totalPresent++;
-                }
-            }
-        }
-        const avgRate =
-            totalMarked > 0 ? Math.round((totalPresent / totalMarked) * 100) : 0;
-        return {
-            recordedDays: recordedDaysSet.size,
-            avgRate,
-            hasData: totalMarked > 0,
-        };
-    }, [students, grid]);
 
     // Filter students by search query and active status pill
     const filtered = useMemo(() => {
@@ -860,7 +928,7 @@ export function AttendanceManualTab({
     if (rosterQuery.isLoading) {
         return (
             <div className="space-y-5">
-                <Skeleton className="h-[74px] w-full rounded-2xl" />
+                <Skeleton className="h-[72px] w-full rounded-2xl" />
                 <Skeleton className="h-[136px] w-full rounded-2xl" />
                 <div className={`${SURFACE_CARD} p-5 space-y-3`}>
                     <Skeleton className="h-10 w-full rounded-lg" />
@@ -924,7 +992,7 @@ export function AttendanceManualTab({
     }
 
     const activeDayOfWeek = getDayOfWeekUtc(year, month, effectiveActionDay);
-    const isActiveDayFriday = activeDayOfWeek === 5;
+    const isActiveDayWeeklyOff = weeklyOffDays.has(activeDayOfWeek);
     const isActiveDayFuture = isFutureDay(effectiveActionDay);
     const activeWeekdayLong = WEEKDAY_LONG[activeDayOfWeek] || "";
     const isViewingToday = selectedIsoDate === todayDhaka;
@@ -935,116 +1003,6 @@ export function AttendanceManualTab({
     const yearOptions = baseYears.includes(year)
         ? baseYears
         : [...baseYears, year].sort((a, b) => a - b);
-
-    const kpiItems =
-        entryMode === "daily"
-            ? [
-                  {
-                      id: "enrolled",
-                      label: "Enrolled",
-                      value: dailyStats.total,
-                      progressPct: dailyStats.markedPct,
-                      primaryFact: `${dailyStats.marked} of ${dailyStats.total} marked`,
-                      secondaryFact:
-                          dailyStats.unmarked > 0
-                              ? `${dailyStats.unmarked} unmarked`
-                              : "All students marked",
-                      active: statusFilter === "all",
-                      onClick: () => setStatusFilter("all"),
-                  },
-                  {
-                      id: "present",
-                      label: "Present",
-                      value: dailyStats.present,
-                      badge:
-                          dailyStats.marked > 0
-                              ? {
-                                    text: `${dailyStats.presentPct}%`,
-                                    tone: "success" as const,
-                                }
-                              : undefined,
-                      primaryFact: "Marked present",
-                      secondaryFact: "Click to filter",
-                      active: statusFilter === "P",
-                      onClick: () =>
-                          setStatusFilter((prev) => (prev === "P" ? "all" : "P")),
-                  },
-                  {
-                      id: "late",
-                      label: "Late",
-                      value: dailyStats.late,
-                      badge: {
-                          text: dailyStats.late > 0 ? "Tardy" : "None",
-                          tone:
-                              dailyStats.late > 0
-                                  ? ("warning" as const)
-                                  : ("neutral" as const),
-                      },
-                      primaryFact: "Marked late",
-                      secondaryFact: "Click to filter",
-                      active: statusFilter === "L",
-                      onClick: () =>
-                          setStatusFilter((prev) => (prev === "L" ? "all" : "L")),
-                  },
-                  {
-                      id: "absent",
-                      label: "Absent",
-                      value: dailyStats.absent,
-                      badge: {
-                          text: dailyStats.absent > 0 ? "Follow up" : "None",
-                          tone:
-                              dailyStats.absent > 0
-                                  ? ("danger" as const)
-                                  : ("neutral" as const),
-                      },
-                      primaryFact: "Marked absent",
-                      secondaryFact: "Click to filter",
-                      active: statusFilter === "A",
-                      onClick: () =>
-                          setStatusFilter((prev) => (prev === "A" ? "all" : "A")),
-                  },
-              ]
-            : [
-                  {
-                      id: "enrolled",
-                      label: "Enrolled",
-                      value: students.length,
-                      primaryFact: "Students in section",
-                  },
-                  {
-                      id: "recorded-days",
-                      label: "Recorded days",
-                      value: monthlyStats.recordedDays,
-                      primaryFact: `Out of ${daysInMonth} calendar days`,
-                  },
-                  {
-                      id: "monthly-average",
-                      label: "Monthly average",
-                      value: monthlyStats.hasData
-                          ? `${monthlyStats.avgRate}%`
-                          : "—",
-                      progressPct: monthlyStats.hasData
-                          ? monthlyStats.avgRate
-                          : 0,
-                      primaryFact: monthlyStats.hasData
-                          ? "Class attendance rate"
-                          : "No marks recorded yet",
-                  },
-                  {
-                      id: "unsaved-edits",
-                      label: "Unsaved edits",
-                      value: changedCount,
-                      badge: {
-                          text: hasChanges ? "Unsaved" : "Saved",
-                          tone: hasChanges
-                              ? ("warning" as const)
-                              : ("success" as const),
-                      },
-                      primaryFact: hasChanges
-                          ? "Click Save attendance to commit"
-                          : "All changes synced",
-                  },
-              ];
 
     const quickMarkLabel =
         dailyStats.unmarked > 0 && dailyStats.unmarked < dailyStats.total
@@ -1085,7 +1043,7 @@ export function AttendanceManualTab({
                                     if (iso) onDateSelect(iso);
                                 }}
                                 aria-label="Attendance date"
-                                className="h-11 sm:h-10 w-[165px] sm:w-[175px] border-border-strong font-medium"
+                                className="h-11 sm:h-10 w-40 sm:w-44 border-border-strong font-medium"
                             />
 
                             <Button
@@ -1122,16 +1080,16 @@ export function AttendanceManualTab({
                             className={
                                 isActiveDayFuture
                                     ? "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border-[var(--badge-warning-border)]"
-                                    : isActiveDayFriday
-                                      ? "bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)] border-[var(--badge-danger-border)]"
-                                      : "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)]"
+                                    : isActiveDayWeeklyOff
+                                        ? "bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)] border-[var(--badge-danger-border)]"
+                                        : "bg-[var(--neutral-bg)] text-[var(--neutral-text)] border-[var(--neutral-border)]"
                             }
                         >
                             {isActiveDayFuture
                                 ? `${activeWeekdayLong} · Future locked`
-                                : isActiveDayFriday
-                                  ? `${activeWeekdayLong} · Weekly off`
-                                  : activeWeekdayLong}
+                                : isActiveDayWeeklyOff
+                                    ? `${activeWeekdayLong} · Weekly off`
+                                    : activeWeekdayLong}
                         </Badge>
                     </div>
                 ) : (
@@ -1145,7 +1103,7 @@ export function AttendanceManualTab({
                             <SelectTrigger
                                 id="attendance-grid-month"
                                 aria-label="Month"
-                                className="h-11 sm:h-10 w-[145px] rounded-lg border-border-strong bg-card text-[13.5px] font-medium"
+                                className="h-11 sm:h-10 w-36 rounded-lg border-border-strong bg-card text-[13.5px] font-medium"
                             >
                                 <SelectValue />
                             </SelectTrigger>
@@ -1252,17 +1210,6 @@ export function AttendanceManualTab({
                 </div>
             </section>
 
-            {/* Interactive 4-Column Hairline KPI Strip */}
-            <KpiStrip
-                columns={4}
-                ariaLabel={
-                    entryMode === "daily"
-                        ? "Daily roll call summary"
-                        : "Monthly attendance summary"
-                }
-                items={kpiItems}
-            />
-
             {/* Main Roster Card */}
             <section
                 aria-label="Attendance roster"
@@ -1279,7 +1226,7 @@ export function AttendanceManualTab({
                                 type="search"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                placeholder="Search by name or roll..."
+                                placeholder="Search by name or roll"
                                 aria-label="Search student"
                                 className="h-11 sm:h-10 pl-9 pr-9 rounded-lg border-border-strong bg-card text-sm text-foreground"
                             />
@@ -1305,7 +1252,7 @@ export function AttendanceManualTab({
                                 <SelectTrigger
                                     id="attendance-status-filter"
                                     aria-label="Filter students by attendance status"
-                                    className="w-full sm:w-[178px] h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums shrink-0"
+                                    className="w-full sm:w-44 h-11 sm:h-10 rounded-lg border-border-strong bg-card text-[13.5px] font-medium tabular-nums shrink-0"
                                 >
                                     <SelectValue placeholder="All students" />
                                 </SelectTrigger>
@@ -1352,11 +1299,11 @@ export function AttendanceManualTab({
                                 disabled={isActiveDayFuture}
                                 onClick={() =>
                                     dailyStats.unmarked > 0 &&
-                                    dailyStats.unmarked < dailyStats.total
+                                        dailyStats.unmarked < dailyStats.total
                                         ? markUnmarkedForDay(
-                                              effectiveActionDay,
-                                              "P"
-                                          )
+                                            effectiveActionDay,
+                                            "P"
+                                        )
                                         : markAllForDay(effectiveActionDay, "P")
                                 }
                                 className="h-10 sm:h-9 px-3.5 rounded-lg border-border-strong bg-card text-[13px] font-medium gap-1.5"
@@ -1450,9 +1397,8 @@ export function AttendanceManualTab({
                 {/* Absence Alert Link & Tip Sub-bar */}
                 <div className="px-4 sm:px-5 py-2.5 border-b border-border bg-surface-sunken/55 flex flex-wrap items-center justify-between gap-2.5">
                     <Link
-                        href={`/administration/messages?tab=alerts&section=absences${
-                            selectedClass ? `&class_id=${encodeURIComponent(selectedClass)}` : ""
-                        }`}
+                        href={`/administration/messages?tab=alerts&section=absences${selectedClass ? `&class_id=${encodeURIComponent(selectedClass)}` : ""
+                            }`}
                         className="text-[13px] font-medium text-primary hover:underline underline-offset-4"
                     >
                         Send absence alerts from Messages
@@ -1527,8 +1473,8 @@ export function AttendanceManualTab({
                                             isActive
                                                 ? "bg-[var(--primary-pale)]/65 dark:bg-[var(--accent)]/45 ring-1 ring-inset ring-primary/35"
                                                 : isChanged
-                                                  ? "bg-surface-sunken/70"
-                                                  : "hover:bg-[var(--primary-pale)]/35 dark:hover:bg-[var(--accent)]/25"
+                                                    ? "bg-surface-sunken/70"
+                                                    : "hover:bg-[var(--primary-pale)]/35 dark:hover:bg-[var(--accent)]/25"
                                         )}
                                     >
                                         <div className="flex items-center gap-3 min-w-0 flex-1">
@@ -1585,10 +1531,13 @@ export function AttendanceManualTab({
                                                     );
                                                 }}
                                                 className={cn(
-                                                    "size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[96px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                                    "ux-pressable size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[96px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                                     status === "P"
                                                         ? "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border-[var(--badge-success-border)]"
-                                                        : "bg-card text-foreground border-border-strong hover:border-primary hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]"
+                                                        : "bg-card text-foreground border-border-strong hover:border-primary hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)]",
+                                                    lastMarkedKey ===
+                                                        `${student.id}:${effectiveActionDay}:P` &&
+                                                        "ux-pulse-confirm-success"
                                                 )}
                                             >
                                                 <Check className="hidden sm:block size-4 shrink-0" />
@@ -1621,10 +1570,13 @@ export function AttendanceManualTab({
                                                     );
                                                 }}
                                                 className={cn(
-                                                    "size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[82px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                                    "ux-pressable size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[82px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                                     status === "L"
                                                         ? "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border-[var(--badge-warning-border)]"
-                                                        : "bg-card text-foreground border-border-strong hover:border-[var(--warning)] hover:bg-[var(--badge-warning-bg)]/60"
+                                                        : "bg-card text-foreground border-border-strong hover:border-[var(--warning)] hover:bg-[var(--badge-warning-bg)]/60",
+                                                    lastMarkedKey ===
+                                                        `${student.id}:${effectiveActionDay}:L` &&
+                                                        "ux-pulse-confirm"
                                                 )}
                                             >
                                                 <Clock className="hidden sm:block size-4 shrink-0" />
@@ -1657,10 +1609,13 @@ export function AttendanceManualTab({
                                                     );
                                                 }}
                                                 className={cn(
-                                                    "size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[94px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                                                    "ux-pressable size-11 sm:size-auto sm:min-h-[40px] sm:min-w-[94px] sm:px-3 rounded-lg border font-semibold text-[13.5px] inline-flex items-center justify-center gap-1.5 cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                                                     status === "A"
                                                         ? "bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border-[var(--badge-error-border)]"
-                                                        : "bg-card text-foreground border-border-strong hover:border-destructive hover:bg-[var(--danger-bg)]/60"
+                                                        : "bg-card text-foreground border-border-strong hover:border-destructive hover:bg-[var(--danger-bg)]/60",
+                                                    lastMarkedKey ===
+                                                        `${student.id}:${effectiveActionDay}:A` &&
+                                                        "ux-pulse-confirm"
                                                 )}
                                             >
                                                 <X className="hidden sm:block size-4 shrink-0" />
@@ -1692,7 +1647,10 @@ export function AttendanceManualTab({
                 ) : (
                     /* Monthly Grid Matrix */
                     <>
-                        <div className="overflow-x-auto w-full max-w-full thin-scrollbar">
+                        <RubberBandScroll
+                            axis="x"
+                            className="w-full max-w-full thin-scrollbar"
+                        >
                             <table className="min-w-max w-full text-[13px] border-collapse">
                                 <thead>
                                     <tr className="bg-surface-sunken/85 border-b border-border">
@@ -1711,7 +1669,7 @@ export function AttendanceManualTab({
                                                 month,
                                                 d
                                             );
-                                            const isFriday = dayOfWeek === 5;
+                                            const isWeeklyOff = weeklyOffDays.has(dayOfWeek);
                                             const isFuture = isFutureDay(d);
                                             const dayName =
                                                 WEEKDAY_SHORT[dayOfWeek] || "";
@@ -1742,15 +1700,14 @@ export function AttendanceManualTab({
                                                         title={
                                                             isFuture
                                                                 ? `Day ${d} (${dayName}) — Future date locked`
-                                                                : `Day ${d} (${dayName}${
-                                                                      isFriday
-                                                                          ? " · Friday Off"
-                                                                          : ""
-                                                                  }) — Click to mark all present, Ctrl+Click for all absent`
+                                                                : `Day ${d} (${dayName}${isWeeklyOff
+                                                                    ? " · Weekly off"
+                                                                    : ""
+                                                                }) — Click to mark all present, Ctrl+Click for all absent`
                                                         }
                                                         className={cn(
                                                             "w-full py-1.5 rounded-md text-center font-semibold transition-colors tabular-nums cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring",
-                                                            isFriday &&
+                                                            isWeeklyOff &&
                                                                 !isFuture
                                                                 ? "bg-[var(--danger-bg)]/70 text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                                                                 : "text-text-secondary hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-foreground"
@@ -1762,7 +1719,7 @@ export function AttendanceManualTab({
                                                         <span
                                                             className={cn(
                                                                 "block text-[13px] font-medium leading-tight",
-                                                                isFriday &&
+                                                                isWeeklyOff &&
                                                                     !isFuture
                                                                     ? "text-[var(--danger-text)]"
                                                                     : "text-text-muted"
@@ -1794,8 +1751,8 @@ export function AttendanceManualTab({
                                             };
                                         const hasStuMarks =
                                             stuStats.present +
-                                                stuStats.late +
-                                                stuStats.absent >
+                                            stuStats.late +
+                                            stuStats.absent >
                                             0;
 
                                         return (
@@ -1822,8 +1779,8 @@ export function AttendanceManualTab({
                                                             month,
                                                             d
                                                         );
-                                                    const isFriday =
-                                                        dayOfWeek === 5;
+                                                    const isWeeklyOff =
+                                                        weeklyOffDays.has(dayOfWeek);
                                                     const isFuture =
                                                         isFutureDay(d);
                                                     const status =
@@ -1841,10 +1798,10 @@ export function AttendanceManualTab({
                                                                 "text-center py-1.5 px-0.5 select-none transition-colors",
                                                                 isChanged
                                                                     ? "bg-[var(--primary-tint)]"
-                                                                    : isFriday &&
+                                                                    : isWeeklyOff &&
                                                                         !status
-                                                                      ? "bg-surface-sunken/70"
-                                                                      : ""
+                                                                        ? "bg-surface-sunken/70"
+                                                                        : ""
                                                             )}
                                                         >
                                                             <button
@@ -1861,20 +1818,19 @@ export function AttendanceManualTab({
                                                                 }
                                                                 aria-label={
                                                                     isFuture &&
-                                                                    !status
+                                                                        !status
                                                                         ? `${student.name} day ${d}: Future date locked`
-                                                                        : `Toggle attendance for ${student.name} on day ${d}: ${
-                                                                              status ===
-                                                                              "P"
-                                                                                  ? "Present"
-                                                                                  : status ===
-                                                                                      "L"
-                                                                                    ? "Late"
-                                                                                    : status ===
-                                                                                        "A"
-                                                                                      ? "Absent"
-                                                                                      : "Unmarked"
-                                                                          }`
+                                                                        : `Toggle attendance for ${student.name} on day ${d}: ${status ===
+                                                                            "P"
+                                                                            ? "Present"
+                                                                            : status ===
+                                                                                "L"
+                                                                                ? "Late"
+                                                                                : status ===
+                                                                                    "A"
+                                                                                    ? "Absent"
+                                                                                    : "Unmarked"
+                                                                        }`
                                                                 }
                                                                 className={cn(
                                                                     "inline-flex size-7 items-center justify-center rounded-md text-[12.5px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring",
@@ -1883,22 +1839,22 @@ export function AttendanceManualTab({
                                                                         ? "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)]"
                                                                         : status ===
                                                                             "L"
-                                                                          ? "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border border-[var(--badge-warning-border)]"
-                                                                          : status ===
-                                                                              "A"
-                                                                            ? "bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)]"
-                                                                            : "text-text-muted hover:bg-surface-hover"
+                                                                            ? "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border border-[var(--badge-warning-border)]"
+                                                                            : status ===
+                                                                                "A"
+                                                                                ? "bg-[var(--badge-error-bg)] text-[var(--badge-error-text)] border border-[var(--badge-error-border)]"
+                                                                                : "text-text-muted hover:bg-surface-hover"
                                                                 )}
                                                             >
                                                                 {status === "P"
                                                                     ? "P"
                                                                     : status ===
                                                                         "L"
-                                                                      ? "L"
-                                                                      : status ===
-                                                                          "A"
-                                                                        ? "A"
-                                                                        : "·"}
+                                                                        ? "L"
+                                                                        : status ===
+                                                                            "A"
+                                                                            ? "A"
+                                                                            : "·"}
                                                             </button>
                                                         </td>
                                                     );
@@ -1910,11 +1866,11 @@ export function AttendanceManualTab({
                                                             ? "text-text-muted"
                                                             : stuStats.rate >=
                                                                 90
-                                                              ? "text-[var(--success-text)]"
-                                                              : stuStats.rate >=
-                                                                  75
-                                                                ? "text-foreground"
-                                                                : "text-[var(--danger-text)]"
+                                                                ? "text-[var(--success-text)]"
+                                                                : stuStats.rate >=
+                                                                    75
+                                                                    ? "text-foreground"
+                                                                    : "text-[var(--danger-text)]"
                                                     )}
                                                 >
                                                     {hasStuMarks
@@ -1926,7 +1882,7 @@ export function AttendanceManualTab({
                                     })}
                                 </tbody>
                             </table>
-                        </div>
+                        </RubberBandScroll>
                         <div className="border-t border-border bg-surface-sunken/70 px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-[13px] font-medium text-text-secondary tabular-nums">
                             <span>
                                 {filtered.length}{" "}

@@ -34,6 +34,7 @@ type UserData = {
     created_at: string;
     last_sign_in_at: string | null;
     assignments: { class_id: string; section_id: string; class_name: string; section_name: string }[];
+    subject_assignments?: { class_id: string; subject_id: string; section_id: string | null; class_name: string; subject_name: string }[];
 };
 
 type ClassSection = {
@@ -41,6 +42,13 @@ type ClassSection = {
     class_name: string;
     section_id: string;
     section_name: string;
+};
+
+type ClassSubjectOption = {
+    class_id: string;
+    class_name: string;
+    subject_id: string;
+    subject_name: string;
 };
 
 export default function UsersPage() {
@@ -54,6 +62,7 @@ export default function UsersPage() {
     const [editUser, setEditUser] = useState<UserData | null>(null);
     const [deleteUser, setDeleteUser] = useState<UserData | null>(null);
     const [classSections, setClassSections] = useState<ClassSection[]>([]);
+    const [classSubjects, setClassSubjects] = useState<ClassSubjectOption[]>([]);
     const [actionLoading, setActionLoading] = useState(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -64,11 +73,13 @@ export default function UsersPage() {
     const [createRole, setCreateRole] = useState<UserRole>("admin");
     const [createFullName, setCreateFullName] = useState("");
     const [createAssignments, setCreateAssignments] = useState<{ class_id: string; section_id: string }[]>([]);
+    const [createSubjectAssignments, setCreateSubjectAssignments] = useState<{ class_id: string; subject_id: string }[]>([]);
 
     // Edit form state
     const [editRole, setEditRole] = useState<UserRole>("admin");
     const [editFullName, setEditFullName] = useState("");
     const [editAssignments, setEditAssignments] = useState<{ class_id: string; section_id: string }[]>([]);
+    const [editSubjectAssignments, setEditSubjectAssignments] = useState<{ class_id: string; subject_id: string }[]>([]);
 
     const supabase = useMemo(() => createClient(), []);
 
@@ -107,8 +118,11 @@ export default function UsersPage() {
     }, []);
 
     const fetchClassSections = useCallback(async () => {
-        const { data: classes } = await supabase.from("classes").select("id, name").order("numeric_value");
-        const { data: sections } = await supabase.from("sections").select("id, name, class_id").order("name");
+        const [{ data: classes }, { data: sections }, { data: subjects }] = await Promise.all([
+            supabase.from("classes").select("id, name").order("numeric_value"),
+            supabase.from("sections").select("id, name, class_id").order("name"),
+            supabase.from("subjects").select("id, name, class_id").order("name"),
+        ]);
 
         if (classes && sections) {
             const classMap = new Map(classes.map((c) => [c.id, c.name]));
@@ -119,6 +133,16 @@ export default function UsersPage() {
                 section_name: s.name,
             }));
             setClassSections(result);
+            if (subjects) {
+                setClassSubjects(
+                    subjects.map((sub) => ({
+                        class_id: sub.class_id,
+                        class_name: classMap.get(sub.class_id) || "",
+                        subject_id: sub.id,
+                        subject_name: sub.name,
+                    }))
+                );
+            }
         }
     }, [supabase]);
 
@@ -140,6 +164,7 @@ export default function UsersPage() {
                     role: createRole,
                     full_name: createFullName.trim(),
                     assignments: createRole === "class_teacher" ? createAssignments : [],
+                    subject_assignments: createRole === "subject_teacher" ? createSubjectAssignments : [],
                 }),
             });
             const data = await res.json().catch(() => null);
@@ -171,6 +196,7 @@ export default function UsersPage() {
                     role: editRole,
                     full_name: editFullName.trim(),
                     assignments: editRole === "class_teacher" ? editAssignments : [],
+                    subject_assignments: editRole === "subject_teacher" ? editSubjectAssignments : [],
                 }),
             });
             const data = await res.json().catch(() => null);
@@ -219,6 +245,7 @@ export default function UsersPage() {
         setCreateRole("admin");
         setCreateFullName("");
         setCreateAssignments([]);
+        setCreateSubjectAssignments([]);
     }
 
     function openEdit(user: UserData) {
@@ -226,6 +253,9 @@ export default function UsersPage() {
         setEditRole(user.role);
         setEditFullName(user.full_name);
         setEditAssignments(user.assignments.map(a => ({ class_id: a.class_id, section_id: a.section_id })));
+        setEditSubjectAssignments(
+            (user.subject_assignments || []).map(sa => ({ class_id: sa.class_id, subject_id: sa.subject_id }))
+        );
         setShowEditDialog(true);
     }
 
@@ -233,6 +263,12 @@ export default function UsersPage() {
         const exists = list.find(a => a.class_id === cs.class_id && a.section_id === cs.section_id);
         if (exists) return list.filter(a => !(a.class_id === cs.class_id && a.section_id === cs.section_id));
         return [...list, { class_id: cs.class_id, section_id: cs.section_id }];
+    }
+
+    function toggleSubjectAssignment(list: { class_id: string; subject_id: string }[], item: ClassSubjectOption) {
+        const exists = list.find(a => a.class_id === item.class_id && a.subject_id === item.subject_id);
+        if (exists) return list.filter(a => !(a.class_id === item.class_id && a.subject_id === item.subject_id));
+        return [...list, { class_id: item.class_id, subject_id: item.subject_id }];
     }
 
     if (!isSuperAdmin(role)) {
@@ -483,7 +519,7 @@ export default function UsersPage() {
                                         >
                                             <UserCog className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground" strokeWidth={1.75} />
                                         </Button>
-                                        {user.role !== "super_admin" && (
+                                        {user.role !== "super_admin" ? (
                                             <Button
                                                 type="button"
                                                 variant="ghost"
@@ -495,6 +531,8 @@ export default function UsersPage() {
                                             >
                                                 <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
                                             </Button>
+                                        ) : (
+                                            <span className="inline-block size-9.5 sm:size-8 shrink-0" aria-hidden="true" />
                                         )}
                                     </div>
                                 </TableCell>
@@ -594,6 +632,36 @@ export default function UsersPage() {
                             </div>
                         )}
 
+                        {createRole === "subject_teacher" && (
+                            <div className="space-y-2">
+                                <p className="text-sm font-medium leading-none">Subject Assignments</p>
+                                <p className="text-xs text-muted-foreground">Select which subjects across classes this teacher can enter marks for</p>
+                                <div className="max-h-[200px] overflow-y-auto border border-border rounded-lg p-2 space-y-1">
+                                    {classSubjects.length === 0 ? (
+                                        <p className="text-xs text-muted-foreground text-center py-4">No subjects found. Create subjects first.</p>
+                                    ) : classSubjects.map(item => {
+                                        const selected = createSubjectAssignments.some(a => a.class_id === item.class_id && a.subject_id === item.subject_id);
+                                        return (
+                                            <button
+                                                key={`${item.class_id}:${item.subject_id}`}
+                                                type="button"
+                                                onClick={() => setCreateSubjectAssignments(toggleSubjectAssignment(createSubjectAssignments, item))}
+                                                className={cn(
+                                                    "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors",
+                                                    selected
+                                                        ? "bg-primary/10 text-primary font-semibold"
+                                                        : "hover:bg-surface-hover text-muted-foreground"
+                                                )}
+                                            >
+                                                <span>{item.class_name} — {item.subject_name}</span>
+                                                {selected && <CheckCircle2 size={16} strokeWidth={2.5} />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setShowCreateDialog(false)}>
                                 Cancel
@@ -665,6 +733,33 @@ export default function UsersPage() {
                                                 )}
                                             >
                                                 <span>{cs.class_name} — {cs.section_name}</span>
+                                                {selected && <CheckCircle2 size={16} strokeWidth={2.5} />}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        {editRole === "subject_teacher" && (
+                            <div className="space-y-2">
+                                <p className="text-sm font-medium leading-none">Subject Assignments</p>
+                                <div className="max-h-[200px] overflow-y-auto border border-border rounded-lg p-2 space-y-1">
+                                    {classSubjects.map(item => {
+                                        const selected = editSubjectAssignments.some(a => a.class_id === item.class_id && a.subject_id === item.subject_id);
+                                        return (
+                                            <button
+                                                key={`${item.class_id}:${item.subject_id}`}
+                                                type="button"
+                                                onClick={() => setEditSubjectAssignments(toggleSubjectAssignment(editSubjectAssignments, item))}
+                                                className={cn(
+                                                    "w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm transition-colors",
+                                                    selected
+                                                        ? "bg-primary/10 text-primary font-semibold"
+                                                        : "hover:bg-surface-hover text-muted-foreground"
+                                                )}
+                                            >
+                                                <span>{item.class_name} — {item.subject_name}</span>
                                                 {selected && <CheckCircle2 size={16} strokeWidth={2.5} />}
                                             </button>
                                         );

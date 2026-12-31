@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { Class, Section } from "@/lib/database.types";
@@ -10,7 +11,15 @@ import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { PageHeader } from "@/components/layout/page-header";
 import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+    AlertDialog,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -27,11 +36,9 @@ import {
 } from "@/components/ui/surface";
 import {
     AlertCircle,
-    BarChart3,
     CalendarCheck,
-    ListChecks,
+    Loader2,
     Plus,
-    QrCode,
     RotateCw,
 } from "lucide-react";
 import type { AttendanceFilterState } from "./attendance-filters";
@@ -64,6 +71,19 @@ const AttendanceReportTab = dynamic(
     }
 );
 
+const AttendanceStaffTab = dynamic(
+    () => import("./attendance-staff-tab").then((m) => m.AttendanceStaffTab),
+    {
+        ssr: false,
+        loading: () => (
+            <div className="space-y-4">
+                <Skeleton className="h-20 w-full rounded-2xl" />
+                <Skeleton className="h-72 w-full rounded-2xl" />
+            </div>
+        ),
+    }
+);
+
 interface AttendanceClientProps {
     classes: Class[];
     allSections: Section[];
@@ -72,13 +92,14 @@ interface AttendanceClientProps {
     initialClassId?: string | null;
     initialSectionId?: string | null;
     academicYear?: string;
+    canManageStaffAttendance?: boolean;
     loadError?: string | null;
 }
 
 type PendingScopeSwitch =
     | { type: "class"; value: string }
     | { type: "section"; value: string }
-    | { type: "tab"; value: "manual" | "scan" | "report" }
+    | { type: "tab"; value: "manual" | "scan" | "report" | "staff" }
     | { type: "yearMonth"; year: number; month: number }
     | { type: "date"; isoDate: string }
     | null;
@@ -144,6 +165,7 @@ export function AttendanceClient({
     initialClassId,
     initialSectionId,
     academicYear,
+    canManageStaffAttendance = false,
     loadError,
 }: AttendanceClientProps) {
     const router = useRouter();
@@ -163,14 +185,16 @@ export function AttendanceClient({
     const [month, setMonth] = useState(initialDate.month);
     const [selectedDay, setSelectedDay] = useState(initialDate.day);
     const [activeTab, setActiveTab] = useUrlTab(
-        ["manual", "scan", "report"] as const,
+        ["manual", "scan", "report", "staff"] as const,
         "manual"
     );
 
     const [reportRefreshKey, setReportRefreshKey] = useState(0);
     const [hasUnsavedEdits, setHasUnsavedEdits] = useState(false);
     const [pendingSwitch, setPendingSwitch] = useState<PendingScopeSwitch>(null);
+    const [savingBeforeSwitch, setSavingBeforeSwitch] = useState(false);
 
+    const manualSaveRef = useRef<(() => Promise<boolean>) | null>(null);
     const hasRestoredStorageRef = useRef(false);
 
     const sections = useMemo(
@@ -199,8 +223,8 @@ export function AttendanceClient({
                 );
                 const preferredClass =
                     savedClassId &&
-                    classes.some((c) => c.id === savedClassId) &&
-                    (!hasPopulatedClass || (classCounts[savedClassId] ?? 0) > 0)
+                        classes.some((c) => c.id === savedClassId) &&
+                        (!hasPopulatedClass || (classCounts[savedClassId] ?? 0) > 0)
                         ? savedClassId
                         : getDefaultClassId(classes, classCounts, initialClassId);
 
@@ -215,16 +239,16 @@ export function AttendanceClient({
                 );
                 const preferredSection =
                     savedSectionId &&
-                    classSections.some((s) => s.id === savedSectionId) &&
-                    (!hasPopulatedSection ||
-                        (sectionCounts[savedSectionId] ?? 0) > 0)
+                        classSections.some((s) => s.id === savedSectionId) &&
+                        (!hasPopulatedSection ||
+                            (sectionCounts[savedSectionId] ?? 0) > 0)
                         ? savedSectionId
                         : getDefaultSectionId(
-                              allSections,
-                              preferredClass,
-                              sectionCounts,
-                              initialSectionId
-                          );
+                            allSections,
+                            preferredClass,
+                            sectionCounts,
+                            initialSectionId
+                        );
 
                 setSelectedClass((prev) =>
                     prev === preferredClass ? prev : preferredClass
@@ -300,16 +324,16 @@ export function AttendanceClient({
                 }
                 nextSection =
                     savedSectionId &&
-                    classSections.some((s) => s.id === savedSectionId) &&
-                    (!hasPopulatedSection ||
-                        (sectionCounts[savedSectionId] ?? 0) > 0)
+                        classSections.some((s) => s.id === savedSectionId) &&
+                        (!hasPopulatedSection ||
+                            (sectionCounts[savedSectionId] ?? 0) > 0)
                         ? savedSectionId
                         : getDefaultSectionId(
-                              allSections,
-                              classId,
-                              sectionCounts,
-                              initialSectionId
-                          );
+                            allSections,
+                            classId,
+                            sectionCounts,
+                            initialSectionId
+                        );
             }
             setSelectedSection(nextSection);
             setHasUnsavedEdits(false);
@@ -338,11 +362,13 @@ export function AttendanceClient({
 
     const handleTabSelect = (nextTabId: string) => {
         const nextTab =
-            nextTabId === "report"
-                ? "report"
-                : nextTabId === "scan"
-                  ? "scan"
-                  : "manual";
+            nextTabId === "staff" && canManageStaffAttendance
+                ? "staff"
+                : nextTabId === "report"
+                    ? "report"
+                    : nextTabId === "scan"
+                        ? "scan"
+                        : "manual";
         if (nextTab === activeTab) return;
         if (hasUnsavedEdits && activeTab === "manual") {
             setPendingSwitch({ type: "tab", value: nextTab });
@@ -383,21 +409,41 @@ export function AttendanceClient({
         setSelectedDay(nextDay);
     }, []);
 
+    const executePendingSwitch = useCallback(
+        (target: NonNullable<PendingScopeSwitch>) => {
+            setPendingSwitch(null);
+            setHasUnsavedEdits(false);
+            if (target.type === "class") {
+                applyClassChange(target.value);
+            } else if (target.type === "section") {
+                setSelectedSection(target.value);
+            } else if (target.type === "tab") {
+                setActiveTab(target.value);
+            } else if (target.type === "yearMonth") {
+                applyYearMonthChange(target.year, target.month);
+            } else {
+                applyDateSelect(target.isoDate);
+            }
+        },
+        [applyClassChange, setActiveTab, applyYearMonthChange, applyDateSelect]
+    );
+
     const handleConfirmDiscardAndSwitch = () => {
         if (!pendingSwitch) return;
+        executePendingSwitch(pendingSwitch);
+    };
+
+    const handleSaveAndSwitch = async () => {
+        if (!pendingSwitch || !manualSaveRef.current) return;
         const target = pendingSwitch;
-        setPendingSwitch(null);
-        setHasUnsavedEdits(false);
-        if (target.type === "class") {
-            applyClassChange(target.value);
-        } else if (target.type === "section") {
-            setSelectedSection(target.value);
-        } else if (target.type === "tab") {
-            setActiveTab(target.value);
-        } else if (target.type === "yearMonth") {
-            applyYearMonthChange(target.year, target.month);
-        } else {
-            applyDateSelect(target.isoDate);
+        setSavingBeforeSwitch(true);
+        try {
+            const saved = await manualSaveRef.current();
+            if (saved) {
+                executePendingSwitch(target);
+            }
+        } finally {
+            setSavingBeforeSwitch(false);
         }
     };
 
@@ -472,29 +518,20 @@ export function AttendanceClient({
     const enrolledInScope = selectedSection
         ? sectionCounts[selectedSection] ?? 0
         : selectedClass
-          ? classCounts[selectedClass] ?? 0
-          : 0;
+            ? classCounts[selectedClass] ?? 0
+            : 0;
 
-    const tabs: Tab[] = useMemo(
-        () => [
-            {
-                id: "manual",
-                label: "Take attendance",
-                icon: <ListChecks className="size-4" strokeWidth={1.75} />,
-            },
-            {
-                id: "scan",
-                label: "Scan QR",
-                icon: <QrCode className="size-4" strokeWidth={1.75} />,
-            },
-            {
-                id: "report",
-                label: "Monthly report",
-                icon: <BarChart3 className="size-4" strokeWidth={1.75} />,
-            },
-        ],
-        []
-    );
+    const tabs: Tab[] = useMemo(() => {
+        const base: Tab[] = [
+            { id: "manual", label: "Take attendance" },
+            { id: "scan", label: "Scan QR" },
+            { id: "report", label: "Monthly report" },
+        ];
+        if (canManageStaffAttendance) {
+            base.push({ id: "staff", label: "Teachers & Staff" });
+        }
+        return base;
+    }, [canManageStaffAttendance]);
 
     return (
         <div className="space-y-6">
@@ -547,7 +584,7 @@ export function AttendanceClient({
                                 <SelectTrigger
                                     id="attendance-masthead-class"
                                     aria-label="Class"
-                                    className={`${SURFACE_MASTHEAD_SELECT} w-[150px] sm:w-[165px]`}
+                                    className={`${SURFACE_MASTHEAD_SELECT} w-40 sm:w-44`}
                                 >
                                     <SelectValue placeholder="Select class" />
                                 </SelectTrigger>
@@ -568,7 +605,7 @@ export function AttendanceClient({
                                 <SelectTrigger
                                     id="attendance-masthead-section"
                                     aria-label="Section"
-                                    className={`${SURFACE_MASTHEAD_SELECT} w-[140px] sm:w-[155px]`}
+                                    className={`${SURFACE_MASTHEAD_SELECT} w-36 sm:w-40`}
                                 >
                                     <SelectValue
                                         placeholder={
@@ -586,6 +623,19 @@ export function AttendanceClient({
                                     ))}
                                 </SelectContent>
                             </Select>
+
+                            {canManageStaffAttendance && (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className={SURFACE_MASTHEAD_OUTLINE}
+                                >
+                                    <Link href="/settings?tab=integrations">
+                                        Sheet sync
+                                    </Link>
+                                </Button>
+                            )}
                         </>
                     ) : undefined
                 }
@@ -648,6 +698,7 @@ export function AttendanceClient({
                                 onDirtyChange={setHasUnsavedEdits}
                                 onSaveComplete={handleDataChange}
                                 onOpenQrScanner={() => handleTabSelect("scan")}
+                                saveHandlerRef={manualSaveRef}
                             />
                         </div>
                     ) : activeTab === "scan" ? (
@@ -665,6 +716,14 @@ export function AttendanceClient({
                                 onDataChange={handleDataChange}
                             />
                         </div>
+                    ) : activeTab === "staff" && canManageStaffAttendance ? (
+                        <div
+                            id="attendance-panel-staff"
+                            role="tabpanel"
+                            aria-labelledby="tab-staff"
+                        >
+                            <AttendanceStaffTab />
+                        </div>
                     ) : (
                         <div
                             id="attendance-panel-report"
@@ -681,18 +740,52 @@ export function AttendanceClient({
                 </div>
             ) : null}
 
-            <ConfirmDialog
+            <AlertDialog
                 open={pendingSwitch !== null}
                 onOpenChange={(open) => {
-                    if (!open) setPendingSwitch(null);
+                    if (!open && !savingBeforeSwitch) setPendingSwitch(null);
                 }}
-                title="Discard unsaved attendance?"
-                description="You have unsaved roll-call changes on this screen. Switching now will discard those edits."
-                confirmLabel="Discard and switch"
-                cancelLabel="Keep editing"
-                variant="destructive"
-                onConfirm={handleConfirmDiscardAndSwitch}
-            />
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Unsaved attendance changes</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            {activeTab === "manual"
+                                ? "You have unsaved roll-call changes on this screen. Save them before switching, or discard them to continue."
+                                : "You have unsaved roll-call changes on this screen. Switching now will discard those edits."}
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter className="sm:flex-wrap">
+                        <AlertDialogCancel disabled={savingBeforeSwitch}>
+                            Keep editing
+                        </AlertDialogCancel>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={savingBeforeSwitch}
+                            onClick={handleConfirmDiscardAndSwitch}
+                        >
+                            Discard and switch
+                        </Button>
+                        {activeTab === "manual" && (
+                            <Button
+                                type="button"
+                                disabled={savingBeforeSwitch}
+                                onClick={() => void handleSaveAndSwitch()}
+                            >
+                                {savingBeforeSwitch ? (
+                                    <>
+                                        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                                        Saving...
+                                    </>
+                                ) : (
+                                    "Save & switch"
+                                )}
+                            </Button>
+                        )}
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }

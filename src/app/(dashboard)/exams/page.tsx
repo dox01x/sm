@@ -2,22 +2,14 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import type { PostgrestError } from "@supabase/supabase-js";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  ClipboardList,
-  SlidersHorizontal,
-  Users,
-  Briefcase,
-  FileCheck,
-  LayoutDashboard,
   RotateCw,
   Plus,
   PenLine,
-  CalendarDays,
-  Settings2,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
@@ -38,8 +30,8 @@ import {
   resolveExamStatus,
   type ExamDateRange,
 } from "@/lib/exams/exam-status";
-import { cn, formatInstitutionName } from "@/lib/utils";
-import { INSTITUTION_DEFAULTS, ROUTE_TERMINOLOGY } from "@/config/terminology";
+import { cn } from "@/lib/utils";
+import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   SURFACE_MASTHEAD_ICON,
@@ -48,6 +40,7 @@ import {
   SURFACE_MASTHEAD_SELECT,
 } from "@/components/ui/surface";
 import { VercelTabs, type Tab } from "@/components/ui/vercel-tabs";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -80,6 +73,37 @@ const EXAM_TAB_IDS = [
   "setup",
 ] as const;
 export type ExamTabId = (typeof EXAM_TAB_IDS)[number];
+
+type ExamPhaseId = "overview" | "setupTerms" | "logistics" | "evaluation";
+
+function getPhaseForTab(tab: ExamTabId): ExamPhaseId {
+  switch (tab) {
+    case "dashboard":
+      return "overview";
+    case "exams":
+    case "subjectConfig":
+    case "setup":
+      return "setupTerms";
+    case "schedule":
+    case "seatPlan":
+    case "examDuties":
+      return "logistics";
+    case "paperChecking":
+      return "evaluation";
+  }
+}
+
+const SETUP_TERMS_OPTIONS = [
+  { value: "exams", label: "Exam terms" },
+  { value: "subjectConfig", label: "Subjects & marks" },
+  { value: "setup", label: "Rooms & grading" },
+] as const;
+
+const LOGISTICS_OPTIONS = [
+  { value: "schedule", label: "Schedule" },
+  { value: "seatPlan", label: "Seat plan" },
+  { value: "examDuties", label: "Exam duty" },
+] as const;
 
 function TabPanelSkeleton() {
   return (
@@ -150,6 +174,13 @@ export default function ExamsPage() {
   const [createTrigger, setCreateTrigger] = useState(0);
   const [refreshNonce, setRefreshNonce] = useState(0);
   const [tabHasDirtyEdits, setTabHasDirtyEdits] = useState(false);
+  const lastPhaseTabRef = useRef<{
+    setupTerms: "exams" | "subjectConfig" | "setup";
+    logistics: "schedule" | "seatPlan" | "examDuties";
+  }>({
+    setupTerms: "exams",
+    logistics: "schedule",
+  });
   const router = useRouter();
   const [dirtySwitchDialog, setDirtySwitchDialog] = useState<{
     open: boolean;
@@ -165,6 +196,19 @@ export default function ExamsPage() {
   // Safety net so dirty-edit flags can never leak across tab switches
   useEffect(() => {
     setTabHasDirtyEdits(false);
+    if (
+      activeTab === "exams" ||
+      activeTab === "subjectConfig" ||
+      activeTab === "setup"
+    ) {
+      lastPhaseTabRef.current.setupTerms = activeTab;
+    } else if (
+      activeTab === "schedule" ||
+      activeTab === "seatPlan" ||
+      activeTab === "examDuties"
+    ) {
+      lastPhaseTabRef.current.logistics = activeTab;
+    }
   }, [activeTab]);
 
   // Read initial ?examId= and map legacy ?tab=rooms / ?tab=grading into unified Exam setup tab
@@ -325,11 +369,11 @@ export default function ExamsPage() {
     () =>
       activeExam
         ? resolveExamStatus(
-            activeExam,
-            activeExamRange,
-            todayIso,
-            Boolean(activeExamHasMarksQuery.data)
-          )
+          activeExam,
+          activeExamRange,
+          todayIso,
+          Boolean(activeExamHasMarksQuery.data)
+        )
         : null,
     [activeExam, activeExamRange, todayIso, activeExamHasMarksQuery.data]
   );
@@ -376,8 +420,8 @@ export default function ExamsPage() {
     (nextExamId: string) => {
       if (!nextExamId || nextExamId === activeExamId) return;
       runWithDirtyCheck(
-        "Unsaved changes in current tab",
-        "You have unsaved edits for the current examination. Switching examinations now will discard those edits.",
+        "Unsaved changes",
+        "You have unsaved edits for the current examination. Stay here to save them first, or discard them to switch examinations.",
         () => {
           setExplicitExamId(nextExamId);
           setUrlExamId(nextExamId);
@@ -393,8 +437,8 @@ export default function ExamsPage() {
       const typed = nextTab as ExamTabId;
       if (typed === activeTab) return;
       runWithDirtyCheck(
-        "Unsaved changes in current tab",
-        "You have unsaved changes on this view. Switching tabs now will discard your unsaved edits.",
+        "Unsaved changes",
+        "You have unsaved edits on this screen. Stay here to save them first, or discard them to switch views.",
         () => {
           if (typed !== "exams") {
             setCreateTrigger(0);
@@ -406,11 +450,30 @@ export default function ExamsPage() {
     [activeTab, runWithDirtyCheck, setActiveTab]
   );
 
+  const activePhase = useMemo(() => getPhaseForTab(activeTab), [activeTab]);
+
+  const handleSelectPhase = useCallback(
+    (nextPhaseId: string) => {
+      const typedPhase = nextPhaseId as ExamPhaseId;
+      if (typedPhase === activePhase) return;
+      const targetTab: ExamTabId =
+        typedPhase === "overview"
+          ? "dashboard"
+          : typedPhase === "setupTerms"
+            ? lastPhaseTabRef.current.setupTerms
+            : typedPhase === "logistics"
+              ? lastPhaseTabRef.current.logistics
+              : "paperChecking";
+      handleSelectTab(targetTab);
+    },
+    [activePhase, handleSelectTab]
+  );
+
   const handleOpenTabWithExam = useCallback(
     (examId: string, tab: ExamTabId) => {
       runWithDirtyCheck(
-        "Unsaved changes in current tab",
-        "You have unsaved changes on this view. Switching now will discard your unsaved edits.",
+        "Unsaved changes",
+        "You have unsaved edits on this screen. Stay here to save them first, or discard them to continue.",
         () => {
           if (examId) {
             setExplicitExamId(examId);
@@ -429,8 +492,8 @@ export default function ExamsPage() {
 
   const handleCreateExamClick = useCallback(() => {
     runWithDirtyCheck(
-      "Unsaved changes in current tab",
-      "You have unsaved changes on this view. Opening the new exam form will discard them.",
+      "Unsaved changes",
+      "You have unsaved edits on this screen. Stay here to save them first, or discard them to open the new examination form.",
       () => {
         setActiveTab("exams");
         setCreateTrigger((c) => c + 1);
@@ -454,8 +517,8 @@ export default function ExamsPage() {
     };
     if (tabHasDirtyEdits) {
       runWithDirtyCheck(
-        "Unsaved changes in current tab",
-        "Refreshing will discard your unsaved edits on this tab. Continue?",
+        "Unsaved changes",
+        "Refreshing now will discard your unsaved edits on this screen. Stay here to save them first, or discard them to refresh.",
         () => {
           void performRefresh();
         }
@@ -470,103 +533,52 @@ export default function ExamsPage() {
       ? `/marks?examId=${encodeURIComponent(activeExamId)}`
       : "/marks";
     runWithDirtyCheck(
-      "Unsaved changes in current tab",
-      "You have unsaved edits on this tab. Navigating to Marks Entry will discard them.",
+      "Unsaved changes",
+      "You have unsaved edits on this screen. Stay here to save them first, or discard them to open Marks Entry.",
       () => {
         router.push(targetUrl);
       }
     );
   }, [activeExamId, runWithDirtyCheck, router]);
 
-  const examTabs: Tab[] = useMemo(
+  const phaseTabs: Tab[] = useMemo(
     () => [
-      {
-        id: "dashboard",
-        label: "Overview",
-        icon: <LayoutDashboard className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "exams",
-        label: "Exam terms",
-        badge: exams.length > 0 ? exams.length : undefined,
-        icon: <ClipboardList className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "subjectConfig",
-        label: "Subjects & marks",
-        icon: <SlidersHorizontal className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "schedule",
-        label: "Schedule",
-        icon: <CalendarDays className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "seatPlan",
-        label: "Seat plan",
-        icon: <Users className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "examDuties",
-        label: "Exam duty",
-        icon: <Briefcase className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "paperChecking",
-        label: "Paper checking",
-        icon: <FileCheck className="size-4" strokeWidth={1.75} />,
-      },
-      {
-        id: "setup",
-        label: "Exam setup",
-        icon: <Settings2 className="size-4" strokeWidth={1.75} />,
-      },
+      { id: "overview", label: "Overview" },
+      { id: "setupTerms", label: "Setup & Terms" },
+      { id: "logistics", label: "Logistics" },
+      { id: "evaluation", label: "Evaluation" },
     ],
-    [exams.length]
+    []
   );
-
-  const displaySchoolName = formatInstitutionName(
-    schoolInfo?.name,
-    INSTITUTION_DEFAULTS.name
-  );
-  const sessionYear =
-    schoolInfo?.current_academic_year?.trim() || String(new Date().getFullYear());
 
   return (
     <div className="space-y-6">
-      {/* Editorial Masthead matching /dashboard & /students */}
       <PageHeader
         className="mb-0"
         title={ROUTE_TERMINOLOGY["/exams"].title}
         meta={
-          <>
-            <span>
-              {displaySchoolName} · Session {sessionYear}
-            </span>
-            {activeTab === "setup" ? (
-              <Badge variant="neutral">School-wide setup</Badge>
-            ) : (
-              <>
-                {activeExamStatus && (
-                  <Badge
-                    variant={activeExamStatus.variant}
-                    dot={activeExamStatus.key === "ongoing"}
-                  >
-                    {activeExamStatus.label}
-                  </Badge>
-                )}
-                {activeExamRange && (
-                  <Badge variant="neutral" className="tabular-nums">
-                    <CalendarDays className="size-3.5" strokeWidth={1.75} />
-                    {formatExamDateRange(
-                      activeExamRange.startDate,
-                      activeExamRange.endDate
-                    )}
-                  </Badge>
-                )}
-              </>
-            )}
-          </>
+          activeTab === "setup" ? (
+            <span className="text-[13.5px] text-text-muted">School-wide setup</span>
+          ) : activeExamStatus || activeExamRange ? (
+            <>
+              {activeExamStatus && (
+                <Badge
+                  variant={activeExamStatus.variant}
+                  dot={activeExamStatus.key === "ongoing"}
+                >
+                  {activeExamStatus.label}
+                </Badge>
+              )}
+              {activeExamRange && (
+                <span className="text-[13.5px] text-text-muted tabular-nums">
+                  {formatExamDateRange(
+                    activeExamRange.startDate,
+                    activeExamRange.endDate
+                  )}
+                </span>
+              )}
+            </>
+          ) : undefined
         }
         actionsClassName="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center shrink-0"
         actions={
@@ -647,21 +659,42 @@ export default function ExamsPage() {
         }
       />
 
-      {/* Primary Lifecycle Navigation */}
+      {/* Primary 4-Phase Lifecycle Navigation */}
       <VercelTabs
-        tabs={examTabs}
-        activeTab={activeTab}
-        onTabChange={handleSelectTab}
-        panelIdPrefix="exam-panel"
+        tabs={phaseTabs}
+        activeTab={activePhase}
+        onTabChange={handleSelectPhase}
+        panelIdPrefix="exam-phase-panel"
         className="mb-2"
       />
 
       <div
         role="tabpanel"
-        id={`exam-panel-${activeTab}`}
-        aria-labelledby={`tab-${activeTab}`}
+        id={`exam-phase-panel-${activePhase}`}
+        aria-labelledby={`tab-${activePhase}`}
         className="space-y-6"
       >
+        {activePhase === "setupTerms" && (
+          <div className="overflow-x-auto no-scrollbar">
+            <SegmentedControl<ExamTabId>
+              ariaLabel="Setup and terms views"
+              value={activeTab}
+              onValueChange={handleSelectTab}
+              options={SETUP_TERMS_OPTIONS}
+            />
+          </div>
+        )}
+
+        {activePhase === "logistics" && (
+          <div className="overflow-x-auto no-scrollbar">
+            <SegmentedControl<ExamTabId>
+              ariaLabel="Examination logistics views"
+              value={activeTab}
+              onValueChange={handleSelectTab}
+              options={LOGISTICS_OPTIONS}
+            />
+          </div>
+        )}
         {activeTab === "dashboard" && (
           <ExamDashboardTab
             exams={exams}
@@ -764,6 +797,7 @@ export default function ExamsPage() {
         title={dirtySwitchDialog.title}
         description={dirtySwitchDialog.description}
         confirmLabel="Discard and continue"
+        cancelLabel="Keep editing"
         variant="destructive"
         onConfirm={() => {
           const action = dirtySwitchDialog.pendingAction;

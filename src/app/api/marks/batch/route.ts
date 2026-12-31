@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { getAssignedClasses, getAssignedSubjects, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { resolveEffectiveExamComponents, roundToTwoDecimals } from "@/lib/academic-calculator";
 import { formatZodError, marksBatchSchema } from "@/lib/schemas/api";
 
@@ -29,7 +29,7 @@ interface SubjectRecord {
  */
 export async function POST(req: NextRequest) {
     try {
-        const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher"]);
+        const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher", "subject_teacher"]);
         if (auth instanceof NextResponse) return auth;
         const { supabase, user, role } = auth;
 
@@ -125,7 +125,7 @@ export async function POST(req: NextRequest) {
         );
 
         if (isExamPublished) {
-            if (role === "class_teacher") {
+            if (!["super_admin", "admin", "exam_controller"].includes(role)) {
                 return NextResponse.json(
                     {
                         error: "This examination is published and locked for marks entry. Ask an administrator to unlock it for recheck.",
@@ -160,9 +160,33 @@ export async function POST(req: NextRequest) {
 
         const subject = rawSubject as unknown as SubjectRecord;
 
-        // ── 3b. Verify class_teacher scope BEFORE querying students so unassigned classes/RLS-hidden rows return 403 ──
+        // ── 3b. Verify class_teacher / subject_teacher scope BEFORE querying students ──
         let assignedSectionKeys: Set<string> | null = null;
-        if (role === "class_teacher") {
+        let subjectTeacherSectionFilter: Set<string> | null = null;
+        if (role === "subject_teacher") {
+            const { data: assignedSubs, error: subAssignErr } = await getAssignedSubjects(supabase, user.id);
+            if (subAssignErr) {
+                return NextResponse.json(
+                    { error: sanitizeApiError(subAssignErr, "Failed to verify subject teacher permissions") },
+                    { status: 500 }
+                );
+            }
+            const matching = assignedSubs.filter(
+                (a) => a.subject_id === subject_id && a.class_id === subject.class_id
+            );
+            if (matching.length === 0) {
+                return NextResponse.json(
+                    { error: "Forbidden: You are not assigned to enter marks for this subject" },
+                    { status: 403 }
+                );
+            }
+            const hasAllSections = matching.some((a) => !a.section_id);
+            if (!hasAllSections) {
+                subjectTeacherSectionFilter = new Set(
+                    matching.filter((a) => a.section_id).map((a) => `${a.class_id}:${a.section_id}`)
+                );
+            }
+        } else if (role === "class_teacher") {
             const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
             if (assignErr) {
                 return NextResponse.json(
@@ -210,6 +234,18 @@ export async function POST(req: NextRequest) {
 
             for (const s of studentRows || []) {
                 studentMap.set(s.id, { class_id: s.class_id, section_id: s.section_id });
+            }
+        }
+
+        if (role === "subject_teacher" && subjectTeacherSectionFilter) {
+            for (const sid of studentIds) {
+                const stu = studentMap.get(sid);
+                if (!stu || !subjectTeacherSectionFilter.has(`${stu.class_id}:${stu.section_id}`)) {
+                    return NextResponse.json(
+                        { error: "Forbidden: You are not assigned to this student's section for this subject" },
+                        { status: 403 }
+                    );
+                }
             }
         }
 

@@ -232,15 +232,9 @@ export function LongitudinalGrowthTab({
       {/* Comparative Selection Bar */}
       <div className="p-4 rounded-2xl bg-card border border-border shadow-[var(--shadow-card)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h2 className="text-[15px] font-semibold text-foreground flex items-center gap-2">
-              <TrendingUp className="w-4 h-4 text-[var(--link)]" />
-              Compare Two Exams
-            </h2>
-            <p className="text-xs text-muted-foreground">
-              Compare this exam with an earlier or later exam to see student progress.
-            </p>
-          </div>
+          <h2 className="text-[15px] font-semibold text-foreground">
+            Compare exams
+          </h2>
 
           <div className="flex items-center gap-2.5 flex-wrap sm:flex-nowrap">
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">

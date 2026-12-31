@@ -89,6 +89,7 @@ export async function POST(req: Request) {
   const cfg = (settingsRow?.config ?? {}) as {
     enabled?: boolean;
     device_token?: string;
+    device_tokens?: Record<string, string>;
     late_threshold_minutes?: number;
     debounce_minutes?: number;
     shift_start_time?: string;
@@ -98,13 +99,25 @@ export async function POST(req: Request) {
     return new NextResponse("ERROR: DISABLED", { status: 403, headers: { "Content-Type": "text/plain" } });
   }
 
-  // Fail closed unless a strong device_token (>=16 chars) is configured
-  const expectedToken = typeof cfg.device_token === "string" ? cfg.device_token.trim() : "";
+  // Prefer per-device SN-bound token when configured; fall back to global device_token
+  const deviceTokensMap =
+    cfg.device_tokens && typeof cfg.device_tokens === "object" ? cfg.device_tokens : null;
+  const hasPerDeviceTokens = Boolean(deviceTokensMap && Object.keys(deviceTokensMap).length > 0);
+  const perDeviceToken =
+    deviceTokensMap && typeof deviceTokensMap[sn] === "string"
+      ? deviceTokensMap[sn].trim()
+      : "";
+  const globalToken = typeof cfg.device_token === "string" ? cfg.device_token.trim() : "";
+
+  const expectedToken = hasPerDeviceTokens ? perDeviceToken : globalToken;
   if (expectedToken.length < MIN_TOKEN_LENGTH) {
-    return new NextResponse("ERROR: DEVICE_TOKEN_NOT_CONFIGURED", {
-      status: 503,
-      headers: { "Content-Type": "text/plain" },
-    });
+    return new NextResponse(
+      hasPerDeviceTokens ? "ERROR: UNKNOWN_DEVICE_SN" : "ERROR: DEVICE_TOKEN_NOT_CONFIGURED",
+      {
+        status: hasPerDeviceTokens ? 401 : 503,
+        headers: { "Content-Type": "text/plain" },
+      }
+    );
   }
   if (!timingSafeTokenEqual(token, expectedToken)) {
     return new NextResponse("ERROR: UNAUTHORIZED", { status: 401, headers: { "Content-Type": "text/plain" } });
@@ -199,9 +212,24 @@ export async function POST(req: Request) {
 
     if (!mapping) continue;
 
-    const hours = Number.parseInt(timestampRaw.slice(11, 13), 10);
-    const mins = Number.parseInt(timestampRaw.slice(14, 16), 10);
-    const punchMinutes = Number.isFinite(hours) && Number.isFinite(mins) ? hours * 60 + mins : 0;
+    const dhakaParts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Dhaka",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(punchDate);
+    const dhakaHour = Number.parseInt(
+      dhakaParts.find((p) => p.type === "hour")?.value || "0",
+      10
+    );
+    const dhakaMin = Number.parseInt(
+      dhakaParts.find((p) => p.type === "minute")?.value || "0",
+      10
+    );
+    const punchMinutes =
+      Number.isFinite(dhakaHour) && Number.isFinite(dhakaMin)
+        ? (dhakaHour % 24) * 60 + dhakaMin
+        : 0;
     const derivedStatus = punchMinutes > lateAfterMinutes ? "L" : "P";
 
     if (mapping.person_type === "student" && mapping.student_id) {

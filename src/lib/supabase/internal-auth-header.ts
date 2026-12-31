@@ -19,16 +19,20 @@ const GLOBAL_SECRET_SYMBOL = Symbol.for("sm.internalAuthFallbackSecret");
 let cachedCryptoKey: { secret: string; key: CryptoKey } | null = null;
 
 function getSigningSecret(): string | null {
-  const envSecret =
-    process.env.INTERNAL_AUTH_SECRET?.trim() ||
-    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
-    process.env.PORTAL_SESSION_SECRET?.trim();
-  if (envSecret) return `sm-internal-auth-v1:${envSecret}`;
+  const dedicatedSecret = process.env.INTERNAL_AUTH_SECRET?.trim();
+  if (dedicatedSecret) return `sm-internal-auth-v1:${dedicatedSecret}`;
 
-  // Fail closed in production if no shared secret is configured
+  // Fail closed in production if dedicated INTERNAL_AUTH_SECRET is not configured
+  // (never reuse SUPABASE_SERVICE_ROLE_KEY or PORTAL_SESSION_SECRET across trust boundaries;
+  // returning null falls back cleanly to standard Supabase session verification in RSCs).
   if (process.env.NODE_ENV === "production") {
     return null;
   }
+
+  const devFallbackEnv =
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.PORTAL_SESSION_SECRET?.trim();
+  if (devFallbackEnv) return `sm-internal-auth-v1:${devFallbackEnv}`;
 
   // Share dev/test fallback across Next.js proxy & RSC module graphs via globalThis
   const g = globalThis as Record<symbol, string | undefined>;

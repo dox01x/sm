@@ -1,11 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Calendar, ClipboardList, Printer } from "lucide-react";
+import { Calendar, Printer } from "lucide-react";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -578,19 +577,11 @@ export function HallAttendancePrintDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[90dvh] overflow-y-auto thin-scrollbar">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-xl max-h-[90dvh] overflow-y-auto thin-scrollbar">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-[17px] font-semibold">
-            <ClipboardList
-              className="size-4.5 text-primary shrink-0"
-              strokeWidth={1.75}
-            />
-            <span>Hall attendance &amp; signature sheet</span>
+          <DialogTitle className="text-[17px] font-semibold">
+            Hall attendance &amp; signature sheet
           </DialogTitle>
-          <DialogDescription className="text-[13.5px] text-text-secondary">
-            Print roll-ordered student lists per hall and class with the
-            day&apos;s exam subject and candidate signature lines.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 pt-1 text-foreground">

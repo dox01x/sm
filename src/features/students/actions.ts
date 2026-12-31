@@ -266,12 +266,7 @@ export async function saveStudentAction(
     delete data.other_document_path;
     if (studentPhoto) {
       const photoPath = await uploadFile(studentPhoto, "student-photos", "photo", "photo");
-      const { data: pub } = storageClient.storage
-        .from("student-photos")
-        .getPublicUrl(photoPath);
-      if (pub?.publicUrl) {
-        data.photo_url = pub.publicUrl;
-      }
+      data.photo_url = `/api/students/photo?path=${encodeURIComponent(photoPath)}`;
     } else if (data.id && data.photo_url) {
       // Allow clearing photo explicitly ("") or keeping the student's existing photo_url only
       const { data: existingPhoto } = await auth.supabase

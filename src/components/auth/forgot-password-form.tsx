@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -24,7 +24,6 @@ import {
   TurnstileWidget,
   isTurnstileClientEnabled,
 } from "@/components/security/turnstile-widget";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 const forgotPasswordSchema = z.object({
@@ -52,8 +51,6 @@ export function ForgotPasswordShell({
   const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
   const turnstileEnabled = isTurnstileClientEnabled();
 
-  const supabase = useMemo(() => createClient(), []);
-
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: {
@@ -79,36 +76,22 @@ export function ForgotPasswordShell({
     }
 
     try {
-      const guardRes = await fetch("/api/auth/login-guard", {
+      const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "forgot_password",
           email: values.email,
           turnstile_token: turnstileToken,
         }),
       });
-      if (!guardRes.ok) {
-        const guardJson = (await guardRes.json().catch(() => ({}))) as {
+      if (!res.ok) {
+        const resJson = (await res.json().catch(() => ({}))) as {
           error?: string;
         };
-        const guardMsg =
-          guardJson.error || "Too many requests. Please try again later.";
-        setServerError(guardMsg);
-        toast.error(guardMsg);
-        setTurnstileResetSignal((n) => n + 1);
-        return;
-      }
-
-      const origin = window.location.origin;
-      const { error } = await supabase.auth.resetPasswordForEmail(values.email, {
-        redirectTo: `${origin}/auth/callback?next=/reset-password`,
-        ...(turnstileToken ? { captchaToken: turnstileToken } : {}),
-      });
-
-      if (error) {
-        setServerError(error.message);
-        toast.error(error.message);
+        const errMsg =
+          resJson.error || "Too many requests. Please try again later.";
+        setServerError(errMsg);
+        toast.error(errMsg);
         setTurnstileResetSignal((n) => n + 1);
         return;
       }

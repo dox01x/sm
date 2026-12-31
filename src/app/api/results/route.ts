@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { PostgrestError } from "@supabase/supabase-js";
-import { requireRole, sanitizeApiError } from "@/lib/api-auth";
+import { getAssignedClasses, getAssignedSubjects, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import { MARK_COLUMNS } from "@/lib/supabase/select-columns";
 import { resolveEffectiveExamSubjectMarks } from "@/lib/academic-calculator";
@@ -88,9 +88,9 @@ function applyExamSubjectConfigToMarks(
 
 export async function GET(request: Request) {
   try {
-    const auth = await requireRole(["super_admin", "admin", "exam_controller"]);
+    const auth = await requireRole(["super_admin", "admin", "exam_controller", "class_teacher", "subject_teacher"]);
     if (auth instanceof NextResponse) return auth;
-    const { supabase } = auth;
+    const { supabase, user, role } = auth;
 
     const { searchParams } = new URL(request.url);
     const examId = searchParams.get("exam_id");
@@ -106,6 +106,40 @@ export async function GET(request: Request) {
     }
     if (classId && !isUuid(classId)) {
       return NextResponse.json({ error: "Invalid class_id" }, { status: 400 });
+    }
+
+    let classTeacherPairs: Set<string> | null = null;
+    let allowedClassIdList: string[] | null = null;
+    let subjectTeacherAssignments: Array<{ class_id: string; subject_id: string; section_id: string | null }> | null = null;
+
+    if (role === "class_teacher") {
+      const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, user.id);
+      if (assignErr) {
+        return NextResponse.json(
+          { error: sanitizeApiError(assignErr, "Failed to verify class teacher scope") },
+          { status: 500 }
+        );
+      }
+      const allowedClasses = new Set(assigned.map((a) => a.class_id));
+      if (allowedClasses.size === 0 || (classId && !allowedClasses.has(classId))) {
+        return NextResponse.json({ error: "Forbidden: Class is not assigned to you" }, { status: 403 });
+      }
+      classTeacherPairs = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
+      allowedClassIdList = Array.from(allowedClasses);
+    } else if (role === "subject_teacher") {
+      const { data: assignedSubs, error: subErr } = await getAssignedSubjects(supabase, user.id);
+      if (subErr) {
+        return NextResponse.json(
+          { error: sanitizeApiError(subErr, "Failed to verify subject teacher scope") },
+          { status: 500 }
+        );
+      }
+      const allowedClasses = new Set(assignedSubs.map((a) => a.class_id));
+      if (allowedClasses.size === 0 || (classId && !allowedClasses.has(classId))) {
+        return NextResponse.json({ error: "Forbidden: Class is not assigned to you" }, { status: 403 });
+      }
+      subjectTeacherAssignments = assignedSubs;
+      allowedClassIdList = Array.from(allowedClasses);
     }
 
     const usePagination = pageParam !== null || limitParam !== null;
@@ -161,18 +195,50 @@ export async function GET(request: Request) {
       });
     }
 
-    const resultSelect = `${MARK_COLUMNS}, students(id, name, roll, class_id), subjects(id, name, full_marks, pass_marks)`;
+    const resultSelect = `${MARK_COLUMNS}, students(id, name, roll, class_id, section_id), subjects(id, name, full_marks, pass_marks)`;
 
-    if (classId) {
-      const { data: studentRows, error: studentsErr } = await fetchAllPages<{ id: string }>(
+    const filterRowsByTeacherScope = (rows: Record<string, unknown>[]): Record<string, unknown>[] => {
+      if (!classTeacherPairs && !subjectTeacherAssignments) return rows;
+      return rows.filter((row) => {
+        const rawStu = row.students as
+          | { class_id?: string | null; section_id?: string | null }
+          | Array<{ class_id?: string | null; section_id?: string | null }>
+          | null
+          | undefined;
+        const stu = Array.isArray(rawStu) ? rawStu[0] : rawStu;
+        if (!stu?.class_id) return false;
+        if (classTeacherPairs) {
+          return Boolean(stu.section_id && classTeacherPairs.has(`${stu.class_id}:${stu.section_id}`));
+        }
+        if (subjectTeacherAssignments) {
+          const subId = typeof row.subject_id === "string" ? row.subject_id : "";
+          return subjectTeacherAssignments.some(
+            (a) =>
+              a.class_id === stu.class_id &&
+              a.subject_id === subId &&
+              (a.section_id === null || a.section_id === stu.section_id)
+          );
+        }
+        return true;
+      });
+    };
+
+    const targetClassIds = classId ? [classId] : allowedClassIdList;
+
+    if (targetClassIds && targetClassIds.length > 0) {
+      const { data: studentRows, error: studentsErr } = await fetchAllPages<{
+        id: string;
+        class_id: string;
+        section_id: string | null;
+      }>(
         (from, to) =>
           supabase
             .from("students")
-            .select("id")
-            .eq("class_id", classId)
+            .select("id, class_id, section_id")
+            .in("class_id", targetClassIds)
             .order("id", { ascending: true })
             .range(from, to) as unknown as PromiseLike<{
-            data: { id: string }[] | null;
+            data: { id: string; class_id: string; section_id: string | null }[] | null;
             error: PostgrestError | null;
           }>
       );
@@ -184,7 +250,21 @@ export async function GET(request: Request) {
         );
       }
 
-      const studentIds = (studentRows || []).map((s) => s.id);
+      const scopedStudents = (studentRows || []).filter((s) => {
+        if (classTeacherPairs) {
+          return Boolean(s.section_id && classTeacherPairs.has(`${s.class_id}:${s.section_id}`));
+        }
+        if (subjectTeacherAssignments) {
+          return subjectTeacherAssignments.some(
+            (a) =>
+              a.class_id === s.class_id &&
+              (a.section_id === null || a.section_id === s.section_id)
+          );
+        }
+        return true;
+      });
+
+      const studentIds = scopedStudents.map((s) => s.id);
       if (studentIds.length === 0) {
         return NextResponse.json(
           usePagination
@@ -193,21 +273,30 @@ export async function GET(request: Request) {
         );
       }
 
+      const allowedSubjectIds = subjectTeacherAssignments
+        ? Array.from(new Set(subjectTeacherAssignments.map((a) => a.subject_id)))
+        : null;
+
       const marksRows: Record<string, unknown>[] = [];
       for (let i = 0; i < studentIds.length; i += STUDENT_ID_CHUNK_SIZE) {
         const idChunk = studentIds.slice(i, i + STUDENT_ID_CHUNK_SIZE);
         const { data: chunkData, error: chunkErr } = await fetchAllPages<Record<string, unknown>>(
-          (from, to) =>
-            supabase
+          (from, to) => {
+            let q = supabase
               .from("marks")
               .select(resultSelect)
               .eq("exam_id", examId)
               .in("student_id", idChunk)
               .order("id", { ascending: true })
-              .range(from, to) as unknown as PromiseLike<{
+              .range(from, to);
+            if (allowedSubjectIds) {
+              q = q.in("subject_id", allowedSubjectIds);
+            }
+            return q as unknown as PromiseLike<{
               data: Record<string, unknown>[] | null;
               error: PostgrestError | null;
-            }>
+            }>;
+          }
         );
         if (chunkErr) {
           return NextResponse.json(
@@ -218,7 +307,11 @@ export async function GET(request: Request) {
         if (chunkData) marksRows.push(...chunkData);
       }
 
-      const enrichedMarks = applyExamSubjectConfigToMarks(marksRows, configMap, examType);
+      const enrichedMarks = applyExamSubjectConfigToMarks(
+        filterRowsByTeacherScope(marksRows),
+        configMap,
+        examType
+      );
 
       if (usePagination) {
         const total = enrichedMarks.length;

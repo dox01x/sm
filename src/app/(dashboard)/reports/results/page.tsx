@@ -20,8 +20,6 @@ import {
   ArrowLeft,
   BarChart2,
   AlertCircle,
-  CheckCircle2,
-  XCircle,
   Users,
   BookOpen,
   Printer,
@@ -32,12 +30,7 @@ import {
   GraduationCap,
   ChevronDown,
   FileText,
-  BarChart3,
-  Award,
-  Target,
-  Split,
-  Layers,
-  TrendingUp,
+  RotateCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { csvRow } from "@/lib/csv";
@@ -45,6 +38,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -60,12 +58,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { VercelTabs } from "@/components/ui/vercel-tabs";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs";
+  SURFACE_MASTHEAD_ICON,
+  SURFACE_MASTHEAD_OUTLINE,
+  SURFACE_MASTHEAD_PRIMARY,
+  SURFACE_MASTHEAD_SELECT,
+} from "@/components/ui/surface";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -287,9 +288,36 @@ export default function ResultsReportsPage() {
   const [longitudinalGrowth, setLongitudinalGrowth] = useState<LongitudinalGrowthAnalytics | null>(null);
   const [computingLongitudinal, setComputingLongitudinal] = useState<boolean>(false);
 
-  const [activeTab, setActiveTab] = useUrlTab(
-    ["subjects", "students", "distribution", "radar", "benchmark", "component", "merit", "growth"] as const,
-    "subjects"
+  const [urlTab, setUrlTab] = useUrlTab(
+    ["overview", "students", "grades", "benchmarks", "distribution", "radar", "benchmark", "component", "merit", "growth"] as const,
+    "overview"
+  );
+  const [studentsSubView, setStudentsSubView] = useState<"roster" | "radar">("roster");
+  const [gradesSubView, setGradesSubView] = useState<"distribution" | "component">("distribution");
+  const [benchmarksSubView, setBenchmarksSubView] = useState<"benchmark" | "merit">("benchmark");
+
+  const activeTab: "overview" | "students" | "grades" | "benchmarks" | "growth" =
+    urlTab === "radar"
+      ? "students"
+      : urlTab === "distribution" || urlTab === "component"
+        ? "grades"
+        : urlTab === "benchmark" || urlTab === "merit"
+          ? "benchmarks"
+          : urlTab;
+
+  useEffect(() => {
+    if (urlTab === "radar") setStudentsSubView("radar");
+    else if (urlTab === "distribution") setGradesSubView("distribution");
+    else if (urlTab === "component") setGradesSubView("component");
+    else if (urlTab === "benchmark") setBenchmarksSubView("benchmark");
+    else if (urlTab === "merit") setBenchmarksSubView("merit");
+  }, [urlTab]);
+
+  const setActiveTab = useCallback(
+    (next: "overview" | "students" | "grades" | "benchmarks" | "growth") => {
+      setUrlTab(next);
+    },
+    [setUrlTab]
   );
   const [subjectSearchQuery, setSubjectSearchQuery] = useState("");
   const [studentSearchQuery, setStudentSearchQuery] = useState("");
@@ -510,6 +538,13 @@ export default function ResultsReportsPage() {
   );
 
   const analyzeSeqRef = useRef(0);
+  const analyzeAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      analyzeAbortRef.current?.abort();
+    };
+  }, []);
 
   // Run analytical calculation for selected class & exam
   const handleAnalyze = useCallback(async (silent = false) => {
@@ -517,8 +552,13 @@ export default function ResultsReportsPage() {
       if (!silent) toast.error("Please select both a class and an examination.");
       return;
     }
+    analyzeAbortRef.current?.abort();
+    const controller = new AbortController();
+    analyzeAbortRef.current = controller;
     const reqSeq = ++analyzeSeqRef.current;
     lastAutoAnalyzeKeyRef.current = `${selectedClass}|${selectedSection}|${selectedExam}|${selectedAcademicYear}`;
+
+    const isStale = () => controller.signal.aborted || analyzeSeqRef.current !== reqSeq;
 
     try {
       setAnalyzing(true);
@@ -543,7 +583,7 @@ export default function ResultsReportsPage() {
         }>;
       });
       if (stErr) throw stErr;
-      if (analyzeSeqRef.current !== reqSeq) return;
+      if (isStale()) return;
 
       const students = studentsData || [];
       students.sort((a, b) => compareStudentRoll(a.roll, b.roll));
@@ -583,7 +623,7 @@ export default function ResultsReportsPage() {
       ]);
       if (subErr) throw subErr;
       if (cfgErr) throw cfgErr;
-      if (analyzeSeqRef.current !== reqSeq) return;
+      if (isStale()) return;
 
       const freshExamConfigs =
         freshConfigsData && freshConfigsData.length > 0
@@ -640,7 +680,7 @@ export default function ResultsReportsPage() {
         resolvedYear = years.length === 1 ? years[0] : years[0] || "All Sessions";
       }
 
-      if (analyzeSeqRef.current !== reqSeq) return;
+      if (isStale()) return;
       setAnalyzedAcademicYear(resolvedYear);
 
       if (allMarks.length === 0) {
@@ -671,8 +711,8 @@ export default function ResultsReportsPage() {
       const useBoardStandard = isBoardStandardForExam(selectedExam);
       const enforceBoardComponentPass = Boolean(
         useBoardStandard &&
-          schoolInfo?.detailed_marks &&
-          selectedExamObj?.exam_type !== "mct"
+        schoolInfo?.detailed_marks &&
+        selectedExamObj?.exam_type !== "mct"
       );
 
       // 4. Calculate stats for each subject
@@ -697,10 +737,10 @@ export default function ResultsReportsPage() {
         const subjComps =
           selectedExamObj?.exam_type !== "mct"
             ? resolveEffectiveExamComponents({
-                subject: subj,
-                examConfig: sC ?? null,
-                effectiveFullMarks: rawPaperFull > 0 ? rawPaperFull : fullMarks,
-              })
+              subject: subj,
+              examConfig: sC ?? null,
+              effectiveFullMarks: rawPaperFull > 0 ? rawPaperFull : fullMarks,
+            })
             : undefined;
         const mctW = mC?.weight_percent ?? 100;
         const semW = effectiveConfig.weightPercent;
@@ -743,12 +783,12 @@ export default function ResultsReportsPage() {
           const gradeRes = calculateSubjectGrade(wO, fullMarks, gradingRules, effectiveConfig.passMarks);
           const compPass = enforceBoardComponentPass
             ? evaluateBoardComponentPass({
-                components: subjComps,
-                theoryObtained: sM?.theory,
-                mcqObtained: sM?.mcq,
-                practicalObtained: sM?.practical,
-                enforce: true,
-              }).passed
+              components: subjComps,
+              theoryObtained: sM?.theory,
+              mcqObtained: sM?.mcq,
+              practicalObtained: sM?.practical,
+              enforce: true,
+            }).passed
             : true;
           const isSubjectPass = gradeRes.isPass && wO >= effectiveConfig.passMarks && compPass;
 
@@ -885,10 +925,10 @@ export default function ResultsReportsPage() {
           const subjComps =
             selectedExamObj?.exam_type !== "mct"
               ? resolveEffectiveExamComponents({
-                  subject: subj,
-                  examConfig: sC ?? null,
-                  effectiveFullMarks: rawPaperFull > 0 ? rawPaperFull : fullMarks,
-                })
+                subject: subj,
+                examConfig: sC ?? null,
+                effectiveFullMarks: rawPaperFull > 0 ? rawPaperFull : fullMarks,
+              })
               : undefined;
           totalFull += fullMarks;
           const mctW = mC?.weight_percent ?? 100;
@@ -1142,33 +1182,33 @@ export default function ResultsReportsPage() {
       // are never listed as failed remedial candidates.
       const reconciledStats: SubjectFailureStat[] = useBoardStandard
         ? activeStats
-            .map((stat) => {
-              const updatedFailed = stat.failedStudents.filter((fs) => {
-                const evalRec = evaluatedByStudentId.get(fs.id);
-                const subRes = evalRec?.subjectResults.find(
-                  (sr) => sr.subjectId === stat.subjectId
-                );
-                return subRes ? !subRes.isPass : true;
-              });
-              const failedCount = updatedFailed.length;
-              const passedCount = Math.max(0, stat.totalAppeared - failedCount);
-              const failureRate =
-                stat.totalAppeared > 0 ? (failedCount / stat.totalAppeared) * 100 : 0;
-              const passRate =
-                stat.totalAppeared > 0 ? (passedCount / stat.totalAppeared) * 100 : 0;
-              return {
-                ...stat,
-                failedStudents: updatedFailed,
-                failedCount,
-                passedCount,
-                failureRate: Math.round(failureRate * 10) / 10,
-                passRate: Math.round(passRate * 10) / 10,
-              };
-            })
-            .sort((a, b) => {
-              if (b.failedCount !== a.failedCount) return b.failedCount - a.failedCount;
-              return b.failureRate - a.failureRate;
-            })
+          .map((stat) => {
+            const updatedFailed = stat.failedStudents.filter((fs) => {
+              const evalRec = evaluatedByStudentId.get(fs.id);
+              const subRes = evalRec?.subjectResults.find(
+                (sr) => sr.subjectId === stat.subjectId
+              );
+              return subRes ? !subRes.isPass : true;
+            });
+            const failedCount = updatedFailed.length;
+            const passedCount = Math.max(0, stat.totalAppeared - failedCount);
+            const failureRate =
+              stat.totalAppeared > 0 ? (failedCount / stat.totalAppeared) * 100 : 0;
+            const passRate =
+              stat.totalAppeared > 0 ? (passedCount / stat.totalAppeared) * 100 : 0;
+            return {
+              ...stat,
+              failedStudents: updatedFailed,
+              failedCount,
+              passedCount,
+              failureRate: Math.round(failureRate * 10) / 10,
+              passRate: Math.round(passRate * 10) / 10,
+            };
+          })
+          .sort((a, b) => {
+            if (b.failedCount !== a.failedCount) return b.failedCount - a.failedCount;
+            return b.failureRate - a.failureRate;
+          })
         : activeStats;
       const reconciledMostFailed =
         reconciledStats.find((s) => s.failedCount > 0) || null;
@@ -1192,7 +1232,7 @@ export default function ResultsReportsPage() {
         termNumber: selectedExamObj?.term,
       });
 
-      if (analyzeSeqRef.current !== reqSeq) return;
+      if (isStale()) return;
 
       setSubjectStats(reconciledStats);
       setStudentFailureList(studentSummaries);
@@ -1232,12 +1272,12 @@ export default function ResultsReportsPage() {
       setLongitudinalGrowth(null);
       setAnalyzed(true);
     } catch (err: unknown) {
-      if (analyzeSeqRef.current !== reqSeq) return;
+      if (isStale()) return;
       const msg = err instanceof Error ? err.message : "Failed to analyze results";
       toast.error(msg);
       console.error(err);
     } finally {
-      if (analyzeSeqRef.current === reqSeq) {
+      if (!isStale()) {
         setAnalyzing(false);
       }
     }
@@ -1319,7 +1359,7 @@ export default function ResultsReportsPage() {
     const rawExamName = exams.find((e) => e.id === selectedExam)?.name || "Exam";
     const selectedExamName = rawExamName;
 
-    if (activeTab === "students") {
+    if (activeTab === "students" && studentsSubView === "roster") {
       if (studentFailureList.length === 0) return;
       const headers = csvRow([
         "Roll",
@@ -1788,10 +1828,10 @@ export default function ResultsReportsPage() {
           const compSubjComps =
             compExamObj?.exam_type !== "mct"
               ? resolveEffectiveExamComponents({
-                  subject: subj,
-                  examConfig: sC ?? null,
-                  effectiveFullMarks: rawCompPaperFull > 0 ? rawCompPaperFull : fullMarks,
-                })
+                subject: subj,
+                examConfig: sC ?? null,
+                effectiveFullMarks: rawCompPaperFull > 0 ? rawCompPaperFull : fullMarks,
+              })
               : undefined;
           totalFull += fullMarks;
           const mctW = mC?.weight_percent ?? 100;
@@ -2024,6 +2064,23 @@ export default function ResultsReportsPage() {
     supabase,
   ]);
 
+  const isPendingAutoAnalyze =
+    loadingMaster ||
+    (Boolean(selectedClass) &&
+      Boolean(selectedExam) &&
+      sectionsLoadedForClass !== selectedClass);
+
+  const resultTabs = useMemo(
+    () => [
+      { id: "overview", label: "Overview" },
+      { id: "students", label: "Students & risk", badge: studentFailureList.length },
+      { id: "grades", label: "Grades & components" },
+      { id: "benchmarks", label: "Benchmarks" },
+      { id: "growth", label: "Growth" },
+    ],
+    [studentFailureList.length]
+  );
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -2035,73 +2092,89 @@ export default function ResultsReportsPage() {
               asChild
               variant="outline"
               size="sm"
-              className={`w-full sm:w-auto min-w-0 gap-1.5 ${!(analyzed && classOverview) ? "col-span-2 sm:col-span-1" : ""}`}
+              className={cn(
+                SURFACE_MASTHEAD_OUTLINE,
+                "w-full sm:w-auto min-w-0",
+                !(analyzed && classOverview) && "col-span-2 sm:col-span-1"
+              )}
             >
               <Link href="/reports">
-                <ArrowLeft className="w-4 h-4" /> All Reports
+                <ArrowLeft className="w-4 h-4" /> All reports
               </Link>
             </Button>
             {analyzed && classOverview && (
               <>
-                <Button variant="outline" size="sm" onClick={handleExportCSV} className="w-full sm:w-auto min-w-0 gap-1.5" >
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCSV}
+                  className={cn(SURFACE_MASTHEAD_OUTLINE, "w-full sm:w-auto min-w-0")}
+                >
                   <Download className="w-3.5 h-3.5" /> Export CSV
                 </Button>
 
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="default" size="sm" className="col-span-2 sm:col-span-1 w-full sm:w-auto gap-1.5" >
-                      <Printer className="w-3.5 h-3.5" /> Print A4 Report <ChevronDown className="w-3 h-3 opacity-70" />
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className={cn(
+                        SURFACE_MASTHEAD_PRIMARY,
+                        "col-span-2 sm:col-span-1 w-full sm:w-auto"
+                      )}
+                    >
+                      <Printer className="w-3.5 h-3.5" /> Print A4 report <ChevronDown className="w-3 h-3 opacity-70" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-64 text-xs">
                     <DropdownMenuLabel className="text-[13px] font-semibold text-muted-foreground">
-                      Student Breakdown (A4)
+                      Student breakdown (A4)
                     </DropdownMenuLabel>
                     <DropdownMenuItem
                       onClick={() => handlePrintCurrentStudentView("portrait")}
                       className="cursor-pointer font-medium"
                     >
                       <Printer className="w-3.5 h-3.5 mr-2 text-primary" />
-                      Print Current View (Portrait — Recommended)
+                      Print current view (Portrait — recommended)
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => handlePrintCurrentStudentView("landscape")}
                       className="cursor-pointer font-medium"
                     >
                       <Printer className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
-                      Print Current View (Landscape)
+                      Print current view (Landscape)
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => handlePrintFailedStudentsOnly("portrait")}
                       className="cursor-pointer font-medium text-[var(--danger-text)]"
                     >
                       <UserX className="w-3.5 h-3.5 mr-2" />
-                      Print Failed Students Only ({classOverview.failedAnyCount})
+                      Print failed students only ({classOverview.failedAnyCount})
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => handlePrintAllStudents("portrait")}
                       className="cursor-pointer font-medium"
                     >
                       <Users className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
-                      Print All Students Roster ({studentFailureList.length})
+                      Print all students roster ({studentFailureList.length})
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel className="text-[13px] font-semibold text-muted-foreground">
-                      Class Summary (A4)
+                      Class summary (A4)
                     </DropdownMenuLabel>
                     <DropdownMenuItem
                       onClick={() => handlePrintSubjectRankings("portrait")}
                       className="cursor-pointer font-medium"
                     >
                       <BookOpen className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
-                      Print Subject Difficulty Rankings
+                      Print subject difficulty rankings
                     </DropdownMenuItem>
                     <DropdownMenuItem
                       onClick={() => handlePrintComprehensiveReport("portrait")}
                       className="cursor-pointer font-semibold text-foreground"
                     >
                       <FileText className="w-3.5 h-3.5 mr-2 text-primary" />
-                      Print Full Report
+                      Print full report
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -2112,816 +2185,816 @@ export default function ResultsReportsPage() {
       />
 
       {isCurrentExamBoardStandard && (
-        <div className="flex items-center gap-2.5 p-3 rounded-lg bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success-text)] text-xs">
-          <GraduationCap className="h-4 w-4 shrink-0 text-[var(--success-text)]" />
-          <div>
-            <span className="font-semibold">Board Standard Active (Dakhil):</span>{" "}
-            <span>
-              Paired subjects are evaluated jointly (Full 200 / Pass 66). GPAs, grades, and merit ranks reflect Board Standard courses.
-            </span>
+        <div className="flex items-center justify-between gap-2.5 p-3 rounded-lg bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success-text)] text-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <GraduationCap className="h-4 w-4 shrink-0 text-[var(--success-text)]" aria-hidden="true" />
+            <div>
+              <span className="font-semibold">Board standard active (Dakhil):</span>{" "}
+              <span>
+                Paired subjects are evaluated jointly (full 200 / pass 66). GPAs, grades, and merit ranks reflect Board standard courses.
+              </span>
+            </div>
           </div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                aria-label="How Dakhil Board Standard 200/66 pairing works"
+                className="inline-flex size-8 sm:size-7 shrink-0 items-center justify-center rounded-md text-[var(--success-text)] hover:bg-black/5 dark:hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+              >
+                <Info className="size-4" aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 space-y-2 text-xs leading-relaxed">
+              <p className="font-semibold text-foreground text-[13px]">
+                Dakhil Board Standard (200 / 66)
+              </p>
+              <ul className="space-y-1.5 text-text-secondary list-disc pl-4">
+                <li>
+                  <strong className="text-foreground">Paired papers:</strong> 1st and 2nd paper subjects (such as Bangla 1st + 2nd and English 1st + 2nd) are combined into a single 200-mark course.
+                </li>
+                <li>
+                  <strong className="text-foreground">Joint pass rule:</strong> A student passes the paired subject by scoring at least 66 combined marks (33%) across both papers rather than failing on one paper alone.
+                </li>
+                <li>
+                  <strong className="text-foreground">Single GPA entry:</strong> The combined total determines one letter grade and grade point toward final GPA and class merit position.
+                </li>
+              </ul>
+            </PopoverContent>
+          </Popover>
         </div>
       )}
 
       {/* Cohort Selector Card */}
       <div className="bg-card rounded-2xl border border-border p-4 sm:p-5">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="results-report-class" className="text-[13px] text-muted-foreground">
-              Class
-            </Label>
-            <Select
-              value={selectedClass}
-              onValueChange={(val) => {
-                setSelectedClass(val);
-                setAnalyzedAcademicYear("");
-                setAnalyzed(false);
-                setSubjectStats([]);
-                setStudentFailureList([]);
-                setClassOverview(null);
-                setComprehensiveAnalytics(null);
-                setEvaluatedStudentsState([]);
-                setLongitudinalGrowth(null);
-              }}
-            >
-              <SelectTrigger id="results-report-class" className="w-full text-sm font-medium">
-                <SelectValue placeholder="Select Class" />
-              </SelectTrigger>
-              <SelectContent>
-                {classes.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        <div className="flex flex-col lg:flex-row lg:items-end gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 flex-1">
+            <div className="space-y-1.5">
+              <Label htmlFor="results-report-class" className="text-[13px] text-muted-foreground">
+                Class
+              </Label>
+              <Select
+                value={selectedClass}
+                onValueChange={(val) => {
+                  setSelectedClass(val);
+                  setAnalyzedAcademicYear("");
+                  setLongitudinalGrowth(null);
+                }}
+              >
+                <SelectTrigger id="results-report-class" className={cn(SURFACE_MASTHEAD_SELECT, "w-full")}>
+                  <SelectValue placeholder="Select class" />
+                </SelectTrigger>
+                <SelectContent>
+                  {classes.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="results-report-section" className="text-[13px] text-muted-foreground">
+                Section
+              </Label>
+              <Select
+                value={selectedSection}
+                onValueChange={(val) => {
+                  setSelectedSection(val);
+                  setAnalyzedAcademicYear("");
+                  setLongitudinalGrowth(null);
+                }}
+                disabled={!selectedClass}
+              >
+                <SelectTrigger id="results-report-section" className={cn(SURFACE_MASTHEAD_SELECT, "w-full")}>
+                  <SelectValue placeholder="All sections" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All sections</SelectItem>
+                  {sections.map((s) => (
+                    <SelectItem key={s.id} value={s.id}>
+                      {s.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="results-report-exam" className="text-[13px] text-muted-foreground">
+                Examination
+              </Label>
+              <Select
+                value={selectedExam}
+                onValueChange={(val) => {
+                  setSelectedExam(val);
+                  setAnalyzedAcademicYear("");
+                  setLongitudinalGrowth(null);
+                }}
+              >
+                <SelectTrigger id="results-report-exam" className={cn(SURFACE_MASTHEAD_SELECT, "w-full")}>
+                  <SelectValue placeholder="Select exam" />
+                </SelectTrigger>
+                <SelectContent>
+                  {exams.map((e) => (
+                    <SelectItem key={e.id} value={e.id}>
+                      {e.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="results-report-session" className="text-[13px] text-muted-foreground">
+                Session
+              </Label>
+              <Select
+                value={selectedAcademicYear}
+                onValueChange={(val) => {
+                  setSelectedAcademicYear(val);
+                  setAnalyzedAcademicYear("");
+                  setLongitudinalGrowth(null);
+                }}
+              >
+                <SelectTrigger id="results-report-session" className={cn(SURFACE_MASTHEAD_SELECT, "w-full")}>
+                  <SelectValue placeholder="Select year" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All sessions</SelectItem>
+                  {academicYearOptions.map((year) => (
+                    <SelectItem key={year} value={year}>
+                      {year}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="results-report-section" className="text-[13px] text-muted-foreground">
-              Section
-            </Label>
-            <Select
-              value={selectedSection}
-              onValueChange={(val) => {
-                setSelectedSection(val);
-                setAnalyzedAcademicYear("");
-                setAnalyzed(false);
-                setSubjectStats([]);
-                setStudentFailureList([]);
-                setClassOverview(null);
-                setComprehensiveAnalytics(null);
-                setEvaluatedStudentsState([]);
-                setLongitudinalGrowth(null);
-              }}
-              disabled={!selectedClass}
-            >
-              <SelectTrigger id="results-report-section" className="w-full text-sm font-medium">
-                <SelectValue placeholder="All Sections" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Sections</SelectItem>
-                {sections.map((s) => (
-                  <SelectItem key={s.id} value={s.id}>
-                    {s.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="results-report-exam" className="text-[13px] text-muted-foreground">
-              Examination
-            </Label>
-            <Select
-              value={selectedExam}
-              onValueChange={(val) => {
-                setSelectedExam(val);
-                setAnalyzedAcademicYear("");
-                setAnalyzed(false);
-                setSubjectStats([]);
-                setStudentFailureList([]);
-                setClassOverview(null);
-                setComprehensiveAnalytics(null);
-                setEvaluatedStudentsState([]);
-                setLongitudinalGrowth(null);
-              }}
-            >
-              <SelectTrigger id="results-report-exam" className="w-full text-sm font-medium">
-                <SelectValue placeholder="Select Exam" />
-              </SelectTrigger>
-              <SelectContent>
-                {exams.map((e) => (
-                  <SelectItem key={e.id} value={e.id}>
-                    {e.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="results-report-session" className="text-[13px] text-muted-foreground">
-              Session
-            </Label>
-            <Select
-              value={selectedAcademicYear}
-              onValueChange={(val) => {
-                setSelectedAcademicYear(val);
-                setAnalyzedAcademicYear("");
-                setAnalyzed(false);
-                setSubjectStats([]);
-                setStudentFailureList([]);
-                setClassOverview(null);
-                setComprehensiveAnalytics(null);
-                setEvaluatedStudentsState([]);
-                setLongitudinalGrowth(null);
-              }}
-            >
-              <SelectTrigger id="results-report-session" className="w-full text-sm font-medium">
-                <SelectValue placeholder="Select Year" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Sessions</SelectItem>
-                {academicYearOptions.map((year) => (
-                  <SelectItem key={year} value={year}>
-                    {year}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        <div className="mt-4 pt-4 border-t border-border flex items-center justify-between flex-wrap gap-3">
-          <p className="text-xs text-muted-foreground">
-            Select a class and examination term to inspect most failed subjects and individual student failure counts.
-          </p>
-          <Button onClick={() => void handleAnalyze(false)} disabled={!selectedClass || !selectedExam || analyzing || loadingMaster} className="gap-2 shadow-none w-full sm:w-auto" >
-            <BarChart3 className="w-4 h-4" />
-            {analyzing ? "Computing Analytics..." : "Analyze Class Performance"}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            onClick={() => void handleAnalyze(false)}
+            disabled={!selectedClass || !selectedExam || analyzing || loadingMaster}
+            aria-label="Refresh results analysis"
+            title="Refresh results analysis"
+            className={cn(SURFACE_MASTHEAD_ICON, "self-end")}
+          >
+            <RotateCw
+              className={cn("size-4", analyzing && "animate-spin text-primary")}
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
           </Button>
         </div>
       </div>
 
-      {/* Initial Prompt State */}
-      {!analyzed && !analyzing && (
-        <div className="rounded-2xl border border-border p-12 text-center bg-card shadow-[var(--shadow-card)]">
-          <div className="w-12 h-12 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center mb-3 mx-auto">
-            <BarChart2 className="w-6 h-6" />
-          </div>
-          <h2 className="font-semibold text-[17px] tracking-[-0.015em] text-foreground mb-1">
-            Subject &amp; Student Failure Intelligence
+      {/* Initial Prompt State (only when no class/exam is selected yet) */}
+      {!analyzed && !analyzing && !isPendingAutoAnalyze && (
+        <div className="rounded-2xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)]">
+          <h2 className="font-semibold text-[16px] text-foreground mb-1">
+            Class result analysis
           </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-            Select an active class and examination term above, then click &quot;Analyze Class Performance&quot; to inspect which subjects had the most failures and see each student&apos;s failed subjects count.
+          <p className="text-sm text-muted-foreground max-w-md mx-auto">
+            Select a class and examination above to load subject difficulty, student breakdowns, and grade analytics.
           </p>
         </div>
       )}
 
       {/* Loading Skeleton */}
-      {analyzing && (
+      {(analyzing || isPendingAutoAnalyze) && (
         <div className="space-y-4">
-          <div className="h-28 bg-skeleton rounded-lg animate-pulse" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="h-24 bg-skeleton rounded-lg animate-pulse" />
-            <div className="h-24 bg-skeleton rounded-lg animate-pulse" />
-            <div className="h-24 bg-skeleton rounded-lg animate-pulse" />
-            <div className="h-24 bg-skeleton rounded-lg animate-pulse" />
-          </div>
-          <div className="h-64 bg-skeleton rounded-lg animate-pulse" />
+          <Skeleton className="h-24 rounded-2xl" />
+          <Skeleton className="h-64 rounded-2xl" />
         </div>
       )}
 
       {/* Empty Result State after Analyze */}
-      {analyzed && !analyzing && !classOverview && (
-        <div className="rounded-2xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)] space-y-2">
-          <div className="w-10 h-10 rounded-lg bg-surface-sunken text-muted-foreground flex items-center justify-center mx-auto">
-            <BarChart2 className="w-5 h-5" />
-          </div>
-          <h2 className="font-semibold text-[17px] tracking-[-0.015em] text-foreground">
-            No Examination Marks Recorded
+      {analyzed && !analyzing && !isPendingAutoAnalyze && !classOverview && (
+        <div className="rounded-2xl border border-border p-10 text-center bg-card shadow-[var(--shadow-card)] space-y-1.5">
+          <h2 className="font-semibold text-[16px] text-foreground">
+            No examination marks recorded
           </h2>
-          <p className="text-xs sm:text-sm text-muted-foreground max-w-md mx-auto">
-            No marks or students were found for this class, exam, and session combination.
+          <p className="text-sm text-muted-foreground max-w-md mx-auto">
+            No marks or students were found for this class, exam, and session.
           </p>
         </div>
       )}
 
       {/* Analyzed Results */}
-      {analyzed && classOverview && (
+      {analyzed && !analyzing && !isPendingAutoAnalyze && classOverview && (
         <div className="space-y-6">
-          {/* Key Metric Overview Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="border-border">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    Total Assessed
-                  </span>
-                  <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                    <Users className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-medium font-mono text-foreground">
-                    {classOverview.totalAssessed}
-                  </span>
-                  <span className="text-xs text-muted-foreground">Candidates</span>
-                </div>
-                <p className="text-[13px] text-muted-foreground mt-1">
-                  {classOverview.totalAssessed} of {classOverview.totalStudents} enrolled ({classOverview.totalSubjects} subjects)
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-border">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    Passed All Subjects
-                  </span>
-                  <div className="w-7 h-7 rounded-lg bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-medium font-mono text-[var(--success-text)]">
-                    {classOverview.passedAllCount}
-                  </span>
-                  <Badge variant="secondary" className="font-semibold text-[13px] bg-[var(--success-bg)] text-[var(--success-text)]">
-                    {classOverview.passedAllPercentage}%
-                  </Badge>
-                </div>
-                <p className="text-[13px] text-muted-foreground mt-1">
-                  Passed every subject with grade D or higher
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-border">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    Failed in 1+ Subjects
-                  </span>
-                  <div className="w-7 h-7 rounded-lg bg-[var(--danger-bg)] text-[var(--danger-text)] flex items-center justify-center">
-                    <XCircle className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="mt-2 flex items-baseline gap-2">
-                  <span className="kpi-value text-2xl font-medium font-mono text-[var(--danger-text)]">
-                    {classOverview.failedAnyCount}
-                  </span>
-                  <Badge variant="destructive" className="font-semibold text-[13px] bg-[var(--danger-bg)] text-[var(--danger-text)]">
-                    {classOverview.failedAnyPercentage}%
-                  </Badge>
-                </div>
-                <p className="text-[13px] text-muted-foreground mt-1">
-                  Students with grade F in one or more subjects
-                </p>
-              </CardContent>
-            </Card>
-
-            <Card className="border-border">
-              <CardContent className="p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    Most Challenging
-                  </span>
-                  <div className="w-7 h-7 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
-                    <BookOpen className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="mt-2">
-                  <div className="text-base font-semibold text-foreground truncate">
-                    {classOverview.mostFailedSubject?.subjectName || "None (All Passed)"}
-                  </div>
-                  <p className="text-[13px] text-muted-foreground mt-1">
-                    {classOverview.mostFailedSubject
-                      ? `${classOverview.mostFailedSubject.failedCount} failing students (${classOverview.mostFailedSubject.failureRate}%)`
-                      : "Zero subject failures recorded"}
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Main Analytical Views Tabs */}
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="space-y-6">
-            <div className="w-full overflow-x-auto no-scrollbar">
-              <TabsList className="w-full flex flex-wrap h-auto justify-start gap-1">
-                <TabsTrigger value="subjects" className="gap-2">
-                  <BookOpen className="h-4 w-4" strokeWidth={1.5} />
-                  Subject Difficulty ({subjectStats.length})
-                </TabsTrigger>
-                <TabsTrigger value="students" className="gap-2">
-                  <GraduationCap className="h-4 w-4" strokeWidth={1.5} />
-                  Student Breakdown ({studentFailureList.length})
-                </TabsTrigger>
-                <TabsTrigger value="distribution" className="gap-2">
-                  <BarChart3 className="h-4 w-4" strokeWidth={1.5} />
-                  GPA Distribution
-                </TabsTrigger>
-                <TabsTrigger value="radar" className="gap-2">
-                  <Target className="h-4 w-4" strokeWidth={1.5} />
-                  At-Risk & Remedial Radar
-                </TabsTrigger>
-                <TabsTrigger value="benchmark" className="gap-2">
-                  <Split className="h-4 w-4" strokeWidth={1.5} />
-                  Compare Sections
-                </TabsTrigger>
-                <TabsTrigger value="component" className="gap-2">
-                  <Layers className="h-4 w-4" strokeWidth={1.5} />
-                  Component Gap
-                </TabsTrigger>
-                <TabsTrigger value="merit" className="gap-2">
-                  <Award className="h-4 w-4" strokeWidth={1.5} />
-                  Merit & Excellence
-                </TabsTrigger>
-                <TabsTrigger value="growth" className="gap-2">
-                  <TrendingUp className="h-4 w-4" strokeWidth={1.5} />
-                  Term Growth
-                </TabsTrigger>
-              </TabsList>
+          {/* Compact Hairline Result Summary */}
+          <div className="rounded-2xl border border-border bg-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-border">
+            <div className="p-4 sm:p-5">
+              <p className="text-[13px] font-medium text-text-muted">Assessed</p>
+              <p className="kpi-value text-2xl font-mono text-foreground tabular-nums mt-1">
+                {classOverview.totalAssessed}
+                <span className="text-xs font-sans font-normal text-text-muted ml-1.5">
+                  / {classOverview.totalStudents}
+                </span>
+              </p>
+              <p className="text-xs text-text-muted mt-1">{classOverview.totalSubjects} subjects</p>
             </div>
 
-            {/* TAB 1: SUBJECT DIFFICULTY & FAILURE RATES */}
-            <TabsContent value="subjects" className="space-y-4">
-              <Card className="border-border overflow-hidden">
-                <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-surface-sunken">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <CardTitle className="text-base font-semibold text-foreground">
-                        Subject-wise Failure & Difficulty Rankings
-                      </CardTitle>
-                    </div>
+            <div className="p-4 sm:p-5">
+              <p className="text-[13px] font-medium text-text-muted">Passed all</p>
+              <p className="kpi-value text-2xl font-mono text-[var(--success-text)] tabular-nums mt-1">
+                {classOverview.passedAllCount}
+                <span className="text-xs font-sans font-medium ml-1.5">
+                  ({classOverview.passedAllPercentage}%)
+                </span>
+              </p>
+            </div>
 
-                    <div className="flex items-center gap-2 w-full sm:w-auto">
-                      <div className="w-full sm:w-64">
-                        <div className="relative">
-                          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                          <Input aria-label="Search subjects" placeholder="Search subject..." value={subjectSearchQuery} onChange={(e) => setSubjectSearchQuery(e.target.value)}
-                            className="pl-8 h-8"
-                          />
-                        </div>
+            <div className="p-4 sm:p-5">
+              <p className="text-[13px] font-medium text-text-muted">Failed (1+ subject)</p>
+              <p className={`kpi-value text-2xl font-mono tabular-nums mt-1 ${classOverview.failedAnyCount > 0 ? "text-[var(--danger-text)]" : "text-foreground"}`}>
+                {classOverview.failedAnyCount}
+                <span className="text-xs font-sans font-medium ml-1.5">
+                  ({classOverview.failedAnyPercentage}%)
+                </span>
+              </p>
+            </div>
+
+            <div className="p-4 sm:p-5">
+              <p className="text-[13px] font-medium text-text-muted">Most failed subject</p>
+              <p className="text-base font-semibold text-foreground truncate mt-1.5">
+                {classOverview.mostFailedSubject?.subjectName || "None"}
+              </p>
+              <p className="text-xs text-text-muted mt-0.5 tabular-nums">
+                {classOverview.mostFailedSubject
+                  ? `${classOverview.mostFailedSubject.failedCount} failed (${classOverview.mostFailedSubject.failureRate}%)`
+                  : "All passed"}
+              </p>
+            </div>
+          </div>
+
+          {/* Main Analytical Views — 5 Grouped VercelTabs */}
+          <div className="space-y-6">
+            <VercelTabs
+              tabs={resultTabs}
+              activeTab={activeTab}
+              onTabChange={(v) => setActiveTab(v as typeof activeTab)}
+              panelIdPrefix="results-panel"
+            />
+
+            {/* TAB 1: OVERVIEW (SUBJECT DIFFICULTY & FAILURE RATES) */}
+            {activeTab === "overview" && (
+              <div
+                role="tabpanel"
+                id="results-panel-overview"
+                aria-labelledby="tab-overview"
+                className="space-y-4"
+              >
+                <Card className="border-border overflow-hidden">
+                  <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-surface-sunken">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <CardTitle className="text-base font-semibold text-foreground">
+                          Subject-wise failure &amp; difficulty rankings
+                        </CardTitle>
                       </div>
-                      <Button variant="outline" size="sm" onClick={() => handlePrintSubjectRankings("portrait")}
-                        className="h-8 gap-1.5 px-3 border-border hover:bg-surface-hover shrink-0"
-                      >
-                        <Printer className="w-3.5 h-3.5 text-primary" />
-                        Print Subject Rankings
-                      </Button>
-                    </div>
-                  </div>
-                </CardHeader>
 
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto max-w-full">
-                    <Table containerClassName="border-0 rounded-none overflow-x-auto">
-                      <TableHeader>
-                        <TableRow className="bg-surface-sunken">
-                          <TableHead className="w-14 text-center whitespace-nowrap">Rank</TableHead>
-                          <TableHead className="min-w-[180px] whitespace-nowrap">Subject Details</TableHead>
-                          <TableHead className="text-center w-24 whitespace-nowrap">Appeared</TableHead>
-                          <TableHead className="text-center w-24 whitespace-nowrap">Passed</TableHead>
-                          <TableHead className="text-center w-24 whitespace-nowrap">Failed</TableHead>
-                          <TableHead className="min-w-[160px] whitespace-nowrap">Pass vs Fail Distribution</TableHead>
-                          <TableHead className="text-center w-28 whitespace-nowrap">Failure Rate</TableHead>
-                          <TableHead className="text-center w-24 whitespace-nowrap">Avg Score</TableHead>
-                          <TableHead className="text-center w-36 whitespace-nowrap sticky right-0 z-10 bg-surface-sunken/85 shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">Action</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {filteredSubjectStats.length === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={9} className="py-8 text-center text-xs text-muted-foreground">
-                              No matching subjects found.
-                            </TableCell>
-                          </TableRow>
-                        ) : (
-                          filteredSubjectStats.map((stat, idx) => {
-                            const isRank1 = idx === 0 && stat.failedCount > 0;
-                            return (
-                              <TableRow
-                                key={stat.subjectId}
-                                className={`hover:bg-surface-hover transition-colors ${isRank1 ? "bg-[var(--danger-bg)]" : ""
-                                  }`}
-                              >
-                                <TableCell className="text-center font-semibold">
-                                  <span
-                                    className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono font-semibold ${isRank1
-                                      ? "bg-destructive text-primary-foreground"
-                                      : stat.failedCount > 0
-                                        ? "bg-[var(--warning-bg)] text-[var(--warning-text)]"
-                                        : "bg-surface-sunken text-muted-foreground"
-                                      }`}
-                                  >
-                                    #{idx + 1}
-                                  </span>
-                                </TableCell>
-
-                                <TableCell>
-                                  <div className="font-semibold text-foreground text-xs sm:text-sm">
-                                    {stat.subjectName}
-                                    {stat.isOptional && (
-                                      <Badge variant="outline" className="ml-1.5 text-[13px] font-normal py-0">
-                                        Optional
-                                      </Badge>
-                                    )}
-                                  </div>
-                                  <div className="text-[13px] text-muted-foreground mt-0.5">
-                                    Full Marks: {stat.fullMarks}
-                                  </div>
-                                </TableCell>
-
-                                <TableCell className="text-center font-mono font-medium text-xs">
-                                  {stat.totalAppeared}
-                                </TableCell>
-
-                                <TableCell className="text-center font-mono font-semibold text-[var(--success-text)] text-xs">
-                                  {stat.passedCount}
-                                </TableCell>
-
-                                <TableCell className="text-center font-mono font-semibold text-xs">
-                                  {stat.failedCount > 0 ? (
-                                    <span className="text-[var(--danger-text)]">
-                                      {stat.failedCount}
-                                    </span>
-                                  ) : (
-                                    <span className="text-muted-foreground font-normal">0</span>
-                                  )}
-                                </TableCell>
-
-                                <TableCell>
-                                  <div className="space-y-1">
-                                    <div className="h-2.5 w-full bg-surface-sunken rounded-full overflow-hidden flex">
-                                      <div
-                                        style={{ width: `${stat.passRate}%` }}
-                                        className="bg-[var(--success)] h-full transition-[width] duration-300"
-                                        title={`Pass: ${stat.passRate}%`}
-                                      />
-                                      <div
-                                        style={{ width: `${stat.failureRate}%` }}
-                                        className="bg-[var(--danger)] h-full transition-[width] duration-300"
-                                        title={`Fail: ${stat.failureRate}%`}
-                                      />
-                                    </div>
-                                    <div className="flex justify-between text-[13px] text-muted-foreground font-mono">
-                                      <span>{stat.passRate}% pass</span>
-                                      <span>{stat.failureRate}% fail</span>
-                                    </div>
-                                  </div>
-                                </TableCell>
-
-                                <TableCell className="text-center">
-                                  <Badge variant="outline" className={`font-mono text-[13px] ${stat.failureRate >= 25 ? "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]" : stat.failureRate >= 10 ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]" : "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]"}`}
-                                  >
-                                    {stat.failureRate}%
-                                  </Badge>
-                                </TableCell>
-
-                                <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                                  {stat.averageMarks}
-                                </TableCell>
-
-                                <TableCell className="text-center whitespace-nowrap sticky right-0 z-10 bg-card shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)]">
-                                  {stat.failedCount > 0 ? (
-                                    <Button variant="outline" size="sm" onClick={() => setInspectingSubject(stat)}
-                                      className="h-7 px-2.5 rounded-lg whitespace-nowrap border-[var(--danger-border)] hover:border-[var(--danger)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
-                                    >
-                                      Failed Students ({stat.failedCount})
-                                    </Button>
-                                  ) : (
-                                    <span className="text-[13px] text-[var(--success-text)] font-medium whitespace-nowrap">
-                                      Zero Failures
-                                    </span>
-                                  )}
-                                </TableCell>
-                              </TableRow>
-                            );
-                          })
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            {/* TAB 2: STUDENT FAILURE BREAKDOWN (ROSTER) */}
-            <TabsContent value="students" className="space-y-4">
-              <Card className="border-border overflow-hidden">
-                <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-surface-sunken">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                    <div>
-                      <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
-                        Student-wise Exam Failure Breakdown
-                      </CardTitle>
-                    </div>
-
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Select
-                        value={studentFilter}
-                        onValueChange={(v) =>
-                          setStudentFilter(v as "all" | "failed" | "passed")
-                        }
-                      >
-                        <SelectTrigger
-                          aria-label="Filter students by pass status"
+                      <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <div className="w-full sm:w-64">
+                          <div className="relative">
+                            <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                            <Input
+                              aria-label="Search subjects"
+                              placeholder="Search subject"
+                              value={subjectSearchQuery}
+                              onChange={(e) => setSubjectSearchQuery(e.target.value)}
+                              className="pl-8 h-11 sm:h-10"
+                            />
+                          </div>
+                        </div>
+                        <Button
+                          variant="outline"
                           size="sm"
-                          className="w-full sm:w-[164px] h-9 sm:h-8"
+                          onClick={() => handlePrintSubjectRankings("portrait")}
+                          className={cn(SURFACE_MASTHEAD_OUTLINE, "shrink-0")}
                         >
-                          <SelectValue placeholder="All students" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">
-                            All students ({studentFailureList.length})
-                          </SelectItem>
-                          <SelectItem value="failed">
-                            Failed ({classOverview.failedAnyCount})
-                          </SelectItem>
-                          <SelectItem value="passed">
-                            Passed ({classOverview.passedAllCount})
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-
-                      <div className="w-full sm:w-56">
-                        <div className="relative">
-                          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-                          <Input aria-label="Search students by roll, name, or subject" placeholder="Search roll, name, subject..." value={studentSearchQuery} onChange={(e) => setStudentSearchQuery(e.target.value)}
-                            className="pl-8 h-8"
-                          />
-                        </div>
+                          <Printer className="w-3.5 h-3.5 text-primary" />
+                          Print subject rankings
+                        </Button>
                       </div>
-
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="outline" size="sm" className="h-8 gap-1.5 px-3 border-border hover:bg-surface-hover shrink-0" >
-                            <Printer className="w-3.5 h-3.5 text-primary" />
-                            Print A4 Sheet
-                            <ChevronDown className="w-3 h-3 opacity-60" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-64 text-xs">
-                          <DropdownMenuLabel className="text-[13px] font-semibold text-muted-foreground">
-                            Roster Print Options
-                          </DropdownMenuLabel>
-                          <DropdownMenuItem
-                            onClick={() => handlePrintCurrentStudentView("portrait")}
-                            className="cursor-pointer font-medium"
-                          >
-                            <Printer className="w-3.5 h-3.5 mr-2 text-primary" />
-                            Print Current View ({filteredStudentFailureList.length}) [Portrait — Recommended]
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => handlePrintCurrentStudentView("landscape")}
-                            className="cursor-pointer font-medium"
-                          >
-                            <Printer className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
-                            Print Current View [Landscape]
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => handlePrintFailedStudentsOnly("portrait")}
-                            className="cursor-pointer font-medium text-[var(--danger-text)]"
-                          >
-                            <UserX className="w-3.5 h-3.5 mr-2" />
-                            Print Failed Students Only ({classOverview.failedAnyCount})
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => handlePrintAllStudents("portrait")}
-                            className="cursor-pointer font-medium"
-                          >
-                            <Users className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
-                            Print All Students ({studentFailureList.length})
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
                     </div>
-                  </div>
-                </CardHeader>
+                  </CardHeader>
 
-                <CardContent className="p-0">
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow className="bg-surface-sunken">
-                          <TableHead className="w-14 font-mono text-center">Roll</TableHead>
-                          <TableHead className="min-w-[170px]">Student Name</TableHead>
-                          {(!selectedSection || selectedSection === "all") && (
-                            <TableHead className="text-center w-20">Section</TableHead>
-                          )}
-                          <TableHead className="text-center w-20">Subjects</TableHead>
-                          <TableHead className="text-center w-32">Failed Count</TableHead>
-                          <TableHead className="min-w-[200px]">Failed Subject List</TableHead>
-                          <TableHead className="text-center w-20">Pct</TableHead>
-                          <TableHead className="text-center w-20">Status</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {paginatedStudents.length === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={(!selectedSection || selectedSection === "all") ? 8 : 7} className="py-10 text-center text-xs text-muted-foreground">
-                              No students found matching the selected filter or search criteria.
-                            </TableCell>
+                  <CardContent className="p-0">
+                    <div className="overflow-x-auto max-w-full">
+                      <Table containerClassName="border-0 rounded-none overflow-x-auto">
+                        <TableHeader>
+                          <TableRow className="bg-surface-sunken">
+                            <TableHead className="w-14 text-center whitespace-nowrap">Rank</TableHead>
+                            <TableHead className="min-w-[180px] whitespace-nowrap">Subject details</TableHead>
+                            <TableHead className="text-center w-24 whitespace-nowrap">Appeared</TableHead>
+                            <TableHead className="text-center w-24 whitespace-nowrap">Passed</TableHead>
+                            <TableHead className="text-center w-24 whitespace-nowrap">Failed</TableHead>
+                            <TableHead className="min-w-[160px] whitespace-nowrap">Pass vs fail distribution</TableHead>
+                            <TableHead className="text-center w-28 whitespace-nowrap">Failure rate</TableHead>
+                            <TableHead className="text-center w-24 whitespace-nowrap">Avg score</TableHead>
+                            <TableHead className="text-center w-36 whitespace-nowrap sticky right-0 z-10 bg-surface-sunken border-l border-border">Action</TableHead>
                           </TableRow>
-                        ) : (
-                          paginatedStudents.map((st) => (
-                            <TableRow
-                              key={st.studentId}
-                              className={`hover:bg-surface-hover transition-colors ${st.failedCount > 0 ? "bg-[var(--danger-bg)]" : ""
-                                }`}
-                            >
-                              <TableCell className="font-mono text-center font-semibold text-xs">
-                                {st.roll}
-                              </TableCell>
-
-                              <TableCell>
-                                <Link
-                                  href={`/students/${st.studentId}`}
-                                  className="font-semibold text-foreground text-xs sm:text-sm hover:text-primary transition-colors"
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  {st.name}
-                                </Link>
-                              </TableCell>
-
-                              {(!selectedSection || selectedSection === "all") && (
-                                <TableCell className="text-center text-xs text-muted-foreground">
-                                  {st.sectionName}
-                                </TableCell>
-                              )}
-
-                              <TableCell className="text-center font-mono text-xs text-muted-foreground">
-                                {st.totalSubjectsAssessed}
-                              </TableCell>
-
-                              <TableCell className="text-center">
-                                {st.failedCount > 0 ? (
-                                  <Badge variant="destructive" className="py-0.5 px-2 bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]" >
-                                    {st.failedCount} {st.failedCount === 1 ? "Subject" : "Subjects"} Failed
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="secondary" className="font-semibold py-0.5 px-2 bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)]" >
-                                    0 Failed
-                                  </Badge>
-                                )}
-                              </TableCell>
-
-                              <TableCell>
-                                {st.failedCount > 0 ? (
-                                  <div className="flex flex-wrap items-center gap-1.5">
-                                    {st.failedSubjects.map((sub, i) => (
-                                      <span
-                                        key={i}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-bg)] font-semibold text-[13px] text-[var(--danger-text)] border border-[var(--danger-border)]"
-                                      >
-                                        {sub.name}
-                                        {sub.isOptional && (
-                                          <span className="text-[13px] font-normal text-[var(--danger-text)]">
-                                            (Opt)
-                                          </span>
-                                        )}
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <span className="text-[13px] text-[var(--success-text)] font-medium">
-                                    Passed all assessed subjects
-                                  </span>
-                                )}
-                              </TableCell>
-
-                              <TableCell className="text-center font-mono text-xs font-semibold">
-                                {st.percentage}%
-                              </TableCell>
-
-                              <TableCell className="text-center">
-                                {st.status === "FAILED" ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-[var(--danger-bg)] text-[var(--danger-text)]">
-                                    Fail
-                                  </span>
-                                ) : st.status === "PASSED" ? (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-[var(--success-bg)] text-[var(--success-text)]">
-                                    Pass
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-surface-sunken text-muted-foreground">
-                                    Unassessed
-                                  </span>
-                                )}
+                        </TableHeader>
+                        <TableBody>
+                          {filteredSubjectStats.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={9} className="py-8 text-center text-xs text-muted-foreground">
+                                No matching subjects found.
                               </TableCell>
                             </TableRow>
-                          ))
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                  {totalStudentPages > 1 && (
-                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-border bg-surface-sunken text-xs text-muted-foreground">
-                      <span className="tabular-nums">
-                        Showing{" "}
-                        <strong className="text-foreground">
-                          {(currentStudentPage - 1) * STUDENT_PAGE_SIZE + 1}–
-                          {Math.min(currentStudentPage * STUDENT_PAGE_SIZE, filteredStudentFailureList.length)}
-                        </strong>{" "}
-                        of <strong className="text-foreground">{filteredStudentFailureList.length}</strong> students
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="px-3"
-                          disabled={currentStudentPage <= 1}
-                          onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
-                        >
-                          Previous
-                        </Button>
-                        <span className="font-mono tabular-nums px-2 text-foreground font-semibold">
-                          Page {currentStudentPage} / {totalStudentPages}
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="px-3"
-                          disabled={currentStudentPage >= totalStudentPages}
-                          onClick={() => setStudentPage((p) => Math.min(totalStudentPages, p + 1))}
-                        >
-                          Next
-                        </Button>
-                      </div>
+                          ) : (
+                            filteredSubjectStats.map((stat, idx) => {
+                              const isRank1 = idx === 0 && stat.failedCount > 0;
+                              return (
+                                <TableRow
+                                  key={stat.subjectId}
+                                  className={`hover:bg-surface-hover transition-colors ${isRank1 ? "bg-[var(--danger-bg)]" : ""
+                                    }`}
+                                >
+                                  <TableCell className="text-center font-semibold">
+                                    <span
+                                      className={`inline-flex items-center justify-center w-6 h-6 rounded-md text-xs font-mono font-semibold ${isRank1
+                                        ? "bg-destructive text-primary-foreground"
+                                        : stat.failedCount > 0
+                                          ? "bg-[var(--warning-bg)] text-[var(--warning-text)]"
+                                          : "bg-surface-sunken text-muted-foreground"
+                                        }`}
+                                    >
+                                      #{idx + 1}
+                                    </span>
+                                  </TableCell>
+
+                                  <TableCell>
+                                    <div className="font-semibold text-foreground text-xs sm:text-sm">
+                                      {stat.subjectName}
+                                      {stat.isOptional && (
+                                        <Badge variant="outline" className="ml-1.5 text-[13px] font-normal py-0">
+                                          Optional
+                                        </Badge>
+                                      )}
+                                    </div>
+                                    <div className="text-[13px] text-muted-foreground mt-0.5 tabular-nums">
+                                      Full marks: {stat.fullMarks}
+                                    </div>
+                                  </TableCell>
+
+                                  <TableCell className="text-center font-mono font-medium text-xs tabular-nums">
+                                    {stat.totalAppeared}
+                                  </TableCell>
+
+                                  <TableCell className="text-center font-mono font-semibold text-[var(--success-text)] text-xs tabular-nums">
+                                    {stat.passedCount}
+                                  </TableCell>
+
+                                  <TableCell className="text-center font-mono font-semibold text-xs tabular-nums">
+                                    {stat.failedCount > 0 ? (
+                                      <span className="text-[var(--danger-text)]">
+                                        {stat.failedCount}
+                                      </span>
+                                    ) : (
+                                      <span className="text-muted-foreground font-normal">0</span>
+                                    )}
+                                  </TableCell>
+
+                                  <TableCell>
+                                    <div className="space-y-1">
+                                      <div className="h-2.5 w-full bg-surface-sunken rounded-full overflow-hidden flex">
+                                        <div
+                                          style={{ width: `${stat.passRate}%` }}
+                                          className="bg-[var(--success)] h-full transition-[width] duration-300"
+                                          title={`Pass: ${stat.passRate}%`}
+                                        />
+                                        <div
+                                          style={{ width: `${stat.failureRate}%` }}
+                                          className="bg-[var(--danger)] h-full transition-[width] duration-300"
+                                          title={`Fail: ${stat.failureRate}%`}
+                                        />
+                                      </div>
+                                      <div className="flex justify-between text-[13px] text-muted-foreground font-mono tabular-nums">
+                                        <span>{stat.passRate}% pass</span>
+                                        <span>{stat.failureRate}% fail</span>
+                                      </div>
+                                    </div>
+                                  </TableCell>
+
+                                  <TableCell className="text-center">
+                                    <Badge variant="outline" className={`font-mono tabular-nums text-[13px] ${stat.failureRate >= 25 ? "bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]" : stat.failureRate >= 10 ? "bg-[var(--warning-bg)] text-[var(--warning-text)] border-[var(--warning-border)]" : "bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]"}`}
+                                    >
+                                      {stat.failureRate}%
+                                    </Badge>
+                                  </TableCell>
+
+                                  <TableCell className="text-center font-mono tabular-nums text-xs text-muted-foreground">
+                                    {stat.averageMarks}
+                                  </TableCell>
+
+                                  <TableCell className="text-center whitespace-nowrap sticky right-0 z-10 bg-card border-l border-border">
+                                    {stat.failedCount > 0 ? (
+                                      <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setInspectingSubject(stat)}
+                                        className="min-h-11 sm:min-h-8 px-2.5 rounded-lg whitespace-nowrap border-[var(--danger-border)] hover:border-[var(--danger)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
+                                      >
+                                        Failed students ({stat.failedCount})
+                                      </Button>
+                                    ) : (
+                                      <span className="text-[13px] text-[var(--success-text)] font-medium whitespace-nowrap">
+                                        Zero failures
+                                      </span>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })
+                          )}
+                        </TableBody>
+                      </Table>
                     </div>
-                  )}
-                </CardContent>
-              </Card>
-            </TabsContent>
+                  </CardContent>
+                </Card>
+              </div>
+            )}
 
-            {/* TAB 3: GPA & GRADE DISTRIBUTION */}
-            <TabsContent value="distribution" className="space-y-4">
-              {comprehensiveAnalytics ? (
-                <GpaDistributionTab
-                  distribution={comprehensiveAnalytics.gpaDistribution}
-                  onPrint={handlePrintGpaDistribution}
+            {/* TAB 2: STUDENTS & RISK (STUDENT BREAKDOWN + BORDERLINE RADAR) */}
+            {activeTab === "students" && (
+              <div
+                role="tabpanel"
+                id="results-panel-students"
+                aria-labelledby="tab-students"
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <SegmentedControl
+                    ariaLabel="Students and risk view"
+                    value={studentsSubView}
+                    onValueChange={setStudentsSubView}
+                    options={[
+                      { value: "roster", label: "Student breakdown", badge: studentFailureList.length },
+                      { value: "radar", label: "At-risk radar" },
+                    ]}
+                  />
+                </div>
+
+                {studentsSubView === "roster" ? (
+                  <Card className="border-border overflow-hidden">
+                    <CardHeader className="py-3.5 px-4 sm:px-5 border-b border-border bg-surface-sunken">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        <div>
+                          <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+                            Student-wise exam failure breakdown
+                          </CardTitle>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Select
+                            value={studentFilter}
+                            onValueChange={(v) =>
+                              setStudentFilter(v as "all" | "failed" | "passed")
+                            }
+                          >
+                            <SelectTrigger
+                              aria-label="Filter students by pass status"
+                              size="sm"
+                              className={cn(SURFACE_MASTHEAD_SELECT, "w-full sm:w-[176px]")}
+                            >
+                              <SelectValue placeholder="All students" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">
+                                All students ({studentFailureList.length})
+                              </SelectItem>
+                              <SelectItem value="failed">
+                                Failed ({classOverview.failedAnyCount})
+                              </SelectItem>
+                              <SelectItem value="passed">
+                                Passed ({classOverview.passedAllCount})
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+
+                          <div className="w-full sm:w-56">
+                            <div className="relative">
+                              <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                              <Input
+                                aria-label="Search students by roll, name, or subject"
+                                placeholder="Search roll, name, or subject"
+                                value={studentSearchQuery}
+                                onChange={(e) => setStudentSearchQuery(e.target.value)}
+                                className="pl-8 h-11 sm:h-10"
+                              />
+                            </div>
+                          </div>
+
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className={cn(SURFACE_MASTHEAD_OUTLINE, "shrink-0")}
+                              >
+                                <Printer className="w-3.5 h-3.5 text-primary" />
+                                Print A4 sheet
+                                <ChevronDown className="w-3 h-3 opacity-60" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-64 text-xs">
+                              <DropdownMenuLabel className="text-[13px] font-semibold text-muted-foreground">
+                                Roster print options
+                              </DropdownMenuLabel>
+                              <DropdownMenuItem
+                                onClick={() => handlePrintCurrentStudentView("portrait")}
+                                className="cursor-pointer font-medium"
+                              >
+                                <Printer className="w-3.5 h-3.5 mr-2 text-primary" />
+                                Print current view ({filteredStudentFailureList.length}) [Portrait — recommended]
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handlePrintCurrentStudentView("landscape")}
+                                className="cursor-pointer font-medium"
+                              >
+                                <Printer className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                                Print current view [Landscape]
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handlePrintFailedStudentsOnly("portrait")}
+                                className="cursor-pointer font-medium text-[var(--danger-text)]"
+                              >
+                                <UserX className="w-3.5 h-3.5 mr-2" />
+                                Print failed students only ({classOverview.failedAnyCount})
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => handlePrintAllStudents("portrait")}
+                                className="cursor-pointer font-medium"
+                              >
+                                <Users className="w-3.5 h-3.5 mr-2 text-muted-foreground" />
+                                Print all students ({studentFailureList.length})
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="p-0">
+                      <div className="overflow-x-auto">
+                        <Table>
+                          <TableHeader>
+                            <TableRow className="bg-surface-sunken">
+                              <TableHead className="w-14 font-mono text-center">Roll</TableHead>
+                              <TableHead className="min-w-[170px]">Student name</TableHead>
+                              {(!selectedSection || selectedSection === "all") && (
+                                <TableHead className="text-center w-20">Section</TableHead>
+                              )}
+                              <TableHead className="text-center w-20">Subjects</TableHead>
+                              <TableHead className="text-center w-32">Failed count</TableHead>
+                              <TableHead className="min-w-[200px]">Failed subject list</TableHead>
+                              <TableHead className="text-center w-20">Pct</TableHead>
+                              <TableHead className="text-center w-20">Status</TableHead>
+                            </TableRow>
+                          </TableHeader>
+                          <TableBody>
+                            {paginatedStudents.length === 0 ? (
+                              <TableRow>
+                                <TableCell colSpan={(!selectedSection || selectedSection === "all") ? 8 : 7} className="py-10 text-center text-xs text-muted-foreground">
+                                  No students found matching the selected filter or search criteria.
+                                </TableCell>
+                              </TableRow>
+                            ) : (
+                              paginatedStudents.map((st) => (
+                                <TableRow
+                                  key={st.studentId}
+                                  className={`hover:bg-surface-hover transition-colors ${st.failedCount > 0 ? "bg-[var(--danger-bg)]" : ""
+                                    }`}
+                                >
+                                  <TableCell className="font-mono text-center font-semibold text-xs tabular-nums">
+                                    {st.roll}
+                                  </TableCell>
+
+                                  <TableCell>
+                                    <Link
+                                      href={`/students/${st.studentId}`}
+                                      className="font-semibold text-foreground text-xs sm:text-sm hover:text-primary transition-colors"
+                                    >
+                                      {st.name}
+                                    </Link>
+                                  </TableCell>
+
+                                  {(!selectedSection || selectedSection === "all") && (
+                                    <TableCell className="text-center text-xs text-muted-foreground">
+                                      {st.sectionName}
+                                    </TableCell>
+                                  )}
+
+                                  <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
+                                    {st.totalSubjectsAssessed}
+                                  </TableCell>
+
+                                  <TableCell className="text-center">
+                                    {st.failedCount > 0 ? (
+                                      <Badge variant="destructive" className="py-0.5 px-2 bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]" >
+                                        {st.failedCount} {st.failedCount === 1 ? "subject" : "subjects"} failed
+                                      </Badge>
+                                    ) : (
+                                      <Badge variant="secondary" className="font-semibold py-0.5 px-2 bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)]" >
+                                        0 failed
+                                      </Badge>
+                                    )}
+                                  </TableCell>
+
+                                  <TableCell>
+                                    {st.failedCount > 0 ? (
+                                      <div className="flex flex-wrap items-center gap-1.5">
+                                        {st.failedSubjects.map((sub, i) => (
+                                          <span
+                                            key={i}
+                                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--danger-bg)] font-semibold text-[13px] text-[var(--danger-text)] border border-[var(--danger-border)]"
+                                          >
+                                            {sub.name}
+                                            {sub.isOptional && (
+                                              <span className="text-[13px] font-normal text-[var(--danger-text)]">
+                                                (Opt)
+                                              </span>
+                                            )}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <span className="text-[13px] text-[var(--success-text)] font-medium">
+                                        Passed all assessed subjects
+                                      </span>
+                                    )}
+                                  </TableCell>
+
+                                  <TableCell className="text-center font-mono text-xs font-semibold tabular-nums">
+                                    {st.percentage}%
+                                  </TableCell>
+
+                                  <TableCell className="text-center">
+                                    {st.status === "FAILED" ? (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-[var(--danger-bg)] text-[var(--danger-text)]">
+                                        Fail
+                                      </span>
+                                    ) : st.status === "PASSED" ? (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-[var(--success-bg)] text-[var(--success-text)]">
+                                        Pass
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[13px] font-semibold bg-surface-sunken text-muted-foreground">
+                                        Unassessed
+                                      </span>
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              ))
+                            )}
+                          </TableBody>
+                        </Table>
+                      </div>
+                      {totalStudentPages > 1 && (
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 px-4 py-3 border-t border-border bg-surface-sunken text-xs text-muted-foreground">
+                          <span className="tabular-nums">
+                            Showing{" "}
+                            <strong className="text-foreground">
+                              {(currentStudentPage - 1) * STUDENT_PAGE_SIZE + 1}–
+                              {Math.min(currentStudentPage * STUDENT_PAGE_SIZE, filteredStudentFailureList.length)}
+                            </strong>{" "}
+                            of <strong className="text-foreground">{filteredStudentFailureList.length}</strong> students
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="px-3"
+                              disabled={currentStudentPage <= 1}
+                              onClick={() => setStudentPage((p) => Math.max(1, p - 1))}
+                            >
+                              Previous
+                            </Button>
+                            <span className="font-mono tabular-nums px-2 text-foreground font-semibold">
+                              Page {currentStudentPage} / {totalStudentPages}
+                            </span>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="px-3"
+                              disabled={currentStudentPage >= totalStudentPages}
+                              onClick={() => setStudentPage((p) => Math.min(totalStudentPages, p + 1))}
+                            >
+                              Next
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                ) : comprehensiveAnalytics ? (
+                  <BorderlineRadarTab
+                    radar={comprehensiveAnalytics.borderlineRadar}
+                    onPrintRemedial={handlePrintRemedial}
+                  />
+                ) : null}
+              </div>
+            )}
+
+            {/* TAB 3: GRADES & COMPONENTS (GPA DISTRIBUTION + COMPONENT GAPS) */}
+            {activeTab === "grades" && (
+              <div
+                role="tabpanel"
+                id="results-panel-grades"
+                aria-labelledby="tab-grades"
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <SegmentedControl
+                    ariaLabel="Grades and components view"
+                    value={gradesSubView}
+                    onValueChange={setGradesSubView}
+                    options={[
+                      { value: "distribution", label: "GPA distribution" },
+                      { value: "component", label: "Component gaps" },
+                    ]}
+                  />
+                </div>
+
+                {gradesSubView === "distribution" ? (
+                  comprehensiveAnalytics ? (
+                    <GpaDistributionTab
+                      distribution={comprehensiveAnalytics.gpaDistribution}
+                      onPrint={handlePrintGpaDistribution}
+                    />
+                  ) : null
+                ) : comprehensiveAnalytics ? (
+                  <ComponentGapTab componentGap={comprehensiveAnalytics.componentGap} />
+                ) : null}
+              </div>
+            )}
+
+            {/* TAB 4: BENCHMARKS (SECTION BENCHMARKS + MERIT EXCELLENCE) */}
+            {activeTab === "benchmarks" && (
+              <div
+                role="tabpanel"
+                id="results-panel-benchmarks"
+                aria-labelledby="tab-benchmarks"
+                className="space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <SegmentedControl
+                    ariaLabel="Benchmarks and merit view"
+                    value={benchmarksSubView}
+                    onValueChange={setBenchmarksSubView}
+                    options={[
+                      { value: "benchmark", label: "Section benchmarks" },
+                      { value: "merit", label: "Merit & excellence" },
+                    ]}
+                  />
+                </div>
+
+                {benchmarksSubView === "benchmark" ? (
+                  comprehensiveAnalytics ? (
+                    <SectionBenchmarkTab
+                      benchmark={comprehensiveAnalytics.sectionBenchmark}
+                      onPrint={handlePrintSectionBenchmark}
+                    />
+                  ) : null
+                ) : comprehensiveAnalytics ? (
+                  <MeritExcellenceTab
+                    merit={comprehensiveAnalytics.meritExcellence}
+                    onPrint={handlePrintMeritExcellence}
+                  />
+                ) : null}
+              </div>
+            )}
+
+            {/* TAB 5: LONGITUDINAL GROWTH */}
+            {activeTab === "growth" && (
+              <div
+                role="tabpanel"
+                id="results-panel-growth"
+                aria-labelledby="tab-growth"
+                className="space-y-4"
+              >
+                <LongitudinalGrowthTab
+                  availableExams={exams}
+                  selectedExamId={selectedExam}
+                  comparativeExamId={comparativeExamId}
+                  onSelectComparativeExam={setComparativeExamId}
+                  growth={longitudinalGrowth}
+                  loading={computingLongitudinal}
+                  onCompute={handleComputeLongitudinal}
+                  onPrint={handlePrintLongitudinal}
                 />
-              ) : null}
-            </TabsContent>
-
-            {/* TAB 4: AT-RISK & BORDERLINE RADAR */}
-            <TabsContent value="radar" className="space-y-4">
-              {comprehensiveAnalytics ? (
-                <BorderlineRadarTab
-                  radar={comprehensiveAnalytics.borderlineRadar}
-                  onPrintRemedial={handlePrintRemedial}
-                />
-              ) : null}
-            </TabsContent>
-
-            {/* TAB 5: SECTION BENCHMARK */}
-            <TabsContent value="benchmark" className="space-y-4">
-              {comprehensiveAnalytics ? (
-                <SectionBenchmarkTab
-                  benchmark={comprehensiveAnalytics.sectionBenchmark}
-                  onPrint={handlePrintSectionBenchmark}
-                />
-              ) : null}
-            </TabsContent>
-
-            {/* TAB 6: COMPONENT-WISE GAP (COMPONENTS) */}
-            <TabsContent value="component" className="space-y-4">
-              {comprehensiveAnalytics ? (
-                <ComponentGapTab componentGap={comprehensiveAnalytics.componentGap} />
-              ) : null}
-            </TabsContent>
-
-            {/* TAB 7: MERIT & ACADEMIC EXCELLENCE */}
-            <TabsContent value="merit" className="space-y-4">
-              {comprehensiveAnalytics ? (
-                <MeritExcellenceTab
-                  merit={comprehensiveAnalytics.meritExcellence}
-                  onPrint={handlePrintMeritExcellence}
-                />
-              ) : null}
-            </TabsContent>
-
-            {/* TAB 8: LONGITUDINAL GROWTH */}
-            <TabsContent value="growth" className="space-y-4">
-              <LongitudinalGrowthTab
-                availableExams={exams}
-                selectedExamId={selectedExam}
-                comparativeExamId={comparativeExamId}
-                onSelectComparativeExam={setComparativeExamId}
-                growth={longitudinalGrowth}
-                loading={computingLongitudinal}
-                onCompute={handleComputeLongitudinal}
-                onPrint={handlePrintLongitudinal}
-              />
-            </TabsContent>
-          </Tabs>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -2937,19 +3010,22 @@ export default function ResultsReportsPage() {
             <div className="flex items-center justify-between gap-3 flex-wrap pr-8">
               <DialogTitle className="text-base sm:text-lg font-semibold flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 text-[var(--danger-text)]" />
-                Failed Students — {inspectingSubject?.subjectName}
+                Failed students — {inspectingSubject?.subjectName}
               </DialogTitle>
               {inspectingSubject && (
-                <Button variant="outline" size="sm" onClick={() => handlePrintSubjectInspection(inspectingSubject)}
-                  className="h-7 gap-1.5 px-2.5 rounded-lg border-[var(--danger-border)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePrintSubjectInspection(inspectingSubject)}
+                  className="min-h-11 sm:min-h-8 gap-1.5 px-2.5 rounded-lg border-[var(--danger-border)] text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                 >
                   <Printer className="w-3.5 h-3.5 text-[var(--danger-text)]" />
-                  Print A4 List
+                  Print A4 list
                 </Button>
               )}
             </div>
             <DialogDescription className="text-xs text-muted-foreground">
-              {inspectingSubject?.failedCount} students scored below the passing threshold in this subject (Full Marks: {inspectingSubject?.fullMarks}).
+              {inspectingSubject?.failedCount} students scored below the passing threshold in this subject (Full marks: {inspectingSubject?.fullMarks}).
               {classOverview?.isCombinedEvaluation && (
                 <span className="block mt-0.5 text-[var(--info-text)] font-medium">
                   Reflects Term {selectedExamObj?.term} combined continuous assessment ({classOverview.mctExamName} + {classOverview.semesterExamName}).
@@ -2963,7 +3039,7 @@ export default function ResultsReportsPage() {
               <TableHeader className="bg-surface-sunken">
                 <TableRow>
                   <TableHead className="w-16 font-mono text-center">Roll</TableHead>
-                  <TableHead>Student Name</TableHead>
+                  <TableHead>Student name</TableHead>
                   <TableHead className="w-20 text-center">Section</TableHead>
                   {classOverview?.isCombinedEvaluation && (
                     <>
@@ -2976,7 +3052,7 @@ export default function ResultsReportsPage() {
                     </>
                   )}
                   <TableHead className="w-28 text-center">
-                    {classOverview?.isCombinedEvaluation ? "Combined Total" : "Marks"}
+                    {classOverview?.isCombinedEvaluation ? "Combined total" : "Marks"}
                   </TableHead>
                   <TableHead className="w-20 text-center">Grade</TableHead>
                 </TableRow>
@@ -2984,15 +3060,13 @@ export default function ResultsReportsPage() {
               <TableBody>
                 {inspectingSubject?.failedStudents.map((st) => (
                   <TableRow key={st.id} className="hover:bg-surface-hover">
-                    <TableCell className="font-mono text-center font-semibold">
+                    <TableCell className="font-mono text-center font-semibold tabular-nums">
                       {st.roll}
                     </TableCell>
                     <TableCell className="font-medium text-foreground">
                       <Link
                         href={`/students/${st.id}`}
                         className="text-primary hover:opacity-80 transition-opacity"
-                        target="_blank"
-                        rel="noopener noreferrer"
                       >
                         {st.name}
                       </Link>
@@ -3002,15 +3076,15 @@ export default function ResultsReportsPage() {
                     </TableCell>
                     {classOverview?.isCombinedEvaluation && (
                       <>
-                        <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                        <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                           {st.mctMarks !== undefined ? st.mctMarks : "—"}
                         </TableCell>
-                        <TableCell className="text-center font-mono text-xs text-muted-foreground">
+                        <TableCell className="text-center font-mono text-xs text-muted-foreground tabular-nums">
                           {st.semesterMarks !== undefined ? st.semesterMarks : "—"}
                         </TableCell>
                       </>
                     )}
-                    <TableCell className="text-center font-mono font-semibold text-[var(--danger-text)]">
+                    <TableCell className="text-center font-mono font-semibold text-[var(--danger-text)] tabular-nums">
                       {st.marksObtained} / {st.fullMarks}
                     </TableCell>
                     <TableCell className="text-center">

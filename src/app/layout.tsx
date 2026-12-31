@@ -6,6 +6,7 @@ import { QueryProvider } from "@/components/providers/query-provider";
 import { SiteAppearanceSync } from "@/components/providers/site-appearance-sync";
 import { Toaster } from "@/components/ui/sonner";
 import { GlobalPrintPreviewHost } from "@/components/print/global-print-preview-host";
+import { RouteProgressBar } from "@/components/motion/route-progress-bar";
 import {
   APPEARANCE_FONT_VARIABLES,
   getAppearanceGoogleFontHref,
@@ -155,6 +156,7 @@ export default async function RootLayout({
         >
           <SiteAppearanceSync initialAppearance={appearance} />
           <QueryProvider>
+            <RouteProgressBar />
             {children}
             <GlobalPrintPreviewHost />
             <Toaster position="bottom-right" richColors={false} />

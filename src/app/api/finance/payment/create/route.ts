@@ -47,6 +47,90 @@ interface InitiationResponseData {
   error?: string;
 }
 
+const TRUSTED_PAYMENT_HOSTS: Record<string, readonly string[]> = {
+  bkash: [
+    "bka.sh",
+    "bkash.com",
+    "pay.bka.sh",
+    "tokenized.pay.bka.sh",
+    "tokenized.sandbox.bka.sh",
+    "checkout.sandbox.bka.sh",
+  ],
+  sslcommerz: ["sslcommerz.com", "sandbox.sslcommerz.com", "securepay.sslcommerz.com"],
+};
+
+function sanitizePaymentRedirectUrl(
+  rawUrl: string | undefined | null,
+  gateway: string
+): string | undefined {
+  if (!rawUrl || typeof rawUrl !== "string") return undefined;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return undefined;
+
+  // Allow relative same-origin paths for mock_sandbox (never protocol-relative //)
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.includes("\\")) {
+    return trimmed;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    const normalizedGateway = gateway.trim().toLowerCase();
+    const isDevLocal =
+      process.env.NODE_ENV !== "production" &&
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1");
+
+    if (parsed.protocol !== "https:" && !(isDevLocal && parsed.protocol === "http:")) {
+      return undefined;
+    }
+
+    const host = parsed.hostname.toLowerCase();
+    const allowedSuffixes = TRUSTED_PAYMENT_HOSTS[normalizedGateway];
+    if (allowedSuffixes) {
+      const hostAllowed = allowedSuffixes.some(
+        (suffix) => host === suffix || host.endsWith(`.${suffix}`)
+      );
+      if (hostAllowed) return parsed.toString();
+
+      // Also allow the explicitly configured gateway base URL host (e.g. BKASH_BASE_URL)
+      if (normalizedGateway === "bkash" && process.env.BKASH_BASE_URL) {
+        try {
+          if (host === new URL(process.env.BKASH_BASE_URL).hostname.toLowerCase()) {
+            return parsed.toString();
+          }
+        } catch {
+          // ignore malformed env URL
+        }
+      }
+
+      // Allow local/test sandbox fixture hostnames only outside production
+      if (
+        process.env.NODE_ENV !== "production" &&
+        (host === "localhost" ||
+          host === "127.0.0.1" ||
+          host.endsWith(".local") ||
+          host.endsWith(".test"))
+      ) {
+        return parsed.toString();
+      }
+      return undefined;
+    }
+
+    const configuredAppUrl = (process.env.NEXT_PUBLIC_APP_URL || "").trim();
+    if (configuredAppUrl) {
+      try {
+        if (parsed.origin === new URL(configuredAppUrl).origin) {
+          return parsed.toString();
+        }
+      } catch {
+        // ignore invalid configured URL
+      }
+    }
+    return isDevLocal ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function POST(request: Request) {
   let idempotencyKey: string | null = null;
   let idempLockToken: string | undefined;
@@ -76,7 +160,14 @@ export async function POST(request: Request) {
 
     const cookieHeader = request.headers.get("cookie") || "";
     const portalCookieMatch = cookieHeader.match(new RegExp(`(?:^|;\\s*)${PORTAL_SESSION_COOKIE}=([^;]+)`));
-    const portalToken = portalCookieMatch ? decodeURIComponent(portalCookieMatch[1]) : null;
+    let portalToken: string | null = null;
+    if (portalCookieMatch) {
+      try {
+        portalToken = decodeURIComponent(portalCookieMatch[1]);
+      } catch {
+        portalToken = null;
+      }
+    }
     const verifiedPortalSession = verifyPortalSessionPayload(portalToken);
 
     const staffAuth = await requireRole(["super_admin", "admin", "accountant"]);
@@ -512,8 +603,8 @@ export async function POST(request: Request) {
     const feeTypes = [...new Set(validatedFeeDetails.map((f) => f.type))];
     const fee_type = feeTypes.length > 1 ? "multiple" : feeTypes[0] || "tuition";
 
-    // 5. Create Payment Order Record
-    const { data: insertedRaw, error: insertErr } = await supabase
+    // 5. Create Payment Order Record (via service_role client since payment_orders is SELECT-only under RLS)
+    const { data: insertedRaw, error: insertErr } = await idempDb
       .from("payment_orders")
       .insert({
         order_id: orderId,
@@ -598,7 +689,7 @@ export async function POST(request: Request) {
           gResult = await gatewayInfo.adapter.createPayment(orderWithStudent, callbackBase);
         }
       } catch (gwInitErr) {
-        await supabase
+        await idempDb
           .from("payment_orders")
           .update({
             status: "FAILED",
@@ -610,7 +701,29 @@ export async function POST(request: Request) {
       }
 
       if (gResult.success) {
-        await supabase
+        const safeRedirectUrl = sanitizePaymentRedirectUrl(gResult.redirect_url, gateway);
+        if (gResult.redirect_url && !safeRedirectUrl) {
+          console.error("[PaymentCreate] Blocked untrusted gateway redirect_url for gateway:", gateway);
+          await idempDb
+            .from("payment_orders")
+            .update({
+              status: "FAILED",
+              idempotency_key: null,
+              failure_reason: "Untrusted gateway redirect URL rejected",
+            })
+            .eq("id", insertedOrder.id);
+          if (idempotencyKey) {
+            await releaseIdempotencyLock(idempDb, idempotencyKey, idempLockToken);
+            idempLockAcquired = false;
+          }
+
+          return NextResponse.json(
+            { success: false, error: "Payment gateway returned an invalid checkout URL." },
+            { status: 502 }
+          );
+        }
+
+        await idempDb
           .from("payment_orders")
           .update({
             status: "INITIATED",
@@ -624,11 +737,11 @@ export async function POST(request: Request) {
           order_id: orderId,
           status: "INITIATED",
           gateway_payment_id: gResult.gateway_payment_id,
-          redirect_url: gResult.redirect_url,
+          redirect_url: safeRedirectUrl,
           amount_paid: netPayable,
         };
       } else {
-        await supabase
+        await idempDb
           .from("payment_orders")
           .update({
             status: "FAILED",

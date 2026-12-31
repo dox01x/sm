@@ -14,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Printer, Search, Ban, Receipt } from "lucide-react";
+import { Printer, Search, Ban, Receipt, RotateCcw } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -55,6 +55,7 @@ interface PaymentHistoryTableProps {
   payments: PaymentHistoryItem[];
   onViewReceipt: (payment: PaymentHistoryItem) => void;
   onVoidPayment?: (payment: PaymentHistoryItem) => void;
+  onRefundPayment?: (payment: PaymentHistoryItem) => void;
   showActions?: boolean;
 }
 
@@ -77,6 +78,7 @@ interface RowProps {
   showActions: boolean;
   onViewReceipt: (payment: PaymentHistoryItem) => void;
   onVoidPayment?: (payment: PaymentHistoryItem) => void;
+  onRefundPayment?: (payment: PaymentHistoryItem) => void;
 }
 
 const PaymentDesktopRow = React.memo(function PaymentDesktopRow({
@@ -84,6 +86,7 @@ const PaymentDesktopRow = React.memo(function PaymentDesktopRow({
   showActions,
   onViewReceipt,
   onVoidPayment,
+  onRefundPayment,
 }: RowProps) {
   const isVoid = p.status === "void" || p.status === "refunded";
 
@@ -153,6 +156,19 @@ const PaymentDesktopRow = React.memo(function PaymentDesktopRow({
               <Printer className="w-3.5 h-3.5 shrink-0" />
               <span>Receipt</span>
             </Button>
+            {!isVoid && onRefundPayment && (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                className="gap-1 whitespace-nowrap shrink-0 text-[var(--warning-text)] border-[var(--warning-border)] hover:bg-[var(--warning-bg)]"
+                onClick={() => onRefundPayment(p)}
+                title="Refund Payment"
+              >
+                <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                <span>Refund</span>
+              </Button>
+            )}
             {!isVoid && onVoidPayment && (
               <Button
                 size="icon-xs"
@@ -177,6 +193,7 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
   showActions,
   onViewReceipt,
   onVoidPayment,
+  onRefundPayment,
 }: RowProps) {
   const isVoid = p.status === "void" || p.status === "refunded";
 
@@ -229,6 +246,18 @@ const PaymentMobileCard = React.memo(function PaymentMobileCard({
               <Printer className="w-3.5 h-3.5" />
               View Receipt
             </Button>
+            {!isVoid && onRefundPayment && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="min-h-[44px] rounded-lg gap-1.5 text-amber-700 border-amber-300 dark:text-amber-300 dark:border-amber-800"
+                onClick={() => onRefundPayment(p)}
+                aria-label="Refund Payment"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Refund
+              </Button>
+            )}
             {!isVoid && onVoidPayment && (
               <Button
                 size="sm"
@@ -251,6 +280,7 @@ export function PaymentHistoryTable({
   payments,
   onViewReceipt,
   onVoidPayment,
+  onRefundPayment,
   showActions = true,
 }: PaymentHistoryTableProps) {
   const [search, setSearch] = useState("");
@@ -362,6 +392,7 @@ export function PaymentHistoryTable({
                 showActions={showActions}
                 onViewReceipt={onViewReceipt}
                 onVoidPayment={onVoidPayment}
+                onRefundPayment={onRefundPayment}
               />
             ))}
           </TableBody>
@@ -375,6 +406,7 @@ export function PaymentHistoryTable({
               showActions={showActions}
               onViewReceipt={onViewReceipt}
               onVoidPayment={onVoidPayment}
+              onRefundPayment={onRefundPayment}
             />
           ))}
         </div>

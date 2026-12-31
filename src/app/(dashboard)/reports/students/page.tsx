@@ -9,13 +9,9 @@ import { generateDocumentCode } from "@/lib/document-codes";
 import {
   ArrowLeft,
   GraduationCap,
-  Building2,
-  Users,
   Printer,
   Download,
   Search,
-  Home,
-  Bus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -133,9 +129,9 @@ export default function StudentDemographicsReportPage() {
               .select(cols)
               .order("id", { ascending: true })
               .range(from, to) as unknown as PromiseLike<{
-              data: DemographicStudentRow[] | null;
-              error: PostgrestError | null;
-            }>
+                data: DemographicStudentRow[] | null;
+                error: PostgrestError | null;
+              }>
           );
 
         const [classRes, sectionRes, initialStudentRes] = await Promise.all([
@@ -431,17 +427,17 @@ export default function StudentDemographicsReportPage() {
           </table>
 
           ${renderSignatureBlocks([
-            { title: "Academic In-Charge" },
-            {
-              title: "Principal",
-              name: printSchool?.principal_name || undefined,
-            },
-          ])}
+        { title: "Academic In-Charge" },
+        {
+          title: "Principal",
+          name: printSchool?.principal_name || undefined,
+        },
+      ])}
 
           ${renderDocFooter({
-            docNo: generateDocumentCode("ENR", { year: yearStr }),
-            website: printSchool?.website || undefined,
-          })}
+        docNo: generateDocumentCode("ENR", { year: yearStr }),
+        website: printSchool?.website || undefined,
+      })}
         </div>
       </div>
     `;
@@ -475,6 +471,11 @@ export default function StudentDemographicsReportPage() {
         title={ROUTE_TERMINOLOGY["/reports/students"].title}
         actions={
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+            <Button asChild variant="outline" size="sm" className="col-span-2 sm:col-span-1 w-full sm:w-auto gap-1.5">
+              <Link href="/reports">
+                <ArrowLeft className="w-4 h-4" /> All reports
+              </Link>
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -485,100 +486,55 @@ export default function StudentDemographicsReportPage() {
               <Download className="w-4 h-4" /> Export CSV
             </Button>
             <Button
-              variant="outline"
               size="sm"
               onClick={() => void handlePrintReport()}
               disabled={loading || filteredRows.length === 0}
               className="w-full sm:w-auto min-w-0 gap-1.5"
             >
-              <Printer className="w-4 h-4" /> Print Report
-            </Button>
-            <Button asChild variant="outline" size="sm" className="col-span-2 sm:col-span-1 w-full sm:w-auto gap-1.5">
-              <Link href="/reports">
-                <ArrowLeft className="w-4 h-4" /> All Reports
-              </Link>
+              <Printer className="w-4 h-4" /> Print report
             </Button>
           </div>
         }
       />
 
-      {/* Demographic KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
-        <Card className="border-border flex flex-col">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2 min-h-5">
-              <Users className="w-4 h-4 text-primary shrink-0" /> Total Enrolled
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex-1 flex flex-col justify-between">
-            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums min-h-9">
-              {loading ? "…" : analytics.total}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5 tabular-nums">
-              <span className="whitespace-nowrap">{analytics.male} Male ({malePct}%)</span>
-              <span aria-hidden="true" className="text-text-muted/55 select-none">·</span>
-              <span className="whitespace-nowrap">{analytics.female} Female ({femalePct}%)</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border flex flex-col">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2 min-h-5">
-              <Building2 className="w-4 h-4 text-primary shrink-0" /> Active Classes &amp; Sections
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex-1 flex flex-col justify-between">
-            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums min-h-9">
-              {loading ? "…" : analytics.activeClassesCount}{" "}
-              <span className="text-sm font-normal text-muted-foreground ml-1">
-                / {classes.length} grades
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5 tabular-nums">
-              <span className="whitespace-nowrap">{sections.length} configured sections</span>
-              <span aria-hidden="true" className="text-text-muted/55 select-none">·</span>
-              <span className="whitespace-nowrap">Avg {analytics.avgClassSize}/class</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border flex flex-col">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2 min-h-5">
-              <Home className="w-4 h-4 text-primary shrink-0" /> Residence Profile
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex-1 flex flex-col justify-between">
-            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums min-h-9">
-              {loading ? "…" : analytics.residential}{" "}
-              <span className="text-sm font-normal text-muted-foreground ml-1">
-                residential
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground mt-1.5 tabular-nums">
-              <span className="whitespace-nowrap">{analytics.nonResidential} Non-Residential</span>
-              <span aria-hidden="true" className="text-text-muted/55 select-none">·</span>
-              <span className="whitespace-nowrap">{analytics.dayCare} Day Care</span>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border flex flex-col">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center gap-2 min-h-5">
-              <Bus className="w-4 h-4 text-primary shrink-0" /> School Transport
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex-1 flex flex-col justify-between">
-            <div className="kpi-value text-3xl font-medium text-foreground tracking-tight tabular-nums min-h-9">
-              {loading ? "…" : analytics.transportUsers}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1.5 tabular-nums">
-              Students enrolled in school transport
-            </p>
-          </CardContent>
-        </Card>
+      {/* Demographic Summary */}
+      <div className="rounded-2xl border border-border bg-card shadow-[var(--shadow-card)] overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-border">
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Total Enrolled</p>
+          <p className="kpi-value text-2xl text-foreground tabular-nums mt-1">
+            {loading ? "…" : analytics.total}
+          </p>
+          <p className="text-xs text-text-muted mt-1 tabular-nums">
+            {analytics.male} Male ({malePct}%) · {analytics.female} Female ({femalePct}%)
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Active Classes</p>
+          <p className="kpi-value text-2xl text-foreground tabular-nums mt-1">
+            {loading ? "…" : `${analytics.activeClassesCount} / ${classes.length}`}
+          </p>
+          <p className="text-xs text-text-muted mt-1 tabular-nums">
+            {sections.length} sections · Avg {analytics.avgClassSize}/class
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Residential</p>
+          <p className="kpi-value text-2xl text-foreground tabular-nums mt-1">
+            {loading ? "…" : analytics.residential}
+          </p>
+          <p className="text-xs text-text-muted mt-1 tabular-nums">
+            {analytics.nonResidential} Non-Residential · {analytics.dayCare} Day Care
+          </p>
+        </div>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">School Transport</p>
+          <p className="kpi-value text-2xl text-foreground tabular-nums mt-1">
+            {loading ? "…" : analytics.transportUsers}
+          </p>
+          <p className="text-xs text-text-muted mt-1 tabular-nums">
+            Using transport
+          </p>
+        </div>
       </div>
 
       {/* Demographic Charts */}

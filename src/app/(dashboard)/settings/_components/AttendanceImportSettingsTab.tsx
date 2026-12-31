@@ -20,7 +20,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { KpiStrip } from "@/components/ui/kpi-strip";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -482,14 +481,9 @@ export function AttendanceImportSettingsTab() {
             {/* Scope Selector Card */}
             <section className={`${SURFACE_CARD} p-5 sm:p-6`}>
                 <div className={SURFACE_CARD_HEADER}>
-                    <div>
-                        <h2 className={SURFACE_SECTION_TITLE}>
-                            Google Sheets attendance import
-                        </h2>
-                        <p className="text-[13.5px] text-text-secondary mt-0.5">
-                            Connect a spreadsheet per class and section to sync attendance records into Daily Attendance.
-                        </p>
-                    </div>
+                    <h2 className={SURFACE_SECTION_TITLE}>
+                        Google Sheets attendance import
+                    </h2>
                     <Button
                         asChild
                         variant="outline"
@@ -707,45 +701,29 @@ export function AttendanceImportSettingsTab() {
 
             {/* Import Results */}
             {lastImport && (
-                <section aria-label="Import summary" className="space-y-4">
-                    <KpiStrip
-                        columns={3}
-                        ariaLabel="Google Sheets import metrics"
-                        items={[
-                            {
-                                id: "imported",
-                                label: "Imported records",
-                                value: lastImport.imported_records,
-                                badge: {
-                                    text: lastImport.imported_records > 0 ? "Synced" : "No updates",
-                                    tone: lastImport.imported_records > 0 ? "success" : "neutral",
-                                },
-                                primaryFact: "Saved to attendance register",
-                            },
-                            {
-                                id: "matched",
-                                label: "Matched students",
-                                value: lastImport.matched_students_rows,
-                                badge: { text: "Roster", tone: "accent" },
-                                primaryFact: `${lastImport.detected_dates?.length ?? 0} date column(s) processed`,
-                            },
-                            {
-                                id: "skipped",
-                                label: "Skipped rows",
-                                value: lastImport.skipped_rows,
-                                badge: {
-                                    text: lastImport.skipped_rows > 0 ? "Review" : "Clean",
-                                    tone: lastImport.skipped_rows > 0 ? "warning" : "success",
-                                },
-                                primaryFact:
-                                    lastImport.detected_dates?.length > 0
-                                        ? `Dates: ${lastImport.detected_dates.slice(0, 4).join(", ")}${
-                                              lastImport.detected_dates.length > 4 ? "..." : ""
-                                          }`
-                                        : "No valid dates detected",
-                            },
-                        ]}
-                    />
+                <section aria-label="Import summary" className="space-y-3">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-xl border border-border bg-card px-4 py-3 text-[13.5px] tabular-nums">
+                        <span className="font-semibold text-foreground">
+                            {lastImport.imported_records} imported
+                        </span>
+                        <span aria-hidden="true" className="text-text-muted">·</span>
+                        <span className="text-text-secondary">
+                            {lastImport.matched_students_rows} matched students
+                        </span>
+                        <span aria-hidden="true" className="text-text-muted">·</span>
+                        <span className={lastImport.skipped_rows > 0 ? "text-[var(--warning-text)] font-medium" : "text-text-muted"}>
+                            {lastImport.skipped_rows} skipped
+                        </span>
+                        {lastImport.detected_dates?.length > 0 && (
+                            <>
+                                <span aria-hidden="true" className="text-text-muted">·</span>
+                                <span className="text-text-muted">
+                                    {lastImport.detected_dates.length} date(s): {lastImport.detected_dates.slice(0, 4).join(", ")}
+                                    {lastImport.detected_dates.length > 4 ? "..." : ""}
+                                </span>
+                            </>
+                        )}
+                    </div>
 
                     {lastImport.warnings?.length > 0 && (
                         <div className={`${SURFACE_ALERT_WARNING} p-4 space-y-2`}>

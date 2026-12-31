@@ -112,6 +112,7 @@ export default async function VerifyDocumentPage({
     key: `verify_doc:ip:${clientIp}`,
     maxAttempts: 10,
     windowSeconds: 60,
+    failClosed: true,
   });
 
   if (!limitStatus.allowed) {

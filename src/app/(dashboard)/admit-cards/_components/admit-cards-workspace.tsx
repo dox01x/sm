@@ -537,8 +537,6 @@ export function AdmitCardsWorkspace() {
       {
         id: "students",
         label: "Students & clearance",
-        badge: summary.total > 0 ? summary.total : undefined,
-        icon: <CreditCard className="size-4" strokeWidth={1.75} />,
       },
     ];
     if (canViewOverridesTab) {
@@ -546,11 +544,10 @@ export function AdmitCardsWorkspace() {
         id: "overrides",
         label: isSuperAdmin ? "Override approvals" : "Override requests",
         badge: pendingOverrideCount > 0 ? pendingOverrideCount : undefined,
-        icon: <ShieldCheck className="size-4" strokeWidth={1.75} />,
       });
     }
     return base;
-  }, [summary.total, canViewOverridesTab, isSuperAdmin, pendingOverrideCount]);
+  }, [canViewOverridesTab, isSuperAdmin, pendingOverrideCount]);
 
   const bulkTargetIds =
     selectedStudentIds.size > 0
@@ -743,44 +740,15 @@ export function AdmitCardsWorkspace() {
         </div>
       )}
 
-      {/* Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-2xl border border-border bg-card px-4 py-3.5 shadow-[var(--shadow-card)]">
-          <div className="text-[13px] text-text-muted">Exam fee paid</div>
-          <div className="kpi-value mt-1 text-2xl font-semibold text-[var(--success-text)] tabular-nums">
-            {summary.paid}
-          </div>
-          <div className="text-[12.5px] text-text-secondary mt-0.5">
-            Cleared automatically
-          </div>
-        </div>
-        <div className="rounded-2xl border border-border bg-card px-4 py-3.5 shadow-[var(--shadow-card)]">
-          <div className="text-[13px] text-text-muted">Super Admin overrides</div>
-          <div className="kpi-value mt-1 text-2xl font-semibold text-primary tabular-nums">
-            {summary.override_approved}
-          </div>
-          <div className="text-[12.5px] text-text-secondary mt-0.5">
-            Unlocked for this exam
-          </div>
-        </div>
-        <div className="rounded-2xl border border-border bg-card px-4 py-3.5 shadow-[var(--shadow-card)]">
-          <div className="text-[13px] text-text-muted">Blocked (unpaid)</div>
-          <div className="kpi-value mt-1 text-2xl font-semibold text-[var(--danger-text)] tabular-nums">
-            {summary.blocked}
-          </div>
-          <div className="text-[12.5px] text-text-secondary mt-0.5">
-            Requires payment or override
-          </div>
-        </div>
-        <div className="rounded-2xl border border-border bg-card px-4 py-3.5 shadow-[var(--shadow-card)]">
-          <div className="text-[13px] text-text-muted">Pending requests</div>
-          <div className="kpi-value mt-1 text-2xl font-semibold text-[var(--warning-text)] tabular-nums">
-            {pendingOverrideCount}
-          </div>
-          <div className="text-[12.5px] text-text-secondary mt-0.5">
-            Awaiting Super Admin review
-          </div>
-        </div>
+      {/* Inline Summary */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-text-secondary tabular-nums px-0.5">
+        <span>Paid: <strong className="font-semibold text-foreground">{summary.paid}</strong></span>
+        <span aria-hidden="true" className="text-text-muted">·</span>
+        <span>Overrides: <strong className="font-semibold text-foreground">{summary.override_approved}</strong></span>
+        <span aria-hidden="true" className="text-text-muted">·</span>
+        <span>Blocked: <strong className="font-semibold text-[var(--danger-text)]">{summary.blocked}</strong></span>
+        <span aria-hidden="true" className="text-text-muted">·</span>
+        <span>Pending requests: <strong className="font-semibold text-foreground">{pendingOverrideCount}</strong></span>
       </div>
 
       <VercelTabs
@@ -1250,16 +1218,11 @@ export function AdmitCardsWorkspace() {
       ) : (
         <section className="rounded-2xl border border-border bg-card overflow-hidden">
           <div className="p-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[16px] font-semibold text-foreground">
-                {isSuperAdmin
-                  ? "Super Admin override queue"
-                  : "Submitted fee override requests"}
-              </h2>
-              <p className="text-[13px] text-text-muted mt-0.5">
-                Approvals unlock admit card generation strictly for the approved student and examination.
-              </p>
-            </div>
+            <h2 className="text-[16px] font-semibold text-foreground">
+              {isSuperAdmin
+                ? "Super Admin override queue"
+                : "Submitted fee override requests"}
+            </h2>
             <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={overrideExamScope}

@@ -55,7 +55,9 @@ async function runAll() {
     { name: "Payroll Audit & Validation Regression Tests", path: "./unit/payroll-audit.test.ts" },
     { name: "Examinations Phase 1 Audit & Data-Integrity Regression Tests", path: "./unit/examinations-phase1-audit.test.ts" },
     { name: "Examinations Automation Engine Unit Tests", path: "./unit/exam-automation.test.ts" },
+    { name: "Examinations Overview Metrics Engine Unit Tests", path: "./unit/exam-dashboard-metrics.test.ts" },
     { name: "QR Attendance Scanner & Deterministic ID Card QR Unit Tests", path: "./unit/qr-attendance.test.ts" },
+    { name: "Dashboard Role Modules RBAC Unit Tests", path: "./unit/dashboard-role-modules.test.ts" },
   ];
 
   for (const suite of testSuites) {

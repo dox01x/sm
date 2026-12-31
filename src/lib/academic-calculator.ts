@@ -24,7 +24,7 @@
  */
 
 import type { GradingRule, Subject, Mark, Student, Exam, ExamSubjectConfig } from "@/lib/database.types";
-import { ALL_DEFAULT_GRADING, SEMESTER_WEIGHTS } from "@/lib/constants/exam-defaults";
+import { ALL_DEFAULT_GRADING, DEFAULT_SEMESTER_WEIGHT_PERCENTS, SEMESTER_WEIGHTS } from "@/lib/constants/exam-defaults";
 import { compareStudentRoll } from "@/lib/class-normalization";
 
 export interface EffectiveExamMarksConfig {
@@ -1129,8 +1129,201 @@ export function calculateBoardStandardSemesterSummary(
     };
 }
 
+export type SemesterWeightPercents = Record<number, number>;
+
+export interface SemesterTermOption {
+    term: number;
+    name: string;
+}
+
+const DEFAULT_SEMESTER_TERMS = [1, 2, 3] as const;
+
+export function getDefaultSemesterTermLabel(term: number): string {
+    if (term === 1) return "1st Semester";
+    if (term === 2) return "2nd Semester";
+    if (term === 3) return "3rd Semester";
+    return `${term}th Semester`;
+}
+
 /**
- * Calculate final combined result across semesters (Terms 1, 2, 3)
+ * Extract sorted, deduplicated semester terms from the school's exams list.
+ * Only exams with exam_type === "semester" and a positive integer term are included.
+ */
+export function extractSemesterTerms(
+    exams: ReadonlyArray<{ name: string; exam_type: string; term?: number | null }>
+): SemesterTermOption[] {
+    const byTerm = new Map<number, string>();
+    for (const exam of exams) {
+        if (exam.exam_type !== "semester") continue;
+        const term = exam.term;
+        if (typeof term !== "number" || !Number.isInteger(term) || term <= 0) continue;
+        if (!byTerm.has(term)) {
+            const cleanName = (exam.name || "").trim().replace(/\bSEMESTER\b/g, "Semester");
+            byTerm.set(term, cleanName || getDefaultSemesterTermLabel(term));
+        }
+    }
+    return Array.from(byTerm.entries())
+        .sort((a, b) => a[0] - b[0])
+        .map(([term, name]) => ({ term, name }));
+}
+
+/**
+ * Default percentage weights summing to 100 for a given list of term numbers:
+ * - [1, 2, 3] -> 25 / 25 / 50 (legacy standard)
+ * - [1, 2] -> 50 / 50
+ * - [1] -> 100
+ * - any other N terms -> equal integer split summing to 100
+ */
+export function getDefaultSemesterWeightPercents(
+    terms: ReadonlyArray<number> = DEFAULT_SEMESTER_TERMS
+): SemesterWeightPercents {
+    const uniqueSorted = Array.from(
+        new Set(terms.filter((t) => Number.isInteger(t) && t > 0))
+    ).sort((a, b) => a - b);
+
+    if (uniqueSorted.length === 0) {
+        return { ...DEFAULT_SEMESTER_WEIGHT_PERCENTS };
+    }
+    if (
+        uniqueSorted.length === 3 &&
+        uniqueSorted[0] === 1 &&
+        uniqueSorted[1] === 2 &&
+        uniqueSorted[2] === 3
+    ) {
+        return { ...DEFAULT_SEMESTER_WEIGHT_PERCENTS };
+    }
+
+    const base = Math.floor(100 / uniqueSorted.length);
+    const remainder = 100 - base * uniqueSorted.length;
+    const result: SemesterWeightPercents = {};
+    uniqueSorted.forEach((term, idx) => {
+        result[term] = idx === uniqueSorted.length - 1 ? base + remainder : base;
+    });
+    return result;
+}
+
+function normalizeActiveTermsInput(
+    activeTerms?: ReadonlyArray<number | SemesterTermOption>
+): number[] {
+    if (!activeTerms || activeTerms.length === 0) {
+        return [...DEFAULT_SEMESTER_TERMS];
+    }
+    const nums = activeTerms
+        .map((item) => (typeof item === "number" ? item : item.term))
+        .filter((t) => Number.isInteger(t) && t > 0);
+    const uniqueSorted = Array.from(new Set(nums)).sort((a, b) => a - b);
+    return uniqueSorted.length > 0 ? uniqueSorted : [...DEFAULT_SEMESTER_TERMS];
+}
+
+/**
+ * Resolve school-wide semester percentage weights (0-100, summing to 100)
+ * for the active semester terms from school_info.semester_weights.
+ *
+ * - When all active terms exist in raw and sum to 100 -> uses them as-is.
+ * - When all active terms exist in raw with a positive sum != 100 (e.g. a 3rd term was removed
+ *   from legacy 25/25/50 leaving 25/25) -> scales proportionally to integer percents summing to 100.
+ * - When raw is missing, invalid, or lacks a newly added term -> falls back to defaults for activeTerms.
+ */
+export function resolveSemesterWeightPercents(
+    raw: unknown,
+    activeTerms?: ReadonlyArray<number | SemesterTermOption>
+): SemesterWeightPercents {
+    const terms = normalizeActiveTermsInput(activeTerms);
+    const defaults = getDefaultSemesterWeightPercents(terms);
+
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return defaults;
+    }
+
+    const obj = raw as Record<string, unknown>;
+    const parsed: Record<number, number> = {};
+    let sum = 0;
+
+    for (const term of terms) {
+        const value = obj[String(term)] ?? obj[term as unknown as string];
+        if (value === null || value === undefined || value === "") {
+            return defaults;
+        }
+        const num = typeof value === "number" ? value : Number(value);
+        if (!Number.isFinite(num) || num < 0 || num > 100) {
+            return defaults;
+        }
+        parsed[term] = num;
+        sum += num;
+    }
+
+    if (Math.abs(sum - 100) <= 1e-6) {
+        return parsed;
+    }
+
+    // If raw had weights for more terms (e.g. 25/25/50) and fewer terms are active now ([1, 2]),
+    // normalize proportionally only when the full raw object was itself valid (sum == 100).
+    const allRawVals = Object.values(obj).map((v) => (typeof v === "number" ? v : Number(v)));
+    const allRawValid =
+        allRawVals.length > terms.length &&
+        allRawVals.every((n) => Number.isFinite(n) && n >= 0 && n <= 100) &&
+        Math.abs(allRawVals.reduce((acc, n) => acc + n, 0) - 100) <= 1e-6;
+
+    if (allRawValid && sum > 0) {
+        const scaled: SemesterWeightPercents = {};
+        let running = 0;
+        let lastPositiveTerm = terms[terms.length - 1];
+        for (const term of terms) {
+            if (parsed[term] > 0) lastPositiveTerm = term;
+            const pct = Math.round((parsed[term] / sum) * 100);
+            scaled[term] = pct;
+            running += pct;
+        }
+        if (running !== 100) {
+            scaled[lastPositiveTerm] = Math.max(0, (scaled[lastPositiveTerm] ?? 0) + (100 - running));
+        }
+        return scaled;
+    }
+
+    return defaults;
+}
+
+/**
+ * Resolve decimal semester weights (e.g. { 1: 0.4, 2: 0.6 })
+ * for calculateStudentFinalSummary().
+ */
+export function resolveSemesterWeights(
+    raw: unknown,
+    activeTerms?: ReadonlyArray<number | SemesterTermOption>
+): Record<number, number> {
+    const pcts = resolveSemesterWeightPercents(raw, activeTerms);
+    const result: Record<number, number> = {};
+    for (const [termKey, pct] of Object.entries(pcts)) {
+        result[Number(termKey)] = pct / 100;
+    }
+    return result;
+}
+
+/**
+ * Human-readable summary of active (> 0%) semester weights for Results banners.
+ */
+export function formatSemesterWeightsSummary(
+    raw: unknown,
+    semesters?: ReadonlyArray<SemesterTermOption>
+): string {
+    const terms = semesters && semesters.length > 0 ? semesters : undefined;
+    const pcts = resolveSemesterWeightPercents(raw, terms);
+    const nameByTerm = new Map<number, string>(
+        (terms ?? []).map((s) => [s.term, s.name])
+    );
+    const orderedTerms = Object.keys(pcts)
+        .map(Number)
+        .filter((t) => Number.isInteger(t) && t > 0)
+        .sort((a, b) => a - b);
+
+    return orderedTerms
+        .filter((term) => (pcts[term] ?? 0) > 0)
+        .map((term) => `${nameByTerm.get(term) || getDefaultSemesterTermLabel(term)} (${pcts[term]}%)`)
+        .join(" + ");
+}
+
+/**
+ * Calculate final combined result across configured semester terms.
  */
 export function calculateStudentFinalSummary(
     student: Student,
@@ -1144,8 +1337,20 @@ export function calculateStudentFinalSummary(
     let actualWeightSum = 0;
     const breakdown: SemesterResultBreakdown[] = [];
 
-    for (const term of [1, 2, 3]) {
-        const w = weights[term] ?? (term === 3 ? 0.5 : 0.25);
+    const termSet = new Set<number>();
+    for (const key of Object.keys(weights)) {
+        const t = Number(key);
+        if (Number.isInteger(t) && t > 0) termSet.add(t);
+    }
+    for (const key of Object.keys(semesterResultsMap)) {
+        const t = Number(key);
+        if (Number.isInteger(t) && t > 0) termSet.add(t);
+    }
+    const orderedTerms = Array.from(termSet).sort((a, b) => a - b);
+
+    for (const term of orderedTerms) {
+        const w = weights[term] ?? 0;
+        if (!Number.isFinite(w) || w <= 0) continue;
         const sr = semesterResultsMap[term];
         if (sr) {
             // Use the student's earned term GPA (sr.gpa) even when they failed the term

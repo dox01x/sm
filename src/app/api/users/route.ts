@@ -26,6 +26,15 @@ interface ClassTeacherAssignmentRow {
   sections?: { name: string } | null;
 }
 
+interface SubjectTeacherAssignmentRow {
+  user_id: string;
+  class_id: string;
+  subject_id: string;
+  section_id?: string | null;
+  classes?: { name: string } | null;
+  subjects?: { name: string } | null;
+}
+
 /** Helper: initialize Supabase admin client with a clear 503 if server credentials are missing */
 function getAdminClient():
   | { admin: ReturnType<typeof createAdminClient> }
@@ -119,6 +128,22 @@ export async function GET() {
     // Table may not exist yet
   }
 
+  // Get subject teacher assignments
+  const subjectAssignmentMap = new Map<string, SubjectTeacherAssignmentRow[]>();
+  try {
+    const adminDyn = admin as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const { data: rawSubAssignments } = await adminDyn
+      .from("subject_teacher_assignments")
+      .select("user_id, class_id, subject_id, section_id, classes ( name ), subjects ( name )")
+      .limit(1000);
+    for (const a of (rawSubAssignments || []) as SubjectTeacherAssignmentRow[]) {
+      if (!subjectAssignmentMap.has(a.user_id)) subjectAssignmentMap.set(a.user_id, []);
+      subjectAssignmentMap.get(a.user_id)!.push(a);
+    }
+  } catch {
+    // Table may not exist yet before migration
+  }
+
   const result = users.map((u) => {
     const profile = profileMap.get(u.id);
     return {
@@ -133,6 +158,13 @@ export async function GET() {
         section_id: a.section_id,
         class_name: a.classes?.name || "",
         section_name: a.sections?.name || "",
+      })),
+      subject_assignments: (subjectAssignmentMap.get(u.id) || []).map((a) => ({
+        class_id: a.class_id,
+        subject_id: a.subject_id,
+        section_id: a.section_id ?? null,
+        class_name: a.classes?.name || "",
+        subject_name: a.subjects?.name || "",
       })),
     };
   });
@@ -172,7 +204,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
   }
 
-  const { email, password, role, full_name, assignments } = parsed.data;
+  const { email, password, role, full_name, assignments, subject_assignments } = parsed.data;
   const adminResult = getAdminClient();
   if ("response" in adminResult) return adminResult.response;
   const { admin } = adminResult;
@@ -236,6 +268,23 @@ export async function POST(request: Request) {
     }
   }
 
+  // If subject_teacher, create subject assignments
+  if (role === "subject_teacher" && subject_assignments && subject_assignments.length > 0) {
+    const adminDyn = admin as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const subRows = subject_assignments.map((sa) => ({
+      user_id: newUser.user.id,
+      class_id: sa.class_id,
+      subject_id: sa.subject_id,
+      section_id: sa.section_id ?? null,
+    }));
+    const { error: subAssignError } = await adminDyn
+      .from("subject_teacher_assignments")
+      .insert(subRows);
+    if (subAssignError) {
+      console.error("[Users POST] subject_teacher_assignments insert failed:", subAssignError);
+    }
+  }
+
   try {
     await (admin as unknown as { from: (t: string) => { insert: (row: unknown) => Promise<unknown> } })
       .from("security_audit_logs")
@@ -294,7 +343,7 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: formatZodError(parsed.error) }, { status: 400 });
   }
 
-  const { user_id, role, full_name, assignments } = parsed.data;
+  const { user_id, role, full_name, assignments, subject_assignments } = parsed.data;
 
   // Prevent modifying own role (blocks super_admin self-demotion)
   if (user_id === auth.user.id && role && role !== "super_admin") {
@@ -411,6 +460,30 @@ export async function PATCH(request: Request) {
           { status: 500 }
         );
       }
+    }
+  }
+
+  // Sync subject_teacher_assignments when provided or when role changed away from subject_teacher
+  if (subject_assignments !== undefined || (role !== undefined && role !== "subject_teacher")) {
+    try {
+      const adminDyn = admin as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+      await adminDyn.from("subject_teacher_assignments").delete().eq("user_id", user_id);
+      if (subject_assignments && subject_assignments.length > 0 && effectiveRole === "subject_teacher") {
+        const uniqueSubMap = new Map<string, { user_id: string; class_id: string; subject_id: string; section_id: string | null }>();
+        for (const sa of subject_assignments) {
+          uniqueSubMap.set(`${sa.class_id}:${sa.subject_id}:${sa.section_id ?? "all"}`, {
+            user_id,
+            class_id: sa.class_id,
+            subject_id: sa.subject_id,
+            section_id: sa.section_id ?? null,
+          });
+        }
+        await adminDyn
+          .from("subject_teacher_assignments")
+          .insert(Array.from(uniqueSubMap.values()));
+      }
+    } catch (subErr) {
+      console.error("[Users PATCH] subject_teacher_assignments sync failed:", subErr);
     }
   }
 

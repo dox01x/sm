@@ -12,11 +12,9 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Check,
-  Heading,
   Palette,
   RotateCcw,
   Save,
-  Sparkles,
   Type,
   Undo2,
 } from "lucide-react";
@@ -264,22 +262,13 @@ export function AppearanceSettingsTab({
       {/* Unified global theme, typography & live component preview */}
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <Sparkles
-                className="size-4 text-[var(--link)] shrink-0"
-                aria-hidden="true"
-              />
-              <h2 className={SURFACE_SECTION_TITLE}>
-                Global theme and typography
-              </h2>
-              <Badge variant={isDirty ? "default" : "success"}>
-                {isDirty ? "Unsaved preview" : "Active site-wide"}
-              </Badge>
-            </div>
-            <p className="text-[13.5px] text-text-secondary leading-relaxed max-w-2xl">
-              Changes apply across the public gateway, staff ERP, and Guardian Portal. Selecting any option previews it immediately in this browser before saving.
-            </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className={SURFACE_SECTION_TITLE}>
+              Global theme and typography
+            </h2>
+            <Badge variant={isDirty ? "default" : "success"}>
+              {isDirty ? "Unsaved preview" : "Active site-wide"}
+            </Badge>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto shrink-0">
@@ -647,10 +636,10 @@ export function AppearanceSettingsTab({
                   </div>
 
                   <div
-                    className="rounded-lg bg-background px-3 py-2 text-[13px] text-foreground border border-border truncate tabular-nums"
+                    className="rounded-lg bg-background px-2.5 py-2 text-[13px] text-foreground border border-border truncate tabular-nums"
                     style={{ fontFamily: fontItem.previewFamily }}
                   >
-                    {displaySchoolName} · BDT 12,450 · Class 10
+                    Class 10 · BDT 1,500
                   </div>
                 </button>
               );
@@ -662,11 +651,7 @@ export function AppearanceSettingsTab({
       {/* Section 3: Display and heading font */}
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border">
-          <h2 className={cn(SURFACE_SECTION_TITLE, "flex items-center gap-2")}>
-            <Heading
-              className="size-5 text-[var(--link)]"
-              aria-hidden="true"
-            />
+          <h2 className={SURFACE_SECTION_TITLE}>
             Display and heading font ({SITE_DISPLAY_FONTS.length} styles)
           </h2>
         </div>
@@ -741,10 +726,10 @@ export function AppearanceSettingsTab({
                   </div>
 
                   <div
-                    className="rounded-lg bg-background px-3 py-2 text-lg leading-tight text-foreground border border-border truncate"
+                    className="rounded-lg bg-background px-3 py-2 text-[15px] leading-snug text-foreground border border-border truncate"
                     style={{ fontFamily: headingFont.previewFamily }}
                   >
-                    {displaySchoolName}
+                    Academic Year {displayAcademicYear}
                   </div>
                 </button>
               );

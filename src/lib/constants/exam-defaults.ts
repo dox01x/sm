@@ -55,6 +55,12 @@ export const ALL_DEFAULT_GRADING = [
   ...DEFAULT_GRADING_25,
 ];
 
+export const DEFAULT_SEMESTER_WEIGHT_PERCENTS: Record<1 | 2 | 3, number> = {
+  1: 25,
+  2: 25,
+  3: 50,
+};
+
 export const SEMESTER_WEIGHTS: Record<number, number> = {
   1: 0.25,
   2: 0.25,

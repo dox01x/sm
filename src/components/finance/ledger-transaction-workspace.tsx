@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useUserRole } from '@/lib/hooks/use-user-role';
 import { PageHeader } from '@/components/layout/page-header';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ROUTE_TERMINOLOGY } from '@/config/terminology';
 
 export interface LedgerCategoryOption {
   value: string;
@@ -65,6 +66,7 @@ interface LedgerApiResponse {
 
 export interface LedgerTransactionWorkspaceProps {
   transactionType: 'income' | 'expense';
+  toolbarSlot?: React.ReactNode;
 }
 
 const INCOME_CATEGORIES: LedgerCategoryOption[] = [
@@ -88,7 +90,7 @@ const EXPENSE_CATEGORIES: LedgerCategoryOption[] = [
   { value: 'other', label: 'Other' },
 ];
 
-export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactionWorkspaceProps) {
+export function LedgerTransactionWorkspace({ transactionType, toolbarSlot }: LedgerTransactionWorkspaceProps) {
   const isIncome = transactionType === 'income';
   const apiEndpoint = isIncome ? '/api/finance/income' : '/api/finance/expense';
   const categories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
@@ -410,13 +412,13 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
             </tfoot>
           </table>
           ${renderSignatureBlocks([
-            { title: 'Accountant', name: accountantName || undefined },
-            { title: 'Principal', name: school?.principal_name || undefined },
-          ])}
+      { title: 'Accountant', name: accountantName || undefined },
+      { title: 'Principal', name: school?.principal_name || undefined },
+    ])}
           ${renderDocFooter({
-            docNo: isIncome ? 'Ledger — Income Statement' : 'Ledger — Expense Statement',
-            website: school?.website || undefined,
-          })}
+      docNo: isIncome ? 'Ledger — Income Statement' : 'Ledger — Expense Statement',
+      website: school?.website || undefined,
+    })}
         </div>
       </div>
     `;
@@ -435,7 +437,7 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
     <div className="space-y-6">
       <PageHeader
         icon={isIncome ? TrendingUp : TrendingDown}
-        title={isIncome ? "Income Records" : "Expense Vouchers"}
+        title={ROUTE_TERMINOLOGY["/finance/ledger"].title}
         actions={
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
             <Button
@@ -470,146 +472,147 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                   <Plus size={15} strokeWidth={2} /> Add {isIncome ? "Income" : "Expense"}
                 </Button>
               </DialogTrigger>
-            <DialogContent className="border-border sm:max-w-[440px]">
-              <DialogHeader>
-                <DialogTitle className="text-base font-semibold text-foreground">
-                  New {isIncome ? "Income" : "Expense"} Record
-                </DialogTitle>
-                <DialogDescription className="sr-only">
-                  Enter category, amount, date, payment method, and description for this ledger record.
-                </DialogDescription>
-              </DialogHeader>
-              <form noValidate onSubmit={handleSubmit} className="space-y-4 pt-2">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ledger-category" className="font-semibold text-muted-foreground">Category</Label>
-                    <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
-                      <SelectTrigger id="ledger-category" className="text-sm font-medium">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="border-border rounded-lg">
-                        {categories.map((c) => (
-                          <SelectItem key={c.value} value={c.value}>
-                            {c.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+              <DialogContent className="border-border sm:max-w-[440px]">
+                <DialogHeader>
+                  <DialogTitle className="text-base font-semibold text-foreground">
+                    New {isIncome ? "Income" : "Expense"} Record
+                  </DialogTitle>
+                  <DialogDescription className="sr-only">
+                    Enter category, amount, date, payment method, and description for this ledger record.
+                  </DialogDescription>
+                </DialogHeader>
+                <form noValidate onSubmit={handleSubmit} className="space-y-4 pt-2">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ledger-category" className="font-semibold text-muted-foreground">Category</Label>
+                      <Select value={form.category} onValueChange={(v) => setForm({ ...form, category: v })}>
+                        <SelectTrigger id="ledger-category" className="text-sm font-medium">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="border-border rounded-lg">
+                          {categories.map((c) => (
+                            <SelectItem key={c.value} value={c.value}>
+                              {c.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ledger-date" className="font-semibold text-muted-foreground">Date *</Label>
+                      <DatePicker
+                        id="ledger-date"
+                        value={form.date}
+                        clearable={false}
+                        aria-invalid={Boolean(formErrors.date)}
+                        className={formErrors.date ? "border-[var(--danger-border)]" : undefined}
+                        onChange={(nextDate) => {
+                          if (formErrors.date) setFormErrors((p) => ({ ...p, date: undefined }));
+                          setForm({ ...form, date: nextDate });
+                        }}
+                      />
+                      {formErrors.date && (
+                        <p role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.date}</p>
+                      )}
+                    </div>
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="ledger-date" className="font-semibold text-muted-foreground">Date *</Label>
-                    <DatePicker
-                      id="ledger-date"
-                      value={form.date}
-                      clearable={false}
-                      aria-invalid={Boolean(formErrors.date)}
-                      className={formErrors.date ? "border-[var(--danger-border)]" : undefined}
-                      onChange={(nextDate) => {
-                        if (formErrors.date) setFormErrors((p) => ({ ...p, date: undefined }));
-                        setForm({ ...form, date: nextDate });
-                      }}
-                    />
-                    {formErrors.date && (
-                      <p role="alert" className="text-xs text-[var(--danger-text)]">{formErrors.date}</p>
-                    )}
-                  </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="ledger-description" className="font-semibold text-muted-foreground">Description *</Label>
-                  <Input
-                    id="ledger-description"
-                    value={form.description}
-                    aria-invalid={Boolean(formErrors.description)}
-                    aria-describedby={formErrors.description ? 'ledger-description-error' : undefined}
-                    onChange={(e) => {
-                      if (formErrors.description) setFormErrors((p) => ({ ...p, description: undefined }));
-                      setForm({ ...form, description: e.target.value });
-                    }}
-                    placeholder={isIncome ? "Purpose or origin of funds" : "Purpose or item purchased"}
-                    className={formErrors.description ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
-                  />
-                  {formErrors.description && (
-                    <p id="ledger-description-error" role="alert" className="text-xs text-[var(--danger-text)]">
-                      {formErrors.description}
-                    </p>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ledger-amount" className="font-semibold text-muted-foreground">Amount (BDT) *</Label>
+                    <Label htmlFor="ledger-description" className="font-semibold text-muted-foreground">Description *</Label>
                     <Input
-                      id="ledger-amount"
-                      type="number"
-                      min="1"
-                      step="1"
-                      placeholder="e.g. 2500"
-                      value={form.amount}
-                      aria-invalid={Boolean(formErrors.amount)}
-                      aria-describedby={formErrors.amount ? 'ledger-amount-error' : undefined}
+                      id="ledger-description"
+                      value={form.description}
+                      aria-invalid={Boolean(formErrors.description)}
+                      aria-describedby={formErrors.description ? 'ledger-description-error' : undefined}
                       onChange={(e) => {
-                        if (formErrors.amount) setFormErrors((p) => ({ ...p, amount: undefined }));
-                        setForm({ ...form, amount: e.target.value });
+                        if (formErrors.description) setFormErrors((p) => ({ ...p, description: undefined }));
+                        setForm({ ...form, description: e.target.value });
                       }}
-                      className={`font-mono font-semibold ${formErrors.amount ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : ""}`}
+                      placeholder={isIncome ? "Purpose or origin of funds" : "Purpose or item purchased"}
+                      className={formErrors.description ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : undefined}
                     />
-                    {formErrors.amount && (
-                      <p id="ledger-amount-error" role="alert" className="text-xs text-[var(--danger-text)]">
-                        {formErrors.amount}
+                    {formErrors.description && (
+                      <p id="ledger-description-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                        {formErrors.description}
                       </p>
                     )}
                   </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="ledger-method" className="font-semibold text-muted-foreground">Payment Method</Label>
-                    <Select
-                      value={form.payment_method}
-                      onValueChange={(v) => setForm({ ...form, payment_method: v })}
-                    >
-                      <SelectTrigger id="ledger-method" className="text-sm font-medium">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent className="border-border rounded-lg">
-                        <SelectItem value="cash">Cash</SelectItem>
-                        <SelectItem value="bank">Bank Transfer</SelectItem>
-                        <SelectItem value="mobile_banking">Mobile Banking</SelectItem>
-                      </SelectContent>
-                    </Select>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ledger-amount" className="font-semibold text-muted-foreground">Amount (BDT) *</Label>
+                      <Input
+                        id="ledger-amount"
+                        type="number"
+                        min="1"
+                        step="1"
+                        placeholder="e.g. 2500"
+                        value={form.amount}
+                        aria-invalid={Boolean(formErrors.amount)}
+                        aria-describedby={formErrors.amount ? 'ledger-amount-error' : undefined}
+                        onChange={(e) => {
+                          if (formErrors.amount) setFormErrors((p) => ({ ...p, amount: undefined }));
+                          setForm({ ...form, amount: e.target.value });
+                        }}
+                        className={`font-mono font-semibold ${formErrors.amount ? "border-[var(--danger-border)] focus-visible:ring-[var(--danger)]" : ""}`}
+                      />
+                      {formErrors.amount && (
+                        <p id="ledger-amount-error" role="alert" className="text-xs text-[var(--danger-text)]">
+                          {formErrors.amount}
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="ledger-method" className="font-semibold text-muted-foreground">Payment Method</Label>
+                      <Select
+                        value={form.payment_method}
+                        onValueChange={(v) => setForm({ ...form, payment_method: v })}
+                      >
+                        <SelectTrigger id="ledger-method" className="text-sm font-medium">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="border-border rounded-lg">
+                          <SelectItem value="cash">Cash</SelectItem>
+                          <SelectItem value="bank">Bank Transfer</SelectItem>
+                          <SelectItem value="mobile_banking">Mobile Banking</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </div>
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="font-semibold text-muted-foreground">{partyLabel}</Label>
-                  <Input
-                    value={form.party}
-                    onChange={(e) => setForm({ ...form, party: e.target.value })}
-                    placeholder={partyPlaceholder}
-                    
-                  />
-                </div>
-                <div className="pt-2 flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={submitting} className="font-medium bg-primary text-primary-foreground">
-                    {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
-                    Save Record
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
+                  <div className="space-y-1.5">
+                    <Label className="font-semibold text-muted-foreground">{partyLabel}</Label>
+                    <Input
+                      value={form.party}
+                      onChange={(e) => setForm({ ...form, party: e.target.value })}
+                      placeholder={partyPlaceholder}
+
+                    />
+                  </div>
+                  <div className="pt-2 flex justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button type="submit" disabled={submitting} className="font-medium bg-primary text-primary-foreground">
+                      {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
+                      Save Record
+                    </Button>
+                  </div>
+                </form>
+              </DialogContent>
             </Dialog>
           </div>
         }
       />
+
+      {toolbarSlot && <div>{toolbarSlot}</div>}
 
       {/* Metrics & Filter Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="border-border bg-card p-4 flex items-center">
           <div className="flex items-center gap-3">
             <div
-              className={`p-2.5 rounded-lg border shrink-0 ${
-                isIncome
-                  ? 'bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]'
-                  : 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]'
-              }`}
+              className={`p-2.5 rounded-lg border shrink-0 ${isIncome
+                ? 'bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)]'
+                : 'bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)]'
+                }`}
             >
               {isIncome ? <Wallet size={20} strokeWidth={2} /> : <Receipt size={20} strokeWidth={2} />}
             </div>
@@ -705,9 +708,8 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                         </div>
                       </div>
                       <p
-                        className={`font-mono font-semibold text-sm tabular-nums shrink-0 ${
-                          isIncome ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
-                        }`}
+                        className={`font-mono font-semibold text-sm tabular-nums shrink-0 ${isIncome ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
+                          }`}
                       >
                         {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}
                       </p>
@@ -792,9 +794,8 @@ export function LedgerTransactionWorkspace({ transactionType }: LedgerTransactio
                           </span>
                         </TableCell>
                         <TableCell
-                          className={`text-right font-mono font-semibold text-xs tabular-nums ${
-                            isIncome ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
-                          }`}
+                          className={`text-right font-mono font-semibold text-xs tabular-nums ${isIncome ? 'text-[var(--success-text)]' : 'text-[var(--danger-text)]'
+                            }`}
                         >
                           {isIncome ? `+${formatTaka(item.amount)}` : `-${formatTaka(item.amount)}`}
                         </TableCell>

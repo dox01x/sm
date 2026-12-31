@@ -37,6 +37,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { PrintPreviewModal } from "@/components/print/print-preview-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { toast } from "sonner";
@@ -62,6 +67,7 @@ import {
   FileText,
   IdCard,
   ChevronDown,
+  Info,
   Lock,
   Calculator,
 } from "lucide-react";
@@ -313,6 +319,7 @@ export default function CollectTuitionPage() {
 
   // Submit & Print
   const [submitting, setSubmitting] = useState(false);
+  const [submitValidationError, setSubmitValidationError] = useState<string | null>(null);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [lastReceipt, setLastReceipt] = useState<TuitionReceiptData | null>(null);
   const [lastPrintedReceipt, setLastPrintedReceipt] = useState<TuitionReceiptData | null>(null);
@@ -338,6 +345,7 @@ export default function CollectTuitionPage() {
   const [voidDialogOpen, setVoidDialogOpen] = useState(false);
   const [paymentToVoid, setPaymentToVoid] = useState<TuitionPaymentRow | null>(null);
   const [voidReason, setVoidReason] = useState('');
+  const [voidReasonError, setVoidReasonError] = useState<string | null>(null);
   const [voiding, setVoiding] = useState(false);
 
   const resetBilling = useCallback(() => {
@@ -357,6 +365,7 @@ export default function CollectTuitionPage() {
     setNote('');
     setLateFineStr('');
     setSelectedExamForFee({});
+    setSubmitValidationError(null);
     setLastReceipt(null);
     setShowReceipt(false);
     admitVerifySeqRef.current += 1;
@@ -376,10 +385,11 @@ export default function CollectTuitionPage() {
         return;
       }
       e.preventDefault();
+      e.stopImmediatePropagation();
       searchInputRef.current?.focus();
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
   // ──────────────────────── Init ────────────────────────
@@ -1339,41 +1349,59 @@ export default function CollectTuitionPage() {
   };
 
   // ──────────────────────── Submit Payment ────────────────────────
-  const validateBeforeSubmit = (): boolean => {
+  const canConfirm =
+    !submitting &&
+    Boolean(student) &&
+    billableLineItems.length > 0 &&
+    !discountExceedsGross &&
+    !isOverpayment &&
+    actualPaid > 0;
+
+  useEffect(() => {
+    if (canConfirm && submitValidationError) {
+      setSubmitValidationError(null);
+    }
+  }, [canConfirm, submitValidationError]);
+
+  const getSubmitValidationError = (): string | null => {
     if (!student) {
-      toast.error("Please search and select a student first");
-      return false;
+      return 'Select a student first.';
     }
     const hasMonthlyChecked = activeFees.some((f) => isMonthlyFee(f.type));
     if (hasMonthlyChecked && activeMonths.length === 0) {
-      toast.error("Select at least one unpaid month for the monthly fee");
-      return false;
+      return 'Select at least one unpaid month for the monthly fee.';
     }
     for (const f of activeFees) {
       if (isPerExamFee(f.type)) {
         const selected = selectedExamForFee[f.type] || [];
         if (selected.length === 0) {
-          toast.error(`Please select at least one exam for "${f.label}"`);
-          return false;
+          return `Select at least one exam term under ${f.label}.`;
         }
       }
     }
     if (billableLineItems.length === 0) {
-      toast.error("Select at least one fee item or enter an arrears amount");
-      return false;
+      return 'Select at least one fee item to collect.';
     }
     if (discountExceedsGross) {
-      toast.error("Authorized discount cannot exceed total payable amount");
-      return false;
+      return 'Authorized discount cannot exceed total payable amount.';
     }
     if (isOverpayment) {
-      toast.error(`Amount paid (${formatTaka(actualPaid)}) cannot exceed net payable (${formatTaka(netPayable)})`);
-      return false;
+      return `Amount paid (${formatTaka(actualPaid)}) cannot exceed net payable (${formatTaka(netPayable)}).`;
     }
     if (actualPaid <= 0) {
-      toast.error("Payment amount must be greater than 0");
+      return 'Payment amount must be greater than BDT 0.';
+    }
+    return null;
+  };
+
+  const validateBeforeSubmit = (): boolean => {
+    const errMsg = getSubmitValidationError();
+    if (errMsg) {
+      setSubmitValidationError(errMsg);
+      toast.error(errMsg);
       return false;
     }
+    setSubmitValidationError(null);
     return true;
   };
 
@@ -1550,14 +1578,19 @@ export default function CollectTuitionPage() {
   const handleOpenVoidDialog = (payment: TuitionPaymentRow) => {
     setPaymentToVoid(payment);
     setVoidReason('');
+    setVoidReasonError(null);
     setVoidDialogOpen(true);
   };
 
   const handleConfirmVoid = async () => {
     if (!paymentToVoid || !voidReason.trim() || voidReason.trim().length < 3) {
-      toast.error("Please enter a valid reason for voiding (min 3 characters)");
+      const msg = 'Enter at least 3 characters to explain why this receipt is being voided.';
+      setVoidReasonError(msg);
+      toast.error(msg);
+      document.getElementById('void-payment-reason')?.focus();
       return;
     }
+    setVoidReasonError(null);
 
     setVoiding(true);
     try {
@@ -1765,7 +1798,7 @@ export default function CollectTuitionPage() {
                       variant="outline"
                       className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px]"
                     >
-                      {lastReceipt.status}
+                      {lastReceipt.status === 'void' ? 'Voided' : 'Refunded'}
                     </Badge>
                   )}
                 </div>
@@ -1814,7 +1847,7 @@ export default function CollectTuitionPage() {
                 className="flex-auto sm:flex-none min-w-fit border-border bg-background hover:bg-surface-hover text-foreground"
                 onClick={handleBackToForm}
               >
-                Back to Form
+                Back to form
               </Button>
               <Button
                 type="button"
@@ -1822,7 +1855,7 @@ export default function CollectTuitionPage() {
                 className="flex-auto sm:flex-none min-w-fit border-border bg-background hover:bg-surface-hover text-foreground"
                 onClick={() => handleNewCollection()}
               >
-                New Collection
+                New collection
               </Button>
             </div>
 
@@ -1833,7 +1866,7 @@ export default function CollectTuitionPage() {
                 onClick={handlePrint}
               >
                 <Printer className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Print Receipt</span>
+                <span>Print receipt</span>
               </Button>
 
               {eligibleSettledExams.length === 1 && (
@@ -1842,8 +1875,8 @@ export default function CollectTuitionPage() {
                   variant="outline"
                   disabled={isGeneratingAdmitCard}
                   onClick={() => void handlePrintAdmitCard(eligibleSettledExams[0])}
-                  title={`Print Admit Card — ${eligibleSettledExams[0].exam_name}`}
-                  aria-label={`Print Admit Card for ${eligibleSettledExams[0].exam_name}`}
+                  title={`Print admit card — ${eligibleSettledExams[0].exam_name}`}
+                  aria-label={`Print admit card for ${eligibleSettledExams[0].exam_name}`}
                   className="flex-auto sm:flex-none min-w-fit gap-2 border-primary/40 bg-[var(--primary-pale)] text-foreground hover:bg-primary/15 hover:text-foreground dark:bg-primary/15 dark:border-primary/45 dark:text-foreground dark:hover:bg-primary/25 shadow-none px-4"
                 >
                   {isGeneratingAdmitCard ? (
@@ -1851,7 +1884,7 @@ export default function CollectTuitionPage() {
                   ) : (
                     <IdCard className="size-4" strokeWidth={1.75} aria-hidden="true" />
                   )}
-                  <span>{isGeneratingAdmitCard ? 'Generating...' : 'Print Admit Card'}</span>
+                  <span>{isGeneratingAdmitCard ? 'Generating...' : 'Print admit card'}</span>
                 </Button>
               )}
 
@@ -1862,7 +1895,7 @@ export default function CollectTuitionPage() {
                       type="button"
                       variant="outline"
                       disabled={isGeneratingAdmitCard}
-                      aria-label="Print Admit Card for paid examinations"
+                      aria-label="Print admit card for paid examinations"
                       className="flex-auto sm:flex-none min-w-fit gap-2 border-primary/40 bg-[var(--primary-pale)] text-foreground hover:bg-primary/15 hover:text-foreground dark:bg-primary/15 dark:border-primary/45 dark:text-foreground dark:hover:bg-primary/25 shadow-none px-4"
                     >
                       {isGeneratingAdmitCard ? (
@@ -1870,7 +1903,7 @@ export default function CollectTuitionPage() {
                       ) : (
                         <IdCard className="size-4" strokeWidth={1.75} aria-hidden="true" />
                       )}
-                      <span>{isGeneratingAdmitCard ? 'Generating...' : 'Print Admit Card'}</span>
+                      <span>{isGeneratingAdmitCard ? 'Generating...' : 'Print admit card'}</span>
                       <ChevronDown className="size-4 opacity-75" strokeWidth={1.75} aria-hidden="true" />
                     </Button>
                   </DropdownMenuTrigger>
@@ -1901,7 +1934,7 @@ export default function CollectTuitionPage() {
                 }}
               >
                 <Printer className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                <span>Print &amp; Collect Next</span>
+                <span>Print &amp; collect next</span>
               </Button>
             </div>
           </div>
@@ -1927,12 +1960,6 @@ export default function CollectTuitionPage() {
   const selectedMonthNamesSummary = activeMonths
     .map((m) => new Date(2000, parseInt(m, 10) - 1).toLocaleString('en-US', { month: 'short' }))
     .join(', ');
-  const canConfirm =
-    !submitting &&
-    billableLineItems.length > 0 &&
-    !discountExceedsGross &&
-    !isOverpayment &&
-    actualPaid > 0;
 
   return (
     <div className="space-y-6">
@@ -1949,7 +1976,7 @@ export default function CollectTuitionPage() {
               className="gap-1.5 font-semibold"
             >
               <Printer size={14} strokeWidth={2} aria-hidden="true" />
-              Reprint Last (#{lastPrintedReceipt.receipt_number})
+              Reprint last (#{lastPrintedReceipt.receipt_number})
             </Button>
           ) : undefined
         }
@@ -1966,7 +1993,7 @@ export default function CollectTuitionPage() {
             variant="outline"
             size="sm"
             onClick={() => void runInit()}
-            className="h-7 shrink-0"
+            className="min-h-11 sm:min-h-9 shrink-0"
           >
             Retry
           </Button>
@@ -2065,7 +2092,7 @@ export default function CollectTuitionPage() {
               htmlFor="collect-student-search"
               className="block text-[13px] text-text-muted font-semibold mb-1.5 px-0.5"
             >
-              Quick Search (ID, Roll or Name)
+              Quick search (ID, roll, or name)
             </Label>
             <form onSubmit={handleSearch} className="flex gap-2">
               <Input
@@ -2073,7 +2100,7 @@ export default function CollectTuitionPage() {
                 id="collect-student-search"
                 name="student_search"
                 aria-label="Search student by ID, roll, or name"
-                placeholder="Type name, roll, or ID..."
+                placeholder="Name, roll, or ID"
                 value={searchId}
                 onChange={(e) => setSearchId(e.target.value)}
                 className="flex-1 min-w-[195px] font-medium px-3 text-sm"
@@ -2107,7 +2134,7 @@ export default function CollectTuitionPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setSearchMatches([])}
-                className="min-h-0 h-7 px-2 text-text-muted hover:text-foreground gap-1 shrink-0"
+                className="min-h-11 sm:min-h-9 px-2.5 text-text-muted hover:text-foreground gap-1 shrink-0"
               >
                 <X size={13} aria-hidden="true" />
                 Close
@@ -2156,7 +2183,7 @@ export default function CollectTuitionPage() {
           title="Select a student to collect fees"
           description="Select a class and student above, or search by name, roll number, or student ID to load their fee schedule and payment history."
           action={{
-            label: "Focus Student Search",
+            label: "Focus student search",
             icon: Search,
             onClick: () => searchInputRef.current?.focus(),
           }}
@@ -2188,7 +2215,7 @@ export default function CollectTuitionPage() {
                   variant="ghost"
                   size="sm"
                   onClick={() => handleNewCollection()}
-                  className="h-7 px-2 text-xs text-text-muted hover:text-foreground shrink-0"
+                  className="min-h-11 sm:min-h-9 px-2.5 text-xs text-text-muted hover:text-foreground shrink-0"
                 >
                   Change
                 </Button>
@@ -2196,7 +2223,7 @@ export default function CollectTuitionPage() {
               <CardContent className="space-y-3 pt-0">
                 <div className="grid grid-cols-2 gap-2.5 rounded-lg bg-surface-sunken p-3 text-xs">
                   <div>
-                    <p className="text-text-muted font-medium">Roll Number</p>
+                    <p className="text-text-muted font-medium">Roll number</p>
                     <p className="font-mono font-semibold text-foreground mt-0.5 tabular-nums">
                       {student.roll || '—'}
                     </p>
@@ -2209,7 +2236,7 @@ export default function CollectTuitionPage() {
                   </div>
                   {student.father_name && (
                     <div className="col-span-2 pt-1.5 border-t border-border">
-                      <p className="text-text-muted font-medium">Guardian / Father</p>
+                      <p className="text-text-muted font-medium">Guardian / father</p>
                       <p className="font-medium text-foreground mt-0.5 truncate">
                         {student.father_name}
                       </p>
@@ -2225,7 +2252,7 @@ export default function CollectTuitionPage() {
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[14px] font-semibold text-foreground flex items-center gap-1.5">
                     <WarningCircle size={14} strokeWidth={1.75} className="text-[var(--warning-text)]" />
-                    Account Status ({paymentYear})
+                    Account status ({paymentYear})
                   </h2>
                   {cumulativeUnpaidSummary && cumulativeUnpaidSummary.outstanding > 0 && (
                     <Button
@@ -2233,10 +2260,10 @@ export default function CollectTuitionPage() {
                       variant="outline"
                       size="sm"
                       onClick={handlePrintDemandInvoice}
-                      className="h-7 px-2.5 text-xs gap-1"
+                      className="min-h-11 sm:min-h-9 px-2.5 text-xs gap-1"
                     >
                       <FileText size={12} />
-                      Fee Invoice
+                      Fee invoice
                     </Button>
                   )}
                 </div>
@@ -2288,7 +2315,7 @@ export default function CollectTuitionPage() {
                 {paidMonths.length > 0 && (
                   <div>
                     <p className="text-xs font-semibold text-muted-foreground mb-2">
-                      Cleared Months ({paidMonths.length}/12)
+                      Cleared months ({paidMonths.length}/12)
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {[...paidMonths]
@@ -2309,7 +2336,7 @@ export default function CollectTuitionPage() {
                 {Object.keys(partiallyPaidMonths).length > 0 && (
                   <div>
                     <p className="text-xs font-semibold text-[var(--warning-text)] mb-2">
-                      Partially Paid Months
+                      Partially paid months
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {Object.entries(partiallyPaidMonths).map(([mStr, info]) => {
@@ -2332,7 +2359,7 @@ export default function CollectTuitionPage() {
                   <div className="space-y-2 pt-3 border-t border-border">
                     <p className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                       <ClockCounterClockwise size={13} strokeWidth={1.75} />
-                      Receipt History ({pastPayments.length})
+                      Receipt history ({pastPayments.length})
                     </p>
                     <div className="space-y-2 max-h-[280px] overflow-y-auto pr-1">
                       {pastPayments.map((p) => {
@@ -2359,9 +2386,9 @@ export default function CollectTuitionPage() {
                                   {isVoid && (
                                     <Badge
                                       variant="outline"
-                                      className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-[13px] font-semibold px-1.5 h-4"
+                                      className="bg-[var(--danger-bg)] text-[var(--danger-text)] border-[var(--danger-border)] text-xs font-semibold px-1.5 h-5"
                                     >
-                                      VOIDED
+                                      Voided
                                     </Badge>
                                   )}
                                 </div>
@@ -2393,7 +2420,7 @@ export default function CollectTuitionPage() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => handleViewReceipt(p)}
-                                className="h-7 px-2.5 text-xs text-foreground hover:bg-surface-hover border-border shadow-none"
+                                className="min-h-11 sm:min-h-9 px-2.5 text-xs text-foreground hover:bg-surface-hover border-border shadow-none"
                               >
                                 <Printer size={12} className="mr-1" /> Receipt
                               </Button>
@@ -2404,7 +2431,7 @@ export default function CollectTuitionPage() {
                                   variant="ghost"
                                   size="sm"
                                   onClick={() => handleOpenVoidDialog(p)}
-                                  className="h-7 px-2 text-xs text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
+                                  className="min-h-11 sm:min-h-9 px-2.5 text-xs text-[var(--danger-text)] hover:bg-[var(--danger-bg)]"
                                 >
                                   <Ban size={12} className="mr-1" /> Void
                                 </Button>
@@ -2424,10 +2451,39 @@ export default function CollectTuitionPage() {
           <div className="lg:col-span-8">
             <Card className="border border-border bg-card">
               <CardHeader className="border-b border-border pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground tracking-tight">
-                  <Receipt size={18} strokeWidth={1.75} className="text-primary" />
-                  Billing &amp; Checkout
-                </CardTitle>
+                <div className="flex items-center gap-1.5">
+                  <CardTitle className="flex items-center gap-2 text-base font-semibold text-foreground tracking-tight">
+                    <Receipt size={18} strokeWidth={1.75} className="text-primary" />
+                    Billing &amp; checkout
+                  </CardTitle>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        aria-label="How arrears and fee allocation work"
+                        className="inline-flex size-8 sm:size-7 items-center justify-center rounded-md text-text-muted hover:text-foreground hover:bg-surface-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+                      >
+                        <Info className="size-4" aria-hidden="true" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-80 space-y-2 text-xs leading-relaxed">
+                      <p className="font-semibold text-foreground text-[13px]">
+                        How arrears &amp; fee allocation work
+                      </p>
+                      <ul className="space-y-1.5 text-text-secondary list-disc pl-4">
+                        <li>
+                          <strong className="text-foreground">Partial payments:</strong> Collecting less than net payable records the unpaid balance on the student&apos;s account as arrears.
+                        </li>
+                        <li>
+                          <strong className="text-foreground">Arrears settlement:</strong> Previous unpaid balances are auto-filled under Arrears and can be collected alone or alongside current fees.
+                        </li>
+                        <li>
+                          <strong className="text-foreground">Admit card unlock:</strong> Once an exam fee is settled in full with zero remaining due, the student&apos;s admit card unlocks for printing right on the receipt screen.
+                        </li>
+                      </ul>
+                    </PopoverContent>
+                  </Popover>
+                </div>
                 <div className="flex items-center gap-2">
                   <Label
                     htmlFor="collect-payment-year"
@@ -2444,8 +2500,8 @@ export default function CollectTuitionPage() {
                   >
                     <SelectTrigger
                       id="collect-payment-year"
-                      aria-label="Academic Session Year"
-                      className="h-8 text-sm font-semibold w-28 tabular-nums"
+                      aria-label="Academic session year"
+                      className="h-9 text-sm font-semibold w-28 tabular-nums"
                     >
                       <SelectValue placeholder="Year" />
                     </SelectTrigger>
@@ -2484,7 +2540,7 @@ export default function CollectTuitionPage() {
                         id="collect-months-label"
                         className="text-xs font-semibold text-foreground"
                       >
-                        Billing Months ({activeMonths.length} selected)
+                        Billing months ({activeMonths.length} selected)
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Button
@@ -2492,9 +2548,9 @@ export default function CollectTuitionPage() {
                           variant="outline"
                           size="sm"
                           onClick={handleSelectUnpaidUpToCurrent}
-                          className="h-7 px-2 text-xs font-medium"
+                          className="min-h-11 sm:min-h-9 px-2.5 text-xs font-medium"
                         >
-                          All Unpaid
+                          All unpaid
                         </Button>
                         <Button
                           type="button"
@@ -2502,7 +2558,7 @@ export default function CollectTuitionPage() {
                           size="sm"
                           onClick={() => setPaymentMonths([])}
                           disabled={activeMonths.length === 0}
-                          className="h-7 px-2 text-xs text-text-muted"
+                          className="min-h-11 sm:min-h-9 px-2.5 text-xs text-text-muted"
                         >
                           Clear
                         </Button>
@@ -2512,7 +2568,7 @@ export default function CollectTuitionPage() {
                     <div
                       role="group"
                       aria-labelledby="collect-months-label"
-                      className="grid grid-cols-4 sm:grid-cols-6 gap-1.5"
+                      className="grid grid-cols-3 sm:grid-cols-6 gap-1.5"
                     >
                       {Array.from({ length: 12 }).map((_, i) => {
                         const mNum = i + 1;
@@ -2532,7 +2588,7 @@ export default function CollectTuitionPage() {
                               isPaid
                                 ? `${monthShort} — Paid`
                                 : partialInfo
-                                  ? `${monthShort} — Partial due ${formatTaka(partialInfo.remaining)}${isSelected ? ', selected' : ''}`
+                                  ? `${monthShort} — Due ${formatTaka(partialInfo.remaining)}${isSelected ? ', selected' : ''}`
                                   : isSelected
                                     ? `${monthShort} — Selected`
                                     : monthShort
@@ -2550,7 +2606,7 @@ export default function CollectTuitionPage() {
                                 );
                               }
                             }}
-                            className={`min-h-[42px] px-1 py-1 text-xs font-semibold rounded-lg transition-colors flex flex-col items-center justify-center leading-tight ${
+                            className={`min-h-11 px-1 py-1.5 text-xs font-semibold rounded-lg transition-colors flex flex-col items-center justify-center leading-tight ${
                               isPaid
                                 ? 'bg-[var(--success-bg)] text-[var(--success-text)] border border-[var(--success-border)] cursor-not-allowed'
                                 : isSelected
@@ -2566,11 +2622,11 @@ export default function CollectTuitionPage() {
                             </span>
                             {partialInfo && !isPaid && (
                               <span
-                                className={`text-[13px] font-mono tabular-nums mt-0.5 ${
+                                className={`text-xs font-mono tabular-nums mt-0.5 ${
                                   isSelected ? 'text-primary-foreground/90' : 'text-[var(--warning-text)]'
                                 }`}
                               >
-                                {partialInfo.remaining}
+                                Due Tk {partialInfo.remaining}
                               </span>
                             )}
                           </button>
@@ -2582,11 +2638,11 @@ export default function CollectTuitionPage() {
                   {/* Fee Heads Selection */}
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-foreground">Fee Heads</span>
+                      <span className="text-xs font-semibold text-foreground">Fee heads</span>
                       {!usingDefaultFees && (
                         <span className="text-[13px] text-text-muted inline-flex items-center gap-1">
                           <Lock size={11} aria-hidden="true" />
-                          Rates locked to Fee Structure
+                          Rates locked to fee structure
                         </span>
                       )}
                     </div>
@@ -2666,19 +2722,19 @@ export default function CollectTuitionPage() {
                                     {locked && (
                                       <Badge
                                         variant="outline"
-                                        className="bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)] text-[13px] px-1.5 h-4"
+                                        className="bg-[var(--success-bg)] text-[var(--success-text)] border-[var(--success-border)] text-xs px-1.5 h-5"
                                       >
-                                        PAID
+                                        Paid
                                       </Badge>
                                     )}
                                     {monthly && (
-                                      <Badge variant="outline" className="text-[13px] px-1.5 h-4">
+                                      <Badge variant="outline" className="text-xs px-1.5 h-5">
                                         Monthly
                                       </Badge>
                                     )}
                                     {perExam && (
-                                      <Badge variant="outline" className="text-[13px] px-1.5 h-4">
-                                        Per Exam
+                                      <Badge variant="outline" className="text-xs px-1.5 h-5">
+                                        Per exam
                                       </Badge>
                                     )}
                                   </p>
@@ -2750,8 +2806,8 @@ export default function CollectTuitionPage() {
                                       <span className="font-semibold text-foreground">
                                         {exam.name}
                                         {isPaidExam && (
-                                          <Badge className="ml-1.5 bg-[var(--success-bg)] text-[var(--success-text)] border-0 text-[13px] px-1.5 h-4">
-                                            PAID
+                                          <Badge className="ml-1.5 bg-[var(--success-bg)] text-[var(--success-text)] border-0 text-xs px-1.5 h-5">
+                                            Paid
                                           </Badge>
                                         )}
                                       </span>
@@ -2779,7 +2835,7 @@ export default function CollectTuitionPage() {
                 <div className="md:col-span-5 space-y-4">
                   <div className="rounded-xl border border-border bg-surface-sunken/70 p-4 space-y-3.5">
                     <div className="flex items-center justify-between pb-2 border-b border-border">
-                      <span className="text-xs font-semibold text-foreground">Invoice Summary</span>
+                      <span className="text-xs font-semibold text-foreground">Invoice summary</span>
                       <span className="text-xs font-mono text-text-muted tabular-nums">
                         {billableLineItems.length}{' '}
                         {billableLineItems.length === 1 ? 'item' : 'items'}
@@ -2849,7 +2905,7 @@ export default function CollectTuitionPage() {
                           htmlFor="collect-discount-amount"
                           className="text-xs font-semibold text-muted-foreground cursor-pointer"
                         >
-                          Authorized Discount
+                          Authorized discount
                         </Label>
                         <Input
                           id="collect-discount-amount"
@@ -2874,7 +2930,7 @@ export default function CollectTuitionPage() {
                           htmlFor="collect-late-fine"
                           className="text-xs font-semibold text-muted-foreground cursor-pointer"
                         >
-                          Late Fine
+                          Late fine
                         </Label>
                         <Input
                           id="collect-late-fine"
@@ -2895,7 +2951,7 @@ export default function CollectTuitionPage() {
 
                     {/* Net Payable */}
                     <div className="flex justify-between items-baseline gap-2 pt-3 border-t border-border">
-                      <span className="text-sm font-semibold text-foreground">Net Payable</span>
+                      <span className="text-sm font-semibold text-foreground">Net payable</span>
                       <span className="font-mono font-semibold text-xl text-foreground tabular-nums">
                         {formatTaka(netPayable)}
                       </span>
@@ -2905,7 +2961,7 @@ export default function CollectTuitionPage() {
                     <div className="space-y-1.5 pt-2 border-t border-border">
                       <div className="flex items-center justify-between gap-2">
                         <Label htmlFor="amount-being-paid" className="text-xs font-semibold text-foreground">
-                          Amount Collecting (BDT)
+                          Amount collecting (BDT)
                         </Label>
                         {amountPaidStr !== '' && (
                           <button
@@ -2913,7 +2969,7 @@ export default function CollectTuitionPage() {
                             onClick={() => setAmountPaidStr('')}
                             className="text-xs font-semibold text-primary hover:underline"
                           >
-                            Reset to Full ({formatTaka(netPayable)})
+                            Reset to full ({formatTaka(netPayable)})
                           </button>
                         )}
                       </div>
@@ -2966,7 +3022,7 @@ export default function CollectTuitionPage() {
                   {/* Segmented Payment Method Selector */}
                   <div className="space-y-3">
                     <span className="block text-xs font-semibold text-text-muted">
-                      Payment Method
+                      Payment method
                     </span>
                     <div
                       role="radiogroup"
@@ -3008,7 +3064,7 @@ export default function CollectTuitionPage() {
                             className="text-xs font-semibold text-text-muted flex items-center gap-1.5"
                           >
                             <Calculator size={13} aria-hidden="true" />
-                            Cash Received (optional)
+                            Cash received (optional)
                           </Label>
                           <Input
                             id="cash-tendered-input"
@@ -3024,7 +3080,7 @@ export default function CollectTuitionPage() {
                             className="w-28 h-8 text-right font-mono text-sm tabular-nums"
                           />
                         </div>
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap gap-1.5">
                           {[actualPaid, 500, 1000, 2000, 5000]
                             .filter((v, idx, arr) => v >= actualPaid && arr.indexOf(v) === idx)
                             .slice(0, 4)
@@ -3033,7 +3089,7 @@ export default function CollectTuitionPage() {
                                 key={val}
                                 type="button"
                                 onClick={() => setCashTenderedStr(String(val))}
-                                className="rounded border border-border bg-surface-sunken px-2 py-0.5 text-[13px] font-mono font-medium text-foreground hover:bg-surface-hover tabular-nums"
+                                className="min-h-11 sm:min-h-9 inline-flex items-center justify-center rounded-md border border-border bg-surface-sunken px-2.5 text-[13px] font-mono font-medium text-foreground hover:bg-surface-hover tabular-nums cursor-pointer"
                               >
                                 {val === actualPaid ? 'Exact' : formatTaka(val)}
                               </button>
@@ -3042,7 +3098,7 @@ export default function CollectTuitionPage() {
                         {cashTenderedNum > 0 && (
                           <div className="flex items-center justify-between pt-1.5 border-t border-border text-xs">
                             <span className="text-text-muted font-medium">
-                              {cashTenderedNum >= actualPaid ? 'Change to Return' : 'Short by'}
+                              {cashTenderedNum >= actualPaid ? 'Change to return' : 'Short by'}
                             </span>
                             <span
                               className={`font-mono font-semibold tabular-nums ${
@@ -3071,27 +3127,39 @@ export default function CollectTuitionPage() {
                         onChange={(e) => setNote(e.target.value)}
                         placeholder={
                           paymentMethod === 'mobile_banking'
-                            ? 'bKash / Nagad TrxID or sender number...'
+                            ? 'bKash / Nagad TrxID or sender number'
                             : paymentMethod === 'bank'
-                              ? 'Bank deposit slip or reference...'
-                              : 'Optional remarks...'
+                              ? 'Bank deposit slip or reference'
+                              : 'Optional remarks'
                         }
                       />
                     </div>
+
+                    {submitValidationError && (
+                      <div
+                        id="collect-submit-error"
+                        role="alert"
+                        className="rounded-lg border border-[var(--danger-border)] bg-[var(--danger-bg)] px-3 py-2.5 text-xs font-medium text-[var(--danger-text)] flex items-start gap-2"
+                      >
+                        <WarningCircle className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{submitValidationError}</span>
+                      </div>
+                    )}
 
                     <Button
                       type="button"
                       size="lg"
                       className="w-full"
                       onClick={handleRequestConfirm}
-                      disabled={!canConfirm}
+                      disabled={submitting}
+                      aria-describedby={submitValidationError ? 'collect-submit-error' : undefined}
                     >
                       {submitting ? (
                         <Loader2 size={18} strokeWidth={1.75} className="mr-2 animate-spin" />
                       ) : (
                         <CheckCircle2 size={18} strokeWidth={2} className="mr-2" />
                       )}
-                      Collect {actualPaid > 0 ? formatTaka(actualPaid) : 'Payment'} &amp; Issue Receipt
+                      Collect {actualPaid > 0 ? formatTaka(actualPaid) : 'payment'} &amp; issue receipt
                     </Button>
                   </div>
                 </div>
@@ -3230,11 +3298,17 @@ export default function CollectTuitionPage() {
       </AlertDialog>
 
       {/* ─── VOID PAYMENT DIALOG ─── */}
-      <Credenza open={voidDialogOpen} onOpenChange={setVoidDialogOpen}>
+      <Credenza
+        open={voidDialogOpen}
+        onOpenChange={(open) => {
+          setVoidDialogOpen(open);
+          if (!open) setVoidReasonError(null);
+        }}
+      >
         <CredenzaContent className="sm:max-w-[440px] border-border">
           <CredenzaHeader>
             <CredenzaTitle className="flex items-center gap-2 text-destructive">
-              <ShieldAlert size={20} /> Void Tuition Payment
+              <ShieldAlert size={20} /> Void tuition payment
             </CredenzaTitle>
             <CredenzaDescription className="text-xs text-muted-foreground mt-1">
               Voiding this payment will mark the receipt as void, adjust the student&apos;s dues, and
@@ -3252,8 +3326,8 @@ export default function CollectTuitionPage() {
                   </span>
                 </div>
                 <div className="flex justify-between items-baseline gap-4">
-                  <span className="text-muted-foreground font-semibold shrink-0">Amount Paid:</span>
-                  <span className="font-mono font-semibold text-foreground text-right">
+                  <span className="text-muted-foreground font-semibold shrink-0">Amount paid:</span>
+                  <span className="font-mono font-semibold text-foreground text-right tabular-nums">
                     {formatTaka(paymentToVoid.amount_paid)}
                   </span>
                 </div>
@@ -3265,16 +3339,42 @@ export default function CollectTuitionPage() {
 
               <div className="space-y-1.5">
                 <Label htmlFor="void-payment-reason" className="font-semibold text-muted-foreground">
-                  Reason for Voiding *
+                  Reason for voiding *
                 </Label>
                 <Input
                   id="void-payment-reason"
                   name="void_reason"
                   value={voidReason}
-                  onChange={(e) => setVoidReason(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setVoidReason(nextVal);
+                    if (voidReasonError && nextVal.trim().length >= 3) {
+                      setVoidReasonError(null);
+                    }
+                  }}
                   placeholder="Wrong student or amount entered"
-                  className="border border-input font-medium"
+                  aria-invalid={Boolean(voidReasonError)}
+                  aria-describedby={
+                    voidReasonError
+                      ? 'void-payment-reason-error void-payment-reason-help'
+                      : 'void-payment-reason-help'
+                  }
+                  className={`border font-medium ${
+                    voidReasonError ? 'border-destructive focus-visible:ring-destructive/30' : 'border-input'
+                  }`}
                 />
+                {voidReasonError && (
+                  <p
+                    id="void-payment-reason-error"
+                    role="alert"
+                    className="text-xs font-medium text-[var(--danger-text)]"
+                  >
+                    {voidReasonError}
+                  </p>
+                )}
+                <p id="void-payment-reason-help" className="text-xs text-text-muted">
+                  Enter at least 3 characters to explain why this receipt is being voided.
+                </p>
               </div>
             </div>
           )}
@@ -3293,7 +3393,7 @@ export default function CollectTuitionPage() {
               type="button"
               variant="destructive"
               onClick={() => void handleConfirmVoid()}
-              disabled={voiding || !voidReason.trim() || voidReason.trim().length < 3}
+              disabled={voiding}
               className="font-medium"
             >
               {voiding ? (
@@ -3301,7 +3401,7 @@ export default function CollectTuitionPage() {
               ) : (
                 <Ban size={16} className="mr-2" />
               )}
-              Confirm Void
+              Confirm void
             </Button>
           </CredenzaFooter>
         </CredenzaContent>

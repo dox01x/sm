@@ -13,7 +13,6 @@ import {
   ChevronRight,
   ExternalLink,
   FileText,
-  LayoutGrid,
   Mail,
   MapPin,
   Menu,
@@ -22,14 +21,17 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { InstitutionCrest } from "@/components/layout/public-shell";
+import { CrossfadeIcon } from "@/components/motion/ux-primitives";
 import {
   formatOfficeDaysFromWorkingDays,
   interpolateHomepageCopy,
@@ -207,7 +209,6 @@ export function InstitutionalGateway({
   const mainWebsiteUrl = sanitizeLogoUrl(branding.website);
   const admissionUrl = sanitizeLogoUrl(branding.admission_url) || mainWebsiteUrl;
   const staffHref = isStaffSignedIn ? "/dashboard" : "/login";
-  const staffRowLabel = isStaffSignedIn ? "Open Staff Dashboard" : "Sign in to Staff Office";
 
   const copyVars = useMemo(
     () => ({
@@ -277,12 +278,6 @@ export function InstitutionalGateway({
         publicNotices.length > 0
           ? `${publicNotices.length} recent ${publicNotices.length === 1 ? "notice" : "notices"} posted`
           : "Circulars, exam dates, and holidays",
-    },
-    {
-      href: staffHref,
-      icon: LayoutGrid,
-      title: staffRowLabel,
-      text: "For teachers and the administration",
     },
   ];
 
@@ -475,10 +470,7 @@ export function InstitutionalGateway({
             </Link>
             <Link
               href="/admission"
-              className={cn(
-                GW_BTN_PRIMARY,
-                "hidden min-h-11 px-3.5 text-[14px] sm:inline-flex xl:px-4 xl:text-[14.5px]"
-              )}
+              className="hidden min-h-11 items-center whitespace-nowrap rounded-lg border border-border-strong bg-card px-3.5 text-[14px] font-semibold text-foreground transition-colors hover:border-[var(--gw-link)] hover:text-[var(--gw-link)] sm:inline-flex xl:px-4 xl:text-[14.5px] motion-reduce:transition-none"
             >
               Apply online
             </Link>
@@ -489,13 +481,14 @@ export function InstitutionalGateway({
               aria-expanded={menuOpen}
               aria-controls="gw-mobile-nav"
               aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-strong lg:hidden"
+              className="ux-pressable inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border-strong lg:hidden"
             >
-              {menuOpen ? (
-                <X className="size-5" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <Menu className="size-5" strokeWidth={1.75} aria-hidden="true" />
-              )}
+              <CrossfadeIcon
+                active={menuOpen}
+                first={<Menu className="size-5" strokeWidth={1.75} />}
+                second={<X className="size-5" strokeWidth={1.75} />}
+                className="text-[20px]"
+              />
             </button>
           </nav>
         </div>
@@ -504,7 +497,7 @@ export function InstitutionalGateway({
           <nav
             id="gw-mobile-nav"
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 top-[69px] bottom-0 z-40 overflow-y-auto overscroll-contain bg-background lg:hidden"
+            className="ux-mask-reveal fixed inset-x-0 top-[69px] bottom-0 z-40 overflow-y-auto overscroll-contain bg-background lg:hidden"
           >
             <div className={cn(GW_WRAP, "flex flex-col py-4")}>
               {NAV_LINKS.map((item) => {
@@ -1368,6 +1361,24 @@ export function InstitutionalGateway({
                 >
                   {activeNotice.content}
                 </div>
+                <DialogFooter className="items-stretch sm:items-center sm:justify-between">
+                  <Link
+                    href="/notices"
+                    onClick={() => setActiveNotice(null)}
+                    className="taste-link min-h-11 justify-center text-[14.5px] font-semibold text-[var(--gw-link)] sm:justify-start"
+                  >
+                    <span>All notices</span>
+                    <ArrowRight className="size-4" aria-hidden="true" />
+                  </Link>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setActiveNotice(null)}
+                    className="min-h-11 cursor-pointer"
+                  >
+                    Close
+                  </Button>
+                </DialogFooter>
               </>
             );
           })()}

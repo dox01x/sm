@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { createClient } from "@/lib/supabase/client";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
@@ -15,14 +16,13 @@ import {
   amountInWords,
 } from "@/lib/print-document-builder";
 import { useDebounce } from "@/lib/hooks/use-debounce";
-import { getCachedSchoolInfo, invalidateMasterCache } from "@/lib/cache/master-data-cache";
+import { getCachedSchoolInfo } from "@/lib/cache/master-data-cache";
 import { cn, compareEnglishNames, escapeHtml, sortByEnglishName } from "@/lib/utils";
 import { generateDocumentCode } from "@/lib/document-codes";
 import {
   DASH_CARD,
   DASH_SECTION_TITLE,
 } from "@/components/dashboard/dashboard-chrome";
-import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DatePicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -234,22 +234,13 @@ export function PaperCheckingTab({
   const [remunerationStatusFilter, setRemunerationStatusFilter] = useState<
     "all" | "returned"
   >("all");
-  const [classRatesModalOpen, setClassRatesModalOpen] =
-    useState<boolean>(false);
 
   useEffect(() => {
-    onDirtyChange?.(dialogOpen || classRatesModalOpen);
+    onDirtyChange?.(dialogOpen);
     return () => {
       onDirtyChange?.(false);
     };
-  }, [onDirtyChange, dialogOpen, classRatesModalOpen]);
-  const [editingClassRates, setEditingClassRates] = useState<
-    Record<string, string>
-  >({});
-  const [editingClassRecheckRates, setEditingClassRecheckRates] = useState<
-    Record<string, string>
-  >({});
-  const [savingClassRates, setSavingClassRates] = useState<boolean>(false);
+  }, [onDirtyChange, dialogOpen]);
   const [includeOralInBill, setIncludeOralInBill] = useState<boolean>(true);
   const [oralSubjectNames, setOralSubjectNames] = useState<string[]>([
     "Noorani Oral",
@@ -404,20 +395,6 @@ export function PaperCheckingTab({
       }
 
       setClasses(loadedClasses);
-      const initialMap: Record<string, string> = {};
-      const initialRecheckMap: Record<string, string> = {};
-      loadedClasses.forEach((c) => {
-        initialMap[c.id] =
-          c.paper_checking_rate !== undefined && c.paper_checking_rate !== null
-            ? String(c.paper_checking_rate)
-            : "0";
-        initialRecheckMap[c.id] =
-          c.paper_recheck_rate !== undefined && c.paper_recheck_rate !== null
-            ? String(c.paper_recheck_rate)
-            : "0";
-      });
-      setEditingClassRates(initialMap);
-      setEditingClassRecheckRates(initialRecheckMap);
 
       if (subjectRes.data) setSubjects(subjectRes.data);
       if (teacherRes.data) setTeachers(sortByEnglishName(teacherRes.data));
@@ -455,91 +432,6 @@ export function PaperCheckingTab({
     };
     void load();
   }, [supabase]);
-
-  const handleSaveClassRatesFromTab = async () => {
-    setSavingClassRates(true);
-    try {
-      const updatePromises = classes.map((c) => {
-        const numVal = Math.max(0, parseFloat(editingClassRates[c.id]) || 0);
-        const recheckVal = Math.max(
-          0,
-          parseFloat(editingClassRecheckRates[c.id]) || 0
-        );
-        return supabase
-          .from("classes")
-          .update({
-            paper_checking_rate: numVal,
-            paper_recheck_rate: recheckVal,
-          })
-          .eq("id", c.id);
-      });
-      const updateResults = await Promise.all(updatePromises);
-      const failedUpdate = updateResults.find((res) => res.error);
-      if (failedUpdate?.error) throw failedUpdate.error;
-      setClasses((prev) =>
-        prev.map((c) => ({
-          ...c,
-          paper_checking_rate: Math.max(
-            0,
-            parseFloat(editingClassRates[c.id]) || 0
-          ),
-          paper_recheck_rate: Math.max(
-            0,
-            parseFloat(editingClassRecheckRates[c.id]) || 0
-          ),
-        }))
-      );
-      invalidateMasterCache("classes");
-      setClassRatesModalOpen(false);
-      toast.success("Class-wise checking & rechecking rates saved");
-    } catch (err: unknown) {
-      console.error("Failed to save class rates:", err);
-      toast.error("Failed to save class rates");
-    } finally {
-      setSavingClassRates(false);
-    }
-  };
-
-  const handleApplyPresetInTab = () => {
-    const updatedMain = { ...editingClassRates };
-    const updatedRecheck = { ...editingClassRecheckRates };
-    classes.forEach((c) => {
-      const num = c.numeric_value ?? 0;
-      if (num <= 2) {
-        updatedMain[c.id] = "2";
-        updatedRecheck[c.id] = "1";
-      } else if (num <= 5) {
-        updatedMain[c.id] = "3";
-        updatedRecheck[c.id] = "1.5";
-      } else {
-        updatedMain[c.id] = "4";
-        updatedRecheck[c.id] = "2";
-      }
-    });
-    setEditingClassRates(updatedMain);
-    setEditingClassRecheckRates(updatedRecheck);
-    toast.info(
-      "Applied preset: Main checking (BDT 2/3/4) & Recheck (BDT 1/1.5/2). Click Save to store."
-    );
-  };
-
-  const openClassRatesModal = useCallback(() => {
-    const initialMap: Record<string, string> = {};
-    const initialRecheckMap: Record<string, string> = {};
-    classes.forEach((c) => {
-      initialMap[c.id] =
-        c.paper_checking_rate !== undefined && c.paper_checking_rate !== null
-          ? String(c.paper_checking_rate)
-          : "0";
-      initialRecheckMap[c.id] =
-        c.paper_recheck_rate !== undefined && c.paper_recheck_rate !== null
-          ? String(c.paper_recheck_rate)
-          : "0";
-    });
-    setEditingClassRates(initialMap);
-    setEditingClassRecheckRates(initialRecheckMap);
-    setClassRatesModalOpen(true);
-  }, [classes, setEditingClassRates, setEditingClassRecheckRates, setClassRatesModalOpen]);
 
   const loadDistributions = useCallback(
     async (examId: string, silent = false) => {
@@ -1553,48 +1445,6 @@ export function PaperCheckingTab({
     };
   }, [displayRows]);
 
-  const distributionKpiItems: ExamKpiItem[] = useMemo(
-    () => [
-      {
-        id: "dist-total",
-        label: "Assigned bundles",
-        value: stats.total.toLocaleString(),
-        badge:
-          stats.unassigned > 0
-            ? { text: `${stats.unassigned} unassigned`, tone: "neutral" }
-            : { text: "All assigned", tone: "accent" },
-        primaryFact: `${stats.totalCopies.toLocaleString()} total scripts`,
-      },
-      {
-        id: "dist-copies",
-        label: "Total scripts",
-        value: stats.totalCopies.toLocaleString(),
-        primaryFact: "Distributed to examiners",
-      },
-      {
-        id: "dist-pending",
-        label: "Pending return",
-        value: stats.pending.toLocaleString(),
-        badge:
-          stats.pending > 0
-            ? { text: "Evaluating", tone: "warning" }
-            : { text: "Clear", tone: "success" },
-        primaryFact: `${stats.pendingCopies.toLocaleString()} unreturned scripts`,
-      },
-      {
-        id: "dist-returned",
-        label: "Returned papers",
-        value: stats.returned.toLocaleString(),
-        badge:
-          stats.total > 0 && stats.returned === stats.total
-            ? { text: "Complete", tone: "success" }
-            : undefined,
-        primaryFact: `${stats.returnedCopies.toLocaleString()} checked scripts`,
-      },
-    ],
-    [stats]
-  );
-
   const recheckTabStats = useMemo(
     () => computeRecheckStats(distributions),
     [distributions]
@@ -1814,44 +1664,6 @@ export function PaperCheckingTab({
       totalAmount,
     };
   }, [teacherRemunerationList]);
-
-  const remunerationKpiItems: ExamKpiItem[] = useMemo(
-    () => [
-      {
-        id: "rem-teachers",
-        label: "Evaluators & recheckers",
-        value: remunerationStats.totalTeachers.toLocaleString(),
-        primaryFact: "Teachers included in bill",
-      },
-      {
-        id: "rem-main",
-        label: "Main checking total",
-        prefix: "BDT",
-        value: formatBillCurrency(remunerationStats.totalMainAmount),
-        primaryFact: `${remunerationStats.totalMainCopies.toLocaleString()} main scripts`,
-      },
-      {
-        id: "rem-recheck",
-        label: "Recheck total",
-        prefix: "BDT",
-        value: formatBillCurrency(remunerationStats.totalRecheckAmount),
-        primaryFact: `${remunerationStats.totalRecheckCopies.toLocaleString()} recheck scripts`,
-      },
-      {
-        id: "rem-grand",
-        label: "Total payable bill",
-        prefix: "BDT",
-        value: formatBillCurrency(remunerationStats.totalAmount),
-        badge: {
-          text: `${remunerationStats.totalCopies} scripts`,
-          tone: "success",
-        },
-        primaryFact: "Configure rates per class",
-        onClick: openClassRatesModal,
-      },
-    ],
-    [remunerationStats, openClassRatesModal]
-  );
 
   const handlePrintRemunerationBill = () => {
     if (!selectedExam) {
@@ -2502,13 +2314,6 @@ export function PaperCheckingTab({
 
           {selectedExam && !isExamDataLoading && (
             <>
-              {sortedDisplayRows.length > 0 && (
-                <ExamKpiStrip
-                  items={distributionKpiItems}
-                  ariaLabel="Paper distribution metrics"
-                />
-              )}
-
               <section
                 aria-label="Paper distributions"
                 className={cn(DASH_CARD, "overflow-hidden")}
@@ -2878,7 +2683,7 @@ export function PaperCheckingTab({
                                         type="button"
                                         variant="ghost"
                                         size="icon-sm"
-                                        className="size-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                        className="size-8 text-text-muted hover:text-destructive hover:bg-destructive/10"
                                         onClick={() => triggerDelete(d.id)}
                                         aria-label={`Delete distribution for ${getClassNameWithSection(
                                           d
@@ -3216,14 +3021,15 @@ export function PaperCheckingTab({
 
             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:justify-end shrink-0">
               <Button
-                type="button"
+                asChild
                 variant="outline"
                 size="sm"
-                onClick={openClassRatesModal}
                 className="flex-auto sm:flex-none min-w-fit h-11 sm:h-10 px-3 rounded-lg border-border-strong bg-card gap-1.5"
               >
-                <SlidersHorizontal className="size-4" strokeWidth={1.75} />
-                <span>Class rates</span>
+                <Link href="/settings?tab=exam_rates">
+                  <SlidersHorizontal className="size-4" strokeWidth={1.75} />
+                  <span>Class rates</span>
+                </Link>
               </Button>
 
               {selectedExam &&
@@ -3255,11 +3061,6 @@ export function PaperCheckingTab({
             </div>
           ) : (
             <>
-              <ExamKpiStrip
-                items={remunerationKpiItems}
-                ariaLabel="Paper checking remuneration summary"
-              />
-
               <section
                 aria-label="Teacher checking bill"
                 className={cn(DASH_CARD, "overflow-hidden")}
@@ -3576,126 +3377,6 @@ export function PaperCheckingTab({
           )}
         </>
       )}
-
-      {/* Class Rates Configuration Modal */}
-      <Dialog open={classRatesModalOpen} onOpenChange={setClassRatesModalOpen}>
-        <DialogContent className="sm:max-w-2xl p-6 border-border">
-          <DialogHeader>
-            <div className="flex items-center justify-between gap-2 flex-wrap pr-6">
-              <DialogTitle className="text-[17px] font-semibold text-foreground flex items-center gap-2">
-                <SlidersHorizontal
-                  className="size-4 text-primary"
-                  strokeWidth={1.75}
-                />
-                <span>Class-wise checking &amp; recheck rates (BDT)</span>
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                Configure per-paper checking and recheck rates in BDT for each class.
-              </DialogDescription>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleApplyPresetInTab}
-                className="px-3 border-border-strong text-[var(--link)]"
-              >
-                Apply standard preset
-              </Button>
-            </div>
-          </DialogHeader>
-          <div className="py-3 space-y-3">
-            <p className="text-[13.5px] text-text-muted">
-              Set checking and rechecking pay per paper for each class.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[340px] overflow-y-auto pr-1 thin-scrollbar">
-              {classes.map((cls) => (
-                <div
-                  key={cls.id}
-                  className="p-3.5 rounded-xl border border-border bg-background space-y-2"
-                >
-                  <p className="text-[13.5px] font-semibold text-foreground">
-                    {cls.name}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div className="space-y-1">
-                      <Label
-                        htmlFor={`main-rate-${cls.id}`}
-                        className="text-[12.5px] font-medium text-text-muted block"
-                      >
-                        Main checking
-                      </Label>
-                      <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted font-semibold text-xs">
-                          BDT
-                        </span>
-                        <Input
-                          id={`main-rate-${cls.id}`}
-                          type="number"
-                          min="0"
-                          step="0.5"
-                          value={editingClassRates[cls.id] ?? "0"}
-                          onChange={(e) =>
-                            setEditingClassRates((prev) => ({
-                              ...prev,
-                              [cls.id]: e.target.value,
-                            }))
-                          }
-                          className="pl-11 h-10 rounded-lg border-border-strong bg-card tabular-nums font-semibold text-right text-base md:text-sm"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <Label
-                        htmlFor={`recheck-rate-${cls.id}`}
-                        className="text-[12.5px] font-medium text-[var(--link)] block"
-                      >
-                        Recheck
-                      </Label>
-                      <div className="relative">
-                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted font-semibold text-xs">
-                          BDT
-                        </span>
-                        <Input
-                          id={`recheck-rate-${cls.id}`}
-                          type="number"
-                          min="0"
-                          step="0.5"
-                          value={editingClassRecheckRates[cls.id] ?? "0"}
-                          onChange={(e) =>
-                            setEditingClassRecheckRates((prev) => ({
-                              ...prev,
-                              [cls.id]: e.target.value,
-                            }))
-                          }
-                          className="pl-11 h-10 rounded-lg border-border-strong bg-card tabular-nums font-semibold text-right text-[var(--link)] text-base md:text-sm"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-          <DialogFooter className="pt-2 gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setClassRatesModalOpen(false)}
-              className="px-4 border-border-strong"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void handleSaveClassRatesFromTab()}
-              disabled={savingClassRates}
-              className="px-4"
-            >
-              {savingClassRates ? "Saving..." : "Save class rates"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
 
       {/* Add/Edit Distribution Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

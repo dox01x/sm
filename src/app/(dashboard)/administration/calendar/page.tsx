@@ -15,7 +15,6 @@ import { DatePicker } from "@/components/ui/date-picker";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -50,15 +49,81 @@ interface CalendarEvent {
 
 const CATEGORIES: CalendarEvent["category"][] = ["Holiday", "Exam", "Event", "Program", "Meeting", "Result", "Other"];
 const VISIBILITIES: CalendarEvent["visibility"][] = ["Everyone", "Teachers", "Students and guardians"];
-const CATEGORY_COLORS: Record<CalendarEvent["category"], string> = {
-  Holiday: "#dc2626",
-  Exam: "#3B49DF",
-  Event: "#157A4A",
-  Program: "#B45309",
-  Meeting: "#2563EB",
-  Result: "#4f46e5",
-  Other: "#475569",
+const CATEGORY_TOKENS: Record<
+  CalendarEvent["category"],
+  { cssVar: string; pillClass: string }
+> = {
+  Holiday: {
+    cssVar: "var(--danger)",
+    pillClass:
+      "bg-[var(--badge-danger-bg)] text-[var(--badge-danger-text)] border border-[var(--badge-danger-border)]",
+  },
+  Exam: {
+    cssVar: "var(--primary)",
+    pillClass:
+      "bg-[var(--accent)] text-[var(--accent-foreground)] border border-primary/25",
+  },
+  Event: {
+    cssVar: "var(--success)",
+    pillClass:
+      "bg-[var(--badge-success-bg)] text-[var(--badge-success-text)] border border-[var(--badge-success-border)]",
+  },
+  Program: {
+    cssVar: "var(--warning)",
+    pillClass:
+      "bg-[var(--badge-warning-bg)] text-[var(--badge-warning-text)] border border-[var(--badge-warning-border)]",
+  },
+  Meeting: {
+    cssVar: "var(--info)",
+    pillClass:
+      "bg-[var(--badge-info-bg)] text-[var(--badge-info-text)] border border-[var(--badge-info-border)]",
+  },
+  Result: {
+    cssVar: "var(--chart-2)",
+    pillClass:
+      "bg-[var(--chart-2)]/15 text-foreground border border-[var(--chart-2)]/35",
+  },
+  Other: {
+    cssVar: "var(--chart-6)",
+    pillClass:
+      "bg-[var(--chart-6)]/15 text-foreground border border-[var(--chart-6)]/35",
+  },
 };
+
+function resolveColorInputHex(color: string): string {
+  const trimmed = color.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) return trimmed;
+  if (/^#[0-9a-fA-F]{3}$/.test(trimmed)) {
+    return (
+      "#" +
+      trimmed
+        .slice(1)
+        .split("")
+        .map((c) => c + c)
+        .join("")
+    );
+  }
+  if (typeof window !== "undefined") {
+    const varMatch = trimmed.match(/^var\((--[a-z0-9-]+)\)$/i);
+    if (varMatch) {
+      const resolved = getComputedStyle(document.documentElement)
+        .getPropertyValue(varMatch[1])
+        .trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(resolved)) return resolved;
+      if (/^#[0-9a-fA-F]{3}$/.test(resolved)) {
+        return (
+          "#" +
+          resolved
+            .slice(1)
+            .split("")
+            .map((c) => c + c)
+            .join("")
+        );
+      }
+    }
+  }
+  return "#000000";
+}
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -117,7 +182,7 @@ export default function AcademicCalendarPage() {
     is_all_day: true,
     start_time: "09:00",
     end_time: "11:00",
-    color: CATEGORY_COLORS.Event,
+    color: CATEGORY_TOKENS.Event.cssVar,
     description: "",
     auto_publish_notice: false,
   });
@@ -170,7 +235,7 @@ export default function AcademicCalendarPage() {
       is_all_day: true,
       start_time: "09:00",
       end_time: "11:00",
-      color: CATEGORY_COLORS.Event,
+      color: CATEGORY_TOKENS.Event.cssVar,
       description: "",
       auto_publish_notice: false,
     });
@@ -188,7 +253,7 @@ export default function AcademicCalendarPage() {
       is_all_day: ev.is_all_day,
       start_time: ev.start_time || "09:00",
       end_time: ev.end_time || "11:00",
-      color: ev.color || CATEGORY_COLORS[ev.category],
+      color: ev.color || CATEGORY_TOKENS[ev.category].cssVar,
       description: ev.description || "",
       auto_publish_notice: ev.auto_publish_notice,
     });
@@ -266,7 +331,6 @@ export default function AcademicCalendarPage() {
       <PageHeader
         icon={CalendarDays}
         title={ROUTE_TERMINOLOGY["/administration/calendar"].title}
-        subtitle="Plan holidays, examinations, meetings, and events with optional Notice Board publishing."
         actions={
           <div className="flex items-center gap-2">
             <Button type="button" variant="outline" size="icon" onClick={prevMonth} aria-label="Previous month">
@@ -291,7 +355,10 @@ export default function AcademicCalendarPage() {
       <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
         {CATEGORIES.map((cat) => (
           <span key={cat} className="inline-flex items-center gap-1.5">
-            <span className="size-2.5 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[cat] }} />
+            <span
+              className="size-2.5 rounded-full"
+              style={{ backgroundColor: CATEGORY_TOKENS[cat].cssVar }}
+            />
             {cat}
           </span>
         ))}
@@ -350,17 +417,37 @@ export default function AcademicCalendarPage() {
                 )}
                 {!loading &&
                   cellEvents.slice(0, 3).map((ev) => {
-                    const bgColor = ev.color || CATEGORY_COLORS[ev.category];
-                    const inkColor = getContrastInkColor(bgColor);
+                    const token = CATEGORY_TOKENS[ev.category] ?? CATEGORY_TOKENS.Other;
+                    const customHex =
+                      ev.color && /^#[0-9a-fA-F]{3,8}$/.test(ev.color.trim())
+                        ? ev.color.trim()
+                        : null;
                     return (
                       <button
                         key={ev.id}
                         type="button"
                         onClick={() => openEditEvent(ev)}
-                        className="w-full text-left rounded-md px-1.5 py-0.5 text-[13px] font-medium truncate transition-opacity hover:opacity-90 flex items-center gap-1"
-                        style={{ backgroundColor: bgColor, color: inkColor }}
+                        className={cn(
+                          "w-full text-left rounded-md px-1.5 py-0.5 text-[13px] font-medium truncate transition-opacity hover:opacity-90 flex items-center gap-1 cursor-pointer",
+                          !customHex && token.pillClass
+                        )}
+                        style={
+                          customHex
+                            ? {
+                                backgroundColor: customHex,
+                                color: getContrastInkColor(customHex),
+                              }
+                            : undefined
+                        }
                         title={ev.title}
                       >
+                        {!customHex && (
+                          <span
+                            aria-hidden="true"
+                            className="size-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: token.cssVar }}
+                          />
+                        )}
                         {ev.auto_publish_notice && <Megaphone className="size-3 shrink-0" />}
                         <span className="truncate">{ev.title}</span>
                       </button>
@@ -377,12 +464,9 @@ export default function AcademicCalendarPage() {
 
       {/* Event Modal */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-lg">
+        <DialogContent aria-describedby={undefined} className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit calendar event" : "Add calendar event"}</DialogTitle>
-            <DialogDescription>
-              Schedule an institutional date and optionally publish it straight to the Notice Board.
-            </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-1">
             <div className="space-y-1.5">
@@ -402,7 +486,7 @@ export default function AcademicCalendarPage() {
                   value={form.category}
                   onValueChange={(v) => {
                     const cat = v as CalendarEvent["category"];
-                    setForm((f) => ({ ...f, category: cat, color: CATEGORY_COLORS[cat] }));
+                    setForm((f) => ({ ...f, category: cat, color: CATEGORY_TOKENS[cat].cssVar }));
                   }}
                 >
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -454,7 +538,7 @@ export default function AcademicCalendarPage() {
                 <input
                   id="ev-color"
                   type="color"
-                  value={form.color}
+                  value={resolveColorInputHex(form.color)}
                   onChange={(e) => setForm((f) => ({ ...f, color: e.target.value }))}
                   className="h-8 w-10 rounded border border-border-strong cursor-pointer"
                 />

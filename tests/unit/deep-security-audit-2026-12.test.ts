@@ -231,6 +231,106 @@ async function runTests() {
     ]) {
       assert.ok(mig.includes(token), `Hardening migration missing required control: ${token}`);
     }
+
+    // 2026-12-30 Full-site security review invariants
+    const migDec30 = readFileText("supabase/migrations/20261230000003_security_review_hardening.sql");
+    for (const token of [
+      "COALESCE(status, 'active') = 'active'",
+      'DROP POLICY IF EXISTS "sms_logs_select" ON public.sms_logs',
+      "COALESCE(e.is_published, FALSE) = FALSE",
+      "trg_guard_issued_certificate_immutability",
+      "SET public = FALSE",
+      "BEFORE INSERT OR UPDATE OR DELETE ON public.income_entries",
+      "DROP POLICY IF EXISTS payment_orders_staff_all ON public.payment_orders",
+    ]) {
+      assert.ok(migDec30.includes(token), `20261230 hardening migration missing required control: ${token}`);
+    }
+
+    const marksBatch = readFileText("src/app/api/marks/batch/route.ts");
+    assert.ok(
+      marksBatch.includes('!["super_admin", "admin", "exam_controller"].includes(role)'),
+      "marks/batch must block subject_teacher and non-admin roles from published override"
+    );
+
+    const staffLoginForm = readFileText("src/components/auth/staff-login-form.tsx");
+    assert.ok(
+      staffLoginForm.includes('fetch("/api/auth/login"') &&
+        !staffLoginForm.includes("captchaToken: turnstileToken"),
+      "staff-login-form must authenticate via server-side /api/auth/login without double-spending Turnstile tokens"
+    );
+
+    const resultsPageSrc = readFileText("src/app/(dashboard)/results/page.tsx");
+    assert.ok(
+      resultsPageSrc.includes('srcDoc={reportPrintHtml}') &&
+        resultsPageSrc.includes('sandbox=""') &&
+        !resultsPageSrc.includes("dangerouslySetInnerHTML"),
+      "results/page.tsx marksheet preview must render inside an opaque sandboxed iframe"
+    );
+
+    // 2026-12-30 Full-site vulnerability scan remediation invariants
+    const migVuln = readFileText("supabase/migrations/20261230000004_vulnerability_scan_remediation.sql");
+    for (const token of [
+      'CREATE POLICY "student_photos_staff_select" ON storage.objects',
+      "CREATE POLICY library_issues_select ON public.library_issues",
+      "CREATE POLICY academic_materials_update ON public.academic_materials",
+      "trg_guard_daily_cash_closings_integrity",
+      "tr_lock_salary_payments",
+      "tr_lock_staff_salary_payments",
+      "AT TIME ZONE 'Asia/Dhaka'",
+      "BEFORE UPDATE OF role, status OR DELETE ON public.profiles",
+      "trg_guard_student_fee_discounts_update",
+      "tr_no_delete_wallet_transfers",
+      "BEFORE INSERT OR UPDATE OR DELETE ON public.result_rule_settings",
+    ]) {
+      assert.ok(migVuln.includes(token), `20261230 vulnerability remediation migration missing control: ${token}`);
+    }
+
+    const libraryRoute = readFileText("src/app/api/library/route.ts");
+    assert.ok(
+      libraryRoute.includes("getAssignedClasses(") && libraryRoute.includes('.eq("borrower_type", "student")'),
+      "api/library GET must scope class_teacher to assigned students only"
+    );
+
+    for (const rel of [
+      "src/app/api/finance/expense/route.ts",
+      "src/app/api/finance/income/route.ts",
+    ]) {
+      const src = readFileText(rel);
+      const delIdx = src.indexOf("export async function DELETE");
+      const delBlock = src.slice(delIdx);
+      assert.ok(
+        delBlock.includes("requireRole(['super_admin', 'admin'])") &&
+          delBlock.includes(".select('id')") &&
+          delBlock.includes("!deletedRow"),
+        `${rel} DELETE must restrict to super_admin/admin and verify deletedRow before audit logging`
+      );
+    }
+
+    const integrationsRoute = readFileText("src/app/api/settings/integrations/route.ts");
+    assert.ok(
+      integrationsRoute.includes("SECRET_MAP_RE"),
+      "api/settings/integrations must mask plural secret maps such as device_tokens"
+    );
+
+    const rbacSrc = readFileText("src/lib/rbac.ts");
+    assert.ok(
+      rbacSrc.includes('path: "/results/publish"'),
+      "src/lib/rbac.ts must enforce explicit RBAC entry for /results/publish"
+    );
+
+    const portalPageSrc = readFileText("src/app/portal/page.tsx");
+    assert.ok(
+      portalPageSrc.includes("isPortalSessionVersionValid("),
+      "src/app/portal/page.tsx must verify portal_token_version server-side"
+    );
+
+    const internalAuthSrc = readFileText("src/lib/supabase/internal-auth-header.ts");
+    assert.ok(
+      internalAuthSrc.indexOf('process.env.NODE_ENV === "production"') <
+        internalAuthSrc.indexOf("process.env.SUPABASE_SERVICE_ROLE_KEY"),
+      "internal-auth-header must not reuse SUPABASE_SERVICE_ROLE_KEY in production"
+    );
+
     console.log("  ✔ [PASS] All static security audit invariants verified");
   }
 

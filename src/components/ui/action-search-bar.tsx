@@ -4,11 +4,11 @@ import React, {
   useState,
   useEffect,
   useMemo,
-  useRef,
   useCallback,
 } from "react";
 import { Input } from "@/components/ui/input";
 import { Search, Loader2, X, CornerDownLeft } from "lucide-react";
+import { CrossfadeIcon, useRubberBand } from "@/components/motion/ux-primitives";
 import { cn } from "@/lib/utils";
 
 function useDebounce<T>(value: T, delay: number = 200): T {
@@ -94,8 +94,13 @@ function ActionSearchBar({
       : internalActiveIndex;
   const setActiveIndex = onActiveIndexChange || setInternalActiveIndex;
 
-  const debouncedQuery = useDebounce(activeQuery, isControlled ? 0 : 200);
-  const listRef = useRef<HTMLDivElement>(null);
+  const debouncedQuery = useDebounce(activeQuery, isControlled ? 0 : 120);
+  const {
+    scrollRef: listRef,
+    contentRef: listContentRef,
+    canScrollStart: canScrollUp,
+    canScrollEnd: canScrollDown,
+  } = useRubberBand<HTMLDivElement>({ axis: "y" });
 
   const filteredActions = useMemo<Action[]>(() => {
     if (disableClientFilter || !debouncedQuery) {
@@ -150,7 +155,7 @@ function ActionSearchBar({
       '[data-active="true"]'
     );
     activeEl?.scrollIntoView({ block: "nearest" });
-  }, [safeActiveIndex]);
+  }, [safeActiveIndex, listRef]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
@@ -220,11 +225,12 @@ function ActionSearchBar({
       >
         <div className="flex items-center gap-2.5 border-b border-border px-4 py-2 bg-card sticky top-0 z-20">
           <div className="flex size-5 items-center justify-center shrink-0 text-text-muted">
-            {loading ? (
-              <Loader2 className="size-4 animate-spin text-primary" />
-            ) : (
-              <Search className="size-4" />
-            )}
+            <CrossfadeIcon
+              active={loading}
+              first={<Search className="size-4" />}
+              second={<Loader2 className="size-4 animate-spin text-primary" />}
+              className="text-[16px]"
+            />
           </div>
           <div className="relative flex-1 flex items-center">
             <Input
@@ -266,8 +272,11 @@ function ActionSearchBar({
 
         <div
           ref={listRef}
-          className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain thin-scrollbar p-2"
+          data-mask-start={canScrollUp ? "true" : undefined}
+          data-mask-end={canScrollDown ? "true" : undefined}
+          className="max-h-[min(60vh,26rem)] overflow-y-auto overscroll-contain thin-scrollbar ux-mask-scroll-y p-2"
         >
+          <div ref={listContentRef} className="min-h-full">
           {loading && filteredActions.length === 0 && (
             <div className="flex items-center justify-center gap-2 py-8 text-xs text-text-muted">
               <Loader2 className="size-3.5 animate-spin text-primary" />
@@ -324,9 +333,9 @@ function ActionSearchBar({
                             onMouseMove={() => setActiveIndex(index)}
                             onClick={() => handleSelectAction(action)}
                             className={cn(
-                              "w-full text-left group px-2.5 py-2 flex items-center justify-between gap-3 rounded-lg cursor-pointer transition-colors duration-100 select-none min-h-[42px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                              "ux-pressable relative w-full text-left group px-2.5 py-2 flex items-center justify-between gap-3 rounded-lg cursor-pointer select-none min-h-[44px] sm:min-h-[42px] outline-none focus-visible:ring-2 focus-visible:ring-ring",
                               isActive
-                                ? "bg-surface-sunken text-foreground"
+                                ? "bg-surface-sunken text-foreground before:content-[''] before:absolute before:left-0 before:inset-y-2 before:w-[3px] before:rounded-full before:bg-primary"
                                 : "hover:bg-surface-hover text-foreground"
                             )}
                           >
@@ -363,6 +372,7 @@ function ActionSearchBar({
                 </div>
                 );
               })}
+          </div>
           </div>
         </div>
 

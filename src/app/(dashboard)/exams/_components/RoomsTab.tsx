@@ -8,7 +8,6 @@ import {
   DASH_CARD,
   DASH_SECTION_TITLE,
 } from "@/components/dashboard/dashboard-chrome";
-import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,7 +19,6 @@ import {
   DialogTitle,
   DialogFooter,
   DialogClose,
-  DialogDescription,
 } from "@/components/ui/dialog";
 import {
   Table,
@@ -141,54 +139,6 @@ export function RoomsTab() {
     if (!q) return rooms;
     return rooms.filter((r) => r.name.toLowerCase().includes(q));
   }, [rooms, debouncedSearch]);
-
-  const metrics = useMemo(() => {
-    const totalCapacity = rooms.reduce(
-      (acc, r) =>
-        acc +
-        (r.tables_count * r.seats_per_table > 0
-          ? r.tables_count * r.seats_per_table
-          : r.capacity),
-      0
-    );
-    const totalTables = rooms.reduce(
-      (acc, r) => acc + (r.tables_count || 0),
-      0
-    );
-    return {
-      totalRooms: rooms.length,
-      totalCapacity,
-      totalTables,
-    };
-  }, [rooms]);
-
-  const kpiItems: ExamKpiItem[] = useMemo(
-    () => [
-      {
-        id: "rooms-count",
-        label: "Rooms",
-        value: metrics.totalRooms.toLocaleString(),
-        primaryFact: "Classrooms & examination halls",
-      },
-      {
-        id: "rooms-capacity",
-        label: "Total seating capacity",
-        value: metrics.totalCapacity.toLocaleString(),
-        badge:
-          metrics.totalCapacity > 0
-            ? { text: "Ready", tone: "accent" }
-            : { text: "Unconfigured", tone: "neutral" },
-        primaryFact: "Examinee seats across all rooms",
-      },
-      {
-        id: "rooms-benches",
-        label: "Total benches",
-        value: metrics.totalTables.toLocaleString(),
-        primaryFact: "Benches & desks set",
-      },
-    ],
-    [metrics]
-  );
 
   const openAddRoom = () => {
     setRoomForm({
@@ -480,8 +430,6 @@ export function RoomsTab() {
 
   return (
     <div className="space-y-5 w-full max-w-full min-w-0">
-      <ExamKpiStrip items={kpiItems} ariaLabel="Examination room metrics" />
-
       {rooms.length === 0 ? (
         <EmptyState
           icon={Building2}
@@ -643,7 +591,7 @@ export function RoomsTab() {
                                 type="button"
                                 variant="ghost"
                                 size="icon-sm"
-                                className="size-9 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                                className="size-9 text-text-muted hover:bg-destructive/10 hover:text-destructive"
                                 onClick={() =>
                                   setConfirmDeleteState({ open: true, room })
                                 }
@@ -729,15 +677,11 @@ export function RoomsTab() {
 
       {/* Dialog: Add / Edit Room */}
       <Dialog open={roomDialogOpen} onOpenChange={setRoomDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-[17px] font-semibold flex items-center gap-2">
-              <Building2 className="size-4 text-primary" strokeWidth={1.75} />
-              <span>{roomForm.id ? "Edit room" : "Add room"}</span>
+            <DialogTitle className="text-[17px] font-semibold">
+              {roomForm.id ? "Edit room" : "Add room"}
             </DialogTitle>
-            <DialogDescription className="text-[13.5px]">
-              Define room name, bench count, seat capacity, and floor grid.
-            </DialogDescription>
           </DialogHeader>
 
           <form
@@ -1083,14 +1027,11 @@ export function RoomsTab() {
 
       {/* Batch Add Rooms Dialog */}
       <Dialog open={batchDialogOpen} onOpenChange={setBatchDialogOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent aria-describedby={undefined} className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="text-[17px] font-semibold">
               Batch add exam rooms
             </DialogTitle>
-            <DialogDescription className="text-[13.5px]">
-              Create multiple numbered rooms with identical bench layouts in one step.
-            </DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3 py-2">
             <div className="space-y-1.5">

@@ -1055,6 +1055,39 @@ export async function GET(request: NextRequest) {
     // 8. Notices (already fetched in Stage 2)
     const notices = noticesRes.data;
 
+    // 9. Published Homework / Syllabus & Hifz Progress (best-effort so pre-migration DBs never fail)
+    let studyMaterials: Record<string, unknown>[] = [];
+    let hifzProgress: Record<string, unknown>[] = [];
+    try {
+      const dbDyn = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const [matRes, hifzRes] = await Promise.all([
+        dbDyn
+          .from("academic_materials")
+          .select("id, material_type, title, description, due_date, attachment_url, created_by_name, created_at, subjects(name), section_id")
+          .eq("class_id", student.class_id)
+          .eq("is_published", true)
+          .in("material_type", ["homework", "syllabus"])
+          .order("created_at", { ascending: false })
+          .limit(60),
+        dbDyn
+          .from("hifz_progress_logs")
+          .select("id, log_date, track_type, para_number, surah_name, sabaq, sabqi, amukhta, lines_memorized, quality_rating, completed_paras, remarks, teachers(name)")
+          .eq("student_id", student.id)
+          .order("log_date", { ascending: false })
+          .limit(60),
+      ]);
+      if (!matRes.error && Array.isArray(matRes.data)) {
+        studyMaterials = (matRes.data as Array<Record<string, unknown>>).filter(
+          (m) => !m.section_id || m.section_id === student.section_id
+        );
+      }
+      if (!hifzRes.error && Array.isArray(hifzRes.data)) {
+        hifzProgress = hifzRes.data as Array<Record<string, unknown>>;
+      }
+    } catch {
+      // Optional residential/study tables may not exist yet
+    }
+
     return NextResponse.json({
       success: true,
       student,
@@ -1092,6 +1125,8 @@ export async function GET(request: NextRequest) {
       },
       notices: notices || [],
       calendarEvents: calendarEventsRes?.data || [],
+      studyMaterials,
+      hifzProgress,
     });
   } catch (err: unknown) {
     return NextResponse.json(

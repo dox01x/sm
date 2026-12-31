@@ -35,7 +35,7 @@ export function PageHeader({
   void _icon;
 
   return (
-    <header className={cn("mb-6 pb-5 border-b border-border", className)}>
+    <header className={cn("mb-6 pb-5 border-b border-border ux-mask-reveal", className)}>
       {breadcrumb && (
         <div className="mb-2 text-[13px] text-text-muted">{breadcrumb}</div>
       )}

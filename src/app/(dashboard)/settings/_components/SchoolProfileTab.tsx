@@ -69,9 +69,6 @@ export function SchoolProfileTab({
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border">
           <h2 className={SURFACE_SECTION_TITLE}>Identity and crest</h2>
-          <p className="text-[13.5px] text-text-secondary mt-1">
-            Displayed on the public gateway, staff sidebar, and printable reports.
-          </p>
         </div>
 
         <div className="p-5 sm:p-6 space-y-5">
@@ -134,17 +131,13 @@ export function SchoolProfileTab({
                   </Button>
                 )}
               </div>
-              {logoImgError ? (
+              {logoImgError && (
                 <p
                   role="alert"
                   className="text-[13px] text-[var(--warning-text)] flex items-center gap-1.5"
                 >
                   <AlertCircle className="size-3.5 shrink-0" />
                   Could not load image from this URL. Check that the link is public and valid.
-                </p>
-              ) : (
-                <p className="text-[13px] text-text-muted">
-                  Direct public PNG or SVG link with a transparent background works best.
                 </p>
               )}
             </div>
@@ -240,9 +233,6 @@ export function SchoolProfileTab({
       <section className={SURFACE_CARD}>
         <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border">
           <h2 className={SURFACE_SECTION_TITLE}>Contact and public presence</h2>
-          <p className="text-[13.5px] text-text-secondary mt-1">
-            Official address, contact channels, and public links published on the gateway and Guardian Portal.
-          </p>
         </div>
 
         <div className="p-5 sm:p-6 space-y-5">
@@ -370,9 +360,6 @@ export function SchoolProfileTab({
                   onChange((prev) => ({ ...prev, admission_url: value }));
                 }}
               />
-              <p className="text-[13px] text-text-muted">
-                Shown on the public gateway for prospective students and guardians.
-              </p>
             </div>
           </div>
         </div>
@@ -384,9 +371,6 @@ export function SchoolProfileTab({
           <h2 className={SURFACE_SECTION_TITLE}>
             Board registration and print letterhead
           </h2>
-          <p className="text-[13.5px] text-text-secondary mt-1">
-            Official board identifiers and header lines printed on transcripts, certificates, and receipts.
-          </p>
         </div>
 
         <div className="p-5 sm:p-6 space-y-5">
@@ -450,9 +434,6 @@ export function SchoolProfileTab({
                 onChange((prev) => ({ ...prev, government_text: value }));
               }}
             />
-            <p className="text-[13px] text-text-muted">
-              Printed above the institution name on official transcripts, certificates, and letterheads.
-            </p>
           </div>
 
           {/* Live miniature print letterhead preview */}

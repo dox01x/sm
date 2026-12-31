@@ -32,28 +32,28 @@ export default function UnifiedLedgerPage() {
   }, []);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
+    <LedgerTransactionWorkspace
+      transactionType={transactionType}
+      toolbarSlot={
         <SegmentedControl<TransactionType>
           ariaLabel="Ledger transaction type"
+          size="sm"
           value={transactionType}
           onValueChange={handleTypeChange}
           options={[
             {
               value: "expense",
-              label: "Expense Vouchers",
+              label: "Expense vouchers",
               icon: <TrendingDown className="size-3.5" />,
             },
             {
               value: "income",
-              label: "Income Records",
+              label: "Income records",
               icon: <TrendingUp className="size-3.5" />,
             },
           ]}
         />
-      </div>
-
-      <LedgerTransactionWorkspace transactionType={transactionType} />
-    </div>
+      }
+    />
   );
 }

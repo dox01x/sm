@@ -53,7 +53,7 @@ export function useGatewayDrawer(
 }
 
 const BTN_BASE =
-  "inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-6 text-[15px] font-semibold whitespace-nowrap transition-[background-color,color,border-color,transform] duration-150 active:translate-y-px motion-reduce:transition-none";
+  "ux-pressable inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-6 text-[15px] font-semibold whitespace-nowrap motion-reduce:transition-none";
 export const GW_BTN_PRIMARY = `${BTN_BASE} bg-[var(--gw-btn-bg)] text-[var(--gw-btn-fg)] hover:bg-[var(--gw-btn-hover)]`;
 export const GW_BTN_SECONDARY = `${BTN_BASE} border border-border-strong bg-card text-foreground hover:border-[var(--gw-link)] hover:text-[var(--gw-link)]`;
 export const GW_CARD = SURFACE_CARD;
@@ -90,10 +90,12 @@ export function GatewayThemeSwitch() {
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       aria-label="Switch between light and dark theme"
       title="Switch between light and dark theme"
-      className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[var(--gw-tint)] hover:text-[var(--gw-link)] motion-reduce:transition-none"
+      className="ux-pressable inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-foreground hover:bg-[var(--gw-tint)] hover:text-[var(--gw-link)]"
     >
-      <Sun className="size-[18px] dark:hidden" strokeWidth={1.75} aria-hidden="true" />
-      <Moon className="hidden size-[18px] dark:block" strokeWidth={1.75} aria-hidden="true" />
+      <span className="ux-theme-icon size-[18px]" aria-hidden="true">
+        <Sun className="size-[18px] ux-theme-icon-sun" strokeWidth={1.75} />
+        <Moon className="size-[18px] ux-theme-icon-moon" strokeWidth={1.75} />
+      </span>
     </button>
   );
 }

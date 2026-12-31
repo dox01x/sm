@@ -145,7 +145,7 @@ export function AcademicVectorCanvas({
         })}
       </ul>
 
-      <dl className="mt-8 hidden flex-wrap gap-x-8 gap-y-3 border-t border-border pt-6 lg:flex">
+      <dl className="mt-8 hidden max-w-[46ch] flex-wrap gap-x-8 gap-y-3 border-t border-border pt-6 lg:flex">
         {facts.map((fact) => (
           <div key={fact.label}>
             <dt className="text-[13px] font-semibold text-text-muted">

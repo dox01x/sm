@@ -5,12 +5,9 @@ import { cache } from "react";
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
-import { Sidebar } from "@/components/layout/sidebar";
-import { Header } from "@/components/layout/header";
-import { CommandPalette } from "@/components/layout/command-palette";
-import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { RoleProvider } from "@/lib/hooks/use-user-role";
-import { MotionProvider, PageTransition } from "@/components/motion";
+import { MotionProvider } from "@/components/motion";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { getPublicSchoolBranding } from "@/lib/supabase/public-branding";
 import { getAuthenticatedUserContext } from "@/lib/supabase/user-context";
@@ -155,27 +152,15 @@ export default async function DashboardLayout({
         initialAssignments={assignments}
       >
       <div
-        className={`${landingDisplay.variable} flex min-h-dvh bg-sidebar text-foreground antialiased selection:bg-[var(--primary-soft)] selection:text-foreground dark:selection:bg-primary/35 dark:selection:text-foreground`}
+        className={`${landingDisplay.variable} min-h-dvh bg-background text-foreground antialiased selection:bg-[var(--primary-soft)] selection:text-foreground dark:selection:bg-primary/35 dark:selection:text-foreground`}
       >
-        <Sidebar schoolInfo={schoolInfo} />
-        <div className="flex-1 flex flex-col min-w-0">
-          <div className="flex-1 flex flex-col min-w-0 bg-background lg:border-l lg:border-border overflow-x-clip">
-            <Header
-              initialNoticeCount={noticeCount}
-              initialNoticeIds={noticeIds}
-              schoolInfo={schoolInfo}
-            />
-            <main id="main-content" className="flex-1 flex flex-col min-w-0">
-              <div className="flex-1 flex flex-col min-w-0 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-10">
-                <PageTransition className="px-4 py-5 sm:px-6 lg:px-8 max-w-[1440px] w-full mx-auto flex-1">
-                  {children}
-                </PageTransition>
-              </div>
-            </main>
-          </div>
-          <MobileBottomNav />
-          <CommandPalette />
-        </div>
+        <DashboardShell
+          schoolInfo={schoolInfo}
+          noticeCount={noticeCount}
+          noticeIds={noticeIds}
+        >
+          {children}
+        </DashboardShell>
       </div>
     </RoleProvider>
     </MotionProvider>

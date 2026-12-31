@@ -27,12 +27,14 @@ import {
   RotateCw,
   Save,
   Settings,
-  Shield,
   SlidersHorizontal,
 } from "lucide-react";
 import { INSTITUTION_DEFAULTS, ROUTE_TERMINOLOGY } from "@/config/terminology";
 import {
   DEFAULT_BOARD_SUBJECT_PAIRS,
+  extractSemesterTerms,
+  getDefaultSemesterWeightPercents,
+  resolveSemesterWeightPercents,
   type SubjectPairConfig,
 } from "@/lib/academic-calculator";
 import { invalidateMasterCache } from "@/lib/cache/master-data-cache";
@@ -41,7 +43,6 @@ import { usePromotionReminder } from "@/lib/hooks/usePromotionReminder";
 import { useUrlTab } from "@/lib/hooks/use-url-tab";
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { ROLE_LABELS_EN } from "@/lib/rbac";
-import { CANONICAL_PERMISSION_MATRIX } from "@/lib/rbac/permissions-map";
 import { createClient } from "@/lib/supabase/client";
 import { SCHOOL_INFO_COLUMNS } from "@/lib/supabase/select-columns";
 import { cn, sanitizeInstitutionalPhone, sortByEnglishName } from "@/lib/utils";
@@ -50,7 +51,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { KpiStrip, type KpiStripItem } from "@/components/ui/kpi-strip";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -76,6 +76,11 @@ import {
   type SchoolProfileState,
   type SettingsTabId,
 } from "./_components/types";
+import {
+  FinalResultWeightsCard,
+  validateSemesterWeightDraft,
+  type SemesterWeightDraft,
+} from "./_components/FinalResultWeightsCard";
 
 const SettingsTabFallback = () => (
   <div className="space-y-4 py-2">
@@ -84,10 +89,6 @@ const SettingsTabFallback = () => (
   </div>
 );
 
-const AccessSecurityTab = dynamic(
-  () => import("./_components/AccessSecurityTab").then((m) => m.AccessSecurityTab),
-  { ssr: false, loading: SettingsTabFallback }
-);
 const AppearanceSettingsTab = dynamic(
   () => import("./_components/AppearanceSettingsTab").then((m) => m.AppearanceSettingsTab),
   { ssr: false, loading: SettingsTabFallback }
@@ -282,6 +283,17 @@ export default function SettingsPage() {
   >(DEFAULT_BOARD_SUBJECT_PAIRS);
   const [savingBoardSettings, setSavingBoardSettings] = useState(false);
 
+  // Annual Final Result Semester Weights State (synced to configured semester exams)
+  const [semesterWeightsDraft, setSemesterWeightsDraft] =
+    useState<SemesterWeightDraft>({});
+  const [savedWeightsSnapshot, setSavedWeightsSnapshot] = useState<string>("");
+  const [savingWeights, setSavingWeights] = useState(false);
+
+  const semesterTerms = useMemo(
+    () => extractSemesterTerms(examsList),
+    [examsList]
+  );
+
   // Exam Remuneration & Invigilators State
   const [examDutyRate, setExamDutyRate] = useState<string>("0");
   const [guestInvigilators, setGuestInvigilators] = useState<
@@ -430,15 +442,15 @@ export default function SettingsPage() {
 
         const loadedDutyRate =
           schoolData.exam_duty_rate !== undefined &&
-          schoolData.exam_duty_rate !== null
+            schoolData.exam_duty_rate !== null
             ? String(schoolData.exam_duty_rate)
             : "0";
         const loadedGuests =
           schoolData.guest_invigilators &&
-          Array.isArray(schoolData.guest_invigilators)
+            Array.isArray(schoolData.guest_invigilators)
             ? sortByEnglishName(
-                schoolData.guest_invigilators as GuestInvigilatorConfig[]
-              )
+              schoolData.guest_invigilators as GuestInvigilatorConfig[]
+            )
             : [];
         setExamDutyRate(loadedDutyRate);
         setGuestInvigilators(loadedGuests);
@@ -449,7 +461,7 @@ export default function SettingsPage() {
         const loadedBoardMode = schoolData.board_evaluation_mode || "normal";
         const loadedBoardClasses =
           Array.isArray(schoolData.board_evaluation_classes) &&
-          schoolData.board_evaluation_classes.length > 0
+            schoolData.board_evaluation_classes.length > 0
             ? schoolData.board_evaluation_classes
             : DEFAULT_BOARD_CLASSES;
         const loadedBoardScope = schoolData.board_evaluation_exam_scope || "all";
@@ -460,7 +472,7 @@ export default function SettingsPage() {
           : [];
         const loadedBoardPairs =
           Array.isArray(schoolData.board_subject_pairs) &&
-          schoolData.board_subject_pairs.length > 0
+            schoolData.board_subject_pairs.length > 0
             ? (schoolData.board_subject_pairs as SubjectPairConfig[])
             : DEFAULT_BOARD_SUBJECT_PAIRS;
         setBoardEvalMode(loadedBoardMode);
@@ -477,6 +489,20 @@ export default function SettingsPage() {
             pairs: loadedBoardPairs,
           })
         );
+
+        const loadedSemesterTerms = extractSemesterTerms(
+          (examsRes.data || []) as unknown as Exam[]
+        );
+        const loadedWeights = resolveSemesterWeightPercents(
+          schoolData.semester_weights,
+          loadedSemesterTerms
+        );
+        const loadedWeightsDraft: SemesterWeightDraft = {};
+        for (const sem of loadedSemesterTerms) {
+          loadedWeightsDraft[sem.term] = String(loadedWeights[sem.term] ?? 0);
+        }
+        setSemesterWeightsDraft(loadedWeightsDraft);
+        setSavedWeightsSnapshot(JSON.stringify(loadedWeightsDraft));
       } else {
         const defaultSchoolState: SchoolProfileState = {
           id: "",
@@ -507,6 +533,18 @@ export default function SettingsPage() {
             pairs: DEFAULT_BOARD_SUBJECT_PAIRS,
           })
         );
+        const loadedSemesterTerms = extractSemesterTerms(
+          (examsRes.data || []) as unknown as Exam[]
+        );
+        const defaultWeights = getDefaultSemesterWeightPercents(
+          loadedSemesterTerms.map((s) => s.term)
+        );
+        const defaultWeightsDraft: SemesterWeightDraft = {};
+        for (const sem of loadedSemesterTerms) {
+          defaultWeightsDraft[sem.term] = String(defaultWeights[sem.term] ?? 0);
+        }
+        setSemesterWeightsDraft(defaultWeightsDraft);
+        setSavedWeightsSnapshot(JSON.stringify(defaultWeightsDraft));
       }
 
       if (typeof window !== "undefined") {
@@ -717,18 +755,22 @@ export default function SettingsPage() {
       examIds: boardExamIds,
       pairs: boardSubjectPairs,
     }) !== savedBoardSnapshot;
+  const isWeightsDirty =
+    savedWeightsSnapshot !== "" &&
+    JSON.stringify(semesterWeightsDraft) !== savedWeightsSnapshot;
   const isDutyDirty =
     savedDutySnapshot !== "" &&
     JSON.stringify({ rate: examDutyRate, guests: guestInvigilators }) !==
-      savedDutySnapshot;
+    savedDutySnapshot;
   const isClassRatesDirty =
     savedClassRatesSnapshot !== "" &&
     JSON.stringify({ main: classRates, recheck: classRecheckRates }) !==
-      savedClassRatesSnapshot;
+    savedClassRatesSnapshot;
   const hasAnyUnsavedChanges =
     isSchoolInfoDirty ||
     isHomepageDirty ||
     isBoardDirty ||
+    isWeightsDirty ||
     isDutyDirty ||
     isClassRatesDirty;
 
@@ -757,6 +799,83 @@ export default function SettingsPage() {
       toast.info("Unsaved marking rule changes undone");
     } catch {
       toast.error("Could not reload saved marking rules");
+    }
+  };
+
+  const handleDiscardSemesterWeights = () => {
+    if (!savedWeightsSnapshot) return;
+    try {
+      const parsed = JSON.parse(savedWeightsSnapshot) as SemesterWeightDraft;
+      setSemesterWeightsDraft(parsed);
+      toast.info("Reverted unsaved semester weight changes");
+    } catch {
+      toast.error("Could not reload saved semester weights");
+    }
+  };
+
+  const handleResetDefaultSemesterWeights = () => {
+    const defaults = getDefaultSemesterWeightPercents(
+      semesterTerms.map((s) => s.term)
+    );
+    const nextDraft: SemesterWeightDraft = {};
+    for (const sem of semesterTerms) {
+      nextDraft[sem.term] = String(defaults[sem.term] ?? 0);
+    }
+    setSemesterWeightsDraft(nextDraft);
+  };
+
+  const handleSaveSemesterWeights = async () => {
+    const check = validateSemesterWeightDraft(
+      semesterWeightsDraft,
+      semesterTerms
+    );
+    if (!check.isValid) {
+      toast.error(
+        "Semester weights must be whole numbers from 0 to 100 totalling 100%"
+      );
+      return;
+    }
+
+    const weightsRecord: Record<string, number> = {};
+    const normalizedDraft: SemesterWeightDraft = {};
+    for (const sem of semesterTerms) {
+      const val = check.values[sem.term];
+      if (val === null) return;
+      weightsRecord[String(sem.term)] = val;
+      normalizedDraft[sem.term] = String(val);
+    }
+    const payload = { semester_weights: weightsRecord };
+
+    setSavingWeights(true);
+    try {
+      if (schoolInfo.id) {
+        const { error } = await supabase
+          .from("school_info")
+          .update(payload)
+          .eq("id", schoolInfo.id);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase
+          .from("school_info")
+          .insert(payload)
+          .select()
+          .single();
+        if (error) throw error;
+        if (data) syncCreatedSchoolId(data.id);
+      }
+      invalidateMasterCache("schoolInfo");
+      setSemesterWeightsDraft(normalizedDraft);
+      setSavedWeightsSnapshot(JSON.stringify(normalizedDraft));
+      toast.success("Final result semester weights saved");
+    } catch (err: unknown) {
+      console.error("Failed to save semester weights:", err);
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Could not save semester weights"
+      );
+    } finally {
+      setSavingWeights(false);
     }
   };
 
@@ -849,58 +968,26 @@ export default function SettingsPage() {
         government_text: schoolInfo.government_text.trim(),
       };
 
-      let usedBaseFallback = false;
-
-      if (schoolInfo.id) {
-        const updatePayload: Record<string, string> = { ...extendedPayload };
-        const { data: current } = await supabase
-          .from("school_info")
-          .select("last_promotion_year")
-          .eq("id", schoolInfo.id)
-          .maybeSingle();
-        if (!current?.last_promotion_year) {
-          updatePayload.last_promotion_year = currentYearStr;
-          resolvedLastPromotionYear = currentYearStr;
-        } else {
-          resolvedLastPromotionYear = current.last_promotion_year;
-        }
-        const { error } = await supabase
-          .from("school_info")
-          .update(updatePayload)
-          .eq("id", schoolInfo.id);
-        if (error) {
-          const { error: fbErr } = await supabase
-            .from("school_info")
-            .update(basePayload)
-            .eq("id", schoolInfo.id);
-          if (fbErr) throw fbErr;
-          usedBaseFallback = true;
-        }
-      } else {
+      const putRes = await fetch("/api/school-info", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(extendedPayload),
+      });
+      const putJson = (await putRes.json().catch(() => ({}))) as {
+        success?: boolean;
+        data?: { id?: string; last_promotion_year?: string | null };
+        error?: string;
+      };
+      if (!putRes.ok || !putJson.success) {
+        throw new Error(putJson.error || "Failed to update institution profile");
+      }
+      if (putJson.data?.id) {
+        resolvedId = putJson.data.id;
+      }
+      if (putJson.data?.last_promotion_year) {
+        resolvedLastPromotionYear = putJson.data.last_promotion_year;
+      } else if (!resolvedLastPromotionYear) {
         resolvedLastPromotionYear = currentYearStr;
-        const { data, error } = await supabase
-          .from("school_info")
-          .insert({
-            ...extendedPayload,
-            last_promotion_year: currentYearStr,
-          })
-          .select("id")
-          .single();
-        if (error) {
-          const { data: fbData, error: fbErr } = await supabase
-            .from("school_info")
-            .insert({
-              ...basePayload,
-              last_promotion_year: currentYearStr,
-            })
-            .select("id")
-            .single();
-          if (fbErr) throw fbErr;
-          usedBaseFallback = true;
-          if (fbData) resolvedId = fbData.id;
-        } else if (data) {
-          resolvedId = data.id;
-        }
       }
 
       const nextSchoolState: SchoolProfileState = {
@@ -910,27 +997,21 @@ export default function SettingsPage() {
         phone: extendedPayload.phone,
         email: extendedPayload.email,
         logo_url: extendedPayload.logo_url,
-        eiin: usedBaseFallback ? schoolInfo.eiin : extendedPayload.eiin,
-        school_code: usedBaseFallback ? schoolInfo.school_code : extendedPayload.school_code,
-        website: usedBaseFallback ? schoolInfo.website : extendedPayload.website,
-        admission_url: usedBaseFallback ? schoolInfo.admission_url : extendedPayload.admission_url,
-        government_text: usedBaseFallback ? schoolInfo.government_text : extendedPayload.government_text,
+        eiin: extendedPayload.eiin,
+        school_code: extendedPayload.school_code,
+        website: extendedPayload.website,
+        admission_url: extendedPayload.admission_url,
+        government_text: extendedPayload.government_text,
         principal_name: extendedPayload.principal_name,
         established_year: extendedPayload.established_year,
         current_academic_year: resolvedAcademicYear,
         last_promotion_year: resolvedLastPromotionYear,
       };
       invalidateMasterCache("schoolInfo");
-      void fetch("/api/settings/homepage", { cache: "no-store" }).catch(() => {});
+      void fetch("/api/settings/homepage", { cache: "no-store" }).catch(() => { });
       setSchoolInfo(nextSchoolState);
       setSavedSchoolSnapshot(JSON.stringify(nextSchoolState));
-      if (usedBaseFallback) {
-        toast.warning(
-          "Core profile saved, but extended fields (EIIN, school code, website, admission URL, government header) could not be saved."
-        );
-      } else {
-        toast.success("Institution profile updated");
-      }
+      toast.success("Institution profile updated");
     } catch (err: unknown) {
       toast.error(
         err instanceof Error
@@ -1352,77 +1433,6 @@ export default function SettingsPage() {
   const institutionDisplayName =
     schoolInfo.name.trim() || INSTITUTION_DEFAULTS.name;
 
-  const kpiItems: KpiStripItem[] = [
-    {
-      id: "school",
-      label: "Academic session",
-      value: activeSession,
-      badge: shouldShowPromotionReminder
-        ? { text: "Promotion due", tone: "warning" }
-        : { text: "Active", tone: "success" },
-      primaryFact: schoolInfo.established_year.trim()
-        ? `Established ${schoolInfo.established_year.trim()}`
-        : "Institution profile",
-      secondaryFact: schoolInfo.eiin.trim()
-        ? `EIIN ${schoolInfo.eiin.trim()}`
-        : "EIIN not set",
-      onClick: () => setActiveTab("school"),
-      active: activeTab === "school",
-    },
-    {
-      id: "academic",
-      label: "Marking rules",
-      value: boardEvalMode === "board_standard" ? "Dakhil board" : "Normal",
-      badge:
-        boardEvalMode === "board_standard"
-          ? { text: `${boardClasses.length} classes`, tone: "accent" }
-          : { text: "Independent", tone: "neutral" },
-      primaryFact: detailedMarks
-        ? "Detailed marks (MCQ/CQ/Prac)"
-        : "Simple total marks",
-      secondaryFact: promotionCheckEnabled
-        ? "Promotion pre-check on"
-        : "Promotion pre-check off",
-      onClick: () => setActiveTab("academic"),
-      active: activeTab === "academic",
-    },
-    {
-      id: "exam_rates",
-      label: "Exam duty rate",
-      prefix: "BDT",
-      value: Math.max(
-        0,
-        Number.parseFloat(examDutyRate) || 0
-      ).toLocaleString("en-US"),
-      badge: {
-        text: `${guestInvigilators.length} ${
-          guestInvigilators.length === 1 ? "guest" : "guests"
-        }`,
-        tone: "neutral",
-      },
-      primaryFact: includeOralInBill
-        ? `Oral subjects included (${oralSubjectNames.length})`
-        : "Oral subjects excluded",
-      secondaryFact: `${classes.length} class rate rows`,
-      onClick: () => setActiveTab("exam_rates"),
-      active: activeTab === "exam_rates",
-    },
-    {
-      id: "security",
-      label: "Access policies",
-      value: CANONICAL_PERMISSION_MATRIX.length,
-      unit: "modules",
-      badge: { text: "RBAC active", tone: "success" },
-      primaryFact: `${Object.keys(ROLE_LABELS_EN).length} staff roles enforced`,
-      secondaryFact:
-        role === "super_admin"
-          ? "User & theme controls enabled"
-          : "Read-only permissions view",
-      onClick: () => setActiveTab("security"),
-      active: activeTab === "security",
-    },
-  ];
-
   return (
     <div className="space-y-6">
       {/* Canonical Editorial Masthead */}
@@ -1603,13 +1613,6 @@ export default function SettingsPage() {
         <SettingsWorkspaceSkeleton />
       ) : (
         <>
-          {/* Live Configuration Summary Strip */}
-          <KpiStrip
-            columns={4}
-            ariaLabel="Settings summary"
-            items={kpiItems}
-          />
-
           {/* Two-Column Settings Workspace */}
           <Tabs
             value={activeTab}
@@ -1657,7 +1660,7 @@ export default function SettingsPage() {
                 >
                   <SlidersHorizontal className="size-4 shrink-0" />
                   <span>Academic &amp; rules</span>
-                  {isBoardDirty && (
+                  {(isBoardDirty || isWeightsDirty) && (
                     <span
                       aria-label="Unsaved changes"
                       className="size-2 rounded-full bg-primary ml-auto shrink-0"
@@ -1695,45 +1698,7 @@ export default function SettingsPage() {
                     <span>Appearance</span>
                   </TabsTrigger>
                 )}
-
-                <TabsTrigger
-                  value="security"
-                  className="snap-start justify-start h-11 lg:h-10 px-3 rounded-xl text-[13.5px] font-medium text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] data-[state=active]:bg-[var(--primary-tint)] data-[state=active]:text-[var(--accent-foreground)] data-[state=active]:font-semibold lg:[&>span]:w-full"
-                >
-                  <Shield className="size-4 shrink-0" />
-                  <span>Access &amp; security</span>
-                </TabsTrigger>
               </TabsList>
-
-              {/* Desktop Related Pages Card */}
-              <div className={cn(SURFACE_CARD, "hidden lg:block p-3 space-y-1")}>
-                <p className="px-2.5 py-1 text-[13px] font-semibold text-text-muted">
-                  Related pages
-                </p>
-                {role === "super_admin" && (
-                  <Link
-                    href="/settings/users"
-                    className="flex items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-foreground hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-[var(--link)] transition-colors"
-                  >
-                    <span>User management</span>
-                    <ArrowUpRight className="size-3.5 text-text-muted" />
-                  </Link>
-                )}
-                <Link
-                  href="/settings/permissions"
-                  className="flex items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-foreground hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-[var(--link)] transition-colors"
-                >
-                  <span>Permissions matrix</span>
-                  <ArrowUpRight className="size-3.5 text-text-muted" />
-                </Link>
-                <Link
-                  href="/promotion"
-                  className="flex items-center justify-between rounded-lg px-2.5 py-2 text-[13.5px] font-medium text-foreground hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] hover:text-[var(--link)] transition-colors"
-                >
-                  <span>Student promotion</span>
-                  <ArrowUpRight className="size-3.5 text-text-muted" />
-                </Link>
-              </div>
             </aside>
 
             {/* Right Tab Panels */}
@@ -1772,9 +1737,6 @@ export default function SettingsPage() {
                     <h2 className={SURFACE_SECTION_TITLE}>
                       Tabulation and promotion rules
                     </h2>
-                    <p className="text-[13.5px] text-text-secondary mt-1">
-                      Control marks entry structure, promotion pre-checks, and automatic gender section splitting.
-                    </p>
                   </div>
 
                   <div className="divide-y divide-border">
@@ -1930,10 +1892,9 @@ export default function SettingsPage() {
                               invalidateMasterCache("schoolInfo");
                               toast.success(
                                 newVal
-                                  ? `Gender-based splitting starts from ${
-                                      classes.find((c) => c.id === newVal)
-                                        ?.name || "selected class"
-                                    }`
+                                  ? `Gender-based splitting starts from ${classes.find((c) => c.id === newVal)
+                                    ?.name || "selected class"
+                                  }`
                                   : "Gender-based splitting disabled"
                               );
                             } catch (err) {
@@ -2022,14 +1983,9 @@ export default function SettingsPage() {
                 {/* Card 2: Exam marking rules */}
                 <section className={SURFACE_CARD}>
                   <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-border flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <h2 className={SURFACE_SECTION_TITLE}>
-                        Exam marking rules
-                      </h2>
-                      <p className="text-[13.5px] text-text-secondary mt-1">
-                        Choose separate paper grading or Dakhil board paired-paper grading.
-                      </p>
-                    </div>
+                    <h2 className={SURFACE_SECTION_TITLE}>
+                      Exam marking rules
+                    </h2>
                     <Badge
                       variant={
                         boardEvalMode === "board_standard"
@@ -2516,6 +2472,18 @@ export default function SettingsPage() {
                     </div>
                   </div>
                 </section>
+
+                {/* Card 3: Final result weighting */}
+                <FinalResultWeightsCard
+                  semesters={semesterTerms}
+                  draft={semesterWeightsDraft}
+                  onChange={setSemesterWeightsDraft}
+                  isDirty={isWeightsDirty}
+                  saving={savingWeights}
+                  onSave={() => void handleSaveSemesterWeights()}
+                  onDiscard={handleDiscardSemesterWeights}
+                  onResetDefault={handleResetDefaultSemesterWeights}
+                />
               </TabsContent>
 
               {/* TAB 3: EXAM RATES & DUTIES */}
@@ -2579,11 +2547,6 @@ export default function SettingsPage() {
                   />
                 </TabsContent>
               )}
-
-              {/* TAB 6: ACCESS & SECURITY */}
-              <TabsContent value="security">
-                <AccessSecurityTab role={role} />
-              </TabsContent>
             </div>
           </Tabs>
         </>

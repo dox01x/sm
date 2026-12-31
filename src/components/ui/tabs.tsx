@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Tabs as TabsPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
+import { useRubberBand } from "@/components/motion/ux-primitives"
 
 export type TabsIndicatorVariant = "auto" | "underline" | "pill" | "segment" | "vertical" | "none"
 
@@ -101,23 +102,52 @@ function TabsList({
     return "underline"
   }, [indicatorVariant, orientation, className])
 
+  const isGridLayout = Boolean(className?.includes("grid"))
+  const isVerticalClass = Boolean(className?.includes("flex-col"))
+  const enableHorizontalScroll = variant !== "vertical" && !isGridLayout && !isVerticalClass
+
+  const {
+    scrollRef,
+    contentRef,
+    canScrollStart,
+    canScrollEnd,
+  } = useRubberBand<HTMLDivElement>({
+    axis: "x",
+    enabled: enableHorizontalScroll,
+  })
+
   return (
     <TabsListContext.Provider value={{ variant }}>
       <TabsPrimitive.List
+        ref={scrollRef}
         data-slot="tabs-list"
         data-variant={variant}
+        data-mask-start={enableHorizontalScroll && canScrollStart ? "true" : undefined}
+        data-mask-end={enableHorizontalScroll && canScrollEnd ? "true" : undefined}
         className={cn(
-          "relative flex overflow-x-auto overflow-y-hidden no-scrollbar",
+          "relative flex no-scrollbar",
+          variant === "vertical" || isVerticalClass
+            ? "overflow-x-auto lg:overflow-visible"
+            : "overflow-x-auto overflow-y-hidden",
+          enableHorizontalScroll && "ux-mask-scroll-x",
           variant === "vertical"
             ? "flex-row md:flex-col items-stretch gap-1 border-b md:border-b-0 md:border-r border-border pb-2 md:pb-0 md:pr-3"
-            : variant === "pill" || variant === "segment"
-              ? "items-center rounded-lg border border-border-strong bg-background p-1 gap-0.5"
-              : "items-center w-full gap-0.5 border-b border-border text-text-secondary h-[42px] p-0 bg-transparent",
+            : isVerticalClass
+              ? "items-stretch gap-1"
+              : variant === "pill" || variant === "segment"
+                ? "items-center rounded-lg border border-border-strong bg-background p-1 gap-0.5"
+                : "items-center w-full gap-0.5 border-b border-border text-text-secondary h-[44px] sm:h-[42px] p-0 bg-transparent",
           className
         )}
         {...props}
       >
-        {children}
+        {!enableHorizontalScroll ? (
+          children
+        ) : (
+          <div ref={contentRef} className="inline-flex items-center gap-0.5 min-w-full">
+            {children}
+          </div>
+        )}
       </TabsPrimitive.List>
     </TabsListContext.Provider>
   )
@@ -146,11 +176,11 @@ function TabsTrigger({
             ? "h-8 px-3 rounded-md text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] data-[state=active]:text-primary-foreground data-[state=active]:font-semibold"
             : "h-[42px] px-2.5 rounded-t-md text-text-secondary hover:text-[var(--link)] hover:bg-[var(--primary-pale)] dark:hover:bg-[var(--accent)] data-[state=active]:text-foreground data-[state=active]:font-semibold",
         activeValue === undefined &&
-          (variant === "pill" || variant === "segment"
-            ? "data-[state=active]:bg-primary data-[state=active]:shadow-xs"
-            : variant === "vertical"
-              ? "data-[state=active]:bg-[var(--primary-tint)]"
-              : "data-[state=active]:border-b-2 data-[state=active]:border-primary"),
+        (variant === "pill" || variant === "segment"
+          ? "data-[state=active]:bg-primary data-[state=active]:shadow-xs"
+          : variant === "vertical"
+            ? "data-[state=active]:bg-[var(--primary-tint)]"
+            : "data-[state=active]:border-b-2 data-[state=active]:border-primary"),
         className
       )}
       {...props}
@@ -198,7 +228,7 @@ function TabsContent({
     <TabsPrimitive.Content
       data-slot="tabs-content"
       className={cn(
-        "flex-1 min-w-0 outline-none data-[state=active]:animate-in data-[state=active]:fade-in-0 duration-150 ease-out",
+        "flex-1 min-w-0 outline-none data-[state=active]:ux-mask-reveal",
         className
       )}
       {...props}

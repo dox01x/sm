@@ -7,6 +7,7 @@ import { filterDisplayClasses } from "@/lib/class-normalization";
 import { getDhakaYearMonth } from "@/lib/date-utils";
 import { ROUTE_TERMINOLOGY } from "@/config/terminology";
 import { getAssignedClasses } from "@/lib/api-auth";
+import { getAuthenticatedUserRoleContext } from "@/lib/supabase/user-context";
 import {
     CLASS_COLUMNS,
     SECTION_COLUMNS,
@@ -32,22 +33,27 @@ interface StudentCountRow {
  * are chosen as defaults.
  */
 export default async function AttendancePage() {
-    const supabase = await createServerSupabaseClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const [supabase, ctx] = await Promise.all([
+        createServerSupabaseClient(),
+        getAuthenticatedUserRoleContext(),
+    ]);
+    const role = ctx.profile ? ctx.role : null;
     let assignedClassIds: Set<string> | null = null;
     let assignedSectionKeys: Set<string> | null = null;
+    const canManageStaffAttendance = role === "super_admin" || role === "admin";
 
-    if (user) {
-        const { data: profile } = await supabase
-            .from("profiles")
-            .select("role")
-            .eq("id", user.id)
-            .maybeSingle();
-        if (profile?.role === "class_teacher") {
-            const { data: assigned } = await getAssignedClasses(supabase, user.id);
+    if (role === "class_teacher") {
+        const { data: assigned, error: assignErr } = await getAssignedClasses(supabase, ctx.userId);
+        if (assignErr) {
+            assignedClassIds = new Set();
+            assignedSectionKeys = new Set();
+        } else {
             assignedClassIds = new Set(assigned.map((a) => a.class_id));
             assignedSectionKeys = new Set(assigned.map((a) => `${a.class_id}:${a.section_id}`));
         }
+    } else if (!canManageStaffAttendance) {
+        assignedClassIds = new Set();
+        assignedSectionKeys = new Set();
     }
 
     const [classesRes, sectionsRes, countsRes, schoolBranding] = await Promise.all([
@@ -132,6 +138,7 @@ export default async function AttendancePage() {
             initialClassId={firstPopulatedClass?.id ?? null}
             initialSectionId={firstPopulatedSection?.id ?? null}
             academicYear={academicYear}
+            canManageStaffAttendance={canManageStaffAttendance}
             loadError={errors.length > 0 ? errors.join(" • ") : null}
         />
     );

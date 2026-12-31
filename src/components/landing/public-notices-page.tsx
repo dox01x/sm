@@ -158,7 +158,7 @@ export function PublicNoticesPageClient({
                           {notice.content}
                         </p>
                       </div>
-                      <div className="flex items-center sm:flex-col sm:items-end justify-between gap-2 shrink-0 pt-1">
+                      <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 sm:self-center">
                         <span className="text-[14px] text-text-muted tabular-nums whitespace-nowrap">
                           {formatDhakaDate(notice.created_at)}
                         </span>

@@ -92,6 +92,7 @@ export interface PortalResult {
   total_full_marks?: number | null;
   percentage?: number | null;
   position?: number | null;
+  created_at?: string | null;
   exams?: PortalExam | null;
 }
 
@@ -230,6 +231,34 @@ export interface PortalCalendarEvent {
   description?: string | null;
 }
 
+export interface PortalStudyMaterial {
+  id: string;
+  material_type: "homework" | "syllabus";
+  title: string;
+  description: string;
+  due_date?: string | null;
+  attachment_url?: string | null;
+  created_by_name?: string | null;
+  created_at: string;
+  subjects?: { name?: string } | null;
+}
+
+export interface PortalHifzLog {
+  id: string;
+  log_date: string;
+  track_type: string;
+  para_number?: number | null;
+  surah_name?: string | null;
+  sabaq?: string | null;
+  sabqi?: string | null;
+  amukhta?: string | null;
+  lines_memorized: number;
+  quality_rating: string;
+  completed_paras: number;
+  remarks?: string | null;
+  teachers?: { name?: string } | null;
+}
+
 export interface StudentPortalData {
   student: PortalStudent;
   schoolInfo: PortalSchoolInfo;
@@ -266,6 +295,8 @@ export interface StudentPortalData {
   };
   notices: PortalNotice[];
   calendarEvents?: PortalCalendarEvent[];
+  studyMaterials?: PortalStudyMaterial[];
+  hifzProgress?: PortalHifzLog[];
 }
 
 export type PortalTabId =
@@ -275,6 +306,7 @@ export type PortalTabId =
   | "attendance"
   | "class_routine"
   | "exam_routine"
+  | "study"
   | "notices"
   | "messages";
 

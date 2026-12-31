@@ -5,8 +5,6 @@ import { useDebounce } from "@/lib/hooks/use-debounce";
 import {
   BarChart3,
   Award,
-  Users,
-  CheckCircle2,
   Printer,
   Search,
 } from "lucide-react";
@@ -55,101 +53,48 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
 
   return (
     <div className="space-y-6">
-      {/* Top Statistical Overview Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-border">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">
-                Mean (Average) GPA
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
-                <BarChart3 className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-medium font-mono text-foreground">
-                {distribution.meanGpa.toFixed(2)}
-              </span>
-              <span className="text-xs text-muted-foreground">/ 5.00</span>
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              Median: <strong className="text-foreground">{distribution.medianGpa.toFixed(2)}</strong> &nbsp;|&nbsp; Std Dev: <strong className="text-foreground">&plusmn;{distribution.standardDeviationGpa.toFixed(2)}</strong>
-            </p>
-          </CardContent>
-        </Card>
+      {/* Compact Hairline Statistical Summary */}
+      <div className="rounded-2xl border border-border bg-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-border">
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Mean GPA</p>
+          <p className="kpi-value text-2xl font-mono text-foreground tabular-nums mt-1">
+            {distribution.meanGpa.toFixed(2)}
+            <span className="text-xs font-sans font-normal text-text-muted ml-1">/ 5.00</span>
+          </p>
+          <p className="text-xs text-text-muted mt-1 tabular-nums">
+            Median {distribution.medianGpa.toFixed(2)} · SD &plusmn;{distribution.standardDeviationGpa.toFixed(2)}
+          </p>
+        </div>
 
-        <Card className="border-border">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">
-                Quality Pass Rate
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-[var(--success-bg)] text-[var(--success-text)] flex items-center justify-center">
-                <CheckCircle2 className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-medium font-mono text-[var(--success-text)]">
-                {distribution.qualityPassRate}%
-              </span>
-              <Badge variant="secondary" className="font-semibold text-[13px] bg-[var(--success-bg)] text-[var(--success-text)]">
-                {distribution.qualityPassCount} {distribution.qualityPassCount === 1 ? "Candidate" : "Candidates"}
-              </Badge>
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              Candidates achieving Grade A+, A, or A-
-            </p>
-          </CardContent>
-        </Card>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Quality Pass (A+ to A-)</p>
+          <p className="kpi-value text-2xl font-mono text-[var(--success-text)] tabular-nums mt-1">
+            {distribution.qualityPassRate}%
+          </p>
+          <p className="text-xs text-text-muted mt-1 tabular-nums">
+            {distribution.qualityPassCount} {distribution.qualityPassCount === 1 ? "student" : "students"}
+          </p>
+        </div>
 
-        <Card className="border-border">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">
-                Overall Pass Rate
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-[var(--info-bg)] text-[var(--info-text)] flex items-center justify-center">
-                <Users className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-medium font-mono text-[var(--info-text)]">
-                {distribution.overallPassRate}%
-              </span>
-              <Badge variant="outline" className="font-semibold text-[13px] border-[var(--info-border)] text-[var(--info-text)]">
-                {distribution.overallPassCount} / {distribution.totalAssessed}
-              </Badge>
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              Passing students across grades A+ through D
-            </p>
-          </CardContent>
-        </Card>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Overall Pass Rate</p>
+          <p className="kpi-value text-2xl font-mono text-foreground tabular-nums mt-1">
+            {distribution.overallPassRate}%
+          </p>
+          <p className="text-xs text-text-muted mt-1 tabular-nums">
+            {distribution.overallPassCount} / {distribution.totalAssessed} passed
+          </p>
+        </div>
 
-        <Card className="border-border">
-          <CardContent className="p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-muted-foreground">
-                Golden A+ Distinction
-              </span>
-              <div className="w-7 h-7 rounded-lg bg-[var(--warning-bg)] text-[var(--warning-text)] flex items-center justify-center">
-                <Award className="w-4 h-4" />
-              </div>
-            </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              <span className="kpi-value text-2xl font-medium font-mono text-[var(--warning-text)]">
-                {distribution.goldenAplusCount}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {distribution.goldenAplusCount === 1 ? "Student" : "Students"}
-              </span>
-            </div>
-            <p className="text-[13px] text-muted-foreground mt-1">
-              A+ in every main subject without optional bonus
-            </p>
-          </CardContent>
-        </Card>
+        <div className="p-4 sm:p-5">
+          <p className="text-[13px] font-medium text-text-muted">Golden A+</p>
+          <p className="kpi-value text-2xl font-mono text-foreground tabular-nums mt-1">
+            {distribution.goldenAplusCount}
+          </p>
+          <p className="text-xs text-text-muted mt-1">
+            A+ in every main subject
+          </p>
+        </div>
       </div>
 
       {/* Grade Tier Distribution Table with Visual Progress */}
@@ -191,7 +136,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                   return (
                     <TableRow key={tier.grade} className="hover:bg-surface-hover transition-colors">
                       <TableCell className="font-semibold">
-                        <Badge variant={isFail ?"destructive" : isHigh ?"default" :"secondary"} className="px-2 py-0.5" >
+                        <Badge variant={isFail ? "destructive" : isHigh ? "default" : "secondary"} className="px-2 py-0.5" >
                           {tier.grade}
                         </Badge>
                       </TableCell>
@@ -211,24 +156,23 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                       <TableCell>
                         <div className="w-full bg-surface-sunken rounded-full h-2.5 overflow-hidden">
                           <div
-                            className={`h-full rounded-full transition-[width] ${
-                              isFail
-                                ?"bg-[var(--danger)]"
-                                : isHigh
-                                ?"bg-[var(--success)]"
+                            className={`h-full rounded-full transition-[width] ${isFail
+                              ? "bg-[var(--danger)]"
+                              : isHigh
+                                ? "bg-[var(--success)]"
                                 : "bg-primary"
-                            }`}
+                              }`}
                             style={{ width: `${Math.min(100, Math.max(tier.percentage, tier.count > 0 ? 3 : 0))}%` }}
                           />
                         </div>
                       </TableCell>
                       <TableCell className="text-right pr-4">
                         <Button variant="ghost" size="sm" disabled={tier.count === 0} onClick={() => {
- setSelectedTier(tier);
- setTierSearchQuery("");
- }}
- className="h-7 px-2 hover:bg-surface-hover"
- >
+                          setSelectedTier(tier);
+                          setTierSearchQuery("");
+                        }}
+                          className="h-7 px-2 hover:bg-surface-hover"
+                        >
                           Inspect ({tier.count})
                         </Button>
                       </TableCell>
@@ -295,7 +239,7 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
 
       {/* Grade Tier Inspection Dialog */}
       <Dialog open={Boolean(selectedTier)} onOpenChange={(open) => !open && setSelectedTier(null)}>
-        <DialogContent className="max-w-4xl lg:max-w-5xl max-h-[85vh] flex flex-col p-0 overflow-hidden">
+        <DialogContent className="max-w-4xl lg:max-w-5xl max-h-[85dvh] flex flex-col p-0 gap-0 overflow-hidden">
           <DialogHeader className="p-4 sm:p-5 border-b border-border bg-surface-sunken">
             <div className="flex items-center justify-between pr-8">
               <div>
@@ -304,8 +248,8 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
                     Grade {selectedTier?.grade}
                   </Badge>
                   <span>
-                    Student Roster ({selectedTier?.count}{" "}
-                    {selectedTier?.count === 1 ? "Student" : "Students"})
+                    Student roster ({selectedTier?.count}{" "}
+                    {selectedTier?.count === 1 ? "student" : "students"})
                   </span>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-muted-foreground mt-1">
@@ -315,10 +259,13 @@ export function GpaDistributionTab({ distribution, onPrint }: GpaDistributionTab
             </div>
 
             <div className="relative mt-3">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
-              <Input placeholder="Search by student name, roll, or section..." value={tierSearchQuery} onChange={(e) => setTierSearchQuery(e.target.value)}
- className="pl-8 h-8"
- />
+              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search by student name, roll, or section"
+                value={tierSearchQuery}
+                onChange={(e) => setTierSearchQuery(e.target.value)}
+                className="pl-9 h-10 sm:h-9"
+              />
             </div>
           </DialogHeader>
 

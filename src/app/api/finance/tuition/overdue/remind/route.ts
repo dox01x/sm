@@ -84,12 +84,15 @@ export async function POST(req: NextRequest) {
         const todayBD = getBangladeshLocalDateString();
         const cooldownSet = new Set<string>();
         try {
-            const { data: sentToday } = await (supabase as unknown as {
+            const { data: sentToday, error: cooldownErr } = await (supabase as unknown as {
                 from: (t: string) => {
                     select: (c: string) => {
                         eq: (c: string, v: string) => {
                             eq: (c: string, v: string) => {
-                                in: (c: string, v: string[]) => Promise<{ data: Array<{ student_id: string }> | null }>;
+                                in: (c: string, v: string[]) => Promise<{
+                                    data: Array<{ student_id: string }> | null;
+                                    error: { code?: string; message?: string } | null;
+                                }>;
                             };
                         };
                     };
@@ -101,11 +104,31 @@ export async function POST(req: NextRequest) {
                 .eq("sent_date", todayBD)
                 .in("student_id", studentIds);
 
+            if (cooldownErr) {
+                const isMissingTable =
+                    cooldownErr.code === "42P01" ||
+                    cooldownErr.code === "PGRST205" ||
+                    String(cooldownErr.message || "").includes("sms_logs");
+                if (!isMissingTable && process.env.NODE_ENV === "production") {
+                    console.error("[OverdueRemind] sms_logs cooldown query failed:", cooldownErr);
+                    return NextResponse.json(
+                        { success: false, error: "Unable to verify SMS reminder cooldown right now. Please try again." },
+                        { status: 503 }
+                    );
+                }
+            }
+
             for (const row of sentToday || []) {
                 if (row.student_id) cooldownSet.add(row.student_id);
             }
-        } catch {
-            // sms_logs may not exist prior to migration
+        } catch (err) {
+            if (process.env.NODE_ENV === "production") {
+                console.error("[OverdueRemind] sms_logs cooldown exception:", err);
+                return NextResponse.json(
+                    { success: false, error: "Unable to verify SMS reminder cooldown right now. Please try again." },
+                    { status: 503 }
+                );
+            }
         }
 
         const { data: schoolInfo } = await supabase

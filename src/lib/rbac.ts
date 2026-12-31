@@ -4,7 +4,13 @@
 
 import { ROLE_TERMINOLOGY } from "@/config/terminology";
 
-export type UserRole = "super_admin" | "admin" | "exam_controller" | "accountant" | "class_teacher";
+export type UserRole =
+  | "super_admin"
+  | "admin"
+  | "exam_controller"
+  | "accountant"
+  | "class_teacher"
+  | "subject_teacher";
 
 export const ROLE_LABELS_EN: Record<UserRole, string> = { ...ROLE_TERMINOLOGY };
 
@@ -14,6 +20,7 @@ export const ROLE_COLORS: Record<UserRole, string> = {
   exam_controller: "bg-muted text-foreground font-medium border-border",
   accountant: "bg-muted text-foreground font-medium border-border",
   class_teacher: "bg-muted text-foreground font-medium border-border",
+  subject_teacher: "bg-muted text-foreground font-medium border-border",
 };
 
 /**
@@ -22,8 +29,9 @@ export const ROLE_COLORS: Record<UserRole, string> = {
  * More specific routes are checked first (longest match wins).
  */
 const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
-  // User management — super_admin only
+  // User management & database backups — super_admin only
   { path: "/settings/users", roles: ["super_admin"] },
+  { path: "/settings/backup", roles: ["super_admin"] },
 
   // Settings & Permissions — admin+
   { path: "/settings", roles: ["super_admin", "admin"] },
@@ -31,45 +39,55 @@ const ROUTE_ACCESS: { path: string; roles: UserRole[] }[] = [
   // Finance — admin + accountant
   { path: "/finance", roles: ["super_admin", "admin", "accountant"] },
 
-  // Examination & Marks — admin + exam_controller + class_teacher (marks only)
-  { path: "/marks", roles: ["super_admin", "admin", "exam_controller", "class_teacher"] },
+  // Examination & Marks — admin + exam_controller + class_teacher + subject_teacher
+  { path: "/marks", roles: ["super_admin", "admin", "exam_controller", "class_teacher", "subject_teacher"] },
   { path: "/exams", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/admit-cards", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
-  { path: "/results", roles: ["super_admin", "admin", "exam_controller"] },
+  { path: "/results/publish", roles: ["super_admin", "admin", "exam_controller"] },
+  { path: "/results", roles: ["super_admin", "admin", "exam_controller", "class_teacher", "subject_teacher"] },
 
   // Academic & Reports
+  { path: "/students/admissions", roles: ["super_admin", "admin"] },
   { path: "/students", roles: ["super_admin", "admin", "class_teacher"] },
   { path: "/classes", roles: ["super_admin", "admin", "exam_controller"] },
   { path: "/subjects", roles: ["super_admin", "admin", "exam_controller"] },
-  { path: "/reports/results", roles: ["super_admin", "admin", "exam_controller"] },
+  { path: "/reports/results", roles: ["super_admin", "admin", "exam_controller", "class_teacher"] },
   { path: "/reports/students", roles: ["super_admin", "admin"] },
-  { path: "/reports", roles: ["super_admin", "admin", "exam_controller", "accountant"] },
+  { path: "/reports", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
 
   // Administration
   { path: "/teachers", roles: ["super_admin", "admin"] },
-  { path: "/courses", roles: ["super_admin", "admin", "class_teacher"] },
+  { path: "/courses", roles: ["super_admin", "admin", "class_teacher", "subject_teacher"] },
+  { path: "/hifz", roles: ["super_admin", "admin", "class_teacher", "subject_teacher"] },
+  { path: "/homework", roles: ["super_admin", "admin", "class_teacher", "subject_teacher"] },
   { path: "/certificates", roles: ["super_admin", "admin", "exam_controller"] },
-  { path: "/administration/calendar", roles: ["super_admin", "admin", "exam_controller", "class_teacher", "accountant"] },
-  { path: "/administration/messages", roles: ["super_admin", "admin", "accountant", "exam_controller", "class_teacher"] },
+  { path: "/administration/calendar", roles: ["super_admin", "admin", "exam_controller", "class_teacher", "subject_teacher", "accountant"] },
+  { path: "/administration/messages", roles: ["super_admin", "admin", "accountant", "exam_controller", "class_teacher", "subject_teacher"] },
   { path: "/administration", roles: ["super_admin", "admin"] },
   { path: "/administration/teachers-rooms", roles: ["super_admin", "admin"] },
   { path: "/administration/staff", roles: ["super_admin", "admin"] },
-  { path: "/administration/routine", roles: ["super_admin", "admin"] },
-  { path: "/administration/exam-schedule", roles: ["super_admin", "admin", "exam_controller"] },
-  { path: "/administration/notice", roles: ["super_admin", "admin"] },
-  { path: "/administration/teacher-shift", roles: ["super_admin", "admin"] },
+  { path: "/administration/routine/settings", roles: ["super_admin", "admin"] },
+  { path: "/administration/routine", roles: ["super_admin", "admin", "class_teacher", "subject_teacher"] },
+  { path: "/administration/exam-schedule", roles: ["super_admin", "admin", "exam_controller", "class_teacher", "subject_teacher"] },
+  { path: "/administration/notice", roles: ["super_admin", "admin", "class_teacher", "subject_teacher"] },
+  { path: "/administration/leaves", roles: ["super_admin", "admin", "class_teacher", "subject_teacher"] },
+  { path: "/hostel", roles: ["super_admin", "admin", "accountant"] },
+  { path: "/transport", roles: ["super_admin", "admin", "accountant"] },
+  { path: "/library", roles: ["super_admin", "admin", "class_teacher"] },
+  { path: "/inventory", roles: ["super_admin", "admin", "accountant"] },
+  { path: "/administration/discipline-health", roles: ["super_admin", "admin", "class_teacher"] },
   { path: "/attendance", roles: ["super_admin", "admin", "class_teacher"] },
   { path: "/promotion", roles: ["super_admin", "admin"] },
   { path: "/settings/activity-log", roles: ["super_admin", "admin"] },
 
   // Dashboard & account self-service — everyone
-  { path: "/dashboard", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
-  { path: "/reset-password", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"] },
+  { path: "/dashboard", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher", "subject_teacher"] },
+  { path: "/reset-password", roles: ["super_admin", "admin", "exam_controller", "accountant", "class_teacher", "subject_teacher"] },
 ];
 
 // User management is reserved for super_admin, even though admins bypass the
 // rest of the route matrix (the matching API routes/actions enforce this too).
-const SUPER_ADMIN_ONLY_PREFIXES = ["/settings/users"];
+const SUPER_ADMIN_ONLY_PREFIXES = ["/settings/users", "/settings/backup"];
 
 /**
  * Check if a role can access a given pathname.
@@ -113,7 +131,14 @@ export function isNavItemVisible(role: UserRole | null | undefined, href: string
 /**
  * All valid system roles for validation
  */
-export const ALL_ROLES: UserRole[] = ["super_admin", "admin", "exam_controller", "accountant", "class_teacher"];
+export const ALL_ROLES: UserRole[] = [
+  "super_admin",
+  "admin",
+  "exam_controller",
+  "accountant",
+  "class_teacher",
+  "subject_teacher",
+];
 
 export const LOCKED_SYSTEM_ROLES: readonly string[] = ["super_admin", "admin", "pending"];
 

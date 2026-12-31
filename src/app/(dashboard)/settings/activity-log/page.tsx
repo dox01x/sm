@@ -160,7 +160,6 @@ export default function ActivityLogPage() {
       <PageHeader
         icon={History}
         title={ROUTE_TERMINOLOGY["/settings/activity-log"].title}
-        subtitle="Rolling 3-month audit log tracking administrative actions, approvals, and financial changes."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" variant="outline" onClick={handleExportCsv} className="gap-1.5 min-h-11 sm:min-h-0">
@@ -269,14 +268,16 @@ export default function ActivityLogPage() {
                     </TableCell>
                     <TableCell>
                       <p className="text-sm font-medium text-foreground">{r.actor_name || "System"}</p>
-                      <Badge variant="outline" className="text-xs mt-0.5 capitalize">
-                        {(r.actor_role || "system").replace(/_/g, " ")}
-                      </Badge>
+                      {(r.actor_role && r.actor_role !== "system") && (
+                        <Badge variant="outline" className="text-xs mt-0.5 capitalize">
+                          {r.actor_role.replace(/_/g, " ")}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                        <Badge variant="secondary" className="text-xs">
-                          {r.action}
+                        <Badge variant="secondary" className="text-xs capitalize">
+                          {r.action.toLowerCase().replace(/_/g, " ")}
                         </Badge>
                         {r.module && (
                           <span className="text-xs font-medium text-text-muted capitalize">
@@ -284,10 +285,13 @@ export default function ActivityLogPage() {
                           </span>
                         )}
                         {r.target_table && (
-                          <span className="text-xs text-text-muted">· {r.target_table}</span>
+                          <span className="text-xs text-text-muted capitalize">
+                            {r.module ? "· " : ""}
+                            {r.target_table.replace(/_/g, " ")}
+                          </span>
                         )}
                       </div>
-                      <p className="text-sm text-foreground">{r.summary || "No summary recorded."}</p>
+                      {r.summary && <p className="text-sm text-foreground">{r.summary}</p>}
                     </TableCell>
                   </TableRow>
                 ))

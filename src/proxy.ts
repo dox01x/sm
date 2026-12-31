@@ -47,6 +47,12 @@ const PROTECTED_PREFIXES = [
   "/certificates",
   "/courses",
   "/promotion",
+  "/hostel",
+  "/hifz",
+  "/transport",
+  "/homework",
+  "/library",
+  "/inventory",
 ];
 
 function isPublicNonStaffPath(pathname: string): boolean {
@@ -166,10 +172,14 @@ export async function proxy(request: NextRequest) {
         try {
           const { data: profile } = await supabase
             .from("profiles")
-            .select("role")
+            .select("role, status")
             .eq("id", user.id)
             .maybeSingle();
-          const loginRole = profile?.role as UserRole | undefined;
+          const profileRec = profile as { role?: string; status?: string | null } | null;
+          const loginRole =
+            profileRec && profileRec.status !== "inactive"
+              ? (profileRec.role as UserRole | undefined)
+              : undefined;
           if (loginRole && canAccessRoute(loginRole, "/dashboard")) {
             return redirectWithCookies(request, supabaseResponse, "/dashboard");
           }
@@ -190,15 +200,50 @@ export async function proxy(request: NextRequest) {
       let profileUpdatedAt = "";
 
       try {
-        const { data: profile, error: profileError } = await supabase
+        const dbDyn = supabase as unknown as {
+          from: (t: string) => {
+            select: (c: string) => {
+              eq: (col: string, val: string) => {
+                maybeSingle: () => Promise<{
+                  data: {
+                    id?: string;
+                    role?: string;
+                    full_name?: string | null;
+                    updated_at?: string | null;
+                    status?: string | null;
+                  } | null;
+                  error: { code?: string; message?: string } | null;
+                }>;
+              };
+            };
+          };
+        };
+        let { data: profile, error: profileError } = await dbDyn
           .from("profiles")
-          .select("id, role, full_name, updated_at")
+          .select("id, role, full_name, updated_at, status")
           .eq("id", user.id)
           .maybeSingle();
+        if (
+          profileError &&
+          (profileError.code === "42703" ||
+            profileError.code === "PGRST204" ||
+            (profileError.message ?? "").toLowerCase().includes("status"))
+        ) {
+          const fallback = await dbDyn
+            .from("profiles")
+            .select("id, role, full_name, updated_at")
+            .eq("id", user.id)
+            .maybeSingle();
+          profile = fallback.data;
+          profileError = fallback.error;
+        }
         if (profileError) {
           console.error("Proxy profile lookup error:", profileError);
         }
-        if (profile && isValidRole(profile.role)) {
+        if (profile && profile.status === "inactive") {
+          return redirectWithCookies(request, supabaseResponse, "/login?reason=access_denied");
+        }
+        if (profile && profile.role && isValidRole(profile.role)) {
           role = profile.role;
           profileFullName = profile.full_name || "";
           profileUpdatedAt = profile.updated_at || "";

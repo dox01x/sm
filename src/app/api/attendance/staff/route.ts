@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { getBangladeshLocalDateString } from "@/lib/finance-utils";
+import { sortByEnglishName } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -33,12 +34,52 @@ export async function GET(req: Request) {
   if (auth instanceof NextResponse) return auth;
 
   const url = new URL(req.url);
+  const monthParam = url.searchParams.get("month")?.trim();
+  const db = auth.supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  if (monthParam) {
+    if (!/^\d{4}-\d{2}$/.test(monthParam)) {
+      return NextResponse.json({ error: "Valid YYYY-MM month is required" }, { status: 400 });
+    }
+    const [y, m] = monthParam.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const startDate = `${monthParam}-01`;
+    const endDate = `${monthParam}-${String(lastDay).padStart(2, "0")}`;
+
+    const [teachersRes, staffsRes, attRes] = await Promise.all([
+      db.from("teachers").select("id, name, designation, phone").order("name"),
+      db.from("staffs").select("id, name, designation, phone").order("name"),
+      db
+        .from("staff_attendance_records")
+        .select("*")
+        .gte("att_date", startDate)
+        .lte("att_date", endDate)
+        .order("att_date", { ascending: true }),
+    ]);
+
+    const firstErr = teachersRes.error || staffsRes.error || attRes.error;
+    if (firstErr) {
+      return NextResponse.json(
+        { error: sanitizeApiError(firstErr, "Failed to load monthly staff attendance") },
+        { status: 500 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      month: monthParam,
+      daysInMonth: lastDay,
+      teachers: sortByEnglishName((teachersRes.data ?? []) as Array<{ id: string; name: string; designation?: string | null; phone?: string | null }>),
+      staffs: sortByEnglishName((staffsRes.data ?? []) as Array<{ id: string; name: string; designation?: string | null; phone?: string | null }>),
+      records: attRes.data ?? [],
+    });
+  }
+
   const attDate = (url.searchParams.get("date") || getBangladeshLocalDateString()).trim();
   if (!isValidCalendarDate(attDate)) {
     return NextResponse.json({ error: "Valid YYYY-MM-DD date is required" }, { status: 400 });
   }
 
-  const db = auth.supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
   const [teachersRes, staffsRes, attRes] = await Promise.all([
     db.from("teachers").select("id, name, designation, phone").order("name"),
     db.from("staffs").select("id, name, designation, phone").order("name"),
@@ -56,8 +97,8 @@ export async function GET(req: Request) {
   return NextResponse.json({
     success: true,
     date: attDate,
-    teachers: teachersRes.data ?? [],
-    staffs: staffsRes.data ?? [],
+    teachers: sortByEnglishName((teachersRes.data ?? []) as Array<{ id: string; name: string; designation?: string | null; phone?: string | null }>),
+    staffs: sortByEnglishName((staffsRes.data ?? []) as Array<{ id: string; name: string; designation?: string | null; phone?: string | null }>),
     records: attRes.data ?? [],
   });
 }

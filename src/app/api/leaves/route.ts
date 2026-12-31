@@ -33,10 +33,14 @@ const leaveActionSchema = z.object({
 });
 
 export async function GET() {
-  const auth = await requireRole(["super_admin", "admin", "class_teacher"]);
+  const auth = await requireRole(["super_admin", "admin", "class_teacher", "subject_teacher"]);
   if (auth instanceof NextResponse) return auth;
 
   const db = auth.supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  if (auth.role === "subject_teacher") {
+    return NextResponse.json({ success: true, leaves: [] });
+  }
 
   if (auth.role === "class_teacher") {
     const { data: assigned, error: assignErr } = await getAssignedClasses(auth.supabase, auth.user.id);
@@ -97,8 +101,15 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
-  const auth = await requireRole(["super_admin", "admin", "class_teacher"]);
+  const auth = await requireRole(["super_admin", "admin", "class_teacher", "subject_teacher"]);
   if (auth instanceof NextResponse) return auth;
+
+  if (auth.role === "subject_teacher") {
+    return NextResponse.json(
+      { error: "Subject teachers should submit leave requests through administration office." },
+      { status: 403 }
+    );
+  }
 
   const parsed = leaveCreateSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

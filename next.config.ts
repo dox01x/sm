@@ -36,7 +36,7 @@ const nextConfig: NextConfig = {
     const devHmrDirective = isDev ? ` ${["'unsafe", "eval'"].join("-")}` : "";
     const scriptSrc = `'self'${devHmrDirective} 'unsafe-inline' https://challenges.cloudflare.com`;
     const rawSupabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-    let connectSrc = "'self' https: https://challenges.cloudflare.com";
+    let connectSrc = "'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com";
     if (rawSupabaseUrl) {
       try {
         const parsedUrl = new URL(rawSupabaseUrl);

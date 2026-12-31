@@ -3,6 +3,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { z } from "zod";
 import { getAssignedClasses, requireRole, sanitizeApiError } from "@/lib/api-auth";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
+import { compareStudentRoll } from "@/lib/class-normalization";
 import { isUuid } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -67,9 +68,11 @@ export async function GET(req: Request) {
     );
   }
 
-  const scopedStudents = (studentsRes.data ?? []).filter(
-    (s) => !allowedSectionIds || (s.section_id && allowedSectionIds.has(s.section_id))
-  );
+  const scopedStudents = (studentsRes.data ?? [])
+    .filter(
+      (s) => !allowedSectionIds || (s.section_id && allowedSectionIds.has(s.section_id))
+    )
+    .sort((a, b) => compareStudentRoll(a.roll, b.roll));
   const optionalSubjects = ((subjectsRes.data ?? []) as Array<{ id: string; name: string; is_optional?: boolean }>).filter(
     (s) => s.is_optional !== false
   );

@@ -6,6 +6,7 @@ import type { GlobalSearchHit } from "@/lib/global-search-types";
 import { checkDistributedRateLimit } from "@/lib/rate-limit";
 import { cleanSearchQuery, buildLikePattern } from "@/lib/search-utils";
 import { sortByEnglishName } from "@/lib/utils";
+import { compareStudentRoll } from "@/lib/class-normalization";
 
 export const dynamic = "force-dynamic";
 
@@ -157,7 +158,13 @@ export async function GET(request: NextRequest) {
                     ? supabase.from("exams").select("id, name, exam_type").ilike("name", pat).limit(6)
                     : Promise.resolve(emptyResult),
                 canNotices
-                    ? supabase.from("notices").select("id, title").ilike("title", pat).limit(6)
+                    ? (() => {
+                          let q = supabase.from("notices").select("id, title").ilike("title", pat).limit(6);
+                          if (role !== "super_admin" && role !== "admin") {
+                              q = q.eq("is_published", true);
+                          }
+                          return q;
+                      })()
                     : Promise.resolve(emptyResult),
             ]);
 
@@ -183,7 +190,7 @@ export async function GET(request: NextRequest) {
             (b.roll || "").toLowerCase() === cleanedLower ||
             (b.student_id || "").toLowerCase() === cleanedLower;
         if (aExact !== bExact) return aExact ? -1 : 1;
-        return a.name.localeCompare(b.name);
+        return compareStudentRoll(a.roll, b.roll) || a.name.localeCompare(b.name);
     });
     const resolveStudentHref = (studentId: string): string | null => {
         const encoded = encodeURIComponent(studentId);

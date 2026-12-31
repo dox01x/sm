@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowLeft, GraduationCap, Printer, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PageHeader } from "@/components/layout/page-header";
 import {
   Select,
   SelectContent,
@@ -1005,16 +1006,17 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
 
   return (
     <div className="space-y-6 w-full max-w-full min-w-0">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-border no-print">
-        <div>
-          <h1 className="gw-display text-[28px] sm:text-[34px] leading-[1.1] text-foreground">Official academic transcript</h1>
-          {activeCohort && (
-            <p className="text-[14px] text-text-muted mt-1.5">
-              {activeCohort.examName} ({activeCohort.academicYear})
-            </p>
-          )}
-        </div>
-        <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto">
+      <PageHeader
+        className="no-print"
+        title="Official academic transcript"
+        subtitle={
+          activeCohort
+            ? `${activeCohort.examName} (${activeCohort.academicYear})`
+            : undefined
+        }
+        actionsClassName="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 w-full sm:w-auto"
+        actions={
+          <>
           {availableCohorts.length > 1 && (
             <div className="col-span-2 sm:w-auto">
               <Select value={effectiveCohortKey} onValueChange={setSelectedCohortKey}>
@@ -1044,11 +1046,13 @@ function ResultDetailContent({ resultId }: { resultId: string }) {
                   : "/results"
               }
             >
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> All results
+              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              <span>All results</span>
             </Link>
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {boardSummary && (
         <div className="max-w-3xl mx-auto flex items-center gap-2.5 p-3 rounded-2xl bg-[var(--success-bg)] border border-[var(--success-border)] text-[var(--success-text)] text-xs no-print">

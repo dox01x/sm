@@ -29,13 +29,9 @@ import type { FeeDetailItem, TuitionReceiptData } from "@/types/finance";
 import {
   Banknote,
   RotateCcw,
-  CheckCircle2,
   AlertCircle,
-  Clock,
   RefreshCw,
   PlusCircle,
-  Receipt,
-  FileText,
   Loader2,
   Printer,
   ChevronLeft,
@@ -113,14 +109,14 @@ interface RawTuitionPaymentRow {
   note?: string | null;
   collected_by?: string | null;
   students?:
-    | {
-        name?: string | null;
-        roll?: string | null;
-        student_id?: string | null;
-        classes?: { name?: string | null } | null;
-        sections?: { name?: string | null } | null;
-      }
-    | null;
+  | {
+    name?: string | null;
+    roll?: string | null;
+    student_id?: string | null;
+    classes?: { name?: string | null } | null;
+    sections?: { name?: string | null } | null;
+  }
+  | null;
 }
 
 interface FinanceSummaryRpcPayload {
@@ -230,6 +226,13 @@ export default function PaymentsPage() {
   const [paymentToVoid, setPaymentToVoid] = useState<PaymentHistoryItem | null>(null);
   const [voidReason, setVoidReason] = useState("");
   const [voiding, setVoiding] = useState(false);
+
+  // Refund Dialog State
+  const [refundDialogOpen, setRefundDialogOpen] = useState(false);
+  const [paymentToRefund, setPaymentToRefund] = useState<PaymentHistoryItem | null>(null);
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundReason, setRefundReason] = useState("");
+  const [refunding, setRefunding] = useState(false);
 
   // Reconciliation Scan State
   const [reconciling, setReconciling] = useState(false);
@@ -443,6 +446,74 @@ export default function PaymentsPage() {
     setVoidDialogOpen(true);
   }, []);
 
+  const handleOpenRefundDialog = useCallback((payment: PaymentHistoryItem) => {
+    setPaymentToRefund(payment);
+    setRefundAmount(String(payment.amount_paid || ""));
+    setRefundReason("");
+    setRefundDialogOpen(true);
+  }, []);
+
+  const handleConfirmRefund = async () => {
+    if (!paymentToRefund) return;
+    const numericAmount = roundCurrency(Number(refundAmount));
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      toast.error("Enter a valid positive refund amount.");
+      return;
+    }
+    if (numericAmount > Number(paymentToRefund.amount_paid || 0)) {
+      toast.error("Refund amount cannot exceed the paid amount.");
+      return;
+    }
+    if (refundReason.trim().length < 3) {
+      toast.error("Please provide a refund reason (minimum 3 characters).");
+      return;
+    }
+
+    setRefunding(true);
+    try {
+      const idempotencyKey =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `ref-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
+      const res = await fetch("/api/finance/payment/refund", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: JSON.stringify({
+          tuition_payment_id: paymentToRefund.id,
+          amount: numericAmount,
+          reason: refundReason.trim(),
+        }),
+      });
+      let result: { success?: boolean; message?: string; error?: string } = {};
+      try {
+        result = (await res.json()) as {
+          success?: boolean;
+          message?: string;
+          error?: string;
+        };
+      } catch {
+        result = { success: false, error: `Server returned status ${res.status}` };
+      }
+
+      if (res.ok && result.success) {
+        toast.success(result.message || "Refund processed successfully.");
+        setRefundDialogOpen(false);
+        setPaymentToRefund(null);
+        void loadData(page, { refreshStats: true });
+      } else {
+        toast.error(result.error || `Refund failed (${res.status}).`);
+      }
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Network error occurred.");
+    } finally {
+      setRefunding(false);
+    }
+  };
+
   const handleConfirmVoid = async () => {
     if (!paymentToVoid || !voidReason.trim() || voidReason.trim().length < 3) {
       toast.error("Please provide a reason for voiding (minimum 3 characters).");
@@ -555,71 +626,31 @@ export default function PaymentsPage() {
         }
       />
 
-      {/* Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <Card className="p-4 border-border bg-card">
-          <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2 rounded-md bg-surface-sunken text-foreground">
-              <CheckCircle2 size={18} strokeWidth={1.8} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                Total Collected
-              </p>
-              <p className="kpi-value text-base sm:text-lg font-medium font-mono tabular-nums text-foreground mt-0.5">
-                {formatTaka(stats.totalCollected)}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="p-4 border-border bg-card">
-          <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2 rounded-md bg-surface-sunken text-foreground">
-              <Receipt size={18} strokeWidth={1.8} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                Successful Receipts
-              </p>
-              <p className="kpi-value text-base sm:text-lg font-medium font-mono tabular-nums text-foreground mt-0.5">
-                {stats.totalCompletedCount.toLocaleString()}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="p-4 border-border bg-card">
-          <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2 rounded-md bg-surface-sunken text-foreground">
-              <Clock size={18} strokeWidth={1.8} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                Pending Orders
-              </p>
-              <p className="kpi-value text-base sm:text-lg font-medium font-mono tabular-nums text-foreground mt-0.5">
-                {stats.totalPendingCount.toLocaleString()}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="p-4 border-border bg-card">
-          <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2 rounded-md bg-surface-sunken text-foreground">
-              <RotateCcw size={18} strokeWidth={1.8} />
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium">
-                Voided
-              </p>
-              <p className="kpi-value text-base sm:text-lg font-medium font-mono tabular-nums text-foreground mt-0.5">
-                {stats.totalVoidCount.toLocaleString()}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Inline Summary */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-text-secondary tabular-nums px-0.5">
+        <span>
+          Collected: <strong className="font-semibold font-mono text-foreground">{formatTaka(stats.totalCollected)}</strong>
+        </span>
+        <span aria-hidden="true" className="text-text-muted">·</span>
+        <span>
+          <strong className="font-semibold text-foreground">{stats.totalCompletedCount.toLocaleString()}</strong> {stats.totalCompletedCount === 1 ? "receipt" : "receipts"}
+        </span>
+        {stats.totalPendingCount > 0 && (
+          <>
+            <span aria-hidden="true" className="text-text-muted">·</span>
+            <span>
+              <strong className="font-semibold text-foreground">{stats.totalPendingCount.toLocaleString()}</strong> pending
+            </span>
+          </>
+        )}
+        {stats.totalVoidCount > 0 && (
+          <>
+            <span aria-hidden="true" className="text-text-muted">·</span>
+            <span>
+              <strong className="font-semibold text-foreground">{stats.totalVoidCount.toLocaleString()}</strong> voided
+            </span>
+          </>
+        )}
       </div>
 
       {/* Unsettled Orders Banner (if any) */}
@@ -628,14 +659,9 @@ export default function PaymentsPage() {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
             <div className="flex items-center gap-2.5">
               <AlertCircle className="w-5 h-5 text-warning shrink-0" />
-              <div>
-                <h2 className="font-semibold text-[15px] text-[var(--warning-text)]">
-                  {unsettledOrders.length} online payments need checking
-                </h2>
-                <p className="text-xs text-[var(--warning-text)]/80">
-                  Check pending payments with the payment provider.
-                </p>
-              </div>
+              <h2 className="font-semibold text-[15px] text-[var(--warning-text)]">
+                {unsettledOrders.length} online payments need checking
+              </h2>
             </div>
             <Button
               size="sm"
@@ -651,21 +677,22 @@ export default function PaymentsPage() {
       )}
 
       {/* Payment History Section */}
-      <Card className="border-border bg-card">
-        <CardHeader className="p-5 pb-3 flex flex-row items-center justify-between gap-2">
-          <CardTitle className="text-base font-semibold flex items-center gap-2">
-            <FileText className="w-4 h-4 text-primary" />
-            Payment History &amp; Receipts
+      <Card className="border-border bg-card overflow-hidden">
+        <CardHeader className="p-5 pb-3.5 border-b border-border flex flex-row items-center justify-between gap-2">
+          <CardTitle className="text-base font-semibold">
+            Receipts
           </CardTitle>
           {totalPaymentsCount > 0 && (
             <span className="text-xs font-mono text-muted-foreground tabular-nums">
-              {totalPaymentsCount.toLocaleString()} total records
+              {totalPaymentsCount.toLocaleString()} {totalPaymentsCount === 1 ? "record" : "records"}
             </span>
           )}
         </CardHeader>
-        <CardContent className="p-5 pt-0 space-y-4">
+        <CardContent className="p-0">
           {loading ? (
-            <TableSkeleton rows={6} columns={5} />
+            <div className="p-5">
+              <TableSkeleton rows={6} columns={5} />
+            </div>
           ) : loadError ? (
             <div className="py-12 px-4 text-center space-y-3">
               <AlertCircle className="w-8 h-8 mx-auto text-[var(--danger-text)] opacity-80" />
@@ -690,11 +717,12 @@ export default function PaymentsPage() {
                 payments={payments}
                 onViewReceipt={handleViewReceipt}
                 onVoidPayment={handleOpenVoidDialog}
+                onRefundPayment={handleOpenRefundDialog}
               />
 
               {/* Server-Side Pagination Controls */}
               {totalPaymentsCount > PAGE_SIZE && (
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-border">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-5 py-3.5 border-t border-border">
                   <p className="text-xs text-muted-foreground font-medium tabular-nums">
                     Showing {rangeStart}–{rangeEnd} of{" "}
                     {totalPaymentsCount.toLocaleString()} receipts · Page {page}{" "}
@@ -750,11 +778,10 @@ export default function PaymentsPage() {
                     key={opt.id}
                     type="button"
                     onClick={() => setReceiptFormat(opt.id)}
-                    className={`px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors cursor-pointer ${
-                      receiptFormat === opt.id
-                        ?"bg-card text-foreground border border-border font-semibold"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
+                    className={`px-2.5 py-1.5 text-xs font-medium rounded-sm transition-colors cursor-pointer ${receiptFormat === opt.id
+                      ? "bg-card text-foreground border border-border font-semibold"
+                      : "text-muted-foreground hover:text-foreground"
+                      }`}
                   >
                     {opt.label}
                   </button>
@@ -832,6 +859,81 @@ export default function PaymentsPage() {
                 <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
               ) : null}
               Confirm Void
+            </Button>
+          </CredenzaFooter>
+        </CredenzaContent>
+      </Credenza>
+
+      {/* Online / Counter Payment Refund Dialog */}
+      <Credenza open={refundDialogOpen} onOpenChange={setRefundDialogOpen}>
+        <CredenzaContent className="max-w-md border-border">
+          <CredenzaHeader>
+            <CredenzaTitle className="text-lg font-semibold text-foreground">
+              Process Payment Refund
+            </CredenzaTitle>
+            <CredenzaDescription className="text-sm text-muted-foreground">
+              Receipt No: {paymentToRefund?.receipt_number} · Paid:{" "}
+              {formatTaka(paymentToRefund?.amount_paid)} via{" "}
+              {(paymentToRefund?.payment_method || "cash").replace(/_/g, " ")}
+            </CredenzaDescription>
+          </CredenzaHeader>
+
+          <div className="space-y-4 my-2 px-4 sm:px-0">
+            <div className="space-y-1.5">
+              <Label htmlFor="refund-amount-input" className="font-semibold">
+                Refund Amount (BDT) *
+              </Label>
+              <Input
+                id="refund-amount-input"
+                type="number"
+                min="1"
+                max={paymentToRefund?.amount_paid || undefined}
+                step="any"
+                value={refundAmount}
+                onChange={(e) => setRefundAmount(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Enter full amount ({formatTaka(paymentToRefund?.amount_paid)}) for a full refund or a smaller amount for a partial refund.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="refund-reason-input" className="font-semibold">
+                Refund Reason *
+              </Label>
+              <Input
+                id="refund-reason-input"
+                placeholder="Duplicate online payment or fee adjustment"
+                value={refundReason}
+                onChange={(e) => setRefundReason(e.target.value)}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground bg-surface-sunken p-2.5 rounded-lg border">
+              Online payments (bKash / SSLCommerz) are refunded through the payment gateway and atomically recorded as a refund reversal in the institution ledger.
+            </p>
+          </div>
+
+          <CredenzaFooter className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={() => setRefundDialogOpen(false)}
+              disabled={refunding}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={() => void handleConfirmRefund()}
+              disabled={
+                refunding ||
+                refundReason.trim().length < 3 ||
+                Number(refundAmount) <= 0
+              }
+            >
+              {refunding ? (
+                <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+              ) : (
+                <RotateCcw className="w-4 h-4 mr-1.5" />
+              )}
+              Confirm Refund
             </Button>
           </CredenzaFooter>
         </CredenzaContent>

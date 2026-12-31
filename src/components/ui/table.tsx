@@ -3,6 +3,7 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
+import { useRubberBand } from "@/components/motion/ux-primitives"
 
 export interface TableProps extends React.ComponentProps<"table"> {
   containerClassName?: string
@@ -21,19 +22,29 @@ function Table({
   density = "comfortable",
   ...props
 }: TableProps) {
+  const {
+    scrollRef,
+    contentRef,
+    canScrollStart,
+    canScrollEnd,
+  } = useRubberBand<HTMLDivElement>({ axis: "x" })
+
   return (
     <div
+      ref={scrollRef}
       data-slot="table-container"
       data-variant={variant}
       data-sticky={stickyHeader ? "true" : undefined}
       data-density={density}
+      data-mask-start={canScrollStart ? "true" : undefined}
+      data-mask-end={canScrollEnd ? "true" : undefined}
       style={
         stickyHeader && maxHeight
           ? ({ "--table-max-h": maxHeight } as React.CSSProperties)
           : undefined
       }
       className={cn(
-        "relative w-full thin-scrollbar",
+        "relative w-full thin-scrollbar ux-mask-scroll-x ux-focus-stage",
         stickyHeader
           ? "overflow-auto max-h-[var(--table-max-h,70vh)]"
           : "overflow-x-auto",
@@ -43,19 +54,21 @@ function Table({
         containerClassName
       )}
     >
-      <table
-        data-slot="table"
-        className={cn(
-          "w-full caption-bottom text-sm border-collapse bg-card text-card-foreground",
-          variant === "plain" && "bg-transparent",
-          variant === "plain" && !stickyHeader && "[&_thead]:bg-transparent",
-          stickyHeader && "[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-surface-sunken",
-          density === "compact" &&
-            "[&_tr]:min-h-[40px] [&_tr]:h-[40px] [&_th]:h-[38px] [&_td]:py-2",
-          className
-        )}
-        {...props}
-      />
+      <div ref={contentRef} className="min-w-full w-max">
+        <table
+          data-slot="table"
+          className={cn(
+            "w-full caption-bottom text-sm border-collapse bg-card text-card-foreground",
+            variant === "plain" && "bg-transparent",
+            variant === "plain" && !stickyHeader && "[&_thead]:bg-transparent",
+            stickyHeader && "[&_thead]:sticky [&_thead]:top-0 [&_thead]:z-10 [&_thead]:bg-surface-sunken",
+            density === "compact" &&
+              "[&_tr]:min-h-[40px] [&_tr]:h-[40px] [&_th]:h-[38px] [&_td]:py-2",
+            className
+          )}
+          {...props}
+        />
+      </div>
     </div>
   )
 }

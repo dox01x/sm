@@ -8,7 +8,6 @@ import {
   Keyboard,
   LogOut,
   Menu,
-  Monitor,
   Moon,
   Rows3,
   Settings,
@@ -31,17 +30,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -53,11 +45,12 @@ import {
 import { useUserRole } from "@/lib/hooks/use-user-role";
 import { isNavItemVisible, ROLE_LABELS_EN } from "@/lib/rbac";
 import { Badge } from "@/components/ui/badge";
-import { cn, formatInstitutionName, hasBengaliScript } from "@/lib/utils";
+import { cn, formatInstitutionName, hasBengaliScript, sanitizeLogoUrl } from "@/lib/utils";
 import { formatDhakaDate } from "@/lib/date-utils";
 import Link from "next/link";
 import type { SidebarSchoolInfo } from "@/components/layout/sidebar";
 import { INSTITUTION_DEFAULTS, ROUTE_TERMINOLOGY } from "@/config/terminology";
+import { useConfirmPulse, useRubberBand } from "@/components/motion/ux-primitives";
 
 const ROUTE_TITLES = ROUTE_TERMINOLOGY;
 
@@ -95,11 +88,12 @@ interface ActionAlertItem {
   actionHref: string;
 }
 
-const THEME_OPTIONS = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
-] as const;
+function formatNoticePriority(priority: string | null): string {
+  if (priority === "urgent") return "Urgent";
+  if (priority === "high") return "Important";
+  if (!priority) return "";
+  return priority.charAt(0).toUpperCase() + priority.slice(1).toLowerCase();
+}
 
 export { ThemeToggleButton } from "@/components/ui/theme-toggle";
 
@@ -114,10 +108,12 @@ function HeaderThemeSwitch() {
       onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
       aria-label="Switch between light and dark theme"
       title="Switch between light and dark theme"
-      className="inline-flex size-11 sm:size-10 items-center justify-center rounded-lg text-foreground transition-colors hover:bg-[var(--accent)] hover:text-[var(--link)] cursor-pointer shrink-0 motion-reduce:transition-none"
+      className="ux-pressable inline-flex size-11 sm:size-10 items-center justify-center rounded-lg text-foreground hover:bg-[var(--accent)] hover:text-[var(--link)] cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <Sun className="size-[17px] dark:hidden" strokeWidth={1.75} aria-hidden="true" />
-      <Moon className="hidden size-[17px] dark:block" strokeWidth={1.75} aria-hidden="true" />
+      <span className="ux-theme-icon size-[17px]" aria-hidden="true">
+        <Sun className="size-[17px] ux-theme-icon-sun" strokeWidth={1.75} />
+        <Moon className="size-[17px] ux-theme-icon-moon" strokeWidth={1.75} />
+      </span>
     </button>
   );
 }
@@ -144,6 +140,13 @@ function NotificationPopover({
   const [alertsIdleReady, setAlertsIdleReady] = useState(false);
   const [readIds, setReadIds] = useState<string[]>([]);
   const [filterTab, setFilterTab] = useState<"all" | "unread">("all");
+  const { pulsing: markReadPulsing, trigger: triggerMarkReadPulse } = useConfirmPulse();
+  const {
+    scrollRef: noticesScrollRef,
+    contentRef: noticesContentRef,
+    canScrollStart: canScrollNoticesUp,
+    canScrollEnd: canScrollNoticesDown,
+  } = useRubberBand<HTMLDivElement>({ axis: "y", maxOffset: 16 });
 
   const canViewNoticeBoard = isNavItemVisible(role, "/administration/notice");
 
@@ -324,15 +327,19 @@ function NotificationPopover({
       : recentNoticeIds ?? [];
     if (idsToMark.length > 0) {
       persistReadIds([...readIds, ...idsToMark]);
+      triggerMarkReadPulse();
     }
-  }, [noticesLoaded, noticesList, recentNoticeIds, readIds, persistReadIds]);
+  }, [noticesLoaded, noticesList, recentNoticeIds, readIds, persistReadIds, triggerMarkReadPulse]);
 
   return (
     <Popover open={popoverOpen} onOpenChange={handlePopoverOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="relative size-11 sm:size-10 flex items-center justify-center rounded-lg text-foreground hover:bg-[var(--accent)] hover:text-[var(--link)] transition-colors cursor-pointer shrink-0 motion-reduce:transition-none"
+          className={cn(
+            "ux-pressable relative size-11 sm:size-10 flex items-center justify-center rounded-lg text-foreground hover:bg-[var(--accent)] hover:text-[var(--link)] cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            markReadPulsing && "ux-pulse-confirm-success"
+          )}
           aria-label={
             unreadCount > 0
               ? `Notifications, ${unreadCount} unread`
@@ -342,7 +349,7 @@ function NotificationPopover({
           <Bell size={17} strokeWidth={1.75} aria-hidden="true" />
           {unreadCount > 0 && (
             <span
-              className="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-[13px] font-semibold leading-none tabular-nums ring-2 ring-background"
+              className="absolute top-0.5 right-0.5 min-w-5 h-5 px-1 inline-flex items-center justify-center rounded-full bg-primary text-primary-foreground text-xs font-semibold leading-none tabular-nums ring-2 ring-background"
               aria-hidden="true"
             >
               {unreadCount > 9 ? "9+" : unreadCount}
@@ -395,178 +402,187 @@ function NotificationPopover({
             </div>
           </div>
 
-          <Select
+          <SegmentedControl
+            size="sm"
+            ariaLabel="Filter notifications"
             value={filterTab}
-            onValueChange={(v) => setFilterTab(v as "all" | "unread")}
-          >
-            <SelectTrigger
-              aria-label="Filter notifications"
-              size="sm"
-              className="w-[152px] h-9 sm:h-8"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="z-[70]">
-              <SelectItem value="all">
-                All ({(noticesLoaded ? noticesList.length : noticeCount) + actionAlerts.length})
-              </SelectItem>
-              <SelectItem value="unread">Unread ({unreadCount})</SelectItem>
-            </SelectContent>
-          </Select>
+            onValueChange={setFilterTab}
+            options={[
+              {
+                value: "all",
+                label: "All",
+                badge:
+                  (noticesLoaded ? noticesList.length : noticeCount) +
+                  actionAlerts.length,
+              },
+              {
+                value: "unread",
+                label: "Unread",
+                badge: unreadCount,
+              },
+            ]}
+          />
         </div>
-        <div className="max-h-[340px] overflow-y-auto thin-scrollbar bg-card">
-          {actionAlerts.length > 0 && (
-            <div className="border-b border-border bg-card">
-              <div className="px-4 pt-3 pb-1 flex items-center justify-between">
-                <span className="text-[13px] font-semibold text-text-muted">
-                  Needs attention ({actionAlerts.length})
-                </span>
-              </div>
-              <div className="divide-y divide-border/70">
-                {actionAlerts.map((alert) => (
-                  <Link
-                    key={alert.id}
-                    href={alert.actionHref}
-                    onClick={() => setPopoverOpen(false)}
-                    className="block px-4 py-2.5 hover:bg-surface-hover transition-colors"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "size-1.5 rounded-full shrink-0",
-                            alert.priority === "critical"
-                              ? "bg-[var(--danger)]"
-                              : alert.priority === "warning"
-                                ? "bg-[var(--warning)]"
-                                : "bg-primary"
-                          )}
-                        />
-                        <span className="text-[13px] font-semibold text-foreground line-clamp-1">
-                          {alert.title}
+        <div
+          ref={noticesScrollRef}
+          data-mask-start={canScrollNoticesUp ? "true" : undefined}
+          data-mask-end={canScrollNoticesDown ? "true" : undefined}
+          className="max-h-[340px] overflow-y-auto overscroll-y-contain thin-scrollbar ux-mask-scroll-y bg-card"
+        >
+          <div ref={noticesContentRef} className="min-h-full">
+            {actionAlerts.length > 0 && (
+              <div className="border-b border-border bg-card">
+                <div className="px-4 pt-3 pb-1 flex items-center justify-between">
+                  <span className="text-[13px] font-semibold text-text-muted">
+                    Needs attention ({actionAlerts.length})
+                  </span>
+                </div>
+                <div className="divide-y divide-border/70">
+                  {actionAlerts.map((alert) => (
+                    <Link
+                      key={alert.id}
+                      href={alert.actionHref}
+                      onClick={() => setPopoverOpen(false)}
+                      className="block px-4 py-2.5 hover:bg-surface-hover transition-colors"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "size-1.5 rounded-full shrink-0",
+                              alert.priority === "critical"
+                                ? "bg-[var(--danger)]"
+                                : alert.priority === "warning"
+                                  ? "bg-[var(--warning)]"
+                                  : "bg-primary"
+                            )}
+                          />
+                          <span className="text-[13px] font-semibold text-foreground line-clamp-1">
+                            {alert.title}
+                          </span>
+                        </div>
+                        <span className="text-[13px] font-medium text-primary shrink-0 whitespace-nowrap">
+                          {alert.actionLabel}
                         </span>
                       </div>
-                      <span className="text-[13px] font-medium text-primary shrink-0 whitespace-nowrap">
-                        {alert.actionLabel}
-                      </span>
-                    </div>
-                    <p className="text-[13px] text-text-muted line-clamp-1 pl-3.5 mt-0.5">
-                      {alert.description}
-                    </p>
-                  </Link>
-                ))}
+                      <p className="text-[13px] text-text-muted line-clamp-1 pl-3.5 mt-0.5">
+                        {alert.description}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {!noticesLoaded ? (
-            <div className="p-8 text-center text-sm text-text-muted">
-              Checking notices...
-            </div>
-          ) : noticesError ? (
-            <div role="alert" className="p-6 text-center space-y-2.5">
-              <p className="text-sm font-medium text-[var(--danger-text)]">
-                Could not load notices
-              </p>
-              <p className="text-xs text-text-muted">{noticesError}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setNoticesLoaded(false);
-                  void fetchNoticesList();
-                }}
-                className="inline-flex items-center justify-center rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
-              >
-                Try again
-              </button>
-            </div>
-          ) : visibleNotices.length === 0 && actionAlerts.length === 0 ? (
-            <div className="p-8 text-center space-y-1">
-              <p className="text-sm font-medium text-foreground">
+            {!noticesLoaded ? (
+              <div className="p-8 text-center text-sm text-text-muted">
+                Checking notices...
+              </div>
+            ) : noticesError ? (
+              <div role="alert" className="p-6 text-center space-y-2.5">
+                <p className="text-sm font-medium text-[var(--danger-text)]">
+                  Could not load notices
+                </p>
+                <p className="text-xs text-text-muted">{noticesError}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNoticesLoaded(false);
+                    void fetchNoticesList();
+                  }}
+                  className="inline-flex items-center justify-center rounded-md border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground hover:bg-surface-hover transition-colors cursor-pointer"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : visibleNotices.length === 0 && actionAlerts.length === 0 ? (
+              <div className="p-8 text-center space-y-1">
+                <p className="text-sm font-medium text-foreground">
+                  {filterTab === "unread" && noticesList.length > 0
+                    ? "You're all caught up"
+                    : "No active notices"}
+                </p>
+                <p className="text-xs text-text-muted">
+                  {filterTab === "unread" && noticesList.length > 0
+                    ? "Switch to All to review recent notices."
+                    : "Published notices will appear here."}
+                </p>
+              </div>
+            ) : visibleNotices.length === 0 ? (
+              <div className="px-4 py-5 text-center text-xs text-text-muted">
                 {filterTab === "unread" && noticesList.length > 0
-                  ? "You're all caught up"
-                  : "No active notices"}
-              </p>
-              <p className="text-xs text-text-muted">
-                {filterTab === "unread" && noticesList.length > 0
-                  ? "Switch to All to review recent notices."
-                  : "Published notices will appear here."}
-              </p>
-            </div>
-          ) : visibleNotices.length === 0 ? (
-            <div className="px-4 py-5 text-center text-xs text-text-muted">
-              {filterTab === "unread" && noticesList.length > 0
-                ? "All recent notices have been read."
-                : "No published notices."}
-            </div>
-          ) : (
-            <div className="divide-y divide-border">
-              {visibleNotices.map((n, index) => {
-                const isUnread = !readSet.has(n.id);
-                const isUrgent =
-                  n.priority === "high" || n.priority === "urgent";
-                return (
-                  <button
-                    key={n.id}
-                    type="button"
-                    onClick={() => handleMarkOneRead(n.id)}
-                    style={{ animationDelay: `${index * 35}ms` }}
-                    className={cn(
-                      "w-full text-left px-4 py-3 hover:bg-surface-hover transition-colors animate-fade cursor-pointer",
-                      isUnread && "bg-primary/[0.04]"
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-2 mb-1">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          aria-hidden="true"
-                          className={cn(
-                            "size-1.5 rounded-full shrink-0 transition-opacity",
-                            isUrgent
-                              ? "bg-[var(--danger)]"
-                              : "bg-primary",
-                            !isUnread && "opacity-30"
+                  ? "All recent notices have been read."
+                  : "No published notices."}
+              </div>
+            ) : (
+              <div className="divide-y divide-border">
+                {visibleNotices.map((n, index) => {
+                  const isUnread = !readSet.has(n.id);
+                  const isUrgent =
+                    n.priority === "high" || n.priority === "urgent";
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => handleMarkOneRead(n.id)}
+                      style={{ animationDelay: `${index * 35}ms` }}
+                      className={cn(
+                        "w-full text-left px-4 py-3 hover:bg-surface-hover transition-colors animate-fade cursor-pointer",
+                        isUnread && "bg-primary/[0.04]"
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "size-1.5 rounded-full shrink-0 transition-opacity",
+                              isUrgent
+                                ? "bg-[var(--danger)]"
+                                : "bg-primary",
+                              !isUnread && "opacity-30"
+                            )}
+                          />
+                          <span
+                            lang={hasBengaliScript(n.title) ? "bn" : undefined}
+                            className={cn(
+                              "text-[13px] leading-snug line-clamp-1",
+                              hasBengaliScript(n.title) && "font-bengali",
+                              isUnread
+                                ? "font-semibold text-foreground"
+                                : "font-medium text-muted-foreground"
+                            )}
+                          >
+                            {n.title}
+                          </span>
+                          {isUrgent && (
+                            <span className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]">
+                              {formatNoticePriority(n.priority)}
+                            </span>
                           )}
-                        />
-                        <span
-                          lang={hasBengaliScript(n.title) ? "bn" : undefined}
+                        </div>
+                        <span className="text-[13px] font-mono text-text-muted whitespace-nowrap shrink-0 tabular-nums">
+                          {formatDhakaDate(n.created_at)}
+                        </span>
+                      </div>
+                      {n.content && (
+                        <p
+                          lang={hasBengaliScript(n.content) ? "bn" : undefined}
                           className={cn(
-                            "text-[13px] leading-snug line-clamp-1",
-                            hasBengaliScript(n.title) && "font-bengali",
-                            isUnread
-                              ? "font-semibold text-foreground"
-                              : "font-medium text-muted-foreground"
+                            "text-xs text-text-muted line-clamp-2 leading-relaxed pl-3.5",
+                            hasBengaliScript(n.content) && "font-bengali"
                           )}
                         >
-                          {n.title}
-                        </span>
-                        {isUrgent && (
-                          <span className="shrink-0 rounded px-1.5 py-0.5 text-[13px] font-semibold bg-[var(--danger-bg)] text-[var(--danger-text)] border border-[var(--danger-border)]">
-                            {n.priority}
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-[13px] font-mono text-text-muted whitespace-nowrap shrink-0 tabular-nums">
-                        {formatDhakaDate(n.created_at)}
-                      </span>
-                    </div>
-                    {n.content && (
-                      <p
-                        lang={hasBengaliScript(n.content) ? "bn" : undefined}
-                        className={cn(
-                          "text-xs text-text-muted line-clamp-2 leading-relaxed pl-3.5",
-                          hasBengaliScript(n.content) && "font-bengali"
-                        )}
-                      >
-                        {n.content}
-                      </p>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                          {n.content}
+                        </p>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </PopoverContent>
     </Popover>
@@ -589,6 +605,9 @@ const KEYBOARD_SHORTCUT_GROUPS = [
       { keys: ["↑", "↓"], description: "Move between student rows" },
       { keys: ["P"], description: "Mark selected student Present" },
       { keys: ["A"], description: "Mark selected student Absent" },
+      { keys: ["L"], description: "Mark selected student Late" },
+      { keys: ["Backspace", "Delete"], description: "Clear mark" },
+      { keys: ["⌘S", "Ctrl+S"], description: "Save attendance" },
     ],
   },
   {
@@ -602,6 +621,8 @@ const KEYBOARD_SHORTCUT_GROUPS = [
         keys: ["Tab", "Enter"],
         description: "Move to next cell (changes auto-save)",
       },
+      { keys: ["Ctrl+D", "⌘D"], description: "Fill down" },
+      { keys: ["Ctrl+Z", "⌘Z"], description: "Undo" },
     ],
   },
 ] as const;
@@ -615,15 +636,11 @@ function KeyboardShortcutsDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg border-border bg-card">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-lg border-border bg-card">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <Keyboard className="size-4 text-primary" aria-hidden="true" />
-            Keyboard Shortcuts &amp; Guide
+          <DialogTitle className="text-base">
+            Keyboard shortcuts
           </DialogTitle>
-          <DialogDescription>
-            Keyboard keys for search, attendance, and marks.
-          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 pt-1">
@@ -668,7 +685,6 @@ function UserDropdown({
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const { email, fullName, role } = useUserRole();
-  const { theme, setTheme } = useTheme();
   const [density, setDensity] = useState<"comfortable" | "compact" | "dense">(
     "comfortable"
   );
@@ -763,41 +779,6 @@ function UserDropdown({
               {email}
             </p>
           )}
-        </div>
-
-        {/* Appearance Switcher */}
-        <div className="px-1 py-1.5">
-          <p className="px-1 pb-1.5 text-[13px] font-medium text-text-muted">
-            Appearance
-          </p>
-          <div
-            role="radiogroup"
-            aria-label="Theme mode"
-            className="grid grid-cols-3 gap-1 rounded-lg border border-border bg-surface-sunken p-1"
-          >
-            {THEME_OPTIONS.map((opt) => {
-              const Icon = opt.icon;
-              const active = (theme ?? "light") === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setTheme(opt.value)}
-                  className={cn(
-                    "flex items-center justify-center gap-1.5 h-8 px-2 rounded-md text-[13px] whitespace-nowrap transition-colors cursor-pointer",
-                    active
-                      ? "bg-primary text-primary-foreground font-semibold"
-                      : "text-text-secondary hover:text-foreground hover:bg-card font-medium"
-                  )}
-                >
-                  <Icon size={13.5} strokeWidth={1.8} aria-hidden="true" />
-                  <span>{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
         </div>
 
         {/* 3-Tier Table Density Switcher */}
@@ -940,40 +921,60 @@ export function Header({
           className="lg:hidden size-8.5 rounded-lg border border-border bg-card text-primary flex items-center justify-center shrink-0 overflow-hidden"
           aria-label={formattedSchoolName}
         >
-          {schoolInfo?.logo_url && schoolInfo.logo_url !== failedLogoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={schoolInfo.logo_url}
-              alt={formattedSchoolName}
-              onError={() => setFailedLogoUrl(schoolInfo.logo_url ?? null)}
-              className="size-full object-contain p-0.5"
-            />
-          ) : (
-            <GraduationCap size={17} strokeWidth={1.75} />
-          )}
+          {(() => {
+            const safeLogoUrl = sanitizeLogoUrl(schoolInfo?.logo_url);
+            return safeLogoUrl && safeLogoUrl !== failedLogoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={safeLogoUrl}
+                alt={formattedSchoolName}
+                onError={() => setFailedLogoUrl(safeLogoUrl)}
+                className="size-full object-contain p-0.5"
+              />
+            ) : (
+              <GraduationCap size={17} strokeWidth={1.75} />
+            );
+          })()}
         </Link>
 
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 min-w-0 text-[13px]"
-        >
-          {meta.category && meta.category !== meta.title && (
-            <>
-              <span className="hidden sm:inline font-medium text-text-muted truncate shrink-0">
-                {meta.category}
-              </span>
-              <ChevronRight
-                className="hidden sm:inline size-3.5 text-text-disabled shrink-0"
-                aria-hidden="true"
-              />
-            </>
-          )}
-          <span
-            data-heading="true"
-            className="font-semibold text-foreground truncate"
-          >
-            {meta.title}
-          </span>
+        <nav aria-label="Breadcrumb" className="min-w-0">
+          <ol className="flex items-center gap-1.5 min-w-0 text-[13px]">
+            {pathname && pathname !== "/dashboard" && (
+              <li className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
+                <Link
+                  href="/dashboard"
+                  className="font-medium text-text-muted hover:text-foreground transition-colors truncate"
+                >
+                  Dashboard
+                </Link>
+                <ChevronRight
+                  className="size-3.5 text-text-disabled shrink-0"
+                  aria-hidden="true"
+                />
+              </li>
+            )}
+            {meta.category &&
+              meta.category !== meta.title &&
+              meta.category !== "Overview" &&
+              meta.category !== "Dashboard" && (
+                <li className="hidden sm:inline-flex items-center gap-1.5 shrink-0">
+                  <span className="font-medium text-text-muted truncate">
+                    {meta.category}
+                  </span>
+                  <ChevronRight
+                    className="size-3.5 text-text-disabled shrink-0"
+                    aria-hidden="true"
+                  />
+                </li>
+              )}
+            <li
+              aria-current="page"
+              data-heading="true"
+              className="font-semibold text-foreground truncate min-w-0"
+            >
+              {meta.title}
+            </li>
+          </ol>
         </nav>
       </div>
 
@@ -984,12 +985,14 @@ export function Header({
         <div className="lg:hidden">
           <MobileSearchTrigger />
         </div>
-        <HeaderThemeSwitch />
-        <NotificationPopover
-          initialNoticeCount={initialNoticeCount}
-          initialNoticeIds={initialNoticeIds}
-        />
-        <UserDropdown onOpenShortcuts={() => setShortcutsOpen(true)} />
+        <div className="hidden lg:inline-flex items-center gap-1.5 sm:gap-2">
+          <HeaderThemeSwitch />
+          <NotificationPopover
+            initialNoticeCount={initialNoticeCount}
+            initialNoticeIds={initialNoticeIds}
+          />
+          <UserDropdown onOpenShortcuts={() => setShortcutsOpen(true)} />
+        </div>
       </div>
       {shortcutsOpen && (
         <KeyboardShortcutsDialog

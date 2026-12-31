@@ -20,9 +20,11 @@ import {
   calculateStudentSemesterSummary,
   calculateSubjectGrade,
   DEFAULT_BOARD_SUBJECT_PAIRS,
+  extractSemesterTerms,
   getGradeFromGpa,
   resolveEffectiveExamComponents,
   resolveEffectiveExamSubjectMarks,
+  resolveSemesterWeights,
   roundToTwoDecimals,
   sortAndRankStudentResults,
   type StudentRankedResult,
@@ -34,7 +36,7 @@ import {
   deduplicateGradingRules,
   isBoardEvaluationClass,
 } from "@/lib/class-normalization";
-import { ALL_DEFAULT_GRADING, SEMESTER_WEIGHTS } from "@/lib/constants/exam-defaults";
+import { ALL_DEFAULT_GRADING } from "@/lib/constants/exam-defaults";
 import { fetchAllPages } from "@/lib/supabase/fetch-all";
 import type { PostgrestError } from "@supabase/supabase-js";
 
@@ -605,9 +607,17 @@ export async function computeClassExamMeritList(params: {
     const semResultsByTerm: Record<number, Record<string, StudentRankedResult>> = {};
     const studentsWithAnySem = new Set<string>();
 
-    // Only treat a semester as active when direct Semester marks (or stored results) exist —
-    // never count an unheld future semester just because paired MCT marks were entered early.
+    const configuredSemesterTerms = extractSemesterTerms(exams);
+    const resolvedWeights = resolveSemesterWeights(
+      schoolInfo?.semester_weights,
+      configuredSemesterTerms
+    );
+
+    // Only treat a semester as active when it has positive configured weight AND
+    // direct Semester marks (or stored results) exist — never count unheld or 0%-excluded semesters.
     const activeSemesters = semesterExams.filter((sem) => {
+      const termNum = sem.term ?? 0;
+      if ((resolvedWeights[termNum] ?? 0) <= 0) return false;
       const hasDirectMarks = allMarks.some((m) => m.exam_id === sem.id);
       const hasStored = storedSemResults.some((r) => r.exam_id === sem.id);
       return hasDirectMarks || hasStored;
@@ -681,16 +691,18 @@ export async function computeClassExamMeritList(params: {
         }
         return true;
       });
-      const studentSemMap: Record<number, StudentRankedResult | undefined> = {
-        1: semResultsByTerm[1]?.[student.id],
-        2: semResultsByTerm[2]?.[student.id],
-        3: semResultsByTerm[3]?.[student.id],
-      };
+      const studentSemMap: Record<number, StudentRankedResult | undefined> = {};
+      for (const termKey of Object.keys(semResultsByTerm)) {
+        const t = Number(termKey);
+        if (Number.isInteger(t) && t > 0) {
+          studentSemMap[t] = semResultsByTerm[t]?.[student.id];
+        }
+      }
       return calculateStudentFinalSummary(
         student,
         applicableSubjects,
         studentSemMap,
-        SEMESTER_WEIGHTS
+        resolvedWeights
       );
     });
 

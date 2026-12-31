@@ -36,7 +36,6 @@ import {
   DASH_CARD,
   DASH_SECTION_TITLE,
 } from "@/components/dashboard/dashboard-chrome";
-import { ExamKpiStrip, type ExamKpiItem } from "./ExamKpiStrip";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { DatePicker } from "@/components/ui/date-picker";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -261,47 +260,6 @@ export function RecheckPapersSection({
   const stats = useMemo(
     () => computeRecheckStats(savedDistributions),
     [savedDistributions]
-  );
-
-  const kpiItems: ExamKpiItem[] = useMemo(
-    () => [
-      {
-        id: "recheck-subjects",
-        label: "Recheck subjects",
-        value: stats.totalSubjects.toLocaleString(),
-        primaryFact: `${stats.totalCopies.toLocaleString()} total copies`,
-      },
-      {
-        id: "recheck-teachers",
-        label: "Recheck teachers",
-        value: stats.teacherCount.toLocaleString(),
-        primaryFact: `${stats.classesCovered} ${
-          stats.classesCovered === 1 ? "class" : "classes"
-        } covered`,
-      },
-      {
-        id: "recheck-pending",
-        label: "Pending return",
-        value: stats.pendingSubjects.toLocaleString(),
-        badge:
-          stats.pendingSubjects > 0
-            ? { text: "In progress", tone: "warning" }
-            : { text: "Clear", tone: "success" },
-        primaryFact: `${stats.pendingCopies.toLocaleString()} unreturned copies`,
-      },
-      {
-        id: "recheck-returned",
-        label: "Returned papers",
-        value: stats.returnedSubjects.toLocaleString(),
-        badge:
-          stats.totalSubjects > 0 &&
-          stats.returnedSubjects === stats.totalSubjects
-            ? { text: "Complete", tone: "success" }
-            : undefined,
-        primaryFact: `${stats.returnedCopies.toLocaleString()} rechecked copies`,
-      },
-    ],
-    [stats]
   );
 
   const allTeacherSummaries = useMemo(
@@ -1432,8 +1390,6 @@ export function RecheckPapersSection({
         </div>
       ) : (
         <>
-          <ExamKpiStrip items={kpiItems} ariaLabel="Recheck papers summary" />
-
           <section
             aria-label={
               viewMode === "register"
@@ -1754,7 +1710,7 @@ export function RecheckPapersSection({
                                         type="button"
                                         variant="ghost"
                                         size="icon-sm"
-                                        className="size-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+                                        className="size-8 text-text-muted hover:text-destructive hover:bg-destructive/10"
                                         onClick={() => setRemoveTarget(row)}
                                         aria-label={`Remove recheck assignment for ${getClassSectionLabel(
                                           row.class_id,

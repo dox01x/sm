@@ -6,7 +6,8 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_KEYS = ["biometric", "sms", "smtp", "payment_gateways", "id_card_themes", "storage"] as const;
 const SECRET_MASK = "••••••••";
-const SECRET_FIELD_RE = /(secret|password|token|api_key|apikey|private_key|pass)$/i;
+const SECRET_FIELD_RE = /(secret|password|token|api_key|apikey|app_key|appkey|private_key|pass)$/i;
+const SECRET_MAP_RE = /(secrets|passwords|tokens|api_keys|apikeys|private_keys)$/i;
 
 const saveSchema = z.object({
   key: z.enum(ALLOWED_KEYS),
@@ -23,6 +24,12 @@ function maskSecrets(value: unknown): unknown {
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
       if (SECRET_FIELD_RE.test(k) && typeof v === "string" && v.trim().length > 0) {
         out[k] = SECRET_MASK;
+      } else if (SECRET_MAP_RE.test(k) && v && typeof v === "object" && !Array.isArray(v)) {
+        const maskedMap: Record<string, unknown> = {};
+        for (const [mk, mv] of Object.entries(v as Record<string, unknown>)) {
+          maskedMap[mk] = typeof mv === "string" && mv.trim().length > 0 ? SECRET_MASK : maskSecrets(mv);
+        }
+        out[k] = maskedMap;
       } else {
         out[k] = maskSecrets(v);
       }
@@ -42,6 +49,20 @@ function mergePreservedSecrets(incoming: unknown, existing: unknown): unknown {
     for (const [k, v] of Object.entries(incoming as Record<string, unknown>)) {
       if (SECRET_FIELD_RE.test(k) && typeof v === "string" && (v === SECRET_MASK || v.trim() === "")) {
         out[k] = typeof prevObj[k] === "string" ? prevObj[k] : "";
+      } else if (SECRET_MAP_RE.test(k) && v && typeof v === "object" && !Array.isArray(v)) {
+        const prevMap =
+          prevObj[k] && typeof prevObj[k] === "object" && !Array.isArray(prevObj[k])
+            ? (prevObj[k] as Record<string, unknown>)
+            : {};
+        const mergedMap: Record<string, unknown> = {};
+        for (const [mk, mv] of Object.entries(v as Record<string, unknown>)) {
+          if (typeof mv === "string" && (mv === SECRET_MASK || mv.trim() === "")) {
+            mergedMap[mk] = typeof prevMap[mk] === "string" ? prevMap[mk] : "";
+          } else {
+            mergedMap[mk] = mv;
+          }
+        }
+        out[k] = mergedMap;
       } else if (v && typeof v === "object" && !Array.isArray(v)) {
         out[k] = mergePreservedSecrets(v, prevObj[k]);
       } else {
@@ -51,6 +72,61 @@ function mergePreservedSecrets(incoming: unknown, existing: unknown): unknown {
     return out;
   }
   return incoming;
+}
+
+function isBlockedSsrfHost(rawHostname: string): boolean {
+  let host = rawHostname.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return true;
+
+  // Normalize numeric/octal/hex/shorthand IPv4 and expanded IPv6 via WHATWG URL parser
+  try {
+    const normalized = new URL(`https://${host.includes(":") ? `[${host}]` : host}`).hostname
+      .toLowerCase()
+      .replace(/^\[|\]$/g, "");
+    if (normalized) host = normalized;
+  } catch {
+    return true;
+  }
+
+  // Block bare integer or hex/octal-prefixed IPv4 forms if not normalized
+  if (/^(0x[0-9a-f]+|\d+)$/i.test(host) || /^0\d+\./.test(host)) {
+    return true;
+  }
+
+  if (
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host === "0.0.0.0" ||
+    host === "::" ||
+    host === "::1" ||
+    host === "0:0:0:0:0:0:0:0" ||
+    host === "0:0:0:0:0:0:0:1"
+  ) {
+    return true;
+  }
+  // IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1 or ::ffff:7f00:1)
+  if (host.startsWith("::ffff:")) {
+    return true;
+  }
+  // IPv6 ULA (fc00::/7) and link-local (fe80::/10)
+  if (/^(fc|fd)[0-9a-f]{2}:/i.test(host) || /^fe[89ab][0-9a-f]:/i.test(host)) {
+    return true;
+  }
+  // IPv4 private / loopback / link-local / CGNAT / unspecified ranges
+  if (
+    host.startsWith("0.") ||
+    host.startsWith("10.") ||
+    host.startsWith("127.") ||
+    host.startsWith("169.254.") ||
+    host.startsWith("192.168.") ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+    /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)
+  ) {
+    return true;
+  }
+  return false;
 }
 
 function validateUrlsSafe(value: unknown): string | null {
@@ -63,25 +139,22 @@ function validateUrlsSafe(value: unknown): string | null {
   }
   if (value && typeof value === "object") {
     for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      if (/url$/i.test(k) && typeof v === "string" && v.trim().length > 0) {
-        try {
-          const parsed = new URL(v.trim());
-          if (parsed.protocol !== "https:") {
-            return `Field "${k}" must use https://`;
+      if (/(url|endpoint|webhook|host)$/i.test(k) && typeof v === "string" && v.trim().length > 0) {
+        const trimmed = v.trim();
+        if (/url$/i.test(k) || /^https?:\/\//i.test(trimmed)) {
+          try {
+            const parsed = new URL(trimmed);
+            if (parsed.protocol !== "https:") {
+              return `Field "${k}" must use https://`;
+            }
+            if (isBlockedSsrfHost(parsed.hostname)) {
+              return `Field "${k}" cannot target private or loopback addresses`;
+            }
+          } catch {
+            return `Field "${k}" must be a valid HTTPS URL`;
           }
-          const host = parsed.hostname.toLowerCase();
-          if (
-            host === "localhost" ||
-            host === "127.0.0.1" ||
-            host === "::1" ||
-            host.startsWith("10.") ||
-            host.startsWith("192.168.") ||
-            host.startsWith("169.254.")
-          ) {
-            return `Field "${k}" cannot target private or loopback addresses`;
-          }
-        } catch {
-          return `Field "${k}" must be a valid HTTPS URL`;
+        } else if (isBlockedSsrfHost(trimmed)) {
+          return `Field "${k}" cannot target private or loopback addresses`;
         }
       } else if (v && typeof v === "object") {
         const err = validateUrlsSafe(v);
